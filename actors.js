@@ -1,0 +1,74 @@
+import {drawForm,formSheets} from './forms.js';
+import {frames} from './frames.js';
+import {skins} from './codex.js';
+
+export const atlas={};
+export async function loadForms(skin){
+  await loadArt(formSheets(skin).filter(key=>!atlas[key]));
+}
+export async function loadArt(keys){
+  await Promise.all(keys.map(async key=>{
+    const pic=new Image();
+    pic.src='/murim/art/'+key+'.webp';
+    await pic.decode();
+    atlas[key]=pic;
+  }));
+}
+export function cell(c,key,row,col,x,y,size,flip=1,tilt=0){
+  const [sx,sy,sw,sh,pivot]=frames[key][row][col];
+  const scale=size/frames[key][row][0][3];
+  c.save();
+  c.translate(x,y);
+  c.scale(flip,1);
+  c.rotate(tilt);
+  c.drawImage(atlas[key],sx,sy,sw,sh,-pivot*scale,-sh*scale,sw*scale,sh*scale);
+  c.restore();
+}
+export function shadow(c,x,y,w){
+  c.save();
+  c.fillStyle='#51212845';
+  c.beginPath();c.ellipse(x,y,w,w*.29,0,0,2*Math.PI);c.fill();
+  c.restore();
+}
+const facing=[0,1,2,1,0,3,4,3];
+const height=[38,46,49,51];
+export function rider(c,skin,ride,time,angle,stride=0,moving=false,motion=null){
+  const direction=(Math.round(angle*4/Math.PI)+8)%8;
+  const sign=direction>=3&&direction<=5?-1:1;
+  const row=facing[direction];
+  const phase=(stride%1)*Math.PI*2;
+  const bounce=moving?4*Math.sin(phase*2):1.2*Math.sin(time*4.6);
+  let base=1,x=0;
+  if(ride!==4){
+    const step=moving?Math.floor((stride%1)*4):0;
+    const dy=ride===0?-10+Math.sin(time*4.8)*3:0;
+    const h=height[ride];
+    const hFrame=h*frames.mounts[ride][step][3]/frames.mounts[ride][0][3];
+    cell(c,'mounts',ride,step,0,dy-Math.max(0,bounce*.67),h,sign);
+    x=sign*[0,-8,-8,-10][ride];
+    base=dy-hFrame*[.81,.59,.57,.55][ride]-Math.max(0,bounce*.7);
+  }else base-=Math.abs(bounce);
+  let frame=ride===4&&moving?[1,2,3,2][Math.floor((stride%1)*4)]:0;
+  const tilt=motion?.tilt??(moving ? .05*Math.sin(phase*2) : .018*Math.sin(time*4));
+  if(motion?.sheet){
+    if(drawForm(c,atlas,skin,x,base,ride===4?69:56,direction,sign,motion))return;
+  }else if(motion)frame=motion.frame;
+  cell(c,skins[skin].id,row,frame,x+(motion?.x||0),base+(motion?.y||0)-bounce*.24,ride===4?69:56,sign,tilt);
+}
+export function avatar(canvas,skin,ride,time=0,kind='full',direction=Math.PI/4){
+  const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+  c.clearRect(0,0,w,h);c.save();
+  c.imageSmoothingQuality='high';
+  c.translate(w*.5,h*.5);
+  if(kind==='full'){
+    const k=Math.min(w/128,h/130);
+    c.scale(k,k);c.translate(0,ride===4?35:48);shadow(c,0,2,32);
+    rider(c,skin,ride,time,direction);
+  }else{
+    const k=Math.min(w,h)/100;c.scale(k,k);
+    if(kind==='mount'&&ride<4)cell(c,'mounts',ride,0,0,34,ride===0?59:71);
+    else if(kind==='face')cell(c,skins[skin].id,2,0,0,77,122);
+    else cell(c,skins[skin].id,1,0,0,48,96);
+  }
+  c.restore();
+}

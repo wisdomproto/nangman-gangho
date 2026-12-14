@@ -1,0 +1,614 @@
+import {makeLane,constrain,entrance,laneClear,bossStep,resolve,remaining} from './challenge.js';
+import {sunBursts} from './nine-suns.js';
+import {launchDragon,stepDragon} from './dragon.js';
+import {castRays,linearTarget,stepRay} from './rays.js';
+import {arts,books,sunHits,sunStats,techniques,dashId,enemies,blinkId,seekerId} from './codex.js';
+import {launchBlades,guideBlade} from './seeker.js';
+import {startBlink,stepBlink} from './blink.js';
+import {onContact,shatter,updateElements} from './elements.js';
+import {castArt,stepArt,canPursue} from './technique-effects.js';
+import {artScale} from './masters.js';
+import {stats,examProfile,gain,stageOf,assigned,deck} from './progress.js';
+import {react,contact,playerRecoil,displace} from './reactions.js';
+import {openField,replenish,patrol,navigate,recover} from './hunt.js';
+import {W,H,limit,clamp} from './terrain.js';
+const TAU=2*Math.PI;
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
+const unit=t=>clamp(t,0,1);
+const random=(min,max)=>min+Math.random()*(max-min);
+const around=(p,a,d)=>({x:p.x+Math.cos(a)*d,y:p.y+Math.sin(a)*d});
+export const strikeHeight=e=>e.size*.48+(e.kind===1?8:0);
+export class Battle{
+  constructor(profile,notify=()=>{},sound=()=>{},challenge=false){
+    this.p=profile;this.notify=notify;this.sound=sound;this.time=0;
+    this.hero={x:W/2,y:H/2,r:17,angle:.6,stride:0,guard:0,hurt:0};
+    this.camera={x:W/2,y:H/2-32};
+    this.cds=Array(dashId+1).fill(0);this.pending=-1;this.fx=[];this.tickets=[];this.shake=0;
+    this.combo=0;this.chain=0;this.input={x:0,y:0};this.begin(true,challenge);
+  }
+  refresh(){
+    const before=this.status?.max||0;
+    this.status=stats(examProfile(this.p,this.trial));
+    if(this.trial?.kind==='career'){
+      if(this.trial.path===2)this.status.crit=Math.min(1,this.status.crit+.20);
+      if(this.trial.path===3)this.status.cooldown*=.80;
+    }
+    const h=this.hero;
+    // Switching armor twice must not turn a max-HP bonus into free healing.
+    if(!before)h.hp=this.status.max;
+    else if(before!==this.status.max&&h.hp>0){
+      h.hp=Math.max(1,Math.min(this.status.max,Math.floor(h.hp*this.status.max/before)));
+    }
+  }
+  begin(reset=false,challenge=false,trial=null){
+    this.trial=trial;
+    this.hunt=null;this.lane=null;this.reason='';this.refresh();
+    const {act,map,stage}=stageOf(this.p);
+    this.info={act,map,stage};
+    this.state='fight';this.ticks=0;this.pursuit=null;this.pending=-1;
+    this.hold=0;this.nextStop=0;this.hero.shieldUntil=0;this.hero.counter=null;this.hero.recoil=null;this.hero.combo=null;
+    this.shake=0;this.hero.hurt=0;this.hero.state=null;this.hero.dash=null;this.hero.moving=false;
+    this.hero.hp=this.status.max;
+    this.hero.guard=this.time+.65;this.timer=this.time+.25;this.cooldown=this.time+.19;
+    this.mobs=[];this.fx=[];this.tickets=[];this.haveBoss=false;this.boss=null;this.ally=false;this.second=false;
+    this.kills=0;this.combo=0;this.nextEnemy=this.time+.45;
+    this.elite=challenge&&(trial?trial.kind==='xp'||!!trial.boss:stage%5===0);
+    if(challenge){makeLane(this);return}
+    this.name='';
+    this.cds.fill(0);openField(this);
+  }
+  spawn(pos,kind,boss,delay=0){
+    const {map,stage}=this.info,base=enemies[kind];
+    const lane=this.lane?.stats;
+    const scale=this.trial?.hp??(lane?lane.common/enemies[0].hp:(1+this.p.step*.043)*(1+map*.052)*Math.pow(1.56,this.p.round-1));
+    const max=Math.round(boss&&lane?lane.boss:base.hp*scale);
+    const e={...pos,kind,boss,r:base.r,cast:null,angle:angle(pos,this.hero),stride:random(0,1),size:base.size,
+      hp:max,max,hurt:0,next:this.time+delay+random(.42,1.25),wake:this.time+delay,moving:false,
+      speed:base.speed*random(.90,1.09)*(1+map*.018),type:boss?(stage===5?2:3):kind,
+      sheet:'foes',stun:0,recoil:null,slide:null};
+    if(boss){
+      if(stage===5){e.size=85;e.r=26}
+      if(map>=3){
+        e.sheet='cast';e.type=stage===5?1:map===9?3:map>=7?2:1;
+      }
+    }else if(map>=4&&kind===0&&Math.random()<.55){e.sheet='cast';e.type=1}
+    this.contain(e);this.mobs.push(e);
+    return e;
+  }
+  // Charge, emission and recovery share one pose clock. During a release
+  // neither steering nor a new automatic cast can steal the stance.
+  stance(id,target,dir,wind,delay){
+    const h=this.hero,at=this.time,art=techniques[id],hold=art?.hold||0;
+    const action=h.state={at,wind,id,a:dir,hold,target};
+    h.angle=dir;
+    if(hold){
+      h.moving=false;
+      if(this.hunt)this.hunt.vx=this.hunt.vy=0;
+      this.visual('gather',h,wind+hold,{id,action});
+      this.sound('windup',id,wind);
+    }
+    if(art){
+      this.cds[id]=at+art.cd*this.status.cooldown;
+      this.visual('name',h,Math.max(.74,wind+.34),{txt:books[id].name,action});
+    }
+    this.cooldown=at+wind+Math.max(hold,delay);
+    return action;
+  }
+  castSupport(id,target){
+    const h=this.hero,art=techniques[id],level=this.status.points[id];
+    const dir=target===h?h.angle:angle(h,target),face=Math.cos(dir)<0?-1:1;
+    const attack=artScale(id,level);
+    const action=this.stance(id,target,dir,art.wind,.19);
+    this.event(art.wind,()=>{
+      if(action.cancelled)return;
+      this.sound('cast',id,dir);
+      const pulse=(p,size,duration,row=id-5)=>this.visual('inner',p,duration,{row,size,face});
+      const heal=n=>{
+        const value=Math.max(0,Math.min(n,this.status.max-h.hp));
+        if(value){h.hp+=value;this.text(h,'+'+value,'heal')}
+      };
+      if(id===5){
+        const center={x:target.x,y:target.y};
+        pulse(center,art.radius*2,.78);
+        let hits=0;
+        for(const e of this.mobs){
+          const d=dist(center,e);
+          if(d>art.radius+e.r)continue;
+          hits++;this.damage(e,art.power*attack,id,{origin:center});
+        }
+        heal(Math.min(8,hits)*(4+level));
+      }else if(id===6){
+        const center={x:target.x,y:target.y};
+        for(let j=0;j<3;j++)this.event(j*.14,()=>{
+          if(j)this.sound('cast',id,dir);
+          pulse(around(center,dir+Math.PI/2,(j-1)*24),art.radius*2,.32);
+          this.mobs.forEach(e=>{if(dist(center,e)<=art.radius+e.r)this.damage(e,art.power*attack,id,{dir,last:j===2})});
+        });
+      }else if(id===7){
+        const start={x:h.x,y:h.y};
+        h.guard=Math.max(h.guard,this.time+.58);
+        this.visual('inner',start,.53,{row:2,size:278,face:1,dir});
+        for(const e of this.mobs){
+          const dx=e.x-start.x,dy=e.y-start.y,c=Math.cos(dir),s=Math.sin(dir),t=dx*c+dy*s;
+          if(t>=0&&t<=561&&Math.abs(dy*c-dx*s)<=art.radius+e.r)this.event(t/1000,()=>this.damage(e,art.power*attack,id,{dir}));
+        }
+      }else if(id===8){
+        h.shieldUntil=this.time+2;
+        h.guard=Math.max(h.guard,h.shieldUntil);
+        this.visual('inner',h,2.12,{row:3,follow:true,size:167,face:1});
+      }else{
+        contact(this,h,id,0,this.p.ride===4?32:55);
+        pulse(h,245,.9);heal(Math.round(this.status.max*.16));
+        for(let i=0;i<dashId;i++)if(i!==id)this.cds[i]=Math.max(this.time,this.cds[i]-2);
+      }
+    });
+  }
+  hurtHero(power,source){
+    const h=this.hero;
+    if(h.guard>=this.time){
+      if(h.counter){
+        if(h.counter.until>=this.time)h.counter.ring();
+        h.counter=null;
+      }
+      if(h.shieldUntil>this.time&&!(h.blocked>this.time)){
+        const dir=angle(h,source);
+        this.sound('impact',8);
+        contact(this,around(h,dir,49),8,dir,this.p.ride===4?30:48);
+        h.blocked=this.time+.14;
+      }
+      return;
+    }
+    const scale=this.trial?.attack??this.lane?.stats?.attack??
+      (.59+.069*Math.min(6,this.p.step)+.045*this.p.step)*Math.pow(1.29,this.p.round-1);
+    const damage=Math.ceil(power*scale*this.status.resist);
+    h.hp=Math.max(0,h.hp-damage);h.guard=this.time+.31;h.hurt=this.time+.12;
+    playerRecoil(this,source);this.text(h,'−'+damage,'bad',source);this.sound('hurt');
+  }
+  contain(p){
+    if(this.lane)constrain(this,p);else limit(p);
+  }
+  event(after,fn){this.tickets.push({when:this.time+after,fn})}
+  visual(type,p,duration,props={}){
+    if(type==='name')this.fx=this.fx.filter(f=>f.type!=='name');
+    const fx={x:p.x,y:p.y,type,duration,at:this.time,...props};
+    this.fx.push(fx);return fx;
+  }
+  text(p,txt,style='normal',from,burst=false){
+    // Keep incoming damage beside the rider, clear of the face and the skill banner.
+    const player=p===this.hero,side=from?(from.x>p.x?-1:1):(p.x>this.camera.x?-1:1);
+    const lift=player?(this.p.ride===4?60:91):p.size*.76+13;
+    const drift=random(-17,17);
+    if(!player){
+      // Combine rapid multi-hit numbers per victim. Distinct casts still get their own totals.
+      const f=p.label;
+      if(f&&!!f.suns===burst&&(style==='burn')===(f.style==='burn')&&this.time-f.recent<.19&&this.time-f.at<.5){
+        f.txt=String(Number(f.txt)+Number(txt));f.duration=this.time-f.at+.47;f.recent=this.time;
+        if(burst)f.suns++;
+        if(style==='crit')f.style=style;
+        return;
+      }
+      p.label=this.visual('text',p,.54,{txt,style,dx:drift*.34,y:p.y-lift,recent:this.time,suns:burst?1:0});
+    }else this.visual('text',p,.59,{txt,style,dx:drift,x:p.x+(player?side*51:0),y:p.y-lift});
+  }
+  damage(e,power,type=0,impact=null){
+    if(!e||e.hp<=0||this.time<e.seal)return;
+    const dot=impact?.periodic;
+    if(!dot&&this.trial?.kind==='career'&&this.trial.path===1&&techniques[type]?.category==='검법')power*=1.5;
+    const crit=!dot&&Math.random()<this.status.crit;
+    const shock=!dot&&e.shocked>this.time;
+    const raw=Math.max(1,Math.round(power*this.status.attack*(crit?this.status.critPower:1)*(shock?1.12:1)));
+    e.hp-=raw;e.hurt=this.time+.088;
+    if(e.camp)e.camp.awake=true;
+    if(!dot){
+      react(this,e,type,crit,impact,strikeHeight(e));
+      onContact(this,e,type,power);
+      this.sound('impact',type,e.x-this.hero.x);
+    }
+    this.text(e,String(raw),dot?'burn':shock?'shock':crit||type===4?'crit':'normal',undefined,impact?.sunIndex!==undefined);
+    if(e.boss&&e.hp<=e.max*.54&&!this.second){
+      this.second=true;e.next=this.time+.35;
+      if(this.trial?.kind==='career'&&this.trial.final&&e.hp>0){
+        this.lane.repel={at:this.time,sign:this.hero.x<e.x?-1:1,offset:0};
+        this.lane.spell=this.trial.target+' · 반탄강기';this.lane.bannerUntil=this.time+.75;
+        this.visual('sunder',e,.65);this.shake=5;
+      }else if(!this.trial&&this.info.map===9&&this.info.stage===10){
+        // Keep the second phase playable even if the first strike was a critical hit.
+        e.hp=Math.max(e.hp,e.max*.34);e.cast=null;e.rush=null;e.next=this.time+2.4;e.seal=this.time+2.05;e.burn=null;e.shocked=0;
+        this.ally=true;this.hero.guard=this.time+2.6;this.hero.hp=this.status.max;
+        this.cds[4]=0;
+        this.notify('사저 소하  ·  지금이야, 연우야!',2.65);
+        this.visual('sunder',e,1.1);
+        this.shake=7;
+      }else this.notify(this.name+' 격노!',.9);
+    }
+    if(e.hp>0)return;
+    if(e.home)e.camp.live--;
+    this.kills++;this.combo=this.time-this.chain<2.2?this.combo+1:1;this.chain=this.time;
+    if(!this.preview&&!this.trial)gain(this.p,e.boss,!this.lane);
+    this.hero.hp=Math.min(this.status.max,this.hero.hp+this.status.heal);
+    if(!shatter(this,e,true)){
+      const dir=e.recoil?.dir??angle(this.hero,e);
+      this.visual('fade',e,.39,{actor:e,dir:dir+(type===5?Math.PI:0),side:e.recoil?.sign||1,
+        travel:clamp(Math.hypot(e.slide?.x||0,e.slide?.y||0)*.83,24,98),lift:Math.max(28,e.recoil?.up||0)});
+    }
+    if(!this.trial)this.visual('coin',e,.60,{dir:random(-1,1)});
+    if(e.boss)this.sound('up');
+  }
+  target(id,camp=null){
+    const h=this.hero;
+    const within=this.mobs.filter(e=>e.hp>0&&!(e.seal>this.time)&&(!camp||camp===e.camp)&&dist(h,e)<=(techniques[id]?.range||82)+e.r);
+    if(id===4||id===51)within.sort((a,b)=>Number(b.boss)-Number(a.boss)||b.hp-a.hp||dist(h,a)-dist(h,b));
+    else if((id===2||id===26)&&camp&&within.length>1){
+      return linearTarget(this,id,within);
+    }else if(id===1||id===15){
+      const score=a=>within.reduce((n,b)=>n+(dist(a,b)<techniques[id].radius*.85),0);
+      within.sort((a,b)=>score(b)-score(a));
+    }else within.sort((a,b)=>dist(h,a)-dist(h,b));
+    return within[0];
+  }
+  castFirst(id,target){
+    const hero=this.hero,art=techniques[id],dir=angle(hero,target);
+    const {power,wind,radius}=art;
+    const action=this.stance(id,target,dir,wind,id===14?.32:.21);
+    const force=power*artScale(id,this.status.points[id]);
+    const strike=(p,r,last=true)=>this.mobs.forEach(e=>{
+      if(dist(p,e)<=r+e.r*.55)this.damage(e,force,id,{origin:p,dir,last});
+    });
+    this.event(wind,()=>{
+      if(action.cancelled)return;
+      const p={x:target.x,y:target.y};
+      const face=Math.cos(dir)<0?-1:1;
+      this.sound('cast',id,dir);
+      if(id===12){
+        this.visual('sweep',hero,.295,{dir,size:radius});
+        for(const e of this.mobs){
+          if(dist(hero,e)<=radius+e.r&&Math.cos(angle(hero,e)-dir)>.31)this.damage(e,force,id,{dir});
+        }
+      }else if(id===13){
+        const length=dist(hero,p);
+        this.visual('palm',hero,.31,{length,dir});
+        this.event(length/1180,()=>{
+          this.visual('inner',p,.34,{row:0,size:radius*2.2,face});
+          strike(p,radius);
+        });
+      }else if(id===14){
+        for(let n=0;n<3;n++)this.event(.094*n,()=>{
+          if(target.hp>0&&dist(hero,target)<200){p.x=target.x;p.y=target.y}
+          this.visual('inner',around(p,dir+Math.PI/2,13*(n-1)),.22,{row:1,size:137,face:n%2?-face:face});
+          strike(p,radius,n===2);
+        });
+      }else if(id===15){
+        for(let n=0;n<5;n++)this.event(.064*n,()=>{
+          const tilt=dir+n*TAU/5;
+          const tip=around(p,tilt,radius*.42);
+          this.visual('plum',tip,.395,{dir:tilt,size:radius*1.27});
+          strike(tip,radius*.62,n===4);
+        });
+      }else if(id===16){
+        hero.guard=Math.max(hero.guard,this.time+.25);
+        hero.dash={x:hero.x,y:hero.y,at:this.time,a:dir,reach:Math.min(262,dist(hero,p)+32),kick:true};
+        this.visual('wind',hero,.3,{dir});
+        const struck=new Set();
+        for(let i=0;i<=9;i++)this.event(.025*i,()=>{
+          if(i%3===0)this.visual('sweep',hero,.19,{dir:dir-.3,size:radius});
+          for(const e of this.mobs)if(!struck.has(e)&&dist(e,hero)<=radius+e.r){
+            this.damage(e,force,id,{dir});struck.add(e);
+          }
+        });
+      }else{
+        this.visual('crush',p,.49,{size:radius*2.2,dir});
+        strike(p,radius);
+      }
+    });
+  }
+  cast(id,target){
+    if(id===2||id===26){castRays(this,id,target);return}
+    if(id>=18){castArt(this,id,target);return}
+    if(id>=12){this.castFirst(id,target);return}
+    if(id===blinkId){startBlink(this,target);return}
+    if(id===seekerId){launchBlades(this,target);return}
+    if(id>=5){this.castSupport(id,target);return}
+    const h=this.hero,art=arts[id],wind=art?.wind??.118;
+    const origin={x:h.x,y:h.y},a=angle(h,target);
+    const roaming=this.hunt&&!this.preview,wave=this.lane?.group;
+    const add=Math.max(0,(this.status.points[id]||1)-1);
+    const mult=artScale(id,this.status.points[id]||1);
+    const action=this.stance(id,target,a,wind,art ? .32 : .29);
+    if(!action.hold)this.visual('charge',origin,wind,{id,a,action:id===0?action:null});
+    this.event(wind,()=>{
+      if(action.cancelled||((id===3||id===4)&&wave!==this.lane?.group))return;
+      this.sound('cast',id,action.a);
+      const hit=(e,n,impact)=>this.damage(e,n*mult,id,impact);
+      if(roaming){origin.x=h.x;origin.y=h.y}
+      if(id===0){
+        const victim=this.aimSword(action);
+        if(!victim)return;
+        this.visual('cut',h,.285,{dir:action.a,power:true,
+          endX:victim.x,endY:victim.y,lift:strikeHeight(victim),ride:this.p.ride});
+        this.visual('taiji',victim,.445,{size:art.radius*2.1,dir:action.a});
+        for(const e of this.mobs)if(dist(e,victim)<=art.radius+e.r)hit(e,e===victim?art.power:art.power*.72,{origin:victim});
+      }else if(id===-1){
+        const victim=target.hp>0?target:this.target(id);
+        this.visual('cut',origin,.32,{dir:a,power:false});
+        if(victim&&dist(victim,origin)<125){
+          hit(victim,28,{dir:a});
+          if(this.status.points[6])this.event(.10,()=>hit(victim,19*this.status.points[6]));
+        }
+      }else if(id===1){
+        const point={x:target.x,y:target.y};
+        const radius=Math.min(338,art.radius+9*add);
+        this.visual('rite',point,.59,{id:53,size:radius*1.8,accent:true,spin:.46});
+        for(let j=0;j<3;j++)this.event(j*.138,()=>{
+          for(let i=0;i<3;i++){
+            const p=around(point,i*TAU/3+j*.81,radius*.38);
+            this.visual('flower',p,.34,{dir:(i+j*3)*1.51,size:radius*1.38});
+          }
+          this.mobs.forEach(e=>{if(dist(e,point)<=radius+e.r*.5)hit(e,art.power,{origin:point,last:j===2})});
+        });
+      }else if(id===3){
+        const {radius,blastRadius,heal}=sunStats(this.status.points[id]);
+        action.releaseAt=this.time;
+        const sun=this.visual('sun',origin,.88,{radius,under:true,pulses:[]});
+        const amount=Math.min(this.status.max-h.hp,heal);
+        h.hp+=amount;if(amount)this.text(h,'+'+amount,'heal');
+        this.event(sunHits[0],()=>{
+          if(wave!==this.lane?.group){sun.done=true;return}
+          sun.pulses.push(this.time);
+          for(const e of this.mobs)if(e.hp>0&&dist(e,sun)<radius+e.r)hit(e,art.power,{origin:sun,last:false});
+        });
+        this.event(sunHits[1],()=>{
+          if(wave!==this.lane?.group){sun.done=true;return}
+          sun.pulses.push(this.time);
+          // Test the positions after heat knockback. Each sun gets its own
+          // hit and crit roll. Displacement starts after all nine checks.
+          for(const burst of sunBursts(sun,radius)){
+            for(const e of this.mobs){
+              if(e.hp<=0||dist(e,burst)>blastRadius+e.r)continue;
+              hit(e,art.power,{origin:burst,sunIndex:burst.index,last:true});
+            }
+          }
+        });
+      }else{
+        launchDragon(this,origin,action,hit);
+      }
+    });
+  }
+  aimSword(action){
+    const h=this.hero,e=action.target;
+    if(!e||e.hp<=0||dist(h,e)>=247)action.target=this.target(0);
+    if(action.target)h.angle=action.a=angle(h,action.target);
+    return action.target;
+  }
+  request(i){
+    if(this.state!=='fight'||(this.lane&&this.time<this.lane.entry))return;
+    if(this.cds[i]>this.time){this.notify('아직 운기 중이에요',.65);return}
+    if(i===dashId){
+      const h=this.hero,stick=this.input;
+      const a=stick.x||stick.y?Math.atan2(stick.y,stick.x):h.angle;
+      // An explicit dodge can interrupt a stationary cast. Already emitted
+      // projectiles continue from their original release point.
+      if(h.state?.hold||h.state?.id===blinkId){
+        h.state.cancelled=true;
+        this.fx=this.fx.filter(f=>f.action!==h.state);
+        h.state=null;this.cooldown=this.time+.18;
+      }
+      this.cds[dashId]=this.time+this.status.dash;
+      if(h.combo)h.combo.cancelled=true;
+      h.dash={x:h.x,y:h.y,at:this.time,a,manual:true};h.guard=Math.max(h.guard,this.time+.45);
+      this.visual('wind',h,.31,{dir:a});this.sound('dash');return;
+    }
+    if(!assigned(this.p,i)){this.notify('무공 메뉴에서 먼저 편성해 주세요',1.35);return}
+    this.pending=i;this.until=this.time+1.8;
+  }
+  moveHero(dt){
+    const h=this.hero,old={x:h.x,y:h.y};
+    let closest,score=1e9;
+    for(const e of this.mobs){
+      const d=dist(h,e)-(e===this.pursuit?18:0);
+      if(e.hp>0&&d<score){closest=e;score=d}
+    }
+    this.pursuit=closest;
+    const aim=this.input,controlled=!!(aim.x||aim.y);
+    if(this.hunt&&(controlled||!this.p.auto)&&this.hunt.focus){
+      this.hunt.focus=null;this.hunt.prey=null;this.hunt.vx=this.hunt.vy=0;
+    }
+    const act=h.state;
+    if(act?.id===blinkId){
+      if(act.auto&&(controlled||!this.p.auto||!this.p.autoArts[blinkId]||!assigned(this.p,blinkId)))act.stop=true;
+      stepBlink(this,act);return;
+    }
+    if(act&&this.time>=act.at+act.wind+(act.hold||.21))h.state=null;
+    if(h.state?.hold){
+      h.moving=false;
+      if((act.id===2||act.id===4||act.id===26||act.id===48)&&this.time<=act.at+act.wind){
+        if(act.target.hp<=0)act.target=this.target(act.id,this.hunt?.focus)||act.target;
+        if(act.target.hp>0&&dist(h,act.target)>32)h.angle=act.a=angle(h,act.target);
+      }
+      return;
+    }
+    if(h.dash){
+      const d=h.dash,k=unit((this.time-d.at)/(d.span||.177));
+      Object.assign(h,around(d,d.a,(d.reach??171)*(1-(1-k)**2)));h.angle=d.a;
+      if(k>=1)h.dash=null;
+    }else if(this.hunt&&this.p.auto&&!controlled&&!this.preview){
+      const steer=navigate(this,dt);
+      if(steer){
+        const pace=h.state?.id>=0?.76:1;
+        h.x+=steer.x*this.status.speed*dt*pace;h.y+=steer.y*this.status.speed*dt*pace;
+        if(!h.state)h.angle=Math.atan2(steer.y,steer.x);
+      }
+    }else if(controlled||(this.p.auto&&closest&&dist(h,closest)>(this.lane&&closest.boss?112:63+closest.r*.55))){
+      const dir=controlled?Math.atan2(aim.y,aim.x):angle(h,closest);
+      const v=this.status.speed*dt*(h.state?.id>=0?.39:1);
+      Object.assign(h,around(h,dir,v));
+      if(!h.state)h.angle=dir;
+    }
+    this.contain(h);
+    if(h.state?.id===0&&this.time<=h.state.at+h.state.wind)this.aimSword(h.state);
+    const d=dist(h,old);
+    h.moving=d>.02;h.stride+=d/72;
+    if(this.time>this.until)this.pending=-1;
+    if(!closest||h.dash||this.cooldown>this.time)return;
+    const field=this.p.auto&&!controlled&&!this.preview&&this.hunt;
+    const group=field?.focus;
+    // Save single-target finishers for stragglers. Use a quick basic hit
+    // instead of charging another volley for one weakened opponent in reach.
+    const close=field?.prey&&dist(h,field.prey)<=154;
+    // A normal auto pass visits each equipped slot once in formation order.
+    // Out-of-range and unavailable arts don't block the next ready slot.
+    const distant=field&&(!group?.live||!close);
+    const options=this.p.auto?deck(this.p).filter(id=>{
+      if(id===null||!this.p.autoArts[id]||this.cds[id]>this.time||controlled&&id===blinkId)return false;
+      if(!distant)return true;
+      if(!group?.live||!field.prey||id!==blinkId&&id!==seekerId&&!canPursue(id))return false;
+      return dist(h,field.prey)<=techniques[id].range+field.prey.r;
+    }):[];
+    if(!distant)options.push(-1);
+    if(group?.live===1&&field.prey?.hp<=Math.round(28*this.status.attack)&&close)options.unshift(-1);
+    if(this.pending>=0)options.unshift(this.pending);
+    for(const i of options){
+      if(i>=0&&(!assigned(this.p,i)||this.cds[i]>this.time))continue;
+      if(i===8&&i!==this.pending&&!this.mobs.some(m=>m.cast&&!m.cast.done))continue;
+      if(i===9&&i!==this.pending&&h.hp>this.status.max*.85&&this.cds.filter(d=>d>this.time+2).length<2)continue;
+      // -1 also represents a basic attack, never a queued manual cast.
+      const manual=i>=0&&i===this.pending;
+      // Get close enough for both the hero and the group to be visible.
+      if(!manual&&distant&&i!==blinkId&&i!==seekerId&&!canPursue(i))continue;
+      const target=manual&&(i===8||i===9)?h:this.target(i,manual?null:group);
+      if(!target)continue;
+      if(i===this.pending)this.pending=-1;
+      this.cast(i,target);
+      if(i===blinkId)h.state.auto=!manual;
+      break;
+    }
+  }
+  updateFoe(e,dt){
+    const h=this.hero,d=dist(e,h),kind=enemies[e.kind],t=this.time;
+    if(e.frozen>t||displace(this,e))return;
+    if(e.home&&patrol(this,e,dt,d))return;
+    if(this.lane&&e.camp&&!e.camp.awake){
+      if(d>237&&e!==this.pursuit)return;
+      e.camp.awake=true;
+    }
+    if(e.boss&&this.lane){bossStep(this,e,dt);return}
+    const pace=this.second&&e.boss ? .66 : 1;
+    if(!e.cast&&e.hp>0&&d<=kind.range&&t>=e.next&&t>=this.nextEnemy){
+      const impact=t+kind.charge*pace;
+      const p=e.kind===1?{x:h.x,y:h.y}:around(e,angle(e,h),e.kind===3?43:29);
+      e.cast={...p,at:t,impact,radius:[47,53,72,105][e.kind],done:false};
+      e.angle=angle(e,h);this.nextEnemy=t+.15;e.next=impact+pace*(e.boss?.98:1.8);
+    }
+    const c=e.cast;e.moving=false;
+    if(c){
+      if(!c.done&&t>=c.impact){
+        c.done=true;this.visual('danger',c,.34,{size:c.radius,kind:e.kind,dir:e.angle});
+        if(dist(h,c)<c.radius+h.r*.35){
+          this.hurtHero(kind.power,e);
+        }
+      }
+      if(t>c.impact+.24)e.cast=null;
+    }else if(t>e.wake&&d>kind.range*.77){
+      e.angle=angle(e,h);
+      const v=e.speed*dt/pace;
+      e.stride+=v/66;e.moving=true;
+      Object.assign(e,around(e,e.angle,v));
+    }
+    this.contain(e);
+  }
+  separate(){
+    for(let i=0;i<this.mobs.length;i++){
+      const a=this.mobs[i];
+      if(a.home&&!a.camp.awake)continue;
+      for(let j=-1;j<i;j++){
+        const b=j<0?this.hero:this.mobs[j];
+        const dx=a.x-b.x,dy=a.y-b.y,r=a.r+b.r;
+        if(Math.abs(dx)>r||Math.abs(dy)>r)continue;
+        const d=Math.sqrt(dx*dx+dy*dy)||.1;
+        if(d>=r)continue;
+        const k=(r-d)/d;
+        const fixedA=a.frozen>this.time,fixedB=j<0||b.frozen>this.time;
+        if(fixedA&&fixedB)continue;
+        const frac=fixedB?1:fixedA?0:a.boss?.1:b.boss?.9:.5;
+        a.x+=dx*k*frac;a.y+=dy*k*frac;
+        if(j>=0){b.x-=dx*k*(1-frac);b.y-=dy*k*(1-frac);this.contain(b)}
+      }
+      this.contain(a);
+    }
+  }
+  tick(dt){
+    if(this.state!=='fight'&&this.state!=='clear')return;
+    // Stop the poses on impact, but count elapsed time toward the active trial deadline.
+    if(this.hold>1e-6){
+      this.hold=Math.max(0,this.hold-dt);
+      if(this.lane&&this.state==='fight'){
+        this.lane.frozen+=dt;
+        if(!remaining(this)){this.state='lost';this.reason='시간 초과'}
+      }
+      return;
+    }
+    this.time+=dt;this.ticks++;
+    const t=this.time;
+    this.shake=Math.max(0,this.shake-dt*33);
+    this.fx=this.fx.filter(f=>f.at+f.duration>t&&!f.done);
+    if(this.state==='clear'){
+      if(t>=this.finish)this.state='won';
+      return;
+    }
+    if(this.lane){
+      if(t<this.lane.entry){entrance(this,dt);return}
+      if(!remaining(this)){this.state='lost';this.reason='시간 초과';return}
+    }
+    if(this.hunt&&!this.preview)replenish(this);
+    this.moveHero(dt);
+    for(let i=0;i<this.tickets.length;){
+      if(this.tickets[i].when>t){i++;continue}
+      this.tickets.splice(i,1)[0].fn();
+    }
+    for(const f of this.fx){
+      if(!this.reducedMotion&&t>=(f.nextSmoke??f.at+.04)&&
+        (f.type==='seeker'||f.type==='rite'&&f.aim&&(f.seek||f.id===44))){
+        const warm=f.id===44||f.id===51;
+        this.visual('mist',f,.38,{warm,dir:f.dir,lift:38,size:warm?142:81});
+        f.nextSmoke=t+.05;
+      }
+      if(f.type==='charge'&&this.hunt){
+        f.x=this.hero.x;f.y=this.hero.y;
+      }else if(f.type==='beam'){
+        stepRay(this,f);
+      }else if(f.type==='volley'||f.type==='whirlwind'){
+        f.step(t);
+      }else if(f.type==='rite'){
+        stepArt(this,f);
+      }else if(f.type==='seeker'){
+        guideBlade(this,f,dt);
+      }else if(f.type==='dragon'){
+        stepDragon(this,f,dt,strikeHeight);
+      }
+    }
+    for(const e of this.mobs)if(e.hp>0&&(e.burn||e.frozen))updateElements(this,e);
+    this.mobs=this.mobs.filter(e=>e.hp>0);
+    for(const e of this.mobs)this.updateFoe(e,dt);
+    if(this.lane)resolve(this);
+    if(this.ticks%2===0)this.separate();
+    const follow=1-Math.exp(-dt*(this.hero.state?.id===blinkId&&!this.reducedMotion?14:8));
+    let aim=this.hero.x;
+    if(this.lane){
+      const boss=this.boss?.hp>0&&this.boss,lead=(boss||this.pursuit)?.x??this.hero.x+230;
+      // Keep the front rank in view. A rushing boss can cross behind the hero.
+      const offset=clamp((lead-this.hero.x)*.49,boss?-172:65,172);
+      aim=Math.min(this.lane.end-130,this.hero.x+offset);
+    }
+    this.camera.x+=(aim-this.camera.x)*follow;
+    this.camera.y+=((this.lane?this.lane.midY:this.hero.y-26)-this.camera.y)*follow;
+    if(this.hero.hp<=0){
+      if(!this.lane){recover(this);return}
+      this.lane.stop=t;this.state='lost';this.reason='체력 소진';
+    }else if(!this.mobs.length){
+      if(!this.lane)return;
+      if(laneClear(this)){
+        this.state='clear';this.lane.stop=t;this.finish=t+.75;this.sound('up');
+      }
+    }
+  }
+}

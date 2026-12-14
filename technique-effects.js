@@ -1,0 +1,362 @@
+import {launchWind} from './whirlwind.js';
+import {erupt} from './rupture.js';
+import {summon} from './volley.js';
+import {techniques,meteorFlight} from './codex.js';
+import {artScale} from './masters.js';
+
+const tau=Math.PI*2,unit=x=>Math.min(1,Math.max(0,x));
+const distance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
+const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
+const point=({x,y})=>({x,y});
+const offset=(p,a,d)=>({x:p.x+Math.cos(a)*d,y:p.y+Math.sin(a)*d});
+const alive=(g,e)=>e&&e.hp>0&&!(e.seal>g.time)&&g.mobs.includes(e);
+
+export const seeking=new Set([30,38,39,42,46,48,51]);
+const mobile=new Set([22,23,34,52]);
+export const canPursue=id=>id===26||seeking.has(id)||mobile.has(id);
+const colors=['#55efff','#ffc74b','#ff5926','#ff6bc2','#52faff','#ff9532',
+ '#89aaff','#47cfff','#ff328b','#90e6ff','#fff289','#ffac41',
+ '#23dfff','#b048ff','#ffe62c','#ff76da','#5aff92','#ffcf4f',
+ '#84adff','#ff6930','#6aeaff','#acff34','#3af8cf','#ffb31c',
+ '#c778ff','#6ecfff','#ff4912','#ff4380','#b170ff','#48ef98',
+ '#afdfff','#ff793f','#ff4389','#ffc856','#62ecff','#b39aff'];
+export const tint=id=>colors[id-18];
+export const sheets=Array.from({length:6},(_,i)=>'master'+(i+1));
+
+// A redirect gets a new curve starting with the current velocity. The skill
+// keeps its deadline, so it cannot wander indefinitely or jump across waves.
+function curve(f,to,time,seconds,bend,turn=false){
+  f.from=point(f);f.start=time;f.flight=seconds;f.aim=to;
+  const d=distance(f,to),dir=angle(f,to),tangent=turn?f.dir:dir+bend;
+  f.control=offset(f,tangent,Math.min(255,d*(.42+.28*Math.abs(bend))));
+}
+export function stepArt(g,f){
+  if(f.done)return;
+  if(f.follow){Object.assign(f,point(f.follow));return}
+  if(!f.aim)return;
+  if(f.wave!==g.lane?.group){f.done=true;return}
+  const t=g.time;
+  if(f.seek&&!alive(g,f.aim)){
+    const next=f.seek(f);
+    if(!next){f.done=true;return}
+    const reach=distance(f,next);
+    const seconds=Math.min(f.at+f.duration-t-.01,.11+reach/940);
+    if(seconds<.045||reach>seconds*1650){f.done=true;return}
+    curve(f,next,t,seconds,0,true);
+  }
+  const s=unit((t-f.start)/f.flight);
+  const a=f.from,b=f.control,c=f.aim;
+  let x=(1-s)**2*a.x+2*s*(1-s)*b.x+s*s*c.x;
+  let y=(1-s)**2*a.y+2*s*(1-s)*b.y+s*s*c.y;
+  if(f.orbit){
+    const w=f.orbit*Math.sin(Math.PI*s),theta=f.axis+Math.PI*s*Math.sign(w);
+    x+=w*Math.cos(theta);y+=w*Math.sin(theta);
+  }
+  if(f.trail&&t-f.lastSample>=.016){
+    f.trail.unshift({x:f.x,y:f.y,dir:f.dir});f.lastSample=t;
+    if(f.trail.length>5)f.trail.pop();
+  }
+  const previous=point(f);
+  if(distance(f,{x,y})>.001)f.dir=Math.atan2(y-f.y,x-f.x);
+  f.x=x;f.y=y;f.phase=s;
+  f.onMove?.(previous,f);
+  if(s>=1){
+    f.done=true;f.onLand?.(c);
+  }
+}
+
+export function castArt(g,id,target){
+  const art=techniques[id],h=g.hero,dir=angle(h,target),wave=g.lane?.group;
+  const act=g.stance(id,target,dir,art.wind,id===34?art.span:Math.max(.20,art.hold));
+  if(id===34)h.combo=act;
+  const base=art.power*artScale(id,g.status.points[id]),r=art.radius;
+  const bank=new Map();
+  const later=(dt,fn)=>g.event(dt,()=>{if(wave===g.lane?.group&&g.state==='fight')fn()});
+  const strike=(e,origin,impact={})=>{
+    if(!e||e.hp<=0||e.seal>g.time)return false;
+    const n=bank.get(e)||0;if(n>=art.hits)return false;
+    bank.set(e,n+1);
+    g.damage(e,base,id,{origin,last:n+1===art.hits,...impact});return true;
+  };
+  const disc=(p,radius,impact)=>{
+    let n=0;
+    for(const e of g.mobs)if(distance(p,e)<=radius+.5*e.r&&strike(e,p,impact))n++;
+    return n;
+  };
+  const nearest=(p,reach,avoid=null)=>{
+    let next,best=Infinity;
+    for(const e of g.mobs){
+      if(e.hp<=0||e.seal>g.time||e.camp!==target.camp||avoid?.has(e))continue;
+      const d=distance(p,e);
+      if(d<best&&d<=reach+e.r){next=e;best=d}
+    }
+    return next;
+  };
+  const heal=fraction=>{
+    const amount=Math.min(g.status.max-h.hp,Math.round(g.status.max*fraction));
+    if(amount>0){h.hp+=amount;g.text(h,'+'+amount,'heal')}
+  };
+  const size=2*r+18;
+  const show=(p,width=size,duration=.48,extra={})=>
+    g.visual('rite',p,duration,{id,size:width,dir,spin:0,...extra});
+  // Centre the hit on the bright frame. Independent outer fragments coast
+  // beyond that instant, even after the target has disappeared.
+  const burst=(p,width=size,duration=.55,extra={})=>{
+    show(p,width,duration,{burst:true,...extra});
+    if(id>=36)show(p,width*.62,duration*.77,{id:id%2?53:52,accent:true,spin:.35,under:extra.under});
+  };
+  const fly=(from,to,seconds,width,opts={})=>{
+    const f=show(from,width,seconds+(opts.seek?.58:.035),{
+      wave,trail:[],lastSample:g.time,dir:angle(from,to),...opts});
+    curve(f,to,g.time,seconds,opts.bend||0);return f;
+  };
+  const path=(from,to,width,hitSet)=>{
+    const x=to.x-from.x,y=to.y-from.y,q=x*x+y*y||1;
+    for(const e of g.mobs){
+      if(e.hp<=0||hitSet.has(e))continue;
+      const k=unit(((e.x-from.x)*x+(e.y-from.y)*y)/q);
+      if(Math.hypot(e.x-from.x-k*x,e.y-from.y-k*y)<=width+e.r*.42){
+        hitSet.add(e);strike(e,from,{dir:angle(from,to)});
+      }
+    }
+  };
+  const stream=(from,to,seconds,width,bend=0,after)=>{
+    const hit=new Set();
+    return fly(from,to,seconds,width*2.6,{bend,onMove:(a,b)=>path(a,b,width,hit),onLand:after});
+  };
+  const pulses=(count,period,fn)=>{
+    fn(0);
+    for(let i=1;i<count;i++)later(i*period,()=>fn(i));
+  };
+  const fan=id===48?summon(g,act,art,disc):null;
+  const link=(from,to,row,duration)=>g.visual('current',{x:(from.x+to.x)/2,y:(from.y+to.y)/2},duration,
+    {dir:angle(from,to),len:distance(from,to),row,under:row===0});
+  later(art.wind,()=>{
+    if(act.cancelled)return;
+    const start=point(h),enemy=alive(g,target)?target:nearest(h,art.range);
+    if(!enemy&&canPursue(id)){if(fan)fan.done=true;return}
+    const p=point(enemy||target),a=angle(start,p),side=a+Math.PI/2;
+    const hand=offset(start,a,Math.min(36,distance(start,p)*.42));
+    const end=offset(start,a,art.range+74);
+    g.sound('cast',id,a);
+    switch(id){
+      case 18:
+        stream(hand,end,.32,r,.36,()=>stream(end,h,.38,r,.36));break;
+      case 19:
+        stream(hand,end,.42,r);break;
+      case 20:
+        pulses(3,.106,j=>{
+          show(offset(start,a,85),236,.31,{turn:(j-1)*.37,mirror:!!(j%2)});
+          for(const e of g.mobs)if(distance(start,e)<=r+e.r&&Math.cos(angle(start,e)-a)>.39)strike(e,start,{dir:a});
+        });break;
+      case 21:case 32:{
+        const visited=new Set(),limit=id===21?4:8;
+        const chain=(from,to,n)=>{
+          if(!to||n>=limit)return;
+          visited.add(to);
+          const dest=point(to);
+          if(id===32){
+            const mid={x:(from.x+dest.x)/2,y:(from.y+dest.y)/2};
+            show(mid,distance(from,dest)+40,.235,{dir:angle(from,dest),bolt:true,rotate:true});
+          }else show(dest,163,.40,{spin:.8});
+          later(id===32?.066:.118,()=>{
+            if(id===32)strike(to,from);else disc(dest,r);
+            chain(dest,nearest(dest,id===32?r:187,visited),n+1);
+          });
+        };
+        chain(hand,enemy,0);break;
+      }
+      case 22:case 23:{
+        const reach=distance(start,p)+(id===22?-32:48);
+        const dest=offset(start,a,Math.max(0,reach));g.contain(dest);
+        const length=distance(start,dest),span=id===22?.108:.177;
+        h.dash={...start,a,at:g.time,reach:length,span};
+        h.guard=Math.max(h.guard,g.time+span+.06);
+        if(id===23)stream(start,dest,span,r);else show(start,143,.31,{spin:-1.6});
+        later(span,()=>{burst(dest,size,.39,{spin:id===22?1.6:0});disc(dest,r,{dir:a})});
+        break;
+      }
+      case 24:
+        pulses(2,.17,j=>{
+          const b=a+(j?-1:1)*.76;
+          show(p,302,.38,{turn:j?.25:-.25});
+          path(offset(p,b,-r),offset(p,b,r),66,new Set());
+        });break;
+      case 40:
+        launchWind(g,start,end,art,disc,later);break;
+      case 25:case 31:case 37:case 47:{
+        const center=id===47?h:p;
+        if(id===47){h.guard=Math.max(h.guard,g.time+2);h.shieldUntil=g.time+2}
+        const period=(art.span-.36)/(art.hits-1);
+        pulses(art.hits,period,j=>{
+          const k=j/(art.hits-1),last=j===art.hits-1;
+          const at=point(center);
+          const rad=r*(id===25?.6+.4*k:1);
+          burst(at,rad*(id===47?1.3:2),period+.29,{spin:[25,31,37].includes(id)?1:0,follow:id===47?h:null});
+          later(.087,()=>{
+            const pull=id===31&&!last;
+            const hits=disc(at,rad,{pull,last});
+            if(hits&&id===31)heal(.02);
+
+          });
+        });break;
+      }
+      case 49:{
+        const seen=new Set();
+        function blaze(at,j){
+          const last=j===art.hits-1;
+          burst(at,r*(last?2.35:1.85),.58,{rise:true,mirror:!!(j%2)});
+          later(.09,()=>{if(disc(at,r*(last?1.18:1),{last})&&!j)heal(.15)});
+          if(last)return;
+          later(.145,()=>{
+            const to=nearest(at,art.range,seen)||nearest(at,art.range);
+            if(!to)return;
+            seen.add(to);
+            const sign=j%2?-1:1;
+            fly(at,to,.35,189,{bend:sign*.62,seek:f=>nearest(f,art.range),axis:-Math.PI/2,
+              orbit:sign*79,onLand:e=>blaze(point(e),j+1)});
+          });
+        }
+        if(enemy)seen.add(enemy);
+        blaze(p,0);break;
+      }
+      case 51:{
+        const seek=f=>g.mobs.find(e=>e.boss&&e.camp===target.camp&&alive(g,e)&&distance(f,e)<art.range)||nearest(f,art.range);
+        function rush(from,to,j){
+          if(!to)return;
+          const last=j===art.hits-1,sign=j%2?1:-1;
+          const seconds=j?.566:Math.min(.67,.21+distance(hand,to)/1260);
+          fly(from,to,seconds,last?286:222,{bend:sign*.48,seek,
+            orbit:j?sign*(last?199:166):0,axis:a+1.74*j,onLand:e=>{
+              const pos=point(e),radius=r*(last?1.16:.78);
+              burst(pos,radius*1.96,last?.73:.49,{impact:last,mirror:sign>0});
+              disc(pos,radius,{last});
+              if(!last)later(.103,()=>rush(pos,seek(pos),j+1));
+            }});
+        }
+        rush(hand,enemy,0);break;
+      }
+      case 30:case 38:case 39:{
+        const marked=new Set(),count=id===38?1:art.hits;
+        const seek=f=>nearest(f,art.range);
+        pulses(count,id===39?.135:.075,j=>{
+          // The aimed enemy (including a boss) owns the first shot. Scatter only subsequent swords or butterflies.
+          const focus=j===0&&alive(g,enemy);
+          const to=focus?enemy:nearest(hand,art.range,marked)||seek(hand);
+          if(!to)return;
+          marked.add(to);
+          const bend=(j%2?1:-1)*(id===38?.51:1.13-j*.076);
+          const seconds=Math.min(.7,.21+distance(hand,to)/(id===39?970:1260)+.018*j);
+          const width=({30:118,38:208,39:119})[id];
+          fly(hand,to,seconds,width,{bend,seek,onLand:e=>{
+            if(wave!==g.lane?.group)return;
+            const pos=point(e);
+            if(id===30){strike(e,hand);show(pos,87,.22,{id:52});return}
+            if(id===39){show(pos,166,.46,{spin:.65});disc(pos,r);return}
+            burst(pos,r*1.74,.57);disc(pos,r*.79,{last:false});
+            later(.31,()=>{burst(pos,r*2.12,.81,{impact:true});if(!disc(pos,r))g.sound('impact',id,pos.x-h.x)});
+          }});
+        });break;
+      }
+      case 27:
+        g.visual('frost',p,.76,{size,under:true});
+        burst(p,size,.79);later(.105,()=>disc(p,r,{lock:.78}));break;
+      case 28:
+        show(offset(start,a,103),426,.58,{rotate:true});
+        for(const sign of [-1,1]){
+          const center=offset(offset(start,a,102),side,sign*84);
+          disc(center,r*.63,{dir:a});
+        }break;
+      case 29:{
+        const bell=()=>{burst(h,size,.48);disc(h,r)};
+        bell();h.guard=Math.max(h.guard,g.time+1.2);h.shieldUntil=g.time+1.2;
+        h.counter={until:g.time+1.2,ring:bell};break;
+      }
+      case 33:
+        for(let i=-2;i<=2;i++)stream(hand,offset(start,a+.186*i,art.range+94),.49,r*.84);
+        break;
+      case 34:case 42:case 46:{
+        let aim=enemy;
+        if(id===34)later(art.span,()=>{if(h.combo===act)h.combo=null});
+        pulses(art.hits,(art.span-.23)/(art.hits-1),j=>{
+          if(!alive(g,aim))aim=nearest(aim||h,art.range);
+          if(!aim)return;
+          const pos=point(aim);
+          if(id===34){
+            if(h.dash?.manual||act.cancelled)return;
+            const d=angle(h,pos),reach=Math.max(0,distance(h,pos)-63);
+            if(reach>8)h.dash={...point(h),a:d,at:g.time,span:.081,reach};
+          }
+          const at=id===46?offset(pos,side,j%2?42:-42):pos;
+          show(at,id===42?289:190,.32,{mirror:j%2===1,turn:id===34?j*.4:0});
+          later(.082,()=>disc(pos,r,{last:j+1===art.hits}));
+        });break;
+      }
+      case 43:
+        pulses(art.hits,.246,j=>{
+          const q=offset(start,a,Math.max(55,distance(start,p)-174)+j*116);
+          g.contain(q);
+          g.visual('icePillar',q,.69,{size:193+j*16,under:true});
+          later(.106,()=>disc(q,r,{lock:.66}));
+        });break;
+      case 35:
+        pulses(art.hits,.21,j=>{
+          const q=offset(p,a,(j-(art.hits-1)/2)*97);
+          show(q,r*1.85,.58,{rise:true});
+          later(.106,()=>disc(q,r,{dir:a}));
+        });break;
+      case 36:case 45:
+        pulses(art.hits,(art.span-.42)/(art.hits-1),j=>{
+          const last=j===art.hits-1;
+          const q=offset(p,j*2.4,last?0:r*(id===36?.68:.52));
+          if(id===36&&j===0)show(p,r*3.35,1.23,{spin:.4});
+          burst(q,r*(last?1.93:1.21),last?.6:.38,{impact:last&&id===45,turn:j*.89});
+          later(.093,()=>disc(q,r,{last}));
+        });break;
+      case 41:
+        show(p,530,.84,{rise:true});
+        later(.212,()=>{if(!disc(p,r))g.sound('impact',id,p.x-h.x);show(p,380,.48,{id:52})});break;
+      case 48:
+        fan.release(enemy);break;
+      case 50:
+        erupt(g,start,a,art,strike,later);break;
+      case 52:{
+        const dest=offset(start,a,distance(start,p)+55);
+        g.contain(dest);
+        const span=.15,heading=angle(start,dest),reach=distance(start,dest);
+        h.dash={...start,a:heading,at:g.time,span,reach};
+        h.guard=Math.max(h.guard,g.time+span+.09);
+        link(start,dest,0,.33);
+        const seen=new Set();
+        let prev=start;
+        for(let i=1;i<=6;i++)later(i*span/6,()=>{
+          const q=offset(start,heading,reach*(1-(1-i/6)**2));
+          path(prev,q,r,seen);prev=q;
+        });
+        later(.30,()=>{link(start,dest,2,.28);path(start,dest,r,new Set())});
+        break;
+      }
+      case 53:{
+        const vertices=[];
+        pulses(art.hits,.309,j=>{
+          const core=j>=6,last=j===art.hits-1;
+          const q=core?point(p):offset(p,a+Math.PI+j*tau/3+(j>=3?Math.PI/3:0),r*(j<3?.76:.48));
+          g.contain(q);
+          if(j&&!core)link(vertices[j-1],q,2,.48);
+          if(j===2||j===5)link(q,vertices[j-2],2,.51);
+          if(core)for(const v of vertices.slice(j===6?3:0,j===7?3:6))link(v,q,2,.38);
+          else vertices.push(q);
+          g.visual('bolt',q,.52,{size:core?392+61*(j-6):302});
+          if(last)show(q,r*2.62,.68,{spin:.73});
+          later(.085,()=>disc(q,r*(last?1.35:1),{last}));
+        });break;
+      }
+      case 44:
+        act.releaseAt=g.time;
+        fly({x:p.x+212,y:p.y-387},p,meteorFlight,238,{under:true,onLand:()=>{
+          if(wave!==g.lane?.group)return;
+          burst(p,562,.68,{id:37,impact:true,under:true});if(!disc(p,r))g.sound('impact',id,p.x-h.x);
+        }});break;
+    }
+  });
+}

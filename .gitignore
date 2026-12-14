@@ -1,0 +1,28 @@
+# Local settings and build outputs
+.env
+.env.*
+node_modules/
+__pycache__/
+*.log
+*.wav
+.DS_Store
+Thumbs.db
+
+# Local research, generated reports and play recordings
+/SOURCES.md
+/tools/report-growth.mjs
+/tools/growth-template.html
+/*.jpg
+/*.mp4
+*.apk
+*.aab
+*.apks
+*.png
+*.webp
+*.jpg
+*.jpeg
+*.part
+/inspection/*
+!/inspection/masters/
+/inspection/masters/*
+!/inspection/masters/index.html

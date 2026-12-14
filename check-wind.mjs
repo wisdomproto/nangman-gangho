@@ -1,0 +1,147 @@
+import assert from 'node:assert/strict';
+import {Battle} from './combat.js';
+import {fresh} from './progress.js';
+import {dashId} from './codex.js';
+import {handForm} from './forms.js';
+import {orbit} from './whirlwind.js';
+import {swordColors} from './prism.js';
+import {lamps} from './lighting.js';
+
+function scene(ride=4){
+  const p=fresh();
+  p.owned.fill(1);p.auto=false;p.ride=ride;
+  const g=new Battle(p),h=g.hero,camp={};
+  g.preview=true;g.mobs=[];g.cooldown=Infinity;g.status.crit=0;g.status.attack=1;
+  const add=(dx,dy,boss=false)=>{
+    const e=g.spawn({x:h.x+dx,y:h.y+dy},0,boss,10);
+    e.camp=camp;e.hp=e.max=1e6;return e;
+  };
+  const hits=[],damage=g.damage.bind(g);
+  g.damage=(e,power,id,impact)=>{
+    hits.push({e,power,id,t:g.time,at:impact?.origin});
+    damage(e,power,id,impact);
+  };
+  const cast=(id,target)=>{g.cast(id,target);g.cooldown=Infinity};
+  const tick=(n=1)=>{for(let i=0;i<n;i++)g.tick(1/120)};
+  const beams=()=>g.fx.filter(f=>f.type==='beam');
+  return {g,h,add,cast,tick,beams,hits};
+}
+for(let d=0;d<8;d++){
+  const a=d*Math.PI/4,ux=Math.cos(a),uy=Math.sin(a);
+  const {add,cast,tick,beams,hits}=scene();
+  const along=(r,l=0)=>add(r*ux-l*uy,r*uy+l*ux);
+  const line=[124,211,297,389].map(r=>along(r));
+  const outside=[along(250,-72),along(260,72),along(590),along(-100)];
+  cast(26,line[0]);tick(17);assert.equal(beams().length,0);
+  tick(5);assert.equal(beams().length,1);
+  const f=beams()[0];
+  assert.ok(Math.abs(Math.sin(f.angle-a))<.04);
+  tick(48);
+  assert.equal(hits.length,4);
+  for(let i=0;i<line.length;i++){
+    assert.ok(hits[i].e===line[i],`heading ${d}, enemy ${i}`);assert.equal(hits[i].power,315);
+  }
+  for(const e of outside)assert.equal(e.hp,e.max);
+  assert.equal(f.front,f.ray.length);
+}
+{
+  const {add,cast,tick,beams,hits}=scene();
+  const primary=add(131,0),evades=add(422,0),crosses=add(320,94);
+  cast(26,primary);tick(21);
+  assert.ok(hits.length===1&&hits[0].e===primary);
+  const f=beams()[0],a=f.angle;
+  primary.hp=0;evades.y+=90;crosses.y-=94;tick(50);
+  assert.ok(hits.at(-1).e===crosses);assert.equal(evades.hp,evades.max);
+  assert.equal(f.angle,a);assert.equal(f.hit.size,2);
+}
+for(let d=0;d<8;d++){
+  const a=d*Math.PI/4;
+  const {add,cast,tick,beams}=scene();
+  const primary=add(Math.cos(a)*124,Math.sin(a)*124);
+  cast(2,primary);tick(67);
+  const rays=beams();
+  assert.equal(rays.length,6);assert.equal(new Set(rays.map(f=>f.angle)).size,6);
+  assert.ok(rays.every(f=>f.ray===rays[0].ray));
+  assert.equal(rays.at(-1).angle-rays[0].angle>0.44,true);
+  assert.ok(rays.every(f=>f.front>0));
+  tick(52);
+  assert.ok(rays.every(f=>f.hit.has(primary)),`main target at heading ${d}`);
+  assert.equal(primary.max-primary.hp,1164);
+}
+{
+  const {add,cast,tick,hits}=scene();
+  const near=add(130,0),edge=add(520,105),miss=add(508,205);
+  cast(2,near);tick(180);
+  assert.equal(hits.filter(x=>x.e===edge).length,1);
+  assert.equal(miss.hp,miss.max);
+}
+// The full fan stays bright long enough to see every colour, with damage
+// limited to the first pass even when the afterglows persist.
+{
+  const {g,add,cast,tick,beams,hits}=scene();
+  cast(2,add(116,0));tick(65);
+  const sparks=g.fx.filter(f=>f.type==='contact'&&f.kind===2);
+  assert.equal(new Set(swordColors).size,6);
+  assert.deepEqual(sparks.map(f=>f.index),[0,1,2,3,4,5]);
+  tick(24);
+  const fan=beams(),lights=lamps(g);
+  assert.equal(fan.length,6);
+  for(const f of fan){
+    assert.equal(f.front,f.ray.length);
+    assert.ok(lights.some(l=>l.color===swordColors[f.index]));
+  }
+  const late=add(175,0);
+  tick(29);
+  assert.equal(hits.length,6);assert.equal(late.hp,late.max);
+  assert.equal(beams().length,0);
+}
+// Mounted actors point from different heights. The same enemies should be
+// in reach, including a target much closer than the end of the hand sprite.
+for(let ride=0;ride<4;ride++)for(let d=0;d<8;d++)for(const id of [2,26]){
+  const {add,cast,tick,hits,beams}=scene(ride);
+  const a=d*Math.PI/4;
+  const line=[74,124,211,297].map(r=>add(Math.cos(a)*r,Math.sin(a)*r));
+  cast(id,line[0]);tick(id===26?28:71);
+  assert.ok(beams().every(f=>f.view.y<0&&f.view.scale>0));
+  tick(52);
+  assert.equal(hits.filter(x=>x.e===line[0]).length,id===26?1:6);
+  for(const e of line)assert.ok(hits.some(x=>x.e===e),`ride ${ride}, heading ${d}, art ${id}`);
+}
+{
+  const {g,add,cast,tick,hits}=scene();
+  const nearest=add(0,82);
+  const line=[130,188,248,310].map(x=>add(x,0));
+  const best=g.target(26,nearest.camp);
+  assert.ok(line.includes(best));
+  cast(26,best);tick(72);
+  assert.equal(hits.length,4);assert.equal(nearest.hp,nearest.max);
+}
+for(const id of [2,26]){
+  const {g,add,cast,tick,beams,hits}=scene();
+  cast(id,add(250,0));tick(9);g.request(dashId);g.cooldown=Infinity;tick(180);
+  assert.equal(beams().length,0);assert.equal(hits.length,0);
+}
+{
+  const {g,h,add,cast,tick,hits}=scene();
+  const e=add(105,0),boss=add(170,0,true),before=boss.x; // bosses resist the pull
+  for(let i=2;i<6;i++)add(i*73,91);
+  cast(40,e);tick(18);
+  const f=g.fx.find(x=>x.type==='whirlwind');
+  assert.equal(handForm(h.state,g.time).sheet,'kick');
+  const times=new Set();
+  let side=0,x=f.x;
+  for(let j=0;j<199;j++){
+    tick();side=Math.max(side,Math.abs(e.y-h.y));
+    assert.ok(f.x>=x);x=f.x;
+    for(const hit of hits)if(hit.t===g.time){
+      assert.equal(hit.at.x,f.x);assert.equal(hit.at.y,f.y);
+      times.add(hit.t);
+    }
+  }
+  assert.ok(side>9);assert.equal(before,boss.x);
+  assert.equal(times.size,5);assert.ok(!g.fx.includes(f));
+  assert.equal(f.x,h.x+433);
+  const front=orbit(.65,Math.PI/2+.16,1,0),back=orbit(.65,Math.PI*1.5+.16,1,0);
+  assert.ok(front.depth>0&&front.x<0&&back.depth<0&&back.x>0);
+}
+console.log('One piercing ray, six angles, all eight directions, moving targets, rotating wind and five hit windows OK');

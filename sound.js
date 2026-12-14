@@ -1,0 +1,187 @@
+// The three stereo loops and the mono skill bank have independent controls.
+// Each 1.5 s slot holds a release and a contact. See tools/skill_audio.py.
+let audio,music,bed,mix,effects,enabled=false,withMusic=true,withEffects=true;
+let loading,bank,sequence=0;
+const voices=new Set(),recent=new Map();
+const windup=[
+  [58,[1,27,36,42,43,48,53]],       // suspended steel
+  [59,[5,31,39]],              // inward pull
+  [60,[3,37,44,45,49,50]],           // fire
+  [61,[4,38,41,47,51]]            // low resonance
+];
+export function preloadCues(){
+  if(!loading)loading=fetch('/murim/skills.mp3').then(r=>{
+    if(!r.ok)throw Error('audio '+r.status);
+    return r.arrayBuffer();
+  }).catch(()=>{loading=null;return null});
+  return loading;
+}
+// Keep the score on the music bus so a new phase never cuts off a skill sound.
+const tracks={
+  field:{file:'bamboo',level:1},pass:{file:'pass',level:.85},boss:{file:'summit',level:.87}
+};
+let theme='field',change=0;
+function loadScore(id){
+  const track=tracks[id];
+  if(!track.buffer){
+    track.buffer=fetch('/murim/'+track.file+'.mp3').then(r=>{
+      if(!r.ok)throw Error('score '+r.status);
+      return r.arrayBuffer();
+    }).then(raw=>audio.decodeAudioData(raw)).catch(()=>{track.buffer=null;return null});
+  }
+  return track.buffer;
+}
+function fadeOut(seconds){
+  if(!music)return;
+  const {node,gain,since,offset,id}=music,t=audio.currentTime;
+  tracks[id].offset=(offset+t-since)%node.buffer.duration;
+  gain.gain.cancelScheduledValues(t);
+  gain.gain.setTargetAtTime(0,t,seconds/5);
+  node.stop(t+seconds);
+  music=null;
+}
+function hush(){
+  change++;fadeOut(.035);silenceArts();
+}
+function playScore(){
+  if(!audio)return;
+  if(!enabled||document.hidden){hush();return}
+  const revision=++change;
+  audio.resume().catch(()=>{});
+  if(!withMusic){fadeOut(.12);return}
+  if(music?.id===theme)return;
+  const id=theme;
+  loadScore(id).then(buffer=>{
+    if(!buffer||revision!==change||document.hidden||!withMusic||!enabled)return;
+    const track=tracks[id],node=audio.createBufferSource(),gain=audio.createGain();
+    const t=audio.currentTime,offset=id==='boss'?0:track.offset||0;
+    fadeOut(.48);
+    node.loop=true;node.buffer=buffer;node.connect(gain).connect(bed);
+    gain.gain.setValueAtTime(0,t);
+    gain.gain.linearRampToValueAtTime(track.level,t+(id==='boss'?.08:.25));
+    node.onended=()=>{node.disconnect();gain.disconnect()};
+    node.start(t,offset);
+    music={id,node,gain,since:t,offset};
+  });
+}
+export function scoreFor(g){
+  const next=!g?.lane?'field':g.boss?'boss':'pass';
+  if(next===theme)return;
+  theme=next;playScore();
+  if(next==='pass'&&g.elite&&enabled&&withMusic&&audio)loadScore('boss');
+}
+document.addEventListener('visibilitychange',playScore);
+window.addEventListener('pagehide',hush);
+window.addEventListener('pageshow',playScore);
+export function switchAudio(p){
+  enabled=p.sound;withMusic=p.music;withEffects=p.effects;
+  const Context=window.AudioContext||window.webkitAudioContext;
+  if(!Context)return;
+  if(enabled&&!audio){
+    audio=new Context();
+    mix=audio.createGain();
+    const limiter=audio.createDynamicsCompressor();
+    limiter.threshold.value=-9;limiter.knee.value=8;limiter.ratio.value=7;
+    limiter.attack.value=.003;limiter.release.value=.11;mix.connect(limiter).connect(audio.destination);
+    effects=audio.createGain();effects.connect(mix);
+    bed=audio.createGain();bed.gain.value=.31;bed.connect(mix);
+  }
+  if(!audio)return;
+  if(enabled&&withEffects&&!bank){
+    bank=preloadCues().then(raw=>raw&&audio.decodeAudioData(raw)).catch(()=>null);
+    bank.then(data=>{if(!data){bank=null;loading=null}});
+  }
+  mix.gain.setTargetAtTime(enabled?1:0,audio.currentTime,.01);
+  effects.gain.setTargetAtTime(withEffects?1:0,audio.currentTime,.01);
+  if(!withEffects)silenceArts();
+  playScore();
+}
+function duck(t){
+  bed.gain.cancelScheduledValues(t);
+  bed.gain.setTargetAtTime(.22,t,.026);
+  bed.gain.setTargetAtTime(.31,t+.22,.16);
+}
+function stopVoice(v){
+  v.gain.gain.setTargetAtTime(0,audio.currentTime,.009);
+  v.node.stop(audio.currentTime+.04);
+  voices.delete(v);
+}
+export function silenceArts(){
+  sequence++;recent.clear();
+  for(const v of voices)stopVoice(v);
+}
+function sample(id,hit,volume,pitch,pan){
+  if(!bank)return;
+  const stamp=sequence,at=audio.currentTime;
+  bank.then(data=>{
+    if(!data||stamp!==sequence||document.hidden||!enabled||!withEffects||audio.currentTime-at>.28)return;
+    if(voices.size>=18)stopVoice(voices.values().next().value);
+    const node=audio.createBufferSource(),gain=audio.createGain();
+    node.buffer=data;node.playbackRate.value=pitch;
+    gain.gain.value=volume;node.connect(gain);
+    if(pan&&audio.createStereoPanner){
+      const position=audio.createStereoPanner();position.pan.value=pan;
+      gain.connect(position).connect(effects);
+    }else gain.connect(effects);
+    const voice={node,gain};voices.add(voice);node.onended=()=>voices.delete(voice);
+    node.start(audio.currentTime,1.5*id+(hit?.934:.009),hit?.548:.91);
+  });
+}
+function chime(t,frequencies){
+  frequencies.forEach((hz,i)=>{
+    const at=t+i*.072,o=audio.createOscillator(),g=audio.createGain();
+    o.frequency.value=hz;g.gain.setValueAtTime(.0001,at);
+    g.gain.linearRampToValueAtTime(.064,at+.006);
+    g.gain.exponentialRampToValueAtTime(.0001,at+.17);
+    o.connect(g).connect(effects);o.start(at);o.stop(at+.18);
+  });
+}
+export function sound(name,id=-1,arg=0){
+  if(!audio||!enabled||!withEffects||document.hidden)return;
+  const t=audio.currentTime;
+  if(name==='learn'){duck(t);chime(t,[587,740,880,1175,1480,1760]);return}
+  if(name==='equip'){chime(t,[784,1175]);return}
+  if(name==='forge'){chime(t,[392,587]);return}
+  if(name==='fail'){chime(t,[311,233,147]);return}
+  if(name==='salvage'){chime(t,[1175,880,587,740]);return}
+  if(name==='fusion'){chime(t,[440,554,659,880]);return}
+  if(name==='summon'){chime(t,[523,784,1047,1319]);return}
+  if(name==='rare'){chime(t,[988,1175,1480,1976]);return}
+  if(name==='up'||name==='ui'){chime(t,name==='ui'?[740,988]:[587,740,880,1175]);return}
+  const key=name+id;
+  const previous=recent.get(key),interval=t-(previous?.at??-1);
+  // Coalesce hits on groups. Six closely spaced sword rays share a lighter
+  // release sound so that the audio stays below the rest of the battle.
+  if(interval<(name==='impact'?.043:name==='shatter'||name==='rupture'?.092:.026))return;
+  const n=previous&&interval<.48?previous.n+1:0;
+  recent.set(key,{at:t,n});
+  const pitch=[1,1.06,.952,1.123,.91,1.04][n%6];
+  const slot=id<0?53:id>=52?id+10:id;
+  if(name==='swordEnd'){
+    sample(41,true,.42,1.08,0);sample(48,true,.32,.79,0);return;
+  }
+  if(name==='gust'){sample(40,false,.263,.95,.38*Math.cos(arg));return}
+  if(name==='shatter'){sample(27,true,.23,1.29,0);return}
+  if(name==='rupture'){sample(44,true,.32,.82,0);return}
+  if(name==='windup'){
+    const kind=windup.find(([,ids])=>ids.includes(id))?.[0]||52;
+    if(arg>=.18)sample(kind,false,.20,Math.min(1.77,.32/arg),0);
+    return;
+  }
+  if(name==='impact'){
+    const gain=[2,11,32].includes(id)?.21:id<0?.14:[44,51].includes(id)?.48:id===4?.42:.31;
+    sample(slot,true,gain*(n?.78:1),pitch,Math.max(-.46,Math.min(.46,arg/700)));
+    return;
+  }
+  if(name==='cast'){
+    if(id>=0)duck(t);
+    const gain=id<0?.13:[10,11,2].includes(id)?.25:id===4||id>=41?.46:.38;
+    sample(slot,false,gain*(n?.67:1),id===40?.82:pitch,Math.cos(arg)*.16);
+    return;
+  }
+  if(name==='dash')sample(54,false,.32,1,0);
+  if(name==='hurt')sample(57,true,.24,.92,0);
+  if(name==='cut')sample(53,false,.34,.86,0);
+  if(name==='boom')sample(55,true,.46,.86,0);
+  if(name==='charge')sample(52,false,.28,.85,0);
+}

@@ -1,0 +1,54 @@
+// Local, dependency-free server for the standalone game and its skill viewer.
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const port = Number(process.argv[2] || process.env.PORT || 8879);
+const types = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.webp': 'image/webp',
+  '.mp3': 'audio/mpeg',
+  '.ttf': 'font/ttf',
+  '.txt': 'text/plain; charset=utf-8'
+};
+const routes = new Map();
+for (const url of ['/', '/murim', '/murim/', '/murim/index.html']) {
+  routes.set(url, 'index.html');
+}
+for (const url of ['/murim/inspection/masters/', '/murim/inspection/masters/index.html']) {
+  routes.set(url, 'inspection/masters/index.html');
+}
+for (const name of fs.readdirSync(__dirname)) {
+  if (/^[\w-]+\.(js|css|mp3|ttf)$/.test(name) || name === 'OFL.txt') {
+    routes.set('/murim/' + name, name);
+  }
+}
+for (const name of fs.readdirSync(path.join(__dirname, 'art'))) {
+  if (/^[\w-]+\.webp$/.test(name)) routes.set('/murim/art/' + name, 'art/' + name);
+}
+
+http.createServer((request, response) => {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    response.writeHead(405, {Allow: 'GET, HEAD'}).end();
+    return;
+  }
+  const file = routes.get(request.url.split('?')[0]);
+  if (!file) return response.writeHead(404).end();
+  const full = path.join(__dirname, file);
+  fs.stat(full, (error, info) => {
+    if (error || !info.isFile()) return response.writeHead(404).end();
+    response.writeHead(200, {
+      'Content-Type': types[path.extname(file)],
+      'Content-Length': info.size,
+      'Cache-Control': 'no-cache'
+    });
+    if (request.method === 'HEAD') return response.end();
+    const stream = fs.createReadStream(full);
+    stream.on('error', () => response.destroy());
+    stream.pipe(response);
+  });
+}).listen(port, '127.0.0.1', () => {
+  console.log('낭만강호  http://127.0.0.1:' + port + '/murim/?portrait=1');
+});

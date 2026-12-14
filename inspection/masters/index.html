@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/murim/art/dragon-icon.webp">
+<title>무공 시연실 · 낭만강호</title>
+<style>
+@font-face{font-family:Jua;src:url('/murim/Jua-Regular.ttf') format('truetype');font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;color:#f9f4da;background:radial-gradient(ellipse at 53% 20%,#184038,#0a1e20 60%,#081519);font:17px Jua,sans-serif;min-height:100svh}
+main{max-width:865px;margin:auto;padding:clamp(12px,2.5vw,22px)}
+header,.line,.controls,.timeline{display:flex;align-items:center;justify-content:space-between;gap:8px}
+a{color:#b5d8cb;text-decoration:none}
+h1,h2,p{margin:0;font-weight:400}
+h1{font-size:23px}h2{font-size:clamp(23px,3.3vw,30px);color:#ffe295}
+small{font-size:15px;color:#abd3c5}
+button{font:inherit;cursor:pointer;border:1px solid #507068;border-radius:10px;color:inherit;background:#1d3b39;min-height:42px;padding:8px 14px;touch-action:manipulation}
+button:hover,button:focus-visible{border-color:#ffdc7b}
+button[aria-pressed=true],#pause{background:#ffdc86;color:#362314;border-color:#ffdd83}
+nav{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:15px 0}
+nav button{display:grid;justify-items:center;font-size:16px;gap:6px;white-space:nowrap;padding:8px 0}
+nav i{display:block;width:42px;height:42px;border-radius:10px;box-shadow:0 1px 3px #040c0d;background:url(/murim/art/mastericons.webp) var(--x) 100%/600% 600%}
+[data-id="4"] i{background:url(/murim/art/dragon-icon.webp) center/cover}
+[data-id="53"] i,[data-id="50"] i{background:url(/murim/art/element-icons.webp) 50% 0/300% 200%}
+[data-id="50"] i{background-position:100% 0}
+[data-id="0"] i{background:url(/murim/art/ascension.webp) left top/200% 200%,#0e342f}
+.stage{border-radius:16px;border:2px solid #a58147;overflow:hidden;background:radial-gradient(#317663,#0b2630 80%);display:grid;place-items:center;aspect-ratio:1.58;position:relative}
+canvas{display:block;width:100%;height:100%;object-fit:contain}
+#load{position:absolute;color:#ffe3a4}
+.timeline{padding:6px 1px}input{min-width:0;flex:1;margin:0;height:30px;accent-color:#ffcf70;cursor:pointer}output{font-variant-numeric:tabular-nums;min-width:42px;text-align:right;color:#c3dcce}
+.controls{justify-content:start;margin-bottom:16px}
+#boss{margin-left:auto}
+.line{justify-content:start;gap:12px}
+p{color:#c6dfd6;line-height:1.5;word-break:keep-all;margin-top:5px}
+@media(max-width:640px){
+ nav{grid-template-columns:repeat(4,1fr);margin:10px 0}nav button{font-size:14px;gap:4px;padding:5px 0}
+ nav i{width:34px;height:34px}
+ .controls{gap:5px;flex-wrap:wrap}
+ .controls button{padding:6px 10px;font-size:15px}
+ .stage{aspect-ratio:1.29}
+ #boss{margin-left:0}
+ .line{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+<main>
+<header><h1>무공 시연실</h1><a href="/murim/?portrait=1">강호로 돌아가기 ›</a></header>
+<nav id="skills" aria-label="시연 선택"></nav>
+<div class="stage"><canvas width="1080" height="628" aria-label="무공 미리보기"></canvas><span id="load">무공을 준비하고 있어요…</span></div>
+<div class="timeline"><input id="scrub" type="range" min="0" max="4" step=".0083333" value="0" aria-label="시연 시간"><output id="time">0.00초</output></div>
+<div class="controls">
+<button id="pause">멈춤</button><button id="again">다시 보기</button><button id="speed">1배속</button>
+<button id="boss" aria-pressed="false">두목 한 명</button><button id="audio" aria-pressed="false">소리 끔</button>
+</div>
+<div class="line"><h2 id="name"></h2><small id="sub"></small></div>
+<p id="note"></p>
+</main>
+<script type="module">
+import {practice,battleArt} from '../../practice.js';
+import {loadArt,loadForms} from '../../actors.js';
+import {prepareEffects} from '../../render.js';
+import {fresh,requirements} from '../../progress.js';
+import {books,techniques} from '../../codex.js';
+import {playAscension} from '../../menu-effects.js';
+import {silenceArts,sound,switchAudio} from '../../sound.js';
+const by=id=>document.getElementById(id),el=document.querySelector('canvas'),p=fresh();
+const stage={info:{map:0},reducedMotion:matchMedia('(prefers-reduced-motion:reduce)').matches};
+const ids=[4,48,53,49,50,51,0];
+const choice=Number(location.hash.slice(1));
+let id=location.hash&&ids.includes(choice)?choice:4,rate=1,boss=false,paused=stage.reducedMotion;
+let t=0,cycle=0,run,seeking=false;
+p.sound=false;p.music=false;p.effects=true;
+const cue=(...args)=>{if(!seeking&&p.sound)sound(...args)};
+const label=n=>n?books[n].name:'경지 돌파';
+by('skills').innerHTML=ids.map(n=>`<button data-id="${n}" style="--x:${(n-48)*20}%"><i></i>${label(n)}</button>`).join('');
+function draw(dt){
+  if(id)t=run(dt);
+  else{t+=dt;run(t)}
+  by('scrub').value=t;by('time').value=t.toFixed(2)+'초';
+}
+function reset(){
+  silenceArts();
+  t=0;
+  if(id){
+    run=practice(el,p,stage,id,0,cue,boss);cycle=run.cycle;
+  }else{
+    run=playAscension(el,p.skin,cue,true);cycle=3.2;
+  }
+  by('scrub').max=cycle;draw(0);
+}
+function select(){
+  for(const b of by('skills').children)b.setAttribute('aria-pressed',Number(b.dataset.id)===id);
+  by('name').textContent=label(id);by('boss').hidden=!id;
+  by('sub').textContent=id?'Lv.'+requirements(p,id).lv+' · '+techniques[id].style:'강호 초출 › 삼류 무사';
+  by('note').textContent=id?techniques[id].note:'돌파에 성공하면 현재 의상의 주인공 뒤로 날개가 펼쳐져요. 실제 전투력과 능력치 변화는 캐릭터 메뉴에서 확인할 수 있어요.';
+  el.height=id?Math.round(1080/(innerWidth<=640?1.29:1.58)):581;
+  el.className=id?'':'ascentStage';el.setAttribute('aria-label',label(id)+' 시연');
+  reset();
+}
+function pause(on){
+  paused=on;by('pause').textContent=on?'재생':'멈춤';
+  if(on)silenceArts();
+}
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(.065,Math.max(0,(now-last)/1000))*rate;last=now;
+  if(!paused&&!document.hidden){
+    if(t>=cycle)reset();
+    draw(dt);
+  }
+  requestAnimationFrame(loop);
+}
+function boot(){
+  by('load').hidden=true;
+  select();pause(paused);
+  by('skills').onclick=e=>{
+    const button=e.target.closest('button');if(!button)return;
+    id=Number(button.dataset.id);history.replaceState(null,'','#'+id);select();pause(false);
+  };
+  by('speed').onclick=()=>{rate=rate===1?.5:rate===.5?.25:1;by('speed').textContent=rate+'배속'};
+  by('again').onclick=()=>{reset();pause(false)};
+  by('pause').onclick=()=>pause(!paused);
+  by('boss').onclick=()=>{boss=!boss;by('boss').setAttribute('aria-pressed',boss);reset();pause(false)};
+  matchMedia('(max-width:640px)').addEventListener('change',select);
+  by('audio').onclick=()=>{
+    p.sound=!p.sound;switchAudio(p);by('audio').setAttribute('aria-pressed',p.sound);
+    by('audio').textContent=p.sound?'소리 켬':'소리 끔';
+  };
+  by('scrub').oninput=e=>{
+    pause(true);seeking=true;
+    const next=Number(e.target.value);
+    if(next<t)reset();
+    draw(next-t);seeking=false;
+  };
+  requestAnimationFrame(loop);
+}
+Promise.all([loadArt(battleArt),loadForms(p.skin),document.fonts.ready]).then(()=>{prepareEffects();boot()})
+  .catch(err=>{by('load').textContent='시연을 불러오지 못했어요.';console.error(err)});
+</script>
+</body>
+</html>

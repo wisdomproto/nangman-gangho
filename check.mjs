@@ -1,0 +1,779 @@
+// Run with node murim/check.mjs. This fixture never touches the browser save.
+import assert from 'node:assert/strict';
+import {Battle} from './combat.js';
+import {bounds} from './terrain.js';
+import {recoilPose} from './reactions.js';
+import {lamps} from './lighting.js';
+import {fresh,draw,stats,levelXP,levelUp,gain,spare,combine,reward,restore,save,resetProgress,train,learn,cleared,equip,enhance,deck,put,requirements,roll,forgeOdds,optionFee,saveKey,selectOptions,gear as catalog,gearGrade,gearOrder,gearLine,gearPercent,sets,best,canFuse,studyOrder,advanceForge,forgeDisplay,forgeState,forgeValue} from './progress.js';
+import {remaining,damageZone} from './challenge.js';
+import {grow,trials} from './tools/route.mjs';
+import {resetPeriods} from './economy.js';
+import {growthState,investGrowth,advanceGrowth,refundGrowth,fusionPlan,growthBonus} from './progress.js';
+import {optionLevel,optionGrade,optionTables,fee,trainingMax} from './progress.js';
+import {characterAlerts,accrueHunt,collectHunt,canCollect,huntLimit,huntTarget,drawOdds,rankChance,bonusRank} from './progress.js';
+import {acts,dashId,techniques,blinkId,seekerId,isSupport,steeds} from './codex.js';
+
+const seed=Number(process.argv[2]||81);
+const study=process.argv.includes('--study');
+let state=seed;
+Math.random=()=>((state=1664525*state+1013904223>>>0)/4294967296);
+const memory=new Map();
+globalThis.localStorage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)};
+const inside=({x,y})=>x>=bounds.x&&x<=bounds.r&&y>=bounds.y&&y<=bounds.b;
+{
+  const p=fresh();p.coins=882;p.training[0]=21;
+  assert.equal(fee(p,0),787);
+  assert.ok(train(p,0));assert.ok(!train(p,0));assert.equal(p.coins,95);
+  p.coins=1e7;
+  for(const [i,max] of trainingMax.entries()){
+    p.training[i]=max-1;
+    const balance=p.coins,cost=fee(p,i);
+    assert.ok(train(p,i));assert.ok(!train(p,i));
+    assert.equal(p.training[i],max);assert.equal(p.coins,balance-cost);
+  }
+}
+{
+  const random=Math.random;
+  const p=fresh();p.coins=1e6;p.locks=[false,true,true,true,true];
+  for(const rank of [1,2]){
+    p.rank=rank;
+    assert.equal(optionLevel(p),rank);
+    let cumulative=0;
+    for(const [grade,rate,min,max] of optionTables[rank]){
+      for(const edge of [0,1]){
+        let draw=0;
+        Math.random=()=>draw++ ? edge*.99999 : (cumulative+(edge?rate-.001:.001))/100;
+        assert.ok(roll(p));assert.equal(p.options[0],edge?max:min);assert.equal(optionGrade(p,0),grade);
+      }
+      cumulative+=rate;
+    }
+    assert.equal(cumulative,100);
+  }
+  Math.random=random;
+  p.rank=6;p.options=[9,8,4,2,1];delete p.optionLevels;p.locks=[true,false,false,false,true];
+  save(p);
+  const old=restore();
+  assert.deepEqual(old.options,[9,8,4,2,1]);assert.equal(optionGrade(old,0),'S');
+  assert.ok(roll(old));assert.deepEqual(old.optionLevels,[1,2,2,2,1]);
+  assert.equal(old.options[4],1);assert.equal(old.options[0],9);
+  assert.ok(selectOptions(old,1));save(old);
+  const back=restore();assert.ok(selectOptions(back,0));
+  assert.deepEqual(back.optionLevels,[1,2,2,2,1]);assert.equal(optionGrade(back,0),'S');
+  back.locks.fill(true);const balance=back.coins;
+  assert.ok(!roll(back));assert.equal(back.coins,balance);
+  memory.clear();state=seed;
+}
+{
+  const p=fresh();
+  assert.equal(investGrowth(p,0),0);
+  assert.equal(investGrowth(p,-1),0);
+  p.level=60;
+  for(let i=0;i<6;i++)assert.equal(investGrowth(p,i,true),i===5?9:10);
+  assert.equal(advanceGrowth(p),false);
+  assert.equal(investGrowth(p,5),0);
+  p.xp=levelXP(p);assert.ok(levelUp(p));
+  assert.equal(investGrowth(p,0),0);
+  assert.equal(investGrowth(p,5),1);
+  assert.equal(growthState(p).stage,1);
+  assert.equal(growthState(p).filled,60);
+  assert.equal(spare(p),0);
+  save(p);
+  const full=restore(),before=stats(full);
+  assert.ok(growthState(full).ready);
+  assert.ok(advanceGrowth(full));assert.equal(advanceGrowth(full),false);
+  assert.deepEqual(full.growth,Array(6).fill(10));
+  assert.equal(growthState(full).bonus,growthBonus);
+  assert.equal(growthState(full).filled,0);
+  assert.equal(spare(full),0);
+  assert.ok(stats(full).attack>before.attack&&stats(full).max>before.max);
+  full.level=121;
+  for(let i=0;i<6;i++)assert.equal(investGrowth(full,i,true),10);
+  assert.ok(advanceGrowth(full));
+  save(full);assert.equal(growthState(restore()).stage,3);
+  const legacy=fresh();legacy.level=141;legacy.growth=[112,0,0,1,0,0];
+  const strength=stats(legacy).strength;
+  delete legacy.growthBreaks;save(legacy);
+  const migrated=restore();
+  assert.equal(stats(migrated).strength,strength);
+  assert.equal(spare(migrated),27);assert.equal(growthState(migrated).carry,102);
+  assert.equal(investGrowth(migrated,0),0);
+  assert.equal(investGrowth(migrated,3,true),9);
+  refundGrowth(migrated);assert.equal(spare(migrated),140);
+  refundGrowth(full);assert.equal(growthState(full).stage,1);assert.equal(spare(full),120);
+  memory.delete(saveKey);
+}
+{
+  const p=fresh();p.bag[0][0]=9;
+  const before=structuredClone(p),plan=fusionPlan(p);
+  assert.deepEqual(p,before);
+  assert.deepEqual(plan.steps,[{slot:0,id:0,n:3,fromPrevious:0},{slot:0,id:1,n:1,fromPrevious:3}]);
+  assert.equal(plan.list.length,1);
+  assert.equal(plan.list[0].id,2);
+  assert.equal(plan.list[0].qty,1);
+  assert.equal(combine(p,plan),4);assert.deepEqual(p.wear,plan.wear);
+  assert.equal(p.bag[0][2],1);assert.equal(p.bag[0][1],0);
+  assert.equal(combine(p),0);
+  memory.delete(saveKey);
+}
+console.log('Growth caps, manual promotions, old allocations, reset and fusion previews OK');
+// Start on foot, but keep every saved choice, including mount ID zero.
+{
+  const player=restore();
+  assert.equal(steeds[player.ride],'걸어가기');
+  for(const ride of steeds.keys()){
+    player.ride=ride;save(player);
+    assert.equal(restore().ride,ride);
+  }
+  memory.delete(saveKey);
+}
+// A reset survives the outgoing page's final save and preserves unrelated data.
+{
+  const player=fresh(),settings={sound:false,music:true,effects:false,damageNumbers:false,screenShake:false};
+  Object.assign(player,settings,{level:117,step:60,skin:2,ride:0,kills:1251,coins:71,stones:20,legacy:true});
+  player.owned[3]=4;player.bag[0][6]=5;player.activities.keys.gold=1;
+  const before=structuredClone(player);
+  memory.set('other-game','keep');save(player);
+  const write=localStorage.setItem;
+  localStorage.setItem=()=>{throw Error('storage full')};
+  assert.equal(resetProgress(player),false);
+  assert.deepEqual(player,before);
+  assert.equal(memory.get(saveKey),JSON.stringify(before));
+  localStorage.setItem=write;
+  assert.equal(resetProgress(player),true);
+  const initial={...fresh(),...settings};
+  assert.deepEqual(restore(),initial);
+  save(player);
+  assert.deepEqual(restore(),initial);
+  assert.equal(memory.get('other-game'),'keep');
+  memory.delete(saveKey);memory.delete('other-game');
+}
+// The field repeats without awarding stage completion. Opening and leaving a
+// trial also must not change the campaign cursor, even on a boss stage.
+{
+  const x=fresh();x.step=4;
+  const g=new Battle(x);
+  for(let i=0;i<120*85;i++)g.tick(1/120);
+  assert.equal(x.step,4);assert.equal(g.lane,null);assert.ok(!g.boss);
+  assert.ok(x.fieldKills>=30);assert.equal(x.ore,20);assert.equal(x.xp,0);assert.equal(x.coins,500);
+  assert.equal(x.huntLoot.ore,Math.floor(x.fieldKills/30));
+  assert.equal(canCollect(x.huntLoot),x.fieldKills>=huntTarget);
+  for(let i=0;i<120*360&&x.fieldKills<huntTarget;i++)g.tick(1/120);
+  assert.ok(collectHunt(x));assert.equal(x.ore,20+Math.floor(x.fieldKills/30));
+  assert.equal(collectHunt(x),null);
+  g.begin(true,true);assert.deepEqual(g.lane.groups,[10,10,1]);
+  g.begin(true);assert.equal(g.lane,null);assert.equal(g.info.stage,5);
+}
+// Clock starts at the end of the entry shot and stops precisely at the deadline.
+{
+  const x=fresh();x.auto=false;
+  const g=new Battle(x,undefined,undefined,true);
+  assert.deepEqual(g.lane.groups,[15,15,15,15]);
+  assert.equal(remaining(g),30);
+  g.request(dashId);assert.equal(g.hero.dash,null);
+  for(let i=0;i<120;i++)g.tick(1/120);
+  assert.equal(remaining(g),30);
+  g.cooldown=Infinity;g.hero.guard=Infinity;
+  while(g.time+1/120<g.lane.finish)g.tick(1/120);
+  assert.equal(g.state,'fight');assert.ok(remaining(g)>0);
+  g.tick(1/120);assert.equal(remaining(g),0);assert.equal(g.state,'lost');
+  assert.equal(g.reason,'시간 초과');assert.equal(x.step,0);
+  x.step=1;g.begin(true,true);assert.deepEqual(g.lane.groups,[20,20,20]);
+  while(g.time<g.lane.entry)g.tick(1/120);
+  g.hero.hp=0;g.tick(1/120);assert.equal(g.reason,'체력 소진');
+}
+{
+  const x=fresh();x.auto=false;x.owned.fill(1);
+  for(let id=0;id<8;id++)assert.ok(put(x,id,id));
+  assert.deepEqual(deck(x),[0,1,2,3,4,5,6,7]);
+  for(let id=0;id<techniques.length;id++){
+    if(id>=8)put(x,id,7);
+    const g=new Battle(x);g.mobs=[];g.cooldown=0;
+    const e=g.spawn({x:g.hero.x+106,y:g.hero.y},0,false,7);e.hp=e.max=9999;
+    g.request(id);g.tick(1/120);
+    assert.equal(g.hero.state?.id,id);assert.ok(g.cds[id]>0);
+    for(let i=0;i<33;i++)g.tick(1/120);
+    if(id===blinkId)assert.ok(g.fx.some(f=>f.type==='blinkCut'));
+    if(id===seekerId)assert.ok(g.fx.some(f=>f.type==='seeker'));
+    if(isSupport(id))assert.ok(g.fx.some(f=>f.type==='inner'&&f.row===id-5));
+    if(id===8)assert.ok(g.hero.guard>g.time+1);
+  }
+}
+{
+  const z={x:220,y:1000,ex:60,r:36};
+  assert.ok(damageZone(z,{x:80,y:1000,r:17}));
+  assert.ok(!damageZone(z,{x:80,y:1050,r:17}));
+  assert.ok(!damageZone(z,{x:15,y:1000,r:17}));
+}
+console.log('Repeating field, 30 s deadline, defeat, eight slots, all 54 casts and dodge zones OK');
+
+const p=fresh(),spans=[],bossArts=new Set();
+let g,ally=0,elites=0,loX,loY,hiX,hiY,firstStall=null,days=1;
+const supplies=[];
+for(let step=0;step<100;step++){
+  p.step=step;
+  grow(p,firstStall!==null?'trials':study?'study':'training');
+  if(step%10===0){loX=loY=Infinity;hiX=hiY=-Infinity}
+  if(!step)g=new Battle(p,undefined,undefined,true);else g.begin(true,true);
+  const startLevel=p.level;
+  const {map,stage,act}=g.info;
+  assert.equal(act,acts[Math.floor(step/10)]);
+  assert.equal(g.elite,stage===5||stage===10);
+  assert.equal(g.boss,null);
+  const onPath=a=>a.x>=g.lane.left&&a.x<=g.lane.end&&Math.abs(a.y-g.lane.midY)<=74;
+  assert.equal(g.total,g.elite?21:60);
+  assert.equal(g.name,stage===10?act.boss:stage===5?act.mid:'');
+  for(let t=0;t<33*120;t++){
+    const {x,y}=g.hero;
+    loX=Math.min(loX,x);hiX=Math.max(hiX,x);loY=Math.min(loY,y);hiY=Math.max(hiY,y);
+    g.tick(1/120);
+    for(const z of g.lane.hazards)if(z.hit)bossArts.add(z.id);
+    assert.ok(onPath(g.hero)&&g.mobs.every(onPath),'Out of bounds at '+(step+1));
+    if(g.state==='won'||g.state==='lost')break;
+  }
+  if(g.state==='lost'){
+    assert.equal(p.level,startLevel);
+    assert.equal(p.step,step);
+    if(firstStall===null){
+      firstStall=step;
+    }else{
+      if(!p.activities.keys.gold&&!p.activities.keys.xp){
+        assert.ok(++days<=9,'Campaign stalled at '+(step+1));
+        resetPeriods(p,Date.now()+(days-1)*86400000);
+      }
+      const before=supplies.length;
+      trials(p,supplies);
+      assert.ok(supplies.length>before,'No dungeon payout at '+(step+1));
+    }
+    step--;continue;
+  }
+  assert.equal(g.state,'won','Chapter '+(map+1)+' stage '+stage);
+  assert.equal(g.kills,g.total);
+  assert.equal(!!g.boss,g.elite);assert.equal(g.lane.group,g.lane.groups.length-1);
+  assert.ok(remaining(g)>0);assert.ok(Math.abs(g.lane.stop+.75-g.finish)<1e-8);
+  if(g.ally)ally++;
+  const insight=p.insight;
+  const receipt=reward(p);
+  assert.equal(receipt[0].kind,'gear');assert.equal(receipt[0].qty,1);
+  assert.equal(receipt.find(r=>r.kind==='coins').qty,g.elite?150:38);
+  if(step===0)assert.deepEqual(receipt.map(r=>r.kind),['gear','ore','coins']);
+  if(step===1)assert.equal(receipt.find(r=>r.kind==='art').id,14);
+  assert.equal(p.insight-insight,Number(g.elite));
+  assert.equal(p.level,startLevel,'No automatic level in a trial or its rewards');
+  if(g.elite)elites++;
+  save(p);  // The campaign saves even when there was no gear to fuse.
+  if([1,4,9,14].includes(step))assert.ok(p.owned[({1:14,4:15,9:16,14:17})[step]]>0);
+  if(step<19)assert.ok(p.owned.slice(0,12).every(n=>!n));
+  if(stage===10)spans.push([act.name,Math.round(hiX-loX),Math.round(hiY-loY)]);
+}
+assert.equal(bossArts.size,5);assert.equal(ally,1);assert.equal(elites,20);
+assert.ok(firstStall>=19&&firstStall<65);
+assert.ok(supplies.length>0&&p.forge[0]>0&&p.owned.filter(Boolean).length>36);
+assert.deepEqual(restore(),p);
+console.log('100 stages cleared, 20 bosses, final ally OK. Seed',seed,study?'study':'training','first stall',firstStall+1,'days',days);
+console.log('After 100 gates, Lv.',p.level,'known',p.owned.filter(Boolean).length);
+console.table(spans);
+const second=fresh();second.round=2;
+assert.ok(new Battle(second).mobs[0].max>new Battle(fresh()).mobs[0].max);
+for(const slot of [1,2,3]){
+  const player=fresh();
+  if(slot===3){
+    assert.deepEqual(draw(player,slot,10),[]);
+    assert.equal(player.stones,1000);
+    player.stones=2000;
+  }
+  const awards=draw(player,slot,10);
+  assert.deepEqual(player.wear,[0,0,0,0]);
+  assert.equal(awards.length,10);assert.ok(awards[9].bonus);
+  assert.ok(awards[9].grade>=2);
+  assert.equal(player.insight,1);assert.ok(awards[9].study);
+  for(const a of awards)assert.ok(slot===3?[2,3].includes(a.slot):a.slot===slot-1);
+  assert.equal(player.coins,500);assert.equal(player.stones,0);
+  assert.deepEqual(draw(player,slot,1),[]);
+  save(player);assert.deepEqual(restore(),player);
+}
+// The original six IDs retain their meaning. Grade comparisons must never
+// promote an ordinary accessory just because it belongs to the third family.
+{
+  assert.equal(new Set(catalog.flat()).size,72);
+  const p=fresh();
+  for(const slot of catalog.keys()){
+    assert.equal(p.bag[slot].length,18);
+    for(const [i,id] of gearOrder.entries()){
+      assert.equal(gearGrade(id),Math.floor(i/3));
+      assert.equal(gearLine(id),i%3);
+      assert.equal(gearPercent(slot,id,p),gearPercent(slot,gearGrade(id),p));
+      assert.equal(canFuse(id,3),gearGrade(id)!==5);
+    }
+  }
+  p.bag[0].fill(0);p.bag[0][12]=3;p.bag[0][6]=2;
+  assert.ok(!requirements(p,0).equipment);
+  assert.equal(combine(p),1);
+  assert.equal(p.wear[0],13);assert.equal(p.bag[0][6],2);
+  assert.ok(requirements(p,0).equipment);
+  assert.ok(!requirements(p,1).equipment);
+  p.bag[0][2]=1;p.bag[0][8]=1;
+  assert.ok(equip(p,0,8));best(p);
+  assert.equal(p.wear[0],8);
+  assert.equal(sets([12,8,4,15]).pair,3);
+  assert.equal(sets([12,8,4,15]).full,0);
+  const base=stats(p);
+  assert.ok(equip(p,0,2));assert.ok(stats(p).resist>base.resist);
+  assert.ok(stats(p).critPower>base.critPower);
+  assert.ok(!equip(p,0,14));
+  for(const id of [5,11,17])p.bag[1][id]=6;
+  assert.equal(combine(p),0);
+  p.bag[1][16]=3;assert.equal(combine(p),1);
+  assert.equal(p.bag[1][17],7);
+  save(p);assert.deepEqual(restore(),p);
+  const levels=studyOrder.map(id=>requirements(p,id).lv);
+  assert.equal(new Set(studyOrder).size,54);
+  assert.deepEqual(levels,[...levels].sort((a,b)=>a-b));
+  assert.equal(levels.filter(lv=>lv<=40).length,18);
+  assert.deepEqual([2,3,1,4,51].map(i=>requirements(p,i).lv),[152,160,165,175,200]);
+  const copy=fresh(),random=Math.random;
+  try{
+    for(const family of [0,1,2]){
+      Math.random=()=>.1+family/3;
+      const [r]=draw(copy,1,1);
+      assert.equal(gearLine(r.id),family);assert.equal(gearGrade(r.id),r.grade);
+      assert.equal(r.text,catalog[0][r.id]);assert.ok(copy.bag[0][r.id]);
+    }
+  }finally{Math.random=random}
+  memory.delete(saveKey);
+}
+const gear=fresh();
+gear.bag[0][0]=9;
+assert.equal(combine(gear),4);
+assert.equal(gear.wear[0],2);
+assert.ok(stats(gear).attack>stats(fresh()).attack);
+const runner=new Battle(fresh());
+runner.p.auto=false;
+for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+  Object.assign(runner.hero,{x:x<0?bounds.x:bounds.r,y:y<0?bounds.y:bounds.b});
+  runner.input={x,y};runner.cds[dashId]=0;runner.request(dashId);
+  for(let i=0;i<30;i++){runner.tick(1/120);assert.ok(inside(runner.hero))}
+}
+console.log('Round scaling, summons, merge, save and dash OK');
+
+function duel(){
+  const player=fresh();player.decks[0]=[0,1,2,3,4,7,blinkId,seekerId];
+  for(const id of deck(player))player.owned[id]=1;
+  const g=new Battle(player);
+  g.preview=true;g.mobs=[];g.p.auto=false;g.cooldown=0;g.nextEnemy=0;
+  Object.assign(g.hero,{x:800,y:1140,guard:0});
+  return g;
+}
+const step=(g,n)=>{for(let i=0;i<n;i++)g.tick(1/120)};
+{
+  const g=duel(),h=g.hero;
+  const right=g.spawn({x:h.x+110,y:h.y},0,false,9);
+  const left=g.spawn({x:h.x-120,y:h.y},0,false,9);
+  g.cast(0,right);step(g,7);right.hp=0;step(g,12);
+  const slash=g.fx.find(f=>f.type==='cut');
+  assert.ok(left.hp<=0);
+  assert.equal(slash.endX,left.x);
+  assert.equal(slash.endY,left.y);
+  assert.ok(Math.cos(slash.dir)<-.99);
+}
+{
+  const g=duel(),h=g.hero;
+  g.spawn({x:h.x+134,y:h.y},0,false,9);
+  g.p.auto=true;g.p.autoArts.fill(false);step(g,1);
+  assert.equal(h.state,null);
+  g.request(0);step(g,1);assert.equal(h.state.id,0);
+  save(g.p);assert.deepEqual(restore().autoArts,g.p.autoArts);
+}
+for(const [kind,distance,damage] of [[0,54,6],[1,162,8],[2,63,10],[3,96,17],[1,162,0]]){
+  const g=duel(),h=g.hero,hp=h.hp;
+  const e=g.spawn({x:h.x-distance,y:h.y+5},kind,kind===3);
+  e.next=0;g.cooldown=100;step(g,1);
+  const {impact,x,y}=e.cast;
+  if(!damage)h.y+=118; // Evade the recorded destination without invulnerability.
+  while(g.time+1/120<impact)step(g,1);
+  assert.equal(h.hp,hp);
+  step(g,1);
+  const fx=g.fx.find(f=>f.type==='danger');
+  assert.deepEqual([fx.kind,fx.x,fx.y],[kind,x,y]);
+  step(g,30);assert.equal(hp-h.hp,damage);
+}
+console.log('Sword retargeting, manual cast, four enemy impacts and evasion OK');
+
+// A late-game save made before rings and editable slots were added.
+{
+  const old={step:50,level:44,coins:6200,draws:[8,0,0,0],bag:[[2,0,1,0,0,0],[1,0,0,0,0,0],[1,0,0,2,0,0]],
+    wear:[2,0,3],owned:[6,3,1,1,1,0,0,1,0,0],autoArts:[false,true,true,true,true]};
+  memory.set(saveKey,JSON.stringify(old));
+  const x=restore();
+  assert.equal(cleared(x),50);assert.equal(x.ore,170);
+  assert.deepEqual(x.bag.slice(0,3).map(row=>row.slice(0,6)),old.bag);
+  assert.ok(x.bag.every(row=>row.length===18&&row.slice(6).every(n=>!n)));
+  assert.deepEqual(x.wear,[2,0,3,0]);assert.deepEqual(deck(x),[0,1,2,3,4,7,12,13]);
+  assert.equal(x.autoArts[0],false);assert.deepEqual(x.autoArts.slice(5),Array(techniques.length-5).fill(true));assert.equal(x.coins,6200);
+  assert.ok(enhance(x,0));assert.equal(x.ore,166);
+  assert.ok(equip(x,0,0));assert.equal(x.forge[0],1);
+  draw(x,1,10);
+  assert.equal(x.wear[0],0);assert.equal(x.insight,1);
+  assert.deepEqual(restore(),x);
+  assert.ok(put(x,1,0));assert.deepEqual(deck(x).slice(0,2),[1,0]);
+  x.preset=1;assert.deepEqual(deck(x).slice(0,2),[0,1]);
+  x.rank=1;x.locks[0]=true;x.options[0]=1;
+  assert.equal(optionFee(x),60);assert.ok(roll(x));assert.equal(x.options[0],1);
+  const first=x.options.slice();assert.ok(selectOptions(x,2));assert.equal(x.locks[0],false);
+  assert.ok(roll(x));assert.ok(selectOptions(x,0));assert.equal(x.locks[0],true);
+  assert.deepEqual(x.options,first);
+  x.forge=[10,10,18,10,12,12];x.forgeBreaks=3;x.miss[2]=3;assert.equal(forgeOdds(x,2),100);enhance(x,2);
+  assert.equal(x.forge[2],19);assert.equal(x.miss[2],0);
+}
+{
+  const old=fresh();old.forge=[6,3,1,1];old.miss=[1,0,0,0];delete old.forgeBreaks;
+  save(old);const x=restore();
+  assert.deepEqual(x.forge,[6,3,1,1,6,6]);assert.deepEqual(x.miss,[1,0,0,0,1,1]);
+  assert.equal(advanceForge(x),false);assert.equal(forgeState(x).progress,23);
+  x.ore=200;const before=stats(x),rand=Math.random;
+  Math.random=()=>.999;
+  try{
+    assert.match(enhance(x,4),/실패/);assert.equal(x.ore,184);
+    assert.equal(forgeState(x).total,23);assert.equal(x.miss[4],2);assert.equal(x.miss[0],1);
+    Math.random=()=>0;assert.match(enhance(x,4),/성공/);
+  }finally{Math.random=rand}
+  assert.deepEqual(stats(x),before);assert.equal(forgeState(x).ready,true);
+  assert.ok(advanceForge(x));assert.ok(!advanceForge(x));
+  assert.equal(forgeState(x).cap,14);assert.equal(forgeValue(x,4),23.1);
+  assert.ok(stats(x).attack>before.attack);
+  x.bag[0][7]=1;x.bag[0][10]=1;
+  assert.deepEqual(forgeDisplay(x,4),{s:0,id:10,owned:true,worn:false});
+  equip(x,0,7);assert.equal(forgeDisplay(x,4).id,7);
+  assert.equal(gearPercent(0,7,x),41.1);
+  const wielding=stats(x).attack;
+  assert.ok(enhance(x,0));assert.equal(stats(x).attack,wielding);
+  equip(x,0,10);assert.equal(gearPercent(0,10,x),95.1);
+  x.forge[4]=14;const ore=x.ore;assert.ok(!enhance(x,4));assert.equal(x.ore,ore);
+  save(x);assert.deepEqual(restore(),x);
+}
+{
+  const x=fresh();const old=stats(x);
+  assert.equal(draw(x,0,1).length,0);assert.equal(x.coins,500);
+  assert.ok(train(x,0));assert.equal(x.coins,465);assert.ok(stats(x).attack>old.attack);
+  assert.equal(requirements(x,4).done,0);
+  assert.ok(!learn(x,4));x.level=8;assert.ok(!learn(x,4));x.bag[1][3]=1;
+  x.level=175;x.step=93;assert.ok(!learn(x,4));x.step=94;assert.ok(!learn(x,4));x.owned[47]=1;
+  x.level=174;assert.ok(!learn(x,4));x.level=175;
+  const {item}=requirements(x,4);
+  x.bag[1][item]=1;
+  assert.ok(!learn(x,4,'materials'));x.pages[4]=1;
+  assert.ok(!learn(x,4));
+  assert.ok(learn(x,4,'materials'));assert.equal(x.bag[1][3],1);assert.equal(x.pages[4],0);
+  assert.equal(x.bag[1][item],0);
+  assert.ok(!learn(x,4));x.pages[4]=2;assert.ok(learn(x,4));assert.equal(stats(x).points[4],2);
+  assert.ok(deck(x).includes(4));deck(x).fill(null);
+  const fight=new Battle(x);
+  fight.request(4);assert.equal(fight.pending,-1);
+  x.coins=0;x.ore=0;assert.ok(!train(x,1));assert.ok(!enhance(x,0));
+  save(x);assert.deepEqual(restore(),x);
+}
+console.log('Migration, economy, enchants, equipment, presets and learning OK');
+
+// Banking XP and spending one level are distinct actions, including after reload.
+{
+  const x=fresh();
+  x.xp=levelXP(x)-1;
+  assert.equal(levelUp(x),false);assert.equal(x.level,1);
+  gain(x,true);for(let i=0;i<99;i++)gain(x,false);
+  assert.equal(x.xp,62+Math.floor((20+99*2)*1.04));
+  assert.equal(x.level,1);assert.equal(spare(x),0);
+  save(x);
+  const y=restore(),cost=levelXP(y),before=stats(y);
+  assert.deepEqual(y,x);assert.ok(levelUp(y));
+  assert.equal(y.level,2);assert.equal(spare(y),1);assert.ok(stats(y).attack>before.attack);
+  assert.equal(y.xp,x.xp-cost);assert.equal(y.xpRemainder,x.xpRemainder);
+  assert.ok(y.xp>levelXP(y));save(y);assert.deepEqual(restore(),y);
+  y.xp=levelXP(y);assert.ok(levelUp(y));assert.equal(y.xp,0);assert.ok(!levelUp(y));
+}
+// A long automatic hunt must change location without rebuilding the field.
+{
+  const x=fresh();x.step=65;x.level=42;
+  x.owned=[6,3,2,2,1,0,1,1,1,0,1,1];x.decks[0]=[blinkId,seekerId,2,3,4,6,7,8];x.wear=[3,2,2,0];
+  const g=new Battle(x),{hero,hunt,camera,info}=g;
+  let clearedGroups=0,focus=null,moved=0,minX=Infinity,maxX=0,minY=Infinity,maxY=0;
+  for(let n=0;n<90*120;n++){
+    const {x,y}=hero;
+    g.tick(1/120);
+    assert.equal(g.hunt,hunt);assert.equal(g.camera,camera);assert.equal(g.info,info);
+    if(hunt.focus!==focus){
+      if(focus){
+        assert.equal(focus.live,0);
+        assert.ok(!g.mobs.some(e=>e.camp===focus&&e.hp>0));
+        clearedGroups++;
+      }
+      focus=hunt.focus;
+    }
+    assert.ok(inside(hero));
+    if(Math.hypot(x-hero.x,y-hero.y)>.03)moved++;
+    minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);
+    if(n%120===0)assert.ok(g.mobs.every(inside));
+  }
+  assert.ok(clearedGroups>15&&maxX-minX>750&&maxY-minY>750);
+  assert.ok(moved>90*120*.12&&moved<90*120*.75,'Alternate between travelling and fighting');
+  assert.equal(x.level,42);assert.equal(x.xp,0);assert.ok(x.huntLoot.xp>=levelXP(x));assert.equal(g.kills,x.fieldKills);
+  assert.ok(x.fieldKills>g.startCount);assert.equal(x.step,65);
+  g.input={x:hero.x>900?-1:1,y:0};step(g,30);assert.equal(hunt.focus,null);
+  g.input.x=0;step(g,180);assert.ok(hunt.focus);
+  x.auto=false;g.hero.hp=0;step(g,15);
+  assert.equal(g.hunt,hunt);assert.ok(g.hero.hp>0);
+  const {x:here,y:there}=hero;step(g,120);assert.equal(hero.x,here);assert.equal(hero.y,there);
+}
+for(const id of [4,5,2]){
+  const g=duel(),e=g.spawn({x:940,y:1140},0,false,6);
+  e.hp=e.max=10000;g.cooldown=Infinity;
+  g.damage(e,1,id,{origin:{x:840,y:1140}});
+  assert.ok(g.fx.some(f=>f.type==='contact'&&f.kind===id));assert.ok(lamps(g).length);
+  if(id===4){step(g,7);assert.equal(g.time,0);step(g,26);assert.ok(recoilPose(e,g.time).up>45)}
+  step(g,60);
+  assert.ok(Math.abs(e.x-({4:1063,5:868,2:940})[id])<.001);
+  assert.equal(e.y,1140);assert.equal(recoilPose(e,g.time).up,0);
+}
+{
+  const g=duel(),e=g.spawn({x:940,y:1140},3,true,6);
+  const cast=e.cast={at:0,impact:1,done:false};
+  e.hp=e.max=10000;g.reducedMotion=true;
+  g.damage(e,1,4,{dir:0});
+  assert.equal(g.hold,0);assert.equal(g.shake,0);assert.equal(e.cast,cast);
+  assert.equal(e.slide,null);assert.equal(e.stun,0);assert.equal(e.recoil.up,0);
+}
+{
+  const g=new Battle(fresh(),undefined,undefined,true);
+  while(g.time<g.lane.entry)step(g,1);
+  const before=remaining(g),t=g.time;
+  g.hold=.067;step(g,6);
+  assert.equal(g.time,t);assert.ok(Math.abs(before-remaining(g)-.05)<1e-7);
+}
+console.log('Manual leveling, continuous hunting, impact timing, displacement and boss resistance OK');
+
+// With no damage there is no group change, even past the former six-second deadline.
+{
+  const g=new Battle(fresh());
+  g.cooldown=Infinity;g.hero.guard=Infinity;
+  step(g,1);
+  const c=g.hunt.focus;
+  step(g,120*9);
+  assert.equal(g.hunt.focus,c);assert.equal(c.live,c.count);assert.ok(!g.hero.moving);
+  const last=g.mobs.filter(e=>e.camp===c);
+  const one=last.pop();
+  for(const e of last)g.damage(e,10000);
+  step(g,120*3);assert.equal(g.hunt.focus,c);assert.equal(c.live,1);
+  g.damage(one,10000);step(g,10);assert.equal(g.hunt.focus,c);
+  step(g,48);assert.notEqual(g.hunt.focus,c);
+}
+for(const id of [1,2,3,4,5,6,7]){
+  const g=duel(),h=g.hero,e=g.spawn({x:952,y:1140},0,false,5);
+  e.hp=e.max=10000;g.cast(id,e);
+  const {x,y,state}=h;
+  assert.ok(state.hold>0);assert.ok(g.fx.some(f=>f.type==='gather'));
+  g.input={x:0,y:1};
+  const beams=new Set();
+  // Requests to walk cannot tear the actor away from the cast.
+  while(g.time+1/120<state.at+state.wind+state.hold){
+    step(g,1);
+    assert.equal(h.x,x);assert.equal(h.y,y);assert.equal(h.moving,false);assert.equal(h.state,state);
+    if(g.time<state.wind)assert.equal(e.hp,e.max);
+    if(id===2){
+      for(const f of g.fx)if(f.type==='beam'){
+        beams.add(f);assert.equal(f.x,x);assert.equal(f.y,y);assert.equal(f.dir,0);
+        assert.ok(f.at>=state.wind);
+      }
+      if(beams.size&&e.hp>0)e.hp=0; // No retarget or early departure during the volley.
+    }
+  }
+  if(id===2){
+    assert.equal(beams.size,6);
+    assert.ok(g.time-Math.max(...Array.from(beams,f=>f.at+f.duration))>.18);
+  }
+  step(g,4);assert.ok(h.y>y);assert.notEqual(h.state,state);
+}
+{
+  const g=duel(),e=g.spawn({x:976,y:1140},0,false,5);
+  e.hp=e.max=20000;g.cast(2,e);step(g,26);g.request(dashId);
+  g.cooldown=Infinity; // Isolate the cancelled cast from automatic melee after dashing.
+  step(g,140);
+  assert.equal(e.hp,e.max);assert.ok(g.hero.x>910);
+  assert.ok(!g.fx.some(f=>f.type==='beam'||f.type==='gather'));
+}
+console.log('Camp clear, stationary charge, complete volley, follow-through and dodge OK');
+
+// A full preset keeps its other six slots. Unassigning a new art is persistent.
+{
+  const p=fresh();
+  p.owned=[6,3,2,2,1,0,1,1,1,0];p.pages=[1,2,3,4,5,6,7,8,9,10];
+  p.autoArts=[false,true,true,true,false,true,true,true,true,true];
+  delete p.school;p.preset=1;p.decks=[[1,0,2,3,4,8,7,6],[0,1,2,3,4,6,7,8],[1,0,null,null,null,null,null,null]];
+  save(p);
+  const x=restore();
+  assert.deepEqual(deck(x),p.decks[1]);
+  assert.deepEqual(x.decks[0],p.decks[0]);assert.deepEqual(x.decks[2],[1,0,12,13,null,null,null,null]);
+  assert.deepEqual(x.owned,[...p.owned,0,0,1,1,...Array(40).fill(0)]);assert.deepEqual(x.pages,[...p.pages,...Array(44).fill(0)]);
+  assert.deepEqual(x.autoArts,[...p.autoArts,...Array(44).fill(true)]);
+  put(x,0,1);x.autoArts[blinkId]=false;save(x);assert.deepEqual(restore(),x);
+}
+// Last public 18-art save, including a manually muted player and three full decks.
+{
+  const old=fresh();
+  delete old.music;delete old.effects;delete old.screenShake;delete old.damageNumbers;
+  old.sound=false;old.level=141;old.step=70;
+  old.owned=Array.from({length:18},(_,i)=>i===9?0:i===10?6:1);
+  old.pages=Array.from({length:18},(_,i)=>i%3);
+  old.autoArts=Array.from({length:18},(_,i)=>i!==7);
+  old.decks=Array.from({length:3},()=>[10,11,2,3,4,6,7,8]);
+  save(old);
+  const x=restore();
+  assert.deepEqual(x.decks,old.decks);assert.equal(x.ride,4);
+  assert.equal(x.sound,false);assert.ok(x.music&&x.effects);
+  assert.ok(x.screenShake&&x.damageNumbers);
+  for(const k of ['owned','pages','autoArts']){
+    assert.deepEqual(x[k].slice(0,18),old[k]);
+    assert.deepEqual(x[k].slice(18),Array(36).fill(k==='autoArts'?true:0));
+  }
+  // Only explicit learning changes the count and a full preset never loses a slot.
+  assert.ok(learn(x,18));assert.deepEqual(x.decks,old.decks);
+  save(x);assert.deepEqual(restore(),x);
+}
+function spar(g,x,y,camp){
+  const e=g.spawn({x,y},0,false,9);
+  e.camp=camp;e.hp=e.max=10000;e.next=Infinity;
+  return e;
+}
+{
+  const g=duel(),h=g.hero,camp={};
+  const foes=[930,1037,1150,1240,1360,1470,1580].map(x=>spar(g,x,1140,camp));
+  const outsider=spar(g,941,1093,{});
+  g.request(blinkId);step(g,1);g.cooldown=Infinity;
+  let hits=0,last=0;
+  for(let i=0;i<135;i++){
+    step(g,1);
+    const victim=foes[hits];
+    if(victim&&victim.hp<victim.max){
+      assert.ok(Math.hypot(h.x-victim.x,h.y-victim.y)<60);
+      assert.ok(Math.abs(g.time-last-(hits?.139:.065))<.019);
+      last=g.time;hits++;
+    }
+    assert.ok(inside(h));
+  }
+  assert.equal(hits,6);assert.equal(g.hero.state,null);
+  assert.equal(outsider.hp,outsider.max);assert.equal(foes[6].hp,foes[6].max);
+}
+for(const mode of ['first','swapped','cooldown','disabled','manual']){
+  const g=duel();g.p.auto=true;
+  spar(g,904,1140,{});
+  if(mode==='swapped')put(g.p,1,0);
+  if(mode==='cooldown')g.cds[0]=5;
+  if(mode==='disabled')g.p.autoArts[0]=false;
+  if(mode==='manual')g.request(2);
+  step(g,1);assert.equal(g.hero.state.id,mode==='first'?0:mode==='manual'?2:1,mode);
+}
+for(const how of ['dash','auto','manual']){
+  const g=duel(),camp={};
+  const one=spar(g,1000,1140,camp),two=spar(g,1130,1140,camp);
+  g.p.auto=how==='auto';
+  if(g.p.auto)put(g.p,blinkId,0);else g.request(blinkId);
+  step(g,12);assert.ok(one.hp<one.max);
+  if(how==='dash')g.request(dashId);
+  g.p.auto=false;g.cooldown=Infinity;
+  step(g,100);assert.equal(two.hp<two.max,how==='manual');
+}
+{
+  const g=duel(),camp={};
+  const foes=[1110,1121,1132,1143,1154,1165].map((x,i)=>spar(g,x,1080+45*i,camp));
+  g.request(seekerId);step(g,1);g.cooldown=Infinity;
+  step(g,50);
+  const blades=g.fx.filter(f=>f.type==='seeker');
+  assert.equal(blades.length,5);
+  assert.deepEqual(blades.map(f=>foes.indexOf(f.target)),[0,1,2,3,4]);
+  assert.ok(foes.every(e=>e.hp===e.max));
+  // A closer enemy from another group cannot draw a released blade.
+  const outsider=spar(g,blades[0].x+15,blades[0].y,{});
+  foes[0].hp=0;step(g,1);assert.equal(blades[0].target,foes[5]);
+  const dir=blades[2].dir;
+  foes[2].y+=92;step(g,1);assert.notEqual(blades[2].dir,dir);
+  for(let i=0;i<90;i++){
+    step(g,1);
+    for(const f of blades)if(!f.done)assert.equal(f.target.hp,f.target.max);
+  }
+  assert.ok(blades.every(f=>f.done));assert.equal(outsider.hp,outsider.max);
+  assert.ok(foes.slice(1).every(e=>e.hp<e.max));
+}
+for(const when of ['before','during','complete','nextWave']){
+  const g=duel(),one=spar(g,1080,1140,{});
+  g.status.crit=0;g.cast(seekerId,one);
+  if(when==='before'||when==='during'){
+    step(g,when==='before'?7:21);g.request(dashId);
+  }
+  if(when==='nextWave'){step(g,34);one.hp=0}
+  const other=spar(g,1090,1200,{});
+  g.cooldown=Infinity;step(g,180);
+  const n=when==='before'?0:when==='during'?1:5;
+  if(when!=='nextWave')assert.equal(one.max-one.hp,n*techniques[seekerId].power);
+  assert.equal(other.hp,other.max);
+}
+console.log('New loadout, six blink contacts, manual override, live tracking, retargeting and wave boundaries OK');
+
+// Field and offline payout use a single durable, bounded chest.
+{
+  const p=fresh(),now=1714070000000;
+  assert.equal(collectHunt(p,now),null);
+  for(let i=0;i<30;i++)gain(p,false,true,now);
+  assert.equal(p.kills,30);assert.equal(p.coins,500);assert.equal(p.xp,0);assert.equal(p.ore,20);
+  assert.ok(!levelUp(p));assert.ok(!canCollect(p.huntLoot));
+  assert.equal(p.huntLoot.coins,90);assert.equal(p.huntLoot.ore,1);assert.equal(p.huntLoot.xp,62);
+  save(p);const q=restore();assert.deepEqual(q,p);
+  const full=accrueHunt(q,now+huntLimit*3);
+  assert.equal(full.elapsed,huntLimit);
+  assert.equal(full.coins,90+6*720);assert.equal(full.stones,360);assert.equal(full.ore,73);
+  // No elapsed duration can unlock the chest. Even a full offline wallet
+  // must continue receiving normal field kills.
+  assert.equal(collectHunt(q,now+huntLimit*4),null);
+  for(let i=30;i<huntTarget-1;i++)gain(q,false,true,now+huntLimit*4);
+  gain(q,true,false);assert.equal(q.huntLoot.kills,huntTarget-1);
+  assert.equal(collectHunt(q,now+huntLimit*4),null);
+  gain(q,false,true,now+huntLimit*4);
+  const snap=structuredClone(q.huntLoot),balance=q.coins,experience=q.xp;
+  const writer=localStorage.setItem;localStorage.setItem=()=>{throw Error('full')};
+  assert.equal(collectHunt(q,now+huntLimit*4),false);
+  assert.equal(q.coins,balance);assert.deepEqual(q.huntLoot,snap);
+  localStorage.setItem=writer;
+  assert.equal(collectHunt(q,now+huntLimit*4).coins,snap.coins);
+  assert.equal(q.coins,balance+snap.coins);assert.equal(q.xp,experience+snap.xp);assert.equal(q.level,1);
+  assert.equal(collectHunt(q,now+huntLimit*4),null);assert.deepEqual(restore(),q);
+  const t=now+huntLimit*4;
+  gain(q,false,true,t+30000);assert.equal(collectHunt(q,t+31000),null);
+  assert.equal(accrueHunt(q,t+59999).coins,2);assert.equal(accrueHunt(q,t+60000).coins,8);
+  assert.equal(accrueHunt(q,t+120000).stones,1);
+  save(q);const again=restore();
+  assert.equal(again.huntLoot.kills,1);
+  for(let i=1;i<huntTarget;i++)gain(again,false,true,t+120000);
+  assert.ok(collectHunt(again,t+120000));
+  assert.equal(canCollect(again.huntLoot),false);
+  for(let i=0;i<huntTarget;i++)gain(again,false,true,t+120000);
+  assert.ok(collectHunt(again,t+120000));assert.equal(again.huntLoot.kills,0);
+  const legacy=fresh();
+  for(let i=0;i<210;i++)gain(legacy,false,true,t);
+  accrueHunt(legacy,t+1200000);delete legacy.huntLoot.kills;save(legacy);
+  assert.ok(canCollect(restore().huntLoot));
+  const x=fresh();assert.deepEqual(characterAlerts(x).tabs,[true,false,false,false]);
+  x.coins=35;assert.ok(characterAlerts(x).any);assert.ok(train(x,0));assert.equal(characterAlerts(x).any,false);
+  x.coins=34;assert.equal(characterAlerts(x).tabs[0],false);
+  x.xp=levelXP(x);assert.ok(characterAlerts(x).level);levelUp(x);
+  assert.deepEqual(characterAlerts(x).tabs,[false,true,false,true]);
+  x.step=2;x.path=1;x.career.wins[0]=2;investGrowth(x,0);
+  assert.deepEqual(characterAlerts(x).tabs,[false,false,true,false]);
+  x.rank=1;assert.equal(characterAlerts(x).any,false);
+  x.level=4;assert.deepEqual(characterAlerts(x).newPaths,[false,false,true,false]);
+}
+for(let lv=1;lv<=10;lv++)for(const bonus of [false,true]){
+  const chances=Array.from({length:6},(_,i)=>drawOdds(lv,i,bonus));
+  assert.ok(Math.abs(chances.reduce((a,b)=>a+b,0)-1)<1e-10);
+  assert.ok(chances.every(x=>x>=0));
+  for(let i=0;i<6;i++){
+    const prob=i<=(bonus?bonusRank(lv):0)?1:rankChance(lv)**i;
+    assert.ok(Math.abs(chances.slice(i).reduce((a,b)=>a+b,0)-prob)<1e-10);
+  }
+}
+console.log('Claim safety, timed loot, notification paths and ten levels of summon odds OK');

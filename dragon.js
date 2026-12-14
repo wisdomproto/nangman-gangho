@@ -1,0 +1,290 @@
+import {arts} from './codex.js';
+import {dragonPose,trackDragon,releaseTime} from './dragon-rig.js';
+import {palmAnchor} from './forms.js';
+
+const unit=v=>Math.max(0,Math.min(1,v));
+const ease=v=>1-(1-unit(v))**3;
+const smooth=v=>{const k=unit(v);return k*k*(3-2*k)};
+const gap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const speed=1110;
+const fx='dragon-burst';
+
+const ahead=(p,a,d)=>({x:p.x+d*Math.cos(a),y:p.y+d*Math.sin(a)});
+const viable=(g,f,e)=>e&&e.hp>0&&!(e.seal>g.time)&&e.camp===f.camp&&g.mobs.includes(e);
+function quarry(g,f){
+  let chosen,best=-Infinity;
+  for(const e of g.mobs){
+    if(!viable(g,f,e)||gap(f.origin,e)>745||gap(f,e)>836)continue;
+    // Split the flanks and prefer fresh targets. All three may circle
+    // back into the same boss when it is the only opponent left.
+    const side=(e.y-f.origin.y)*Math.cos(f.heading)-(e.x-f.origin.x)*Math.sin(f.heading);
+    const reserved=f.team.some(o=>o!==f&&!o.done&&!o.impactAt&&o.target===e);
+    const score=(e.boss&&!f.wing?6000:0)-(reserved?2400:0)-(f.visited.has(e)?1300:0)
+      -(e===f.target?500:0)+f.wing*side*.48-Math.abs(gap(f,e)-287);
+    if(score>best){chosen=e;best=score}
+  }
+  return chosen;
+}
+function dive(f,to,time,reroute=false){
+  f.target=to;
+  const opening=!f.pass&&!reroute;
+  const a=Math.atan2(to.y-f.y,to.x-f.x),d=gap(f,to);
+  const sign=f.wing||((f.pass%2)?1:-1);
+  const span=opening?(f.wing?.52+.069*f.wing+d/2390:Math.min(.55,(d-8)/speed)):
+    .75+.058*f.wing+Math.min(.20,d/2410);
+  const seconds=reroute?Math.min(span,Math.max(.18+d/1700,f.leg.end-time)):span;
+  const end=time+Math.max(.035,seconds);
+  const from={x:f.x,y:f.y};
+  let c1,c2;
+  if(opening){
+    const bow=f.wing*(145+Math.min(87,d*.22));
+    c1=ahead(ahead(from,a,d*.28),a+Math.PI/2,bow);
+    c2=ahead(ahead(from,a,d*.72),a+Math.PI/2,bow);
+    f.face=Math.atan2(c1.y-f.y,c1.x-f.x);
+    f.mirror=Math.cos(f.face)<-.05?-1:1;
+  }else{
+    // Exit on the incoming tangent. With just one foe, make a teardrop
+    // turn beyond it so that the next hit really comes from another side.
+    const reach=d<130?361-44*Math.abs(f.wing):219+Math.min(99,d*.26);
+    c1=ahead(from,f.dir,reach);
+    const across=Math.sin(a-f.dir);
+    const side=Math.abs(across)<.25?sign:Math.sign(across);
+    c2=d<130?ahead(to,f.dir+side*1.99,reach*1.21):
+      ahead(to,f.dir+side*1.42,reach*.84);
+  }
+  f.leg={from,c1,c2,start:time,end};
+}
+
+export function launchDragon(g,origin,action,hit){
+  const dir=action.a,team=[];
+  action.releaseAt=g.time;
+  const palm=palmAnchor(dir,g.p.ride,1);
+  for(const wing of [0,-1,1]){
+    const start={x:origin.x+palm.x,y:origin.y+palm.y,s:0};
+    const f=g.visual('dragon',origin,4.05,{dir,heading:dir,origin,wing,team,pass:0,visited:new Set(),
+      hit,group:g.lane?.group,camp:action.target.camp,start,path:[start],palm,travel:0});
+    const enemy=!wing&&viable(g,f,action.target)?action.target:quarry(g,f);
+    if(!enemy){f.done=true;continue}
+    team.push(f);dive(f,enemy,g.time);
+  }
+}
+export function stepDragon(g,f,dt,strikeHeight){
+  if(f.done)return;
+  if(f.group!==g.lane?.group){f.done=true;return}
+  if(f.impactAt!==undefined){trackDragon(f,g.time,g.reducedMotion);return}
+  if(!viable(g,f,f.target)){
+    const next=quarry(g,f);
+    if(!next||g.time-f.at>3.22){
+      if(!f.progress){f.done=true;return}
+      f.withdraw=true;f.impactAt=g.time;f.duration=g.time-f.at+.36;return;
+    }
+    dive(f,next,g.time,true);
+  }
+  const {from,c1,c2,start,end}=f.leg,e=f.target;
+  const k=unit((g.time-start+dt)/(end-start)),v=1-k;
+  const curve=key=>v**3*from[key]+3*v*v*k*c1[key]+3*v*k*k*c2[key]+k**3*e[key];
+  const x=curve('x'),y=curve('y'),d=Math.hypot(x-f.x,y-f.y);
+  if(d>.001)f.dir=Math.atan2(y-f.y,x-f.x);
+  const turn=f.dir-f.face;
+  f.face+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*29);
+  f.x=x;f.y=y;f.travel+=d;f.progress=k;f.lift=strikeHeight(e);
+  if(k<1){trackDragon(f,g.time,g.reducedMotion);return}
+  const art=arts[4],first=!f.wing&&!f.pass;
+  const final=f.pass===2||g.time-f.at>=3.18;
+  f.visited.add(e);f.biteAt=g.time;
+  if(final){f.impactAt=g.time;f.duration=g.time-f.at+.51}
+  trackDragon(f,g.time,g.reducedMotion);
+  const radius=first?art.radius:final?237:160,power=first?art.power:art.power/4;
+  const center={x,y};
+  for(const other of g.mobs){
+    if(other.hp<=0||other.seal>g.time||other.camp!==f.camp||gap(other,f)>radius+other.r)continue;
+    const direct=other===e;
+    f.hit(other,direct?power:power*.61,{origin:center,dir:direct?f.dir:undefined,
+      glance:!first&&!final,wing:f.wing,pass:f.pass});
+  }
+  g.visual('dragonWave',center,first?.56:.39,{radius,under:true});
+  if(!final){
+    g.visual('dragonBurst',center,first?.47:.34,{lift:f.lift,size:first?342:204});
+    f.pass++;
+    const next=quarry(g,f);
+    if(next)dive(f,next,g.time);
+    else {f.withdraw=true;f.impactAt=g.time;f.duration=g.time-f.at+.36}
+  }
+}
+
+export function gatherDragon(c,action,t,ride,decal,reduced){
+  const age=t-action.at,k=unit(age/action.wind);
+  const after=t-(action.releaseAt??action.at+action.wind);
+  const thrust=smooth((k-.68)/.32);
+  const palm=palmAnchor(action.a,ride,thrust);
+  const power=smooth(k*2.8)*(1-smooth((after-.044)/.19));
+  if(!power)return;
+  if(ride===4&&!reduced){
+    const dust=unit((after+.085)/.282);
+    decal(c,0,-2,125+70*dust,64,fx,4,3,1.9+dust,Math.sin(dust*Math.PI)*.92);
+  }
+  c.translate(palm.x+7*Math.cos(action.a),palm.y+7*Math.sin(action.a));
+  c.rotate(action.a+(reduced?0:-1.8+age*7));
+  const w=(43+41*k+28*ease(after/.07))*(reduced?.81:1);
+  decal(c,0,0,w,w,fx,4,0,k*2+smooth((after+.02)/.078),power);
+}
+
+// Only retain the small plate and tail sprites after loading the old atlas.
+export function prepareDragon(sheet){
+  function cut(x,y,w,h,edge){
+    const img=document.createElement('canvas');
+    img.width=w;img.height=h;
+    const c=img.getContext('2d');
+    c.drawImage(sheet,x,y,w,h,0,0,w,h);
+    // These tiny cuts are all that we need from the old black-backed
+    // atlas. Decode their alpha here and skip processing the full sheet.
+    const pixels=c.getImageData(0,0,w,h),p=pixels.data;
+    for(let j=0;j<p.length;j+=4){
+      const light=Math.max(p[j],p[j+1],p[j+2]);
+      p[j+3]=light<11?0:(light-8)*2.96;
+      p[j]+=Math.max(0,92-light)*.67;
+    }
+    c.putImageData(pixels,0,0);
+    c.globalCompositeOperation='destination-in';
+    for(const vertical of [false,true]){
+      const fade=c.createLinearGradient(0,0,vertical?0:w,vertical?h:0);
+      const t=vertical?.095:edge;
+      fade.addColorStop(0,'transparent');fade.addColorStop(t,'black');
+      fade.addColorStop(1-t,'black');fade.addColorStop(1,'transparent');
+      c.fillStyle=fade;c.fillRect(0,0,w,h);
+    }
+    return img;
+  }
+  const plates=[cut(223,717,46,73,.25),cut(836,716,46,74,.25),cut(221,717,46,73,.25)];
+  const tuft=cut(7,118,131,65,.18);
+  return {plates,tuft};
+}
+
+// Each 362px cel has its own shoulder or fang pivot. Keep the eye in
+// register while biting. Drawing just one skull avoids ghost teeth.
+const skull=[
+  [324,229,.31],[325,197,.15],[332,153,-.025],[326,132,-.135],
+  [334,101,-.235],[325,198,.20],[327,218,.234],[329,211,.125]
+];
+const arm=[[113,116],[94,112],[96,112],[95,111]];
+function cel(c,sheet,anchors,frame,size,angle,alpha){
+  const d=sheet.width/4,n=Math.round(frame);
+  const [x,y,tilt=0]=anchors[n],index=anchors===arm?n+8:n;
+  c.save();c.rotate(angle-tilt);
+  c.globalAlpha=alpha;
+  c.drawImage(sheet,index%4*d+1,Math.floor(index/4)*d+1,d-2,d-2,
+    -x*size/362,-y*size/362,size,size);
+  c.restore();
+}
+
+function paw(c,sheet,pose,p,far,alpha){
+  const {spine,age,after,size}=pose;
+  const joint=spine[far?5:8];
+  const spread=smooth((p-(far?.28:.42))/.49),grab=smooth((after-.018)/.084);
+  const k=2*spread+grab;
+  c.save();
+  const x=joint.x+size*(far?.014:0);
+  const y=joint.y+size*(far?-.025:.035);
+  c.translate(x,y);
+  const swing=.61-.62*spread+.55*grab-.29*smooth((after-.128)/.12);
+  cel(c,sheet,arm,k,size*(far?.518:.695),swing+joint.a*.39+(far?.17:0),
+      alpha*smooth((age-.04)/.09)*(far?.71:1));
+  c.restore();
+}
+
+function drawSpine(c,art,pose,alpha,decal,reduced){
+  const {plates,tuft}=art;
+  const {spine,after,step}=pose;
+  const end=spine.length-1,tip=spine[end];
+  const flutter=reduced?0:1;
+  const taper=smooth(step/9);
+  const span=taper*(53+26*smooth(after/.1));
+  c.save();
+  c.translate(tip.x,tip.y);
+  c.rotate(tip.a*.62-.27*flutter*Math.cos(tip.phase-.68));
+  decal(c,6,0,span,49*taper,fx,4,1,1.9,alpha*taper,.88);
+  c.globalAlpha=.85*alpha*taper;
+  c.drawImage(tuft,-.81*span,-14*taper,span,28*taper);
+  c.restore();
+  // Each flame is rooted on its own vertebra, with secondary motion
+  // delayed toward the tip. It streams behind the bend of the ridge.
+  for(let i=3;i<end;i+=4){
+    const p=spine[i],flare=flutter*Math.sin(p.phase-.45);
+    const w=Math.min(1,p.r/20)*smooth((end-i)/6)*taper;
+    c.save();
+    c.translate(p.x,p.y);c.rotate(p.a*.64);
+    c.translate(0,-p.r*.77);c.rotate(.26+flare*.15);
+    decal(c,0,0,104*w,76*w,fx,4,1,1.52+.85*flare,alpha*.98*w,.91);
+    c.restore();
+  }
+  for(let i=end;i>=0;i--){
+    const p=spine[i],w=i?Math.hypot(p.x-spine[i-1].x,p.y-spine[i-1].y):step;
+    const r=Math.max(3,p.r);
+    c.save();c.translate(p.x,p.y);c.rotate(p.a);
+    c.globalAlpha=alpha*alpha*smooth((end-i+.8)/3);
+    const width=Math.max(3,w*2.75);
+    c.drawImage(plates[i%3],-width/2,-r*1.35,width,r*2.7);
+    c.restore();
+  }
+}
+
+export function dragonWave(c,f,u,decal,reduced){
+  const size=f.radius*(.35+1.91*ease(u*1.22));
+  const fade=1-smooth((u-.57)/.43);
+  decal(c,0,-13,size,size*.68,fx,4,3,3*ease(u*.85),fade*(reduced?.53:1));
+}
+
+export function drawDragon(c,f,t,decal,art,sheet,reduced){
+  if(f.done||f.progress===undefined)return;
+  const p=f.progress,landed=f.impactAt!==undefined,after=landed?t-f.impactAt:0;
+  if(landed&&!f.withdraw){
+    const k=unit(after/.51),size=85+219*ease(k*1.16);
+    decal(c,0,-f.lift,size,size,fx,4,2,Math.min(3,k<.24?k/.24:1+2*(k-.24)/.76),
+      (1-smooth((k-.58)/.42))*(reduced?.69:1));
+  }
+  const end=releaseTime(f);
+  if(after>=end)return;
+  const pose=dragonPose(f,t,reduced);
+  const {jaw,size,age,pitch,spine,frame}=pose;
+  const alpha=smooth(age/.05+(.6*Number(landed)));
+  const fade=alpha*smooth((end-after)/.147);
+  const stream=alpha*smooth((end-after-.006)/.138);
+  const flow=stream*(1-smooth((age-.095)/.145));
+  if(flow>.01)decal(c,f.start.x-f.x,f.start.y-f.y,72,72,fx,4,0,2.94,flow*.9);
+  c.save();
+  c.translate(jaw.x-f.x,jaw.y-f.y);c.rotate(f.face);c.scale(1,f.mirror);
+  if(!reduced&&pose.step>2){
+    const mid=spine[Math.floor(spine.length*.54)];
+    c.save();c.translate(mid.x,mid.y);c.rotate(mid.a*.55);
+    const size=Math.min(190,pose.step*15);
+    decal(c,0,0,size,size*.62,fx,4,1,2.2+.69*Math.sin(age*23),.87*stream,.86);
+    c.restore();
+  }
+  c.imageSmoothingQuality='medium';
+  paw(c,sheet,pose,p,true,fade);
+  drawSpine(c,art,pose,stream,decal,reduced);
+  cel(c,sheet,skull,frame,size,pitch,fade);
+  paw(c,sheet,pose,p,false,fade);
+  if(!reduced){
+    const flash=smooth((p-.63)/.37)*(1-smooth(after/.082));
+    decal(c,-4,7,55+flash*41,55+flash*41,fx,4,0,2.98,fade*flash*.79);
+  }
+  c.restore();
+}
+
+export function dragonBurst(c,f,u,decal){
+  const size=f.size*(.26+.74*ease(u));
+  decal(c,0,-f.lift,size,size,fx,4,2,Math.min(3,u*3.6),1-smooth((u-.42)/.58));
+}
+export function dragonContact(c,f,u,decal){
+  const size=f.size*.53;
+  c.translate(0,-f.lift);c.rotate(f.dir);
+  const fade=1-smooth((u-.18)/.62);
+  // A spark at each victim, followed by a spray in the knockback direction.
+  // Only the primary point has a full-size explosion.
+  decal(c,0,0,size,size,fx,4,0,3,1-smooth(u/.41));
+  if(fade>0){
+    c.translate(54*ease(u*1.4),0);
+    decal(c,0,0,size*1.11,size*.68,fx,4,2,2+smooth(u*1.3),fade*.94);
+  }
+}

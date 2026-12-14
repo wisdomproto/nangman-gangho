@@ -1,0 +1,16 @@
+{
+  "name": "nangman-gangho",
+  "version": "0.1.0",
+  "private": true,
+  "description": "낭만강호 · 연우의 무림 모험",
+  "type": "module",
+  "scripts": {
+    "start": "node server.cjs",
+    "assets": "node tools/assets.mjs",
+    "test": "node --test --test-concurrency=3 \"check*.mjs\"",
+    "test:balance": "node check-growth.mjs trials && node check-growth.mjs --arts"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

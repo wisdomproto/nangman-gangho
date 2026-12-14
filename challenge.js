@@ -1,0 +1,173 @@
+import {clamp} from './terrain.js';
+
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const passes=['혈풍참','파암지옥','자전낙뢰','화룡유성','적룡포효'];
+const patterns=[
+  [[0,1],[1,0,3]],[[1,2],[2,0,1]],[[0,3],[3,1,0]],[[2,0],[0,2,3]],[[1,0],[4,1,0]],
+  [[0,2],[2,3,0]],[[1,3],[3,2,1]],[[2,1],[0,1,2]],[[3,4],[2,4,3]],[[4,0],[4,3,2,1,0]]
+];
+const midY=1000;
+const axisLimit=74;
+const entry=1.85;
+export const timeLimit=30;
+// End-of-chapter targets. The field and supply dungeons keep independent stats.
+// Common HP (first enemy), gate 5 HP, gate 10 HP, incoming damage multiplier.
+const chapterTargets=[
+  [   67,   1550,   3450, 1.38],
+  [  158,   6200,  12900, 2.35],
+  [  420,  23100,  42500, 4.15],
+  [ 1080,  65000, 123000, 7.60],
+  [ 2350, 168000, 322000,13.50],
+  [ 5200, 450000, 710000,22.00],
+  [10600, 945000,1540000,35.00],
+  [19800,1900000,3100000,57.00],
+  [33200,3900000,6050000,88.00],
+  [56000,7800000,12100000,135.0]
+];
+export function challengeStats(step,round=1){
+  const chapter=Math.floor(step/10),stage=step%10+1;
+  const current=chapterTargets[chapter],prev=chapterTargets[chapter-1]||[25,0,0,.54];
+  const blend=i=>prev[i]+(current[i]-prev[i])*stage/10;
+  const hpFactor=1.56**(round-1);
+  return {common:blend(0)*hpFactor,boss:current[stage===5?1:2]*hpFactor,
+    attack:blend(3)*1.29**(round-1)};
+}
+function makeLane(g){
+  const {map,stage}=g.info;
+  const groups=g.trial?g.trial.groups:g.elite?[10,10,1]:stage%2?[15,15,15,15]:[20,20,20];
+  const span=g.trial?.span??timeLimit;
+  const lane=g.lane={groups,group:0,midY,frozen:0,opened:g.time,entry:g.time+entry,span,finish:g.time+entry+span,
+    end:0,left:90,patterns:g.trial?.patterns??patterns[map][stage===5?0:1],hazards:[],turn:0,spell:'',bannerUntil:0};
+  if(!g.trial)lane.stats=challengeStats(g.p.step,g.p.round);
+  g.total=groups.reduce((a,b)=>a+b);
+  g.startCount=g.total;g.name=g.elite?(stage===5?g.info.act.mid:g.info.act.boss):'';
+  if(g.trial)g.name=g.trial.name;
+  const h=g.hero;
+  Object.assign(h,{x:110,y:midY,angle:0,hp:g.status.max,stride:0,guard:lane.entry+.5});
+  g.camera={x:h.x+96,y:midY};g.cooldown=lane.entry+.05;
+  g.cds.fill(0);g.nextEnemy=lane.entry+.25;
+  release(g);
+}
+function release(g){
+  const l=g.lane,n=l.groups[l.group],boss=g.elite&&(!!g.trial||l.group===l.groups.length-1);
+  const x=630+l.group*795;
+  l.end=x+405;
+  // Advance the left boundary only after the hero has finished a section.
+  l.left=Math.max(90,Math.min(g.hero.x-200,x-970));
+  const camp={awake:false},cols=n===10?4:6;
+  if(boss){
+    const e=g.spawn({x,y:midY},3,true);
+    e.size=g.info.stage===5?111:141;
+    e.r=g.info.stage===5?32:40;
+    if(g.trial?.kind==='career'){
+      e.sheet='cast';e.type=g.trial.final?g.trial.portrait:0;
+      e.size=g.trial.final?121:93;e.r=g.trial.final?34:26;
+    }
+    e.camp=camp;e.next=g.time+.65;
+    g.second=false;g.boss=e;g.haveBoss=true;
+  }else{
+    for(let j=0;j<n;j++){
+      const rank=Math.floor(j/cols);
+      const kind=j%7===5?2:j%4===2?1:0;
+      const pos={x:x+(j%cols)*38+(rank%2)*13,y:midY+34*(rank-(Math.ceil(n/cols)-1)/2)};
+      const e=g.spawn(pos,kind,false,.15+rank*.09);
+      e.camp=camp;
+    }
+  }
+}
+function constrain(g,p){
+  const l=g.lane;
+  p.x=clamp(p.x,l.left,l.end);
+  p.y=clamp(p.y,midY-axisLimit,midY+axisLimit);
+}
+function entrance(g,dt){
+  const h=g.hero,l=g.lane,k=clamp(1-(l.entry-g.time)/entry,0,1);
+  h.x=110+185*k;h.moving=true;h.stride+=dt*2.7;
+  g.camera.x=h.x+119*k;
+}
+function laneClear(g){
+  const l=g.lane;
+  if(l.group===l.groups.length-1)return true;
+  l.group++;g.pending=-1;
+  release(g);
+  return false;
+}
+function castBoss(g,e){
+  const l=g.lane,h=g.hero;
+  const id=l.patterns[l.turn++%l.patterns.length];
+  const dir=h.x<e.x?-1:1;
+  const delay=[.87,.92,.87,1.05,1.15][id]*(g.second?.84:1);
+  const at=g.time,impact=at+delay;
+  const x=h.x,y=h.y;
+  const add=(tx,ty,r,offset,power,ex=tx)=>{
+    l.hazards.push({boss:e,id,dir,focus:x,at:at+offset*.45,impact:impact+offset,x:clamp(tx,l.left,l.end),y:ty,r,ex:clamp(ex,l.left,l.end),hit:false,power,
+      duration:[.48,.64,.53,.58,.78][id]});
+  };
+  const count=g.trial?.kind==='career'?(g.trial.rank<3?1:2):g.info.stage===5?1:2;
+  if(id===0){
+    const end=clamp(x+dir*105,l.left,l.end);
+    add(e.x,y,36,0,1,end);
+    e.rush={from:e.x,to:end,start:impact-.11,y};
+  }else if(id===1){
+    for(let k=-count;k<=count;k++)add(x+k*dir*76,y,48,(k+count)*.126,.83);
+  }else if(id===2){
+    for(let j=0;j<count+1;j++)add(x+[0,84,-84][j],clamp(y+[0,-30,32][j],midY-60,midY+60),56,j*.24,.78);
+  }else if(id===3){
+    add(x,y,77,0,1.08);
+    for(let k=0;k<count;k++)add(x+(k?-1:1)*114,midY,65,.27+k*.14,.78);
+  }else{
+    add(e.x,y,51,0,1.2,clamp(e.x+dir*460,l.left,l.end));
+  }
+  e.cast={at,impact,x,y,done:false,signature:id};
+  l.spell=passes[id];l.bannerUntil=Math.max(...l.hazards.map(z=>z.impact))+.34;
+  e.angle=dir<0?Math.PI:0;e.next=impact+(g.second?.97:1.4);
+  g.sound('charge');
+}
+function bossStep(g,e,dt){
+  const t=g.time,h=g.hero;
+  e.moving=false;
+  if(e.cast){
+    if(e.rush){
+      const r=e.rush,u=clamp((t-r.start)/.24,0,1);
+      e.x=r.from+(r.to-r.from)*u;
+      e.y+=(r.y-e.y)*(1-Math.exp(-dt*8));
+    }
+    if(t>=e.cast.impact)e.cast.done=true;
+    if(t>e.cast.impact+.36){e.cast=null;e.rush=null}
+  }else if(!(e.seal>t)){
+    const d=distance(e,h);
+    if(d<=270&&t>=e.next)castBoss(g,e);
+    else if(d>117){
+      e.angle=Math.atan2(h.y-e.y,h.x-e.x);
+      const step=e.speed*dt;
+      e.x+=Math.cos(e.angle)*step;e.y+=Math.sin(e.angle)*step;e.stride+=step/70;e.moving=true;
+    }
+  }
+  constrain(g,e);
+}
+function damageZone(z,h){
+  const nearest=clamp(h.x,Math.min(z.x,z.ex),Math.max(z.x,z.ex));
+  return Math.hypot(h.x-nearest,h.y-z.y)<=z.r+h.r*.32;
+}
+function resolve(g){
+  const l=g.lane,t=g.time,h=g.hero;
+  if(l.repel){
+    const r=l.repel,k=clamp((t-r.at)/.26,0,1),offset=110*(1-(1-k)**3);
+    h.x+=r.sign*(offset-r.offset);r.offset=offset;constrain(g,h);
+    if(k===1)l.repel=null;
+  }
+  l.hazards=l.hazards.filter(z=>{
+    if(z.hit)return t<z.impact+z.duration;
+    if(z.boss.hp<=0||z.boss.seal>t)return false;
+    if(t<z.impact)return true;
+    z.hit=true;
+    g.shake=Math.max(g.shake,z.id===4?9:4);g.sound(z.id===0?'cut':'boom');
+    if(damageZone(z,h))g.hurtHero(28*z.power,z.boss);
+    return true;
+  });
+}
+function remaining(g){
+  return clamp(g.lane.finish-(g.lane.stop??g.time)-g.lane.frozen,0,g.lane.span);
+}
+
+export {makeLane,constrain,entrance,laneClear,bossStep,damageZone,resolve,remaining};

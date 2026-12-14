@@ -1,0 +1,121 @@
+import {clamp} from './terrain.js';
+import {blinkId,techniques} from './codex.js';
+
+// Displacement and height in world units. Entries follow the order of the books.
+// Pushing and airborne time are independent of frame rate and damage.
+const effect=(distance,lift,stun,size,duration,freeze,shake)=>({distance,lift,stun,size,duration,freeze,shake});
+const basic=effect(12,3,.093,42,.18,0,.42);
+const blows=[
+  effect(38,8,.155,84,.28,.025,1.8),      // Taiji
+  effect(11,6,.10,63,.23,0,.92),         // petal flurry
+  effect(0,0,.053,51,.185,0,.38),        // pierce
+  effect(49,22,.22,86,.32,.042,3.8),     // solar waves
+  effect(123,51,.345,154,.43,.067,6.2),  // dragon
+  effect(0,4,.205,69,.33,.025,1.5),      // suction
+  effect(14,5,.125,69,.22,0,.85),        // paired palms
+  effect(68,33,.265,85,.32,.033,2.3),    // gust
+  effect(0,0,0,83,.29,0,0),              // ward
+  effect(0,0,0,104,.51,0,0),             // recovery
+  effect(22,8,.135,82,.21,0,1.1),        // blink cut
+  effect(12,5,.095,85,.24,0,.63),       // frost shatter
+  effect(14,4,.10,53,.20,0,.6),
+  effect(31,9,.15,62,.23,.015,.95),
+  effect(6,3,.085,48,.18,0,.57),
+  effect(3,3,.09,51,.22,0,.74),
+  effect(29,13,.16,64,.21,.014,1.2),
+  effect(49,24,.24,86,.36,.035,3.25)
+];
+// Quick ticks do not repeatedly interrupt the action or push a target out
+// of a sustained area. Reserve force and shake for finishers.
+const finishers=new Set([19,22,23,35,38,41,44,45,48,49,50,51,53]);
+for(let i=18;i<techniques.length;i++){
+  const tier=Math.floor((i-18)/6);
+  blows.push(effect(4+tier,3+tier,.074,42+tier*6,.17+tier*.011,0,.47+tier*.16));
+}
+function stop(g,duration,shake){
+  if(g.reducedMotion)return;
+  g.shake=Math.max(g.shake,shake);
+  if(duration&&g.time>=g.nextStop){
+    g.hold=duration;g.nextStop=g.time+.255;
+  }
+}
+function contact(g,where,id,dir,lift,scale=1,index=0){
+  const b=blows[id]??basic;
+  g.visual('contact',where,b.duration,{kind:id,size:b.size*scale,dir,lift,index});
+}
+function react(g,e,id,crit,impact,lift){
+  const b=blows[id]??basic;
+  const origin=impact?.origin??g.hero;
+  const dir=impact?.dir??Math.atan2(e.y-origin.y,e.x-origin.x);
+  const finish=impact?.last;
+  // Coalesce flashes and recoil, never the damage of the individual blades.
+  if(id===48){
+    if(e.swordFlash>g.time&&!finish)return;
+    e.swordFlash=g.time+.068;
+  }
+  let distance=b.distance,up=b.lift,stun=b.stun;
+  if(id===4&&impact?.glance){distance=13;up=7;stun=.09}
+  if(id===blinkId&&finish){distance=47;up=18;stun=.18}
+  if(id===5)distance=-Math.min(103,.72*Math.hypot(e.x-origin.x,e.y-origin.y));
+  if(id===1&&finish){distance=24;up=15;stun=.17}
+  if(id===6&&finish){distance=44;up=17;stun=.19}
+  if(id===3&&!finish){distance=26;up=13;stun=.18}
+  if(finish&&finishers.has(id)){
+    distance=22+Math.floor((id-18)/6)*9;up=distance*.53;stun=.19;
+    stop(g,id>=41?.035:.013,id>=41?3.5:1.8);
+  }
+  if(impact?.pull)distance=-Math.min(72,Math.hypot(e.x-origin.x,e.y-origin.y)*.45);
+  const swirl=id===40&&impact?.pull;
+  if(swirl&&!g.reducedMotion)up=17;
+  if(impact?.lock)stun=impact.lock;
+  const push=e.boss?0:distance;
+  const from=Math.max(0,(e.recoil?.at??0)+(e.recoil?.span??0)-g.time);
+  const carry=from>0?recoilPose(e,g.time).up:0;
+  const sign=Math.sign(Math.cos(dir))||1;
+  e.recoil={at:g.time,span:swirl?.233:Math.max(.16,stun+.07),dir,up:e.boss?0:up,carry,sign,
+    tilt:(e.boss?.09:.135+Math.abs(distance)*.0022)*(finish?1.1:1)};
+  // Bosses still flash and lean into a blow. Their scripted attacks are never displaced.
+  if(!e.boss){
+    e.stun=Math.max(e.stun||0,g.time+stun);
+    if(push){
+      e.slide={at:g.time,span:swirl?.225:stun*.91,swirl,x:Math.cos(dir)*push,y:Math.sin(dir)*push,progress:0};
+    }
+    if(stun>=.15&&e.cast&&!e.cast.done){e.cast=null;e.next=Math.max(e.next,e.stun+.36)}
+  }
+  const end=finish&&(id===1||id===6||id===blinkId);
+  if(impact?.glance)stop(g,0,1.3);
+  else stop(g,end?.033:b.freeze,end?2.2:b.shake);
+  contact(g,e,id,dir,lift+(impact?.raise??0),(crit?1.17:1)*(e.boss?1.27:1),impact?.index);
+}
+function displace(g,e){
+  const a=e.slide;
+  if(a){
+    const k=clamp((g.time-a.at)/a.span,0,1);
+    const next=a.swirl?k*k*(3-2*k):1-(1-k)**3;
+    // Bow the pull tangentially to follow the vortex. At the end of the
+    // movement the net inward displacement is unchanged.
+    const curl=a.swirl?.40*(Math.sin(Math.PI*next)-Math.sin(Math.PI*a.progress)):0;
+    e.x+=(next-a.progress)*a.x-curl*a.y;e.y+=(next-a.progress)*a.y+curl*a.x;
+    a.progress=next;if(k>=1)e.slide=null;
+    g.contain(e);
+  }
+  if(g.time<e.stun){e.moving=false;return true}
+  return false;
+}
+const still={up:0,tilt:0,squeeze:0,dx:0};
+function recoilPose(e,t){
+  const a=e.recoil;
+  if(!a||t>=a.at+a.span)return still;
+  const k=clamp((t-a.at)/a.span,0,1);
+  const bounce=Math.sin(Math.PI*k),snap=Math.sin(Math.PI*Math.min(1,.14+2.28*k));
+  const ease=snap-.23*Math.sin(2*Math.PI*Math.max(0,k-.41)/1.18);
+  return {up:a.carry*(1-k)+a.up*4*k*(1-k),tilt:a.sign*a.tilt*ease,
+    dx:a.sign*ease*(e.boss?5:3.4),squeeze:snap*.092-bounce*.052};
+}
+function playerRecoil(g,source){
+  const h=g.hero,dir=Math.atan2(h.y-source.y,h.x-source.x);
+  h.recoil={dir,at:g.time,span:.22,up:4,carry:0,sign:Math.sign(Math.cos(dir))||1,tilt:.13};
+  stop(g,source.boss?.042:0,source.boss?5:1.8);
+}
+
+export {react,contact,playerRecoil,displace,recoilPose};

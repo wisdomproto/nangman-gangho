@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#432940">
+  <title>낭만강호 · 연우의 무림 모험</title>
+  <link rel="icon" href="/murim/art/title.webp?v=nangman">
+  <link rel="stylesheet" href="/murim/style.css">
+  <link rel="stylesheet" href="/murim/menus.css">
+  <link rel="stylesheet" href="/murim/challenge.css">
+  <link rel="stylesheet" href="/murim/activity.css">
+  <link rel="preload" href="/murim/Jua-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <script type="module" src="/murim/main.js"></script>
+</head>
+<body>
+  <main id="screen">
+    <div id="view">
+      <canvas id="field" aria-label="전장. 드래그로 이동하고 손을 떼면 자동 전투로 돌아갑니다."></canvas>
+      <div id="cover">
+        <div class="petals" id="petals" aria-hidden="true"></div>
+        <div id="welcome">
+          <h1><img src="/murim/art/title.webp?v=nangman" alt="낭만강호"></h1>
+          <button class="play" id="start" disabled><i></i><span>불러오는 중</span><i></i></button>
+          <button id="fitting" class="link" disabled>소협 꾸미기</button>
+        </div>
+      </div>
+      <section id="battle" aria-label="강호 모험" hidden>
+        <button id="profile" aria-label="캐릭터 정보">
+          <canvas width="140" height="140" id="face"></canvas>
+          <span id="lvl"></span>
+          <span class="panelInfo"><strong id="nickname">연우</strong><span id="power"></span>
+            <span class="track hp"><i id="hp"></i><b id="hpText"></b></span>
+            <span class="track xp"><i id="training"></i></span>
+          </span>
+        </button>
+        <div id="currency"><span title="금화"><b class="glyph g13"></b><span id="gold">0</span></span><span title="소환석"><b class="crystal"></b><span id="stones">0</span></span></div>
+        <button id="guide">
+          <small id="taskName">강호 임무</small><span id="taskCount"></span>
+          <span class="taskLoot"><span id="taskGold"><i class="drop gold"></i><span></span></span><span><i class="drop crystal"></i><span id="taskStones"></span></span></span>
+        </button>
+        <div id="chapter">
+          <small id="stage"></small>
+          <strong id="location"></strong>
+          <span id="countdown" class="track"><i id="secondsBar"></i><b id="seconds"></b></span>
+          <span class="track wave"><i id="progress"></i><b id="objective"></b></span>
+        </div>
+        <button id="openMap" aria-label="전장 지도 열기" title="전장 지도"><canvas id="map" width="228" height="136"></canvas></button>
+        <button id="huntChest" aria-label="전리품 보상 열기" aria-haspopup="dialog" aria-controls="overlay" hidden>
+          <i aria-hidden="true"></i><strong>전리품</strong><small id="huntCount">0명</small>
+        </button>
+        <div id="combo"></div>
+        <div id="callout" role="status"></div>
+        <button id="growthTip" hidden><small></small><span></span></button>
+        <nav id="nav" aria-label="강호 메뉴">
+          <button data-pane="character"><span class="navIcon"></span>캐릭터</button>
+          <button data-pane="book"><span class="navIcon"></span>무공</button>
+          <button data-pane="gear"><span class="navIcon"></span>장비</button>
+          <button data-pane="world"><span class="navIcon"></span>강호</button>
+          <button data-pane="shop"><span class="navIcon"></span>소환</button>
+        </nav>
+        <button id="challenge">
+          <svg viewBox="0 0 60 60" aria-hidden="true">
+            <g id="blade" stroke="#5e2019" stroke-width="3" stroke-linejoin="round">
+              <path fill="#764848" d="M6 48 19 35l6 5-14 14Z"/>
+              <path fill="#d6f8ff" d="M15 37 43 8 56 4l-4 13-28 28Z"/>
+              <path fill="#76b7dc" stroke="none" d="m53 7-4 9-26 26-3-3Z"/>
+              <path fill="#ffcd3a" d="M8 32l5-5 20 20-5 5Zm-4 18 5-5 6 6-5 5Z"/>
+            </g><use href="#blade" transform="translate(60) scale(-1 1)"/>
+          </svg>
+          <span>도전하기<small id="targetStage"></small></span>
+        </button>
+        <div id="roadControls">
+          <button id="leaveLane" aria-label="도전을 중단하고 기본 전장으로 복귀">‹  기본 전장</button>
+          <button id="chain" aria-pressed="false">연속 도전</button>
+        </div>
+        <div id="mission" hidden><strong id="missionTitle"></strong><span id="missionGoal"></span></div>
+        <div id="bossWarning" hidden></div>
+        <div id="actions">
+          <button id="auto">자동</button>
+          <div id="skills"></div>
+          <button id="dash" class="action" title="경공 · Space"><span class="pic glyph g10"></span><span class="shade"></span><b></b><span class="caption">경공</span></button>
+        </div>
+        <div id="stick"><i></i></div>
+      </section>
+      <div id="system">
+        <button class="round" id="menu" aria-label="메뉴" title="메뉴" aria-haspopup="dialog" aria-controls="overlay">
+          <svg viewBox="0 0 26 26" aria-hidden="true"><path stroke-width="3.6" d="M4 6h18M4 13h18M4 20h18"/></svg>
+        </button>
+        <button class="round" id="expand" aria-label="전체 화면"><svg viewBox="0 0 26 26"><path d="M4 10V4h6m6 0h6v6m0 6v6h-6m-6 0H4v-6"/></svg></button>
+        <button class="round" hidden id="pause" aria-label="일시 정지"><svg viewBox="0 0 26 26"><path stroke-width="5" d="M9 6v14M17 6v14"/></svg></button>
+      </div>
+      <section id="overlay" aria-modal="true" role="dialog" aria-labelledby="heading" hidden>
+        <button id="settle" hidden></button>
+        <div id="panel">
+          <button id="back" class="round" aria-label="이전 화면" hidden>‹</button>
+          <h2 id="heading"></h2>
+          <button id="close" class="round" aria-label="닫기">×</button>
+          <div id="content"></div>
+          <div id="flash" role="status" hidden></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

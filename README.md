@@ -2,6 +2,10 @@
 
 매화 산문에서 첫걸음을 뗀 소협 연우와 함께 백 개의 관문을 돌파해 마교에 맞서는 무협 RPG입니다. 세로형 모바일 화면과 가로 화면을 지원합니다.
 
+[세로 화면으로 플레이](https://nangman-gangho.pages.dev/?portrait=1) · [화면 자동 맞춤](https://nangman-gangho.pages.dev/) · [무공 시연실](https://nangman-gangho.pages.dev/murim/inspection/masters/)
+
+테스트 사이트와 로컬 서버는 진행도를 따로 저장합니다. 같은 기기에서도 브라우저나 접속 주소가 바뀌면 이전 기록이 보이지 않을 수 있습니다.
+
 ## 로컬 실행
 
 Node.js 22 이상에서 실행합니다. 별도 패키지 설치나 빌드 없이 시작할 수 있습니다.
@@ -21,7 +25,17 @@ node server.cjs
 
 ### 게임 이미지
 
-원화와 스프라이트는 별도 보관합니다. [파일 목록](art/manifest.json)에 있는 WebP 파일을 `art/`에 두거나 `ASSET_BASE_URL`을 이미지 폴더의 HTTPS 주소로 지정하세요. `node tools/assets.mjs`가 누락되거나 변경된 파일만 내려받고 크기와 SHA-256을 검사합니다. 이미지를 모두 갖고 있다면 네트워크 연결 없이 검사할 수 있습니다. 이미지 교체 후에는 `node tools/assets.mjs --manifest`로 목록을 갱신하세요.
+원화와 스프라이트는 Cloudflare R2에 보관합니다. `node tools/assets.mjs`는 [파일 목록](art/manifest.json)을 기준으로 누락되거나 변경된 WebP만 테스트 사이트에서 내려받고 크기와 SHA-256을 검사합니다. 모든 이미지가 `art/`에 있으면 오프라인으로 검사할 수 있습니다. 다른 이미지 서버를 쓰려면 `ASSET_BASE_URL`에 해당 폴더의 HTTPS 주소를 지정합니다.
+
+### Cloudflare 테스트 배포
+
+현재 `nangman-gangho` 프로젝트는 [Pages 직접 업로드](https://developers.cloudflare.com/pages/get-started/direct-upload/) 방식입니다. GitHub에 푸시해도 사이트는 자동으로 갱신되지 않습니다.
+
+1. 이미지를 교체했다면 `art/`에 전체 WebP 파일이 있는지 확인합니다. 저장소 루트에서 `node tools/assets.mjs --manifest`로 목록을 갱신하고 변경한 WebP를 `nangman-gangho-assets` 버킷 최상위에 올립니다.
+2. `node tools/build.mjs`를 실행합니다. `dist/`가 새로 생성되며 게임 코드, 음악, 글꼴, 시연실과 이미지 요청을 처리하는 Worker가 들어갑니다.
+3. Pages의 Production 환경에서 [R2 바인딩](https://developers.cloudflare.com/pages/functions/bindings/#r2-buckets) `GAME_ART`가 위 버킷에 연결된 상태로 `dist/`의 내용을 배포합니다. ZIP으로 올릴 때는 `index.html`, `_routes.json`, `_worker.js`, `murim/`이 압축 파일 최상위에 있어야 합니다.
+
+버킷은 비공개이며 사이트의 `/murim/art/` 경로에서 목록에 등록된 WebP만 공개합니다. 파일 내용이 바뀌면 빌드 시 요청 주소의 버전도 바뀝니다.
 
 ## 플레이
 

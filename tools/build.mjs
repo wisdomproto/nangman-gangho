@@ -1,0 +1,52 @@
+// Build a static deployment from game files only. Art lives in a dedicated R2 bucket.
+import {copyFile, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
+
+const root = new URL('../', import.meta.url);
+const dist = new URL('dist/', root);
+const art = JSON.parse(await readFile(new URL('art/manifest.json', root), 'utf8'));
+const base = '/murim/art/';
+if (!Object.keys(art).length || Object.keys(art).some(key => !/^[\w-]+\.webp$/.test(key))) throw new Error('Invalid WebP manifest');
+
+const js = new Set();
+const queue = ['main.js', 'practice.js'];
+const files = new Map();
+// Follow static imports instead of publishing development scripts beside the game.
+while (queue.length) {
+  const name = queue.shift();
+  if (js.has(name)) continue;
+  js.add(name);
+  const source = await readFile(new URL(name, root), 'utf8');
+  for (const dep of source.matchAll(/\b(?:from|import)\s*['"]\.\/([\w-]+\.js)['"]/g)) queue.push(dep[1]);
+  files.set(name, source);
+}
+for (const name of ['index.html','inspection/masters/index.html','style.css','menus.css','activity.css','challenge.css']) {
+  files.set(name, await readFile(new URL(name, root), 'utf8'));
+}
+const versions = Object.fromEntries(Object.entries(art).map(([name,x])=>[name.slice(0,-5), x.sha256.slice(0,12)]));
+const artPath = /\/murim\/art\/([\w-]+)\.webp(?:\?v=[\w-]+)?/g;
+// Do not carry over old files or locally copied art into a direct upload.
+await rm(dist, {force:true, recursive:true});
+await mkdir(new URL('murim/inspection/masters/', dist), {recursive:true});
+for (const [name,text] of files) {
+  let out = text.replace(artPath, (_, key) => {
+    if (!Object.hasOwn(versions, key)) throw new Error('Unknown image: ' + key);
+    return base + key + '.webp?v=' + versions[key];
+  });
+  if (name === 'actors.js') {
+    const src = "'/murim/art/'+key+'.webp'";
+    if (!out.includes(src)) throw new Error('Check the image loader in actors.js');
+    out = 'const artVersions=' + JSON.stringify(versions) + ';\n' +
+      out.replace(src, "'/murim/art/'+key+'.webp?v='+artVersions[key]");
+  }
+  if (name === 'index.html') {
+    await writeFile(new URL(name, dist), out);
+  }
+  await writeFile(new URL('murim/' + name, dist), out);
+}
+for (const name of ['Jua-Regular.ttf','OFL.txt','skills.mp3','bamboo.mp3','summit.mp3','pass.mp3','riding.mp3']) {
+  await copyFile(new URL(name, root), new URL('murim/' + name, dist));
+}
+const worker = await readFile(new URL('pages-worker.mjs', import.meta.url), 'utf8');
+await writeFile(new URL('_worker.js', dist), 'const artVersions=' + JSON.stringify(versions) + ';\n' + worker);
+await writeFile(new URL('_routes.json', dist), JSON.stringify({version:1, include:[base + '*'], exclude:[]}));
+console.log('Built', js.size, 'game modules with', Object.keys(versions).length, 'R2 images.');

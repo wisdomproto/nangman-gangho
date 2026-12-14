@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.cjs",
+    "build": "node tools/build.mjs",
     "assets": "node tools/assets.mjs",
     "test": "node --test --test-concurrency=3 \"check*.mjs\"",
     "test:balance": "node check-growth.mjs trials && node check-growth.mjs --arts"

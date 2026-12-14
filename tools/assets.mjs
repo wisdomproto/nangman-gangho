@@ -21,7 +21,7 @@ async function build() {
 
 async function sync() {
   const files = Object.entries(JSON.parse(await readFile(manifest, 'utf8')));
-  const base = process.env.ASSET_BASE_URL?.replace(/\/+$/, '');
+  const base = (process.env.ASSET_BASE_URL || 'https://nangman-gangho.pages.dev/murim/art').replace(/\/+$/, '');
   const queue = [];
   for (const [name, file] of files) {
     if (!pattern.test(name)) throw new Error('Invalid asset name');
@@ -36,7 +36,7 @@ async function sync() {
   async function worker() {
     while (queue.length) {
       const [name, file] = queue.shift();
-      const res = await fetch(base + '/' + name, {signal: AbortSignal.timeout(60000)});
+      const res = await fetch(base + '/' + name + '?v=' + file.sha256.slice(0,12), {signal: AbortSignal.timeout(60000)});
       if (!res.ok) throw new Error(name + ' HTTP ' + res.status);
       const data = Buffer.from(await res.arrayBuffer());
       if (!matches(data, file)) throw new Error('Checksum mismatch: ' + name);

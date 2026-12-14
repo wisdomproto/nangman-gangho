@@ -821,6 +821,7 @@ let drawn,lastStage,mapAt=-100,hudAt=-100,savedAt=0;
 async function init(){
   try{
     await Promise.all([loadArt(battleArt),loadForms(p.skin),document.fonts.ready]);
+    cell($('guideFace').getContext('2d'),'cast',0,0,82,215,211);
     prepareEffects();preloadCues();
     ready=true;refresh();$('start').disabled=false;$('fitting').disabled=false;
     updateExpand();

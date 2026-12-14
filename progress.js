@@ -139,6 +139,7 @@ export const trainingRate=[4,5,6,1,1,2];
 export const fee=(p,i)=>Math.floor((35+5*i)*(1+p.training[i]*.36)**1.45);
 export const spare=p=>p.level-1-p.growth.reduce((a,b)=>a+b,0);
 export const growthCap=10,growthRate=[3,4,5,1,1,2],growthBonus=10;
+export const growthNames=['힘','근골','내력','감각','호신','신법'];
 // growth[] is lifetime investment, also used by quests. Each rank exposes a new
 // ten-point band. Rank-up never clears the totals or returns spent points.
 export function growthState(p){

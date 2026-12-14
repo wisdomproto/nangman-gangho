@@ -2,7 +2,7 @@ import {books,techniques,skins,steeds,isSupport,seekerId,fingerRay,sixSwords,sun
 import {studyPaths,schoolNames,artScale,artRate} from './masters.js';
 import {statusText} from './elements.js';
 import {mainJob} from './economy.js';
-import {growthCap,growthRate,growthBonus,growthState,investGrowth,advanceGrowth,refundGrowth,characterAlerts} from './progress.js';
+import {growthCap,growthRate,growthNames,growthBonus,growthState,investGrowth,advanceGrowth,refundGrowth,characterAlerts} from './progress.js';
 import {prepareExam,trialWeapon,commitCareer} from './progress.js';
 import {examState,currentRank,lastRank,hasSeal,licensed,pathTitle,careerWin,claimSeal,careerBonus} from './career.js';
 import {playMenuEffect,playAscension} from './menu-effects.js';
@@ -62,7 +62,6 @@ const art=(i,k)=>i===4?'위력 '+Math.round(techniques[i].power*artScale(i,k))+'
 const passives=['적을 처치하면 체력을 회복해요.','기본 공격이 맞으면 한 번 더 타격해요.','더 빨리 달리고 경공을 더 자주 써요.','적에게 받는 피해를 줄여요.','공격 무공의 재사용 시간이 짧아져요.'];
 const face=(kind='full',idx='',cls='')=>`<canvas data-portrait="${kind}" data-idx="${idx}" class="doll ${cls}" width="336" height="320"></canvas>`;
 const tabs=['수련','성장','돌파','전직'];
-const growthNames=['힘','근골','내력','감각','호신','신법'];
 const equips=['장비','동료','탈것'];
 const powerText=(i,n)=>'+'+n+([3,4].includes(i)?'%p':'%');
 const quality=(s,g,p)=>gearNames[s]+' +'+gearPercent(s,g,p)+'%';

@@ -129,8 +129,15 @@
           <div id="flash" role="status" hidden></div>
         </div>
       </section>
-      <div id="guideHand" hidden aria-hidden="true">
-        <div class="touchPoint">
+      <div id="guideHand" hidden>
+        <div id="guideSpeech" role="status" aria-live="polite" aria-atomic="true">
+          <div class="guidePortrait" aria-hidden="true">
+            <canvas id="guideFace" width="164" height="164"></canvas>
+            <span>소하 사저</span>
+          </div>
+          <div class="guideCopy"><strong></strong><p></p></div>
+        </div>
+        <div class="touchPoint" aria-hidden="true">
           <svg viewBox="0 0 72 88">
             <defs>
               <linearGradient id="glove" x1=".4" x2=".65" y2="1"><stop stop-color="white"/><stop offset=".58" stop-color="#fff8da"/><stop offset="1" stop-color="#ffbc66"/></linearGradient>

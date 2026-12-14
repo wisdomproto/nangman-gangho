@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {firstStep} from './activities.js';
-import {mainJob,record,claim} from './economy.js';
-import {fresh,levelXP,huntTarget,reward,save,restore,resetProgress} from './progress.js';
+import {firstStep,guideCopy} from './activities.js';
+import {mainJob,record,claim,dungeon} from './economy.js';
+import {fresh,levelXP,huntTarget,reward,save,restore,resetProgress,gain,fee,summonPrice,forgeFee} from './progress.js';
 
 const tip=(p,...args)=>firstStep(p,mainJob(p),...args);
 function lesson(index){
@@ -10,6 +10,33 @@ function lesson(index){
   Object.assign(p.activities,{index:2,lesson:index});
   return p;
 }
+
+test('guide distinguishes XP in the field chest from spendable XP',()=>{
+  const p=lesson(0),job=mainJob(p);
+  for(let n=0;n<huntTarget;n++)gain(p,false,true,1000);
+  assert.equal(p.xp,0);
+  assert.ok(p.huntLoot.xp>0);
+  assert.match(guideCopy(p,job,'huntChest')[1],/상자/);
+  assert.ok(guideCopy(p,job,'takeHunt')[0].includes(String(p.huntLoot.xp)));
+  const held=p.huntLoot.xp;
+  gain(p,false,false,1000);
+  assert.ok(p.xp>0);
+  assert.equal(p.huntLoot.xp,held);
+  p.level=2;
+  assert.ok(guideCopy(p,job,'levelUp')[1].includes(String(levelXP(p))));
+});
+
+test('guide uses current costs, progress and trial payouts without spending',()=>{
+  const p=lesson(1);
+  p.training[0]=2;
+  const before=JSON.stringify(p);
+  const describe=(key,shop)=>guideCopy(p,mainJob(p),key,shop).join(' ');
+  assert.ok(describe('train:0').includes(fee(p,0)+'냥'));
+  assert.ok(describe('draw:1',3).includes(summonPrice(3)+'개'));
+  assert.ok(describe('strike').includes(forgeFee(p,0)+'개'));
+  assert.ok(describe('trial:xp').includes(String(2*dungeon('xp',1).amount)));
+  assert.equal(JSON.stringify(p),before);
+});
 
 test('first reward, single summon and earned XP follow the real mission and wallet',()=>{
   const p=fresh();

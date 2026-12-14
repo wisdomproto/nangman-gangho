@@ -29,13 +29,24 @@ node server.cjs
 
 원화와 스프라이트는 Cloudflare R2에 보관합니다. `node tools/assets.mjs`는 [파일 목록](art/manifest.json)을 기준으로 누락되거나 변경된 WebP만 테스트 사이트에서 내려받고 크기와 SHA-256을 검사합니다. 모든 이미지가 `art/`에 있으면 오프라인으로 검사할 수 있습니다. 다른 이미지 서버를 쓰려면 `ASSET_BASE_URL`에 해당 폴더의 HTTPS 주소를 지정합니다.
 
+### 변경한 이미지 배포
+
+이미지 작업용 PC에서 `art/` 바로 아래에 WebP를 저장합니다. 파일 이름에는 영문, 숫자, 밑줄, 하이픈을 쓸 수 있습니다. 확장자는 `.webp`이며 파일당 최대 16 MiB입니다.
+
+- **코드와 이미지를 함께 수정**했다면 평소처럼 코드를 커밋하고 `git push origin main`을 실행합니다. 커밋할 때 이미지 목록도 함께 갱신됩니다.
+- **이미지만 수정**했다면 `git art-push` 한 번으로 목록을 커밋하고 `main`을 푸시합니다. 다른 작업을 스테이징해 뒀어도 이미지 목록만 커밋합니다. 이미 만든 로컬 커밋도 함께 푸시됩니다.
+- **새 PC에서 이미지 작업을 시작**할 때만 `node tools/art-push.mjs install`을 실행합니다. [Git 훅](https://git-scm.com/docs/githooks)과 이 저장소 전용 명령을 설치합니다. 새 공개 키가 추가되면 이미지를 수정하기 전에 `tools/art-keys.json`만 커밋하고 `main`에 푸시해 배포를 마칩니다. 개인 키는 Windows의 `%LOCALAPPDATA%\NangmanGangho` 또는 `~/.config/NangmanGangho`에 보관합니다. PC의 업로드 권한을 해제하려면 해당 공개 키를 목록에서 제거하고 배포합니다.
+
+`main` 푸시 직전에 이 PC에서 이전 커밋과 새 커밋의 SHA-256 목록을 비교합니다. 추가·변경된 파일 중 R2에 같은 내용이 없는 경우에만 서명해서 전송합니다. [R2에 새 버전을 저장](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)하고 크기와 해시를 확인한 후 푸시를 진행합니다. 기존 버전은 유지하고 Pages 배포가 성공하면 새 이미지로 전환합니다. 로컬에서 지워도 원격 파일과 목록은 자동으로 삭제되지 않습니다.
+
+업로드가 중단되면 `git push`로 다시 시도합니다. 훅을 건너뛰어 배포 전 검사에서 이미지 누락이 발견되면 원본이 있는 PC에서 `node tools/art-push.mjs repair`를 실행한 뒤 실패한 배포를 다시 실행합니다. 다른 PC의 변경 사항을 받은 뒤에는 `node tools/assets.mjs`로 로컬 이미지도 갱신합니다. 이 명령은 아직 커밋하지 않은 이미지 수정을 덮어쓰기 전에 중단합니다.
+
 ### Cloudflare 테스트 배포
 
-[`main` 배포 워크플로](https://github.com/wisdomproto/nangman-gangho/actions/workflows/deploy.yml)는 푸시마다 게임 테스트를 실행하고 `dist/`를 빌드합니다. 테스트에 통과하면 Wrangler로 기존 `nangman-gangho` Pages 프로젝트에 배포합니다. 마지막 단계에서 실제 주소의 커밋과 타이틀, 전장 배경, 주인공 이미지의 SHA-256을 확인합니다. 같은 화면에서 **Run workflow**로 다시 실행할 수 있습니다.
+[`main` 배포 워크플로](https://github.com/wisdomproto/nangman-gangho/actions/workflows/deploy.yml)는 푸시마다 게임 테스트를 실행하고 `dist/`를 빌드합니다. R2에서 새 버전이 확인되면 Wrangler로 기존 `nangman-gangho` Pages 프로젝트에 배포합니다. 마지막 단계에서 실제 주소의 커밋과 타이틀, 전장 배경, 주인공, 변경된 이미지의 SHA-256을 확인합니다. 같은 화면에서 **Run workflow**로 다시 실행할 수 있습니다.
 
 - GitHub의 `production` 환경은 `main` 브랜치에만 열어 둡니다. 이 환경의 `CLOUDFLARE_ACCOUNT_ID`와 `CLOUDFLARE_API_TOKEN`은 [Cloudflare 배포 단계](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/)에만 전달합니다. 값이 비어 있으면 빌드까지만 진행하고 실행 요약에 배포 보류를 표시합니다.
 - Cloudflare Pages의 Production 환경에서 [R2 바인딩](https://developers.cloudflare.com/pages/functions/bindings/#r2-buckets) `GAME_ART`를 `nangman-gangho-assets`에 연결합니다.
-- 이미지를 교체했다면 `art/`에 전체 WebP 파일이 있는지 확인합니다. 저장소 루트에서 `node tools/assets.mjs --manifest`로 목록을 갱신하고 변경한 WebP를 버킷 최상위에 올린 다음 목록을 푸시합니다. 배포 워크플로는 R2에 파일을 쓰지 않습니다.
 - 수동 배포가 필요할 때는 `node tools/build.mjs`를 실행해 `dist/`의 내용을 올립니다. ZIP 최상위에 `index.html`, `_routes.json`, `_worker.js`, `murim/`이 있어야 합니다.
 
 버킷은 비공개이며 사이트의 `/murim/art/` 경로에서 목록에 등록된 WebP만 공개합니다. 파일 내용이 바뀌면 빌드 시 요청 주소의 버전도 바뀝니다.

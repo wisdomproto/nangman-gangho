@@ -3,6 +3,7 @@
 .env.*
 node_modules/
 /dist/
+/art/.local-hashes.json
 __pycache__/
 *.log
 *.wav

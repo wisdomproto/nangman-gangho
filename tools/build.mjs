@@ -1,12 +1,19 @@
 // Build a static deployment from game files only. Art lives in a dedicated R2 bucket.
 import {copyFile, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
+import {parseManifest, manifest} from './art-files.mjs';
 
 const root = new URL('../', import.meta.url);
 const dist = new URL('dist/', root);
 const revision = process.env.GITHUB_SHA;
-const art = JSON.parse(await readFile(new URL('art/manifest.json', root), 'utf8'));
+const art = parseManifest(await readFile(manifest, 'utf8'));
+const artKeys = JSON.parse(await readFile(new URL('art-keys.json', import.meta.url), 'utf8'));
+for (const key of artKeys) {
+  if (key.kty !== 'EC' || key.crv !== 'P-256' || 'd' in key ||
+      ![key.x,key.y].every(x => /^[A-Za-z0-9_-]{43}$/.test(x))) {
+    throw new Error('Expected a public P-256 key in tools/art-keys.json');
+  }
+}
 const base = '/murim/art/';
-if (!Object.keys(art).length || Object.keys(art).some(key => !/^[\w-]+\.webp$/.test(key))) throw new Error('Invalid WebP manifest');
 
 const js = new Set();
 const queue = ['main.js', 'practice.js'];
@@ -51,6 +58,7 @@ for (const name of ['Jua-Regular.ttf','OFL.txt','skills.mp3','bamboo.mp3','summi
   await copyFile(new URL(name, root), new URL('murim/' + name, dist));
 }
 const worker = await readFile(new URL('pages-worker.mjs', import.meta.url), 'utf8');
-await writeFile(new URL('_worker.js', dist), 'const artVersions=' + JSON.stringify(versions) + ';\n' + worker);
+const config = 'const art = ' + JSON.stringify(art) + ', artKeys = ' + JSON.stringify(artKeys) + ';\n';
+await writeFile(new URL('_worker.js', dist), config + worker);
 await writeFile(new URL('_routes.json', dist), JSON.stringify({version:1, include:[base + '*'], exclude:[]}));
 console.log('Built', js.size, 'game modules with', Object.keys(versions).length, 'R2 images.');

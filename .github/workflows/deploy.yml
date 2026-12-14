@@ -1,0 +1,58 @@
+name: Deploy Nangman Gangho
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nangman-gangho-production
+  cancel-in-progress: false
+
+jobs:
+  pages:
+    if: github.repository == 'wisdomproto/nangman-gangho' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment:
+      name: production
+      url: https://nangman-gangho.pages.dev/
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Test game and build Pages bundle
+        run: |
+          npm test
+          npm run build
+          node --check dist/_worker.js
+      - name: Prepare Cloudflare CLI
+        run: |
+          npm install --prefix "$RUNNER_TEMP/cli" --ignore-scripts --no-audit --no-fund wrangler@4.173.1
+          "$RUNNER_TEMP/cli/node_modules/.bin/wrangler" --version
+      - name: Deploy to the existing Pages project
+        id: deploy
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          if [[ -z "$CLOUDFLARE_ACCOUNT_ID" || -z "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo "::warning::Build only. Cloudflare deployment credentials are missing in production."
+            echo "### Cloudflare 배포 보류" >> "$GITHUB_STEP_SUMMARY"
+            echo "게임 테스트와 빌드만 완료했습니다. production 환경에 배포 권한을 설정한 뒤 다시 실행해 주세요." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          "$RUNNER_TEMP/cli/node_modules/.bin/wrangler" pages deploy dist \
+            --project-name=nangman-gangho --branch=main --commit-hash="$GITHUB_SHA"
+          echo "published=true" >> "$GITHUB_OUTPUT"
+      - name: Check published revision and R2 artwork
+        if: steps.deploy.outputs.published == 'true'
+        run: node tools/verify-live.mjs

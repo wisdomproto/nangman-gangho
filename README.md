@@ -31,11 +31,12 @@ node server.cjs
 
 ### Cloudflare 테스트 배포
 
-현재 `nangman-gangho` 프로젝트는 [Pages 직접 업로드](https://developers.cloudflare.com/pages/get-started/direct-upload/) 방식입니다. GitHub에 푸시해도 사이트는 자동으로 갱신되지 않습니다.
+[`main` 배포 워크플로](https://github.com/wisdomproto/nangman-gangho/actions/workflows/deploy.yml)는 푸시마다 게임 테스트를 실행하고 `dist/`를 빌드합니다. 테스트에 통과하면 Wrangler로 기존 `nangman-gangho` Pages 프로젝트에 배포합니다. 마지막 단계에서 실제 주소의 커밋과 타이틀, 전장 배경, 주인공 이미지의 SHA-256을 확인합니다. 같은 화면에서 **Run workflow**로 다시 실행할 수 있습니다.
 
-1. 이미지를 교체했다면 `art/`에 전체 WebP 파일이 있는지 확인합니다. 저장소 루트에서 `node tools/assets.mjs --manifest`로 목록을 갱신하고 변경한 WebP를 `nangman-gangho-assets` 버킷 최상위에 올립니다.
-2. `node tools/build.mjs`를 실행합니다. `dist/`가 새로 생성되며 게임 코드, 음악, 글꼴, 시연실과 이미지 요청을 처리하는 Worker가 들어갑니다.
-3. Pages의 Production 환경에서 [R2 바인딩](https://developers.cloudflare.com/pages/functions/bindings/#r2-buckets) `GAME_ART`가 위 버킷에 연결된 상태로 `dist/`의 내용을 배포합니다. ZIP으로 올릴 때는 `index.html`, `_routes.json`, `_worker.js`, `murim/`이 압축 파일 최상위에 있어야 합니다.
+- GitHub의 `production` 환경은 `main` 브랜치에만 열어 둡니다. 이 환경의 `CLOUDFLARE_ACCOUNT_ID`와 `CLOUDFLARE_API_TOKEN`은 [Cloudflare 배포 단계](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/)에만 전달합니다. 값이 비어 있으면 빌드까지만 진행하고 실행 요약에 배포 보류를 표시합니다.
+- Cloudflare Pages의 Production 환경에서 [R2 바인딩](https://developers.cloudflare.com/pages/functions/bindings/#r2-buckets) `GAME_ART`를 `nangman-gangho-assets`에 연결합니다.
+- 이미지를 교체했다면 `art/`에 전체 WebP 파일이 있는지 확인합니다. 저장소 루트에서 `node tools/assets.mjs --manifest`로 목록을 갱신하고 변경한 WebP를 버킷 최상위에 올린 다음 목록을 푸시합니다. 배포 워크플로는 R2에 파일을 쓰지 않습니다.
+- 수동 배포가 필요할 때는 `node tools/build.mjs`를 실행해 `dist/`의 내용을 올립니다. ZIP 최상위에 `index.html`, `_routes.json`, `_worker.js`, `murim/`이 있어야 합니다.
 
 버킷은 비공개이며 사이트의 `/murim/art/` 경로에서 목록에 등록된 WebP만 공개합니다. 파일 내용이 바뀌면 빌드 시 요청 주소의 버전도 바뀝니다.
 

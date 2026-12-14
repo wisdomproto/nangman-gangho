@@ -1,0 +1,14 @@
+{
+  "name": "낭만강호",
+  "short_name": "낭만강호",
+  "lang": "ko",
+  "id": "/murim/",
+  "start_url": "/murim/",
+  "scope": "/murim/",
+  "display": "fullscreen",
+  "background_color": "#432940",
+  "theme_color": "#432940",
+  "icons": [
+    {"src": "/murim/art/title.webp", "type": "image/webp", "sizes": "1254x1254"}
+  ]
+}

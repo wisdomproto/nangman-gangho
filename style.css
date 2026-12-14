@@ -1,5 +1,9 @@
 @font-face{font-family:Jua;src:url('/murim/Jua-Regular.ttf') format('truetype');font-display:swap}
 :root{color-scheme:light;--espresso:#48251c;--st:#49231c;--gold:#ffd36a;--jade:#19a788}
+:root{
+  --inset-top:env(safe-area-inset-top,0px);--inset-right:env(safe-area-inset-right,0px);
+  --inset-bottom:env(safe-area-inset-bottom,0px);--inset-left:env(safe-area-inset-left,0px);
+}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#302128;color:var(--st);font:18px/1.15 Jua,'Malgun Gothic',sans-serif;overscroll-behavior:none}
 button{background:transparent;border:0;padding:0;color:inherit;cursor:pointer;font:inherit;transition:filter .12s,scale .12s}
@@ -11,8 +15,15 @@ button:disabled{cursor:auto}
 body.framed::before{content:'';position:fixed;inset:-42px;filter:blur(18px) saturate(.79);background:linear-gradient(#2b16287e,#30121d94),url('/murim/art/wide.webp') center/cover}
 body.framed #screen{position:fixed;top:0;box-shadow:0 0 44px #2408138f,0 0 0 2px #ffda9870}
 #screen,#view{position:absolute;overflow:hidden;transform-origin:0 0}
-#view{inset:0;isolation:isolate}
+#screen{position:fixed;inset:0;width:100%;height:100dvh}
+#view{inset:0;isolation:isolate;--left:15px;--right:15px;
+  --ui-insets:var(--edge-top,0px) var(--edge-right,0px) var(--edge-bottom,0px) var(--edge-left,0px)}
 #cover,#battle,#overlay,#field,.petals{position:absolute;inset:0;width:100%;height:100%}
+/* Keep scenery full bleed while inputs clear the camera and the home indicator. */
+#battle,#overlay,#view .itemVeil{width:auto;height:auto;margin:var(--ui-insets)}
+#welcome,#system{margin:var(--ui-insets)}
+#overlay{box-shadow:0 0 0 160px #2d162881}
+#view .itemVeil{box-shadow:0 0 0 160px #160f16bd}
 #cover{background:linear-gradient(112deg,#fff1ab22,transparent 54%),url('/murim/art/wide.webp') center 45%/cover}
 #cover:after{content:'';position:absolute;pointer-events:none;inset:0;background:linear-gradient(to top,#5a251128,transparent 12%)}
 #welcome{position:absolute;inset:0 auto 0 4%;width:40%;display:flex;align-items:center;justify-content:center;flex-direction:column;z-index:2}
@@ -146,7 +157,7 @@ button.go:disabled{filter:grayscale(.84);opacity:.68}
 .path button:disabled{background:#e2cfaf;color:#976d52}
 .path button.active{background:#8becbc;color:#006e54}
 #view.portrait #cover{background-image:url("/murim/art/scene.webp");background-position:center;background-size:cover}
-.portrait #welcome{width:100%;inset:0;display:block}
+.portrait #welcome{width:auto;inset:0;display:block}
 .portrait h1{position:absolute;left:50%;translate:-50% -50%;top:13.6%;width:min(61%,var(--logo));margin:0}
 .portrait .play,.portrait .link{position:absolute;left:50%;translate:-50% -50%}
 .portrait .play{top:84%;height:69px;width:269px;font-size:32px}
@@ -168,6 +179,7 @@ button.go:disabled{filter:grayscale(.84);opacity:.68}
 .portrait #auto{position:absolute;right:14px;bottom:90px;margin:0}
 .portrait #nav{width:100%;height:98px;bottom:0;left:0;justify-content:space-evenly;gap:0;border-top:3px solid #5c3020;box-shadow:inset 0 3px #ffdf91;background:linear-gradient(#ffcd79,#e69b4e);align-items:center}
 .portrait #nav button{width:20%;height:100%;justify-content:center;gap:4px;font-size:21px}
+.portrait #nav:after{content:"";position:absolute;top:100%;left:0;right:0;height:var(--edge-bottom,0px);background:#e69b4e}
 .portrait #nav button+button:before{position:absolute;content:"";left:0;top:13%;width:2px;height:73%;background:linear-gradient(transparent,#aa602356,transparent)}
 .portrait #nav button[aria-current]{background:linear-gradient(#ffef99,#ffbd44);box-shadow:inset 0 -6px #a95021,inset 0 4px #fff4c0}
 .portrait #nav button[aria-current] .navIcon{translate:0 -3px;scale:1.08}
@@ -330,6 +342,7 @@ button.go:disabled{filter:grayscale(.84);opacity:.68}
 #view:not(.portrait) .menuOptions{grid-template-columns:1fr 1fr;column-gap:24px}
 #view:not(.portrait) .menuOptions button{gap:8px;font-size:20px}
 #view:not(.portrait) .menuOptions button:nth-child(2){border-top:none}
+#view:not(.portrait) .menuOptions [data-do="fullscreen"]{grid-column:1/-1}
 #view:not(.portrait) .menuOptions button span{gap:6px}
 #view:not(.portrait) .menuOptions button:disabled span{font-size:15px}
 @media(prefers-reduced-motion:reduce){*,*:after{animation:none!important;transition:none!important}}

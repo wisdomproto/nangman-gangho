@@ -34,12 +34,44 @@ const growthModes=['character','profile','book','gear','shop'];
 const keys=new Set();
 const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
 const phonePreview=new URLSearchParams(location.search).has('portrait');
+const touchScreen=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
+const installed=matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches||navigator.standalone;
+const root=document.documentElement;
+const canExpand=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
+const expanded=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+let triedImmersive=false,edgeBottom=0,edgeRight=0,lastLayout='';
+function updateExpand(){
+  const on=expanded(),button=$('expand');
+  button.hidden=!canExpand||!!(battle&&portrait);
+  button.setAttribute('aria-label',on?'전체 화면 종료':'전체 화면');
+  button.setAttribute('aria-pressed',String(on));
+  button.querySelector('path').setAttribute('d',on?'M4 10h6V4m6 0v6h6m0 6h-6v6m-6 0v-6H4':'M4 10V4h6m6 0h6v6m0 6v6h-6m-6 0H4v-6');
+  const toggle=content.querySelector('[data-do="fullscreen"]');
+  if(toggle){
+    toggle.setAttribute('aria-checked',String(on));
+    write(toggle.lastElementChild,on?'켬':'끔');
+  }
+}
+async function toggleFullscreen(){
+  if(!canExpand)return;
+  triedImmersive=true;
+  try{
+    if(expanded())await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+    else if(root.requestFullscreen)await root.requestFullscreen({navigationUI:'hide'});
+    else await root.webkitRequestFullscreen();
+  }catch{
+    // Embedded browsers can deny fullscreen even on a tap. Keep the game usable.
+    if(modal==='menu')$('fullscreenHint').hidden=false;
+  }
+  updateExpand();
+  scheduleResize();
+}
 // Keep combat on its fixed clock. A portrait menu covers the lower battlefield
 // completely, so allocate and draw only the exposed strip plus its round corners.
 let fieldHeight=0,layoutDirty=true;
 function fieldLayout(browsing){
-  battle.peek=portrait&&browsing?h-panel.offsetHeight-98:0;
-  battle.dock=!portrait&&browsing?panel.offsetWidth+25:0;
+  battle.peek=portrait&&browsing?h-panel.offsetHeight-98-edgeBottom:0;
+  battle.dock=!portrait&&browsing?panel.offsetWidth+25+edgeRight:0;
   const fraction=battle.peek?Math.min(1,(battle.peek+28)/h):1;
   const pixels=Math.round(fieldHeight*fraction);
   if(canvas.height!==pixels)canvas.height=pixels;
@@ -47,24 +79,41 @@ function fieldLayout(browsing){
   layoutDirty=false;
 }
 function resize(){
-  const vh=innerHeight,vw=phonePreview?Math.min(innerWidth,Math.round(vh*390/844)):innerWidth;
-  document.body.classList.toggle('framed',vw<innerWidth);
-  portrait=vh>vw*1.12;
-  scale=portrait?Math.min(vw/526,vh/821):Math.min(vw/1050,vh/501);
+  // Only desktop previews need the fixed 390:844 phone frame.
+  const vp=window.visualViewport;
+  const useVisual=vp&&Math.abs(vp.scale-1)<.01;
+  const width=useVisual?vp.width:innerWidth,vh=useVisual?vp.height:innerHeight;
+  if(!width||!vh)return;
+  const frame=phonePreview&&!touchScreen&&Math.min(width,vh)>540;
+  const vw=frame?Math.min(width,Math.round(vh*390/844)):width;
+  const css=getComputedStyle(root);
+  const edges=['top','right','bottom','left'];
+  const inset=edges.map(side=>parseFloat(css.getPropertyValue('--inset-'+side))||0);
+  const [top,right,bottom,left]=inset;
+  const usableW=vw-left-right,usableH=vh-top-bottom;
+  if(usableW<=0||usableH<=0)return;
+  const layout=[width,vw,vh,devicePixelRatio,...inset].join('/');
+  if(lastLayout===layout)return;
+  lastLayout=layout;
+  document.body.classList.toggle('framed',vw<width);
+  portrait=vh>vw;
+  scale=portrait?Math.min(usableW/526,usableH/821):Math.min(usableW/1050,usableH/501);
   w=vw/scale;h=vh/scale;
+  const uiHeight=usableH/scale;
+  edgeBottom=bottom/scale;edgeRight=right/scale;
+  edges.forEach((side,i)=>view.style.setProperty('--edge-'+side,inset[i]/scale+'px'));
   view.classList.toggle('portrait',portrait);
-  view.classList.toggle('compact',portrait&&h<1000);
-  view.classList.toggle('short',portrait&&h<900);
-  $('expand').hidden=!document.fullscreenEnabled||(battle&&portrait);
-  Object.assign(screenEl.style,{width:vw+'px',height:vh+'px',left:Math.floor((innerWidth-vw)/2)+'px'});
+  view.classList.toggle('compact',portrait&&uiHeight<1000);
+  view.classList.toggle('short',portrait&&uiHeight<900);
+  updateExpand();
+  Object.assign(screenEl.style,{width:vw+'px',height:vh+'px',left:Math.floor((width-vw)/2)+'px'});
   Object.assign(view.style,{width:w+'px',height:h+'px',transform:'scale('+scale+')'});
   const dpr=Math.min(devicePixelRatio,2.5,2480/Math.max(vw,vh));
   canvas.width=Math.round(vw*dpr);fieldHeight=Math.round(vh*dpr);canvas.height=fieldHeight;layoutDirty=true;
-  view.style.setProperty('--logo',h*(portrait?.26:.58)+'px');
+  view.style.setProperty('--logo',uiHeight*(portrait?.26:.58)+'px');
   view.style.setProperty('--fall',h*1.3+'px');
-  for(const side of ['left','right'])view.style.setProperty('--'+side,'max(15px,calc(env(safe-area-inset-'+side+',0px) / '+scale+' + 10px))');
   $('map').width=portrait?170:212;$('map').height=portrait?202:128;
-  view.style.setProperty('--mapSize',Math.max(190,(h*.88-206)*5/6)+'px');
+  view.style.setProperty('--mapSize',Math.max(190,(uiHeight*.88-206)*5/6)+'px');
   if(battle&&ready){
     fieldLayout(growthModes.includes(modal));
     paint(canvas,$('map'),battle,w,h);
@@ -72,8 +121,19 @@ function resize(){
   if(modal==='atlas')paintMap($('atlasView'),battle,w,h);
   if(modal==='world')paintMap($('regionMap'),battle,w,h);
 }
+let resizing=false;
+function scheduleResize(){
+  if(resizing)return;
+  resizing=true;
+  requestAnimationFrame(()=>{resizing=false;resize()});
+}
 resize();
-window.addEventListener('resize',resize);
+window.addEventListener('resize',scheduleResize);
+window.visualViewport?.addEventListener('resize',scheduleResize);
+window.addEventListener('pageshow',scheduleResize);
+for(const name of ['fullscreenchange','webkitfullscreenchange']){
+  document.addEventListener(name,()=>{updateExpand();scheduleResize()});
+}
 for(let i=0;i<17;i++){
   const el=document.createElement('i');
   el.style.cssText='left:'+((i*53)%110)+'%;animation-delay:-'+i*1.67+'s;animation-duration:'+(7+i%7)+'s;scale:'+(i%5*.23+.32);
@@ -368,12 +428,13 @@ function menuProfile(canReset=false){
 function syncMenu(saved=true){
   const reduced=battle?.reducedMotion??motionPreference.matches;
   const values={music:p.sound&&p.music,effects:p.sound&&p.effects,damageNumbers:p.damageNumbers,screenShake:!reduced&&p.screenShake};
-  for(const button of content.querySelectorAll('[role="switch"]')){
+  for(const button of content.querySelectorAll('[role="switch"]:not([data-do="fullscreen"])')){
     const key=button.dataset.do.split(':')[1],enabled=values[key];
     button.disabled=key==='screenShake'&&reduced;
     button.setAttribute('aria-checked',String(enabled));
     write(button.lastElementChild,button.disabled?'기기 설정으로 끔':enabled?'켬':'끔');
   }
+  updateExpand();
   write(content.querySelector('[data-do="audio:sound"]'),p.sound?'전체 음소거':'음소거 해제');
   $('menuError').hidden=saved;
 }
@@ -386,7 +447,10 @@ function gameMenu(){
     option('audio:effects','효과음','<path d="M3 9h4l5-5v16l-5-5H3ZM16 9q3 3 0 6m3-9q6 6 0 12"/>')+
     option('display:damageNumbers','피해량 표시','<path d="M2 14l5-5-2-6 7 4 6-5-1 7 5 3-6 2-1 7-4-6-6 5 2-6Z"/>')+
     option('display:screenShake','화면 흔들림','<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 8l-1 4 1 4m18-8 1 4-1 4m-10 1h2"/>')+
-    '</div><p id="menuError" class="menuError" role="alert" hidden>설정을 저장하지 못했어요. 저장 공간을 확인해 주세요.</p>'+
+    (canExpand?option('fullscreen','전체 화면','<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>'):'')+
+    '</div><p id="fullscreenHint" class="hint" role="status"'+(canExpand||installed||!touchScreen?' hidden':'')+
+    '>전체 화면을 지원하지 않는 브라우저에서는 홈 화면에 추가한 뒤 앱으로 열어 보세요.</p>'+
+    '<p id="menuError" class="menuError" role="alert" hidden>설정을 저장하지 못했어요. 저장 공간을 확인해 주세요.</p>'+
     foot(action('audio:sound','')+action('resume',battle?'계속하기':'확인','green')));
   if(ready)avatar($('menuFace'),p.skin,p.ride,0,'face');
   syncMenu();setMenuOpen(true);
@@ -550,18 +614,20 @@ function lost(){
 }
 function start(){
   if(!ready)return;
+  // Request only on the first start gesture. Respect a manual exit after that.
+  if(touchScreen&&!triedImmersive&&!installed&&!expanded())void toggleFullscreen();
   scoreFor(null);
   accrueHunt(p);
   switchAudio(p);sound('ui');cover.hidden=true;$('battle').hidden=false;$('pause').hidden=false;
-  $('expand').hidden=portrait||!document.fullscreenEnabled;
   // Hunting can continue behind a manual. Only the visible demonstration
   // contributes skill sounds while its page is open.
   battle=new Battle(p,say,(...cue)=>{if(!modal)sound(...cue)});
+  updateExpand();
   battle.reducedMotion=motionPreference.matches;
   if(p.won)ending();else introduce();
 }
 function goHome(){
-  save(p);switchAudio({...p,sound:false});battle=null;close();cover.hidden=false;$('battle').hidden=true;$('pause').hidden=true;$('expand').hidden=!document.fullscreenEnabled;
+  save(p);switchAudio({...p,sound:false});battle=null;close();cover.hidden=false;$('battle').hidden=true;$('pause').hidden=true;updateExpand();
 }
 function command(key){
   const [op,value]=key.split(':'),i=Number(value);
@@ -579,6 +645,7 @@ function command(key){
       break;
     }
     case 'display':p[value]=!p[value];syncMenu(save(p));break;
+    case 'fullscreen':void toggleFullscreen();break;
     case 'reset':askReset();break;
     case 'cancelReset':gameMenu();break;
     case 'confirmReset':confirmReset();break;
@@ -669,17 +736,13 @@ $('chain').onclick=()=>{
 };
 $('auto').onclick=()=>{p.auto=!p.auto;save(p);refresh();say(p.auto?'자동 전투':'수동 전투 · 드래그로 이동')};
 $('menu').onclick=()=>{if(!modal){sound('ui');gameMenu()}};
-$('expand').onclick=async()=>{
-  try{
-    if(document.fullscreenElement)await document.exitFullscreen();
-    else await document.documentElement.requestFullscreen();
-  }catch{$('expand').hidden=true}
-};
+$('expand').onclick=toggleFullscreen;
 canvas.addEventListener('pointerdown',e=>{
   if(!battle||modal||pointer)return;
   canvas.setPointerCapture(e.pointerId);
   pointer={id:e.pointerId,x:e.clientX,y:e.clientY};
-  Object.assign($('stick').style,{display:'block',left:(e.clientX-screenEl.getBoundingClientRect().left)/scale+'px',top:e.clientY/scale+'px'});
+  const box=$('battle').getBoundingClientRect();
+  Object.assign($('stick').style,{display:'block',left:(e.clientX-box.left)/scale+'px',top:(e.clientY-box.top)/scale+'px'});
 });
 canvas.addEventListener('pointermove',e=>{
   if(!pointer||e.pointerId!==pointer.id||!battle)return;
@@ -751,7 +814,7 @@ async function init(){
     await Promise.all([loadArt(battleArt),loadForms(p.skin),document.fonts.ready]);
     prepareEffects();preloadCues();
     ready=true;refresh();$('start').disabled=false;$('fitting').disabled=false;
-    if(!document.fullscreenEnabled)$('expand').hidden=true;
+    updateExpand();
     requestAnimationFrame(loop);
   }catch(err){
     $('start').disabled=false;$('start').firstElementChild.nextElementSibling.textContent='다시 불러오기';

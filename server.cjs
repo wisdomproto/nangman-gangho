@@ -9,6 +9,7 @@ const types = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.webp': 'image/webp',
+  '.webmanifest': 'application/manifest+json',
   '.mp3': 'audio/mpeg',
   '.ttf': 'font/ttf',
   '.txt': 'text/plain; charset=utf-8'
@@ -21,7 +22,7 @@ for (const url of ['/murim/inspection/masters/', '/murim/inspection/masters/inde
   routes.set(url, 'inspection/masters/index.html');
 }
 for (const name of fs.readdirSync(__dirname)) {
-  if (/^[\w-]+\.(js|css|mp3|ttf)$/.test(name) || name === 'OFL.txt') {
+  if (/^[\w-]+\.(js|css|mp3|ttf)$/.test(name) || name === 'OFL.txt' || name === 'game.webmanifest') {
     routes.set('/murim/' + name, name);
   }
 }

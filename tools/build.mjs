@@ -3,6 +3,7 @@ import {copyFile, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 
 const root = new URL('../', import.meta.url);
 const dist = new URL('dist/', root);
+const revision = process.env.GITHUB_SHA;
 const art = JSON.parse(await readFile(new URL('art/manifest.json', root), 'utf8'));
 const base = '/murim/art/';
 if (!Object.keys(art).length || Object.keys(art).some(key => !/^[\w-]+\.webp$/.test(key))) throw new Error('Invalid WebP manifest');
@@ -19,7 +20,7 @@ while (queue.length) {
   for (const dep of source.matchAll(/\b(?:from|import)\s*['"]\.\/([\w-]+\.js)['"]/g)) queue.push(dep[1]);
   files.set(name, source);
 }
-for (const name of ['index.html','inspection/masters/index.html','style.css','menus.css','activity.css','challenge.css']) {
+for (const name of ['index.html','inspection/masters/index.html','game.webmanifest','style.css','menus.css','activity.css','challenge.css']) {
   files.set(name, await readFile(new URL(name, root), 'utf8'));
 }
 const versions = Object.fromEntries(Object.entries(art).map(([name,x])=>[name.slice(0,-5), x.sha256.slice(0,12)]));
@@ -39,6 +40,9 @@ for (const [name,text] of files) {
       out.replace(src, "'/murim/art/'+key+'.webp?v='+artVersions[key]");
   }
   if (name === 'index.html') {
+    if (/^[a-f0-9]{40}$/.test(revision)) {
+      out = out.replace('</head>', '  <meta name="revision" content="' + revision + '">\n</head>');
+    }
     await writeFile(new URL(name, dist), out);
   }
   await writeFile(new URL('murim/' + name, dist), out);

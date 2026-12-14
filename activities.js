@@ -1,4 +1,5 @@
-import {resetPeriods,mainJob,listJobs,claim,offers,available,rewardTicket,trials,dungeon,complete} from './economy.js';
+import {resetPeriods,mainJob,firstMission,drawCost,listJobs,claim,offers,available,rewardTicket,trials,dungeon,complete} from './economy.js';
+import {canCollect,levelXP,fee,forgeIndex,forgeFee,studyOrder,requirements} from './progress.js';
 import {adSource,presentRewarded} from './rewarded.js';
 
 const modes={main:'메인',daily:'일일',weekly:'주간',repeat:'반복'};
@@ -142,3 +143,163 @@ function activities({p,show,save,refresh,launch,sound}){
 }
 
 export {activities,routes};
+
+// First-time field and menu guidance.
+const nav=name=>'#nav [data-pane="'+name+'"]';
+const command=name=>'[data-menu="'+name+'"]';
+const section={draw:'shop',level:'character',attack:'character',health:'character',points:'character',
+  stage:'',forge:'gear',arts:'book',gold:'world',xp:'world'};
+
+// Only point at actions the player can take. All taps still go through the
+// regular controls, including their costs, confirmations and disabled states.
+export function firstStep(p,job,modal='',detail='',branch='0'){
+  if(!p.showHints||!firstMission(p,job))return '';
+  const {event,goal,count,slot}=job,home=section[event];
+  const done=count>=goal,trial=event==='gold'||event==='xp';
+  if(done){
+    if(!modal)return '#taskPay';
+    if(modal!==home&&!(trial&&modal==='dungeons'))return '';
+    if(detail)return ['forge','learnList','art','learnable'].includes(detail)?'.popupClose':'';
+    return '#close';
+  }
+  if(event==='kill')return !modal&&!p.auto?'#auto':'';
+  if(event==='stage')return !modal&&!p.challengeTaught?'#challenge':'';
+  if(trial){
+    if(!p.activities.keys[event])return '';
+    if(modal==='world')return '[data-do="dungeons"]';
+    if(modal==='dungeons')return '[data-do="trial:'+event+'"]';
+  }
+  if((event==='level'&&p.xp<levelXP(p))||(slot!=null&&home==='character'&&p.coins<fee(p,slot))){
+    if(!canCollect(p.huntLoot))return '';
+    if(!modal)return '#huntChest';
+    return modal==='hunt'?'#takeHunt':modal===home&&!detail?'#close':'';
+  }
+  if(event==='draw'&&p.stones<drawCost)return '';
+  if(event==='forge'&&p.ore<forgeFee(p,forgeIndex(0,p.wear[0])))return '';
+  // Starter arts come from stage clears. Never steer the player into an
+  // automatic lesson or a later lesson that would consume equipment.
+  if(event==='arts'){
+    const id=studyOrder.find(i=>{
+      if(p.owned[i])return false;
+      const r=requirements(p,i);
+      return r.ready&&r.prior!==undefined&&!r.advanced;
+    });
+    if(id===undefined)return '';
+    if(detail==='learnList')return command('detail:'+id);
+    if(detail==='art')return command('learnNow:'+id);
+  }
+  if(!modal)return home?nav(home):'';
+  if(modal!==home)return '';
+  if(detail){
+    if(event==='forge'&&detail==='forge')return command('strike');
+    return '';
+  }
+  switch(event){
+    case 'draw':return command('draw:1');
+    case 'level':return command('levelUp');
+    case 'attack':case 'health':return command(branch==='0'?'train:'+slot:'char:0');
+    case 'points':return branch==='1'?'[data-menu^="point:"]':command('char:1');
+    case 'forge':return command('forge:'+forgeIndex(0,p.wear[0]));
+    case 'arts':return command('learnList');
+    default:return '';
+  }
+}
+
+export function createOnboarding(view,p,state,stopInput){
+  const hand=view.querySelector('#guideHand'),panel=view.querySelector('#panel');
+  const hint=view.querySelector('#taskHint');
+  let pending=false,last='',target=null;
+  const stop=()=>{target=null;hand.hidden=true};
+  // Keep the real button's click handler as the only place that spends,
+  // awards or navigates. A tap on the painted glove forwards a single click.
+  function guard(e){
+    if(!target)return;
+    if(!target.isConnected||target.disabled||target.closest('[hidden],[inert]')){
+      stop();schedule();return;
+    }
+    if(e.type==='click'&&target.contains(e.target))return;
+    // Suppress drag and hold-to-train while teaching a single tap.
+    e.stopImmediatePropagation();
+    if(e.type!=='pointerdown')e.preventDefault();
+    if(e.type==='click'&&hand.contains(e.target))target.click();
+  }
+  for(const name of ['pointerdown','click','wheel','touchmove']){
+    view.addEventListener(name,guard,{capture:true,passive:false});
+  }
+  window.addEventListener('keydown',e=>{
+    if(!target||e.metaKey||e.ctrlKey||e.altKey)return;
+    e.stopImmediatePropagation();
+    if(!['Tab','Enter','Space'].includes(e.code))return;
+    e.preventDefault();
+    if(e.code==='Tab')target.focus({preventScroll:true});
+    else if(!e.repeat)target.click();
+  },true);
+  function update(){
+    pending=false;
+    const {active,modal}=state();
+    if(!active||!p.showHints){hint.hidden=true;stop();return}
+    const job=mainJob(p),dialog=view.querySelector('.itemVeil');
+    const waiting=job.event==='level'&&firstMission(p,job)&&job.count<job.goal&&p.xp<levelXP(p);
+    hint.hidden=!waiting;
+    if(waiting)hint.textContent=canCollect(p.huntLoot)?'전리품 상자를 열어요':'전리품으로 경험치 얻기';
+    const selector=firstStep(p,job,modal,dialog?.dataset.detail,panel.dataset.branch);
+    const fx=view.querySelector('.menuFx');
+    if(fx){
+      observer.observe(fx.parentElement,{childList:true});
+      stop();return;
+    }
+    const root=dialog||view;
+    let el=selector&&root.querySelector(selector);
+    if(selector===command('strike')){
+      const weapon=root.querySelector(command('forgeSlot:'+forgeIndex(0,p.wear[0])));
+      if(weapon?.getAttribute('aria-pressed')==='false')el=weapon;
+    }
+    if(selector&&!el&&dialog?.dataset.detail==='art'&&job.event==='arts'&&dialog.querySelector('.artReveal')){
+      el=dialog.querySelector('.popupClose');
+    }
+    const button=el&&el.closest('button');
+    if(!button||button.disabled||button.closest('[hidden],[inert]')){stop();return}
+    const rect=button.getBoundingClientRect(),frame=view.getBoundingClientRect();
+    if(!rect.width||!rect.height){stop();return}
+    // Use the actual scaled target, even inside the scrollable sheets and
+    // full-screen dialogs. The portrait preview can be offset on both axes.
+    const scale=frame.width/parseFloat(view.style.width);
+    const x=(rect.left-frame.left)/scale,y=(rect.top-frame.top)/scale;
+    const w=rect.width/scale,h=rect.height/scale;
+    const above=y+h/2>frame.height/scale*.56;
+    const right=x+w/2>frame.width/scale*.5;
+    const pay=el.id==='taskPay',point=button.dataset.menu?.startsWith('point:');
+    const px=point ? .11 : w<90 ? .5 : right ? .73 : .27;
+    const py=point ? .5 : pay ? .9 : above ? .19 : .81;
+    const hit=document.elementsFromPoint(rect.left+rect.width*px,rect.top+rect.height*py).find(node=>!hand.contains(node));
+    if(!button.contains(hit)){stop();return}
+    const radius=getComputedStyle(button).borderRadius;
+    Object.assign(hand.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px',
+      borderRadius:radius==='0px'?'15px':radius});
+    hand.style.setProperty('--touch-x',px*100+'%');
+    hand.style.setProperty('--touch-y',py*100+'%');
+    hand.style.setProperty('--tilt',(point?81:(above?149:28)*(right?1:-1))+'deg');
+    hand.classList.toggle('onClaim',pay);
+    if(!target)stopInput();
+    target=button;
+    hand.hidden=false;
+  }
+  function schedule(){
+    if(!pending){pending=true;requestAnimationFrame(update)}
+  }
+  // The game ticks continuously. Re-measure only on a menu/layout change or
+  // when the mission or an actionable resource changes, never per frame.
+  const observer=new MutationObserver(schedule);
+  observer.observe(view,{childList:true});
+  observer.observe(view.querySelector('#content'),{childList:true});
+  view.addEventListener('scroll',schedule,true);
+  view.addEventListener('click',schedule,true);
+  view.addEventListener('animationend',e=>{if(['missionPop','liftIn'].includes(e.animationName))schedule()});
+  view.addEventListener('transitionend',e=>{if(e.propertyName==='scale')schedule()});
+  document.fonts.ready.then(schedule);
+  function sync(job){
+    const key=[job.n,job.count>=job.goal,p.auto,canCollect(p.huntLoot),p.xp>=levelXP(p),p.showHints].join('/');
+    if(key!==last){last=key;schedule()}
+  }
+  return {schedule,sync};
+}

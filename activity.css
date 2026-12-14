@@ -117,23 +117,68 @@
 #currency{display:grid;gap:5px;max-width:156px}
 #currency>span+span{color:#a8f6ff}
 #currency b{flex:none}
-#guide{position:absolute;right:var(--right);top:103px;border-radius:14px;
-  background:linear-gradient(160deg,#572d24f2,#2b1924df);border:2px solid #ffdfa1;box-shadow:0 2px 0 #491f19;
-  color:white;padding:7px 10px;text-shadow:0 2px #351800;display:grid;grid-template-columns:1fr auto;gap:5px 8px;
-  min-width:166px;align-items:center;text-align:left;font-size:17px}
-#guide small{font-size:18px;color:#ffd584}
-#taskCount{text-align:right}
+#guide{position:absolute;right:var(--right);top:103px;border-radius:15px;
+  background:linear-gradient(160deg,#673525f5,#2b1924ea);border:2px solid #ffdfa1;box-shadow:0 3px #491f19;
+  color:white;padding:8px 10px;text-shadow:0 2px #351800;display:grid;grid-template-columns:1fr auto;gap:5px 9px;
+  min-width:178px;align-items:center;text-align:left;font-size:18px;white-space:nowrap}
+#guide small{font-size:19px;color:#ffe8b5}
+#taskCount{text-align:right;font-variant-numeric:tabular-nums}
+.taskProgress{grid-column:1/-1;height:8px;border-radius:5px;background:#291518;box-shadow:0 1px #ffdf9b63;overflow:hidden}
+#taskFill{display:block;height:100%;border-radius:inherit;background:linear-gradient(#9ff8cc,#14c994);transition:width .18s}
+#taskHint{grid-column:1/-1;color:#ffefab;font-size:16px;text-align:center;border-top:1px solid #f8c38380;padding-top:5px}
 .taskLoot,.taskLoot span{display:flex;align-items:center;gap:4px}
 .taskLoot{grid-column:1/-1;gap:15px;color:#aff6ff}
 #taskGold{color:#ffe38a}
 #guide .drop{height:22px;width:22px;display:block;border-radius:50%}
-#guide.pay #taskCount{border-radius:8px;background:#ffdd6f;color:#522014;padding:2px 5px;text-shadow:0 1px #fff0b6}
-#guide.pay{background:linear-gradient(#1c9565,#00604a);border-color:#fff293}
-#guide.pay small{color:#fff9bd}
-#guide.pay:before{content:'';position:absolute;top:-5px;right:-4px;width:13px;height:13px;background:#ff4337;border:2px solid white;border-radius:50%}
+#guide.pay{background:linear-gradient(155deg,#108367,#004b44 81%);border-color:#fff2a7;
+  box-shadow:0 0 0 2px #833e19,0 5px #642b17,inset 0 2px #87efbb8c,0 0 21px #fff475bb;
+  padding:7px 8px 9px;min-width:184px;gap:4px 10px}
+#guide.pay .taskProgress{display:none}
+#guide.pay small{color:white;text-shadow:0 2px #034132}
+#guide.pay .taskLoot{justify-content:center;gap:11px}
+#guide.pay #taskCount{display:flex;align-items:center;gap:4px;color:#fff68c;text-shadow:0 2px #275011;font-size:17px}
+#guide.pay #taskCount:before{content:'';width:10px;height:5px;border:solid;border-width:0 0 3px 3px;transform:translateY(-2px) rotate(-45deg)}
+#taskPay{position:relative;grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px;
+  margin:1px -3px 0;min-height:42px;padding:2px 7px 1px 43px;border-radius:11px;
+  font-size:23px;color:#5c230b;text-shadow:0 2px #fff5ad;border:2px solid #ffe277;
+  background:linear-gradient(#fff4a4,#ffc23a 57%,#ff9c1c 58%,#ffb41a);
+  box-shadow:0 3px #cc4f0f,0 4px 0 1px #532007,inset 0 2px #ffffed;isolation:isolate}
+#taskPay:before{content:'';position:absolute;inset:0;border-radius:inherit;
+  background:linear-gradient(110deg,transparent 32%,#fff9 46%,#fff6 52%,transparent 64%) 155% 0/320% 100%;z-index:-1}
+#taskPay i{height:10px;width:10px;border:solid;border-width:4px 4px 0 0;transform:rotate(45deg);border-radius:1px}
+.taskChest{position:absolute;bottom:-3px;left:-7px;width:54px;height:49px;transform:rotate(-9deg);
+  transform-origin:50% 90%;filter:drop-shadow(0 2px 0 #87381a)}
+#guide.pay:after{content:'';position:absolute;right:-8px;top:-12px;width:27px;height:30px;
+  background:#fff9bb;clip-path:polygon(50% 0,61% 35%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,39% 37%)}
 .portrait #guide{top:206px}
 .portrait #currency{top:13px;max-width:145px}
 .menuOpen #guide,.onRoad #guide{display:none}
+#guideHand{position:absolute;z-index:60;pointer-events:none;box-shadow:0 0 0 220vmax #160d1ca8}
+#guideHand *{pointer-events:none}
+#guideHand:before{content:'';position:absolute;inset:-3px;border-radius:inherit;
+  border:3px solid #fffbb6;box-shadow:0 0 0 2px #ff9817,inset 0 0 9px #ffe53d,0 0 17px 5px #ffea58b8}
+#guideHand.onClaim:before{inset:-2px;border:2px solid #ffe681;box-shadow:0 0 14px 3px #ffbd37bf}
+.touchPoint{position:absolute;left:var(--touch-x);top:var(--touch-y);transform:rotate(var(--tilt))}
+.touchPoint svg{position:absolute;left:-28px;top:-4px;width:67px;height:82px;filter:drop-shadow(0 3px 1px #551e0b80)}
+.touchPoint:after{content:'';position:absolute;left:-25px;top:1px;width:66px;height:91px;pointer-events:auto;cursor:pointer;border-radius:40%}
+.touchPoint:before{content:'';position:absolute;inset:-14px;border-radius:100%;border:3px solid #fffcaf;
+  box-shadow:0 0 7px 2px #ff9419,inset 0 0 6px #ff9829}
+@media (prefers-reduced-motion:no-preference){
+  #guide.pay{animation:missionPop .45s cubic-bezier(.27,1.9,.48,1)}
+  #taskPay:before{animation:rewardShine 2.8s ease-in-out infinite}
+  .taskChest{animation:rewardBounce 2.8s .5s ease-in-out infinite}
+  #guide.pay:after{animation:rewardSpark 1.6s ease-in-out infinite}
+  #guideHand{animation:handIn .2s ease-out}
+  .touchPoint svg{animation:guideTap 1.45s ease-in-out infinite}
+  .touchPoint:before{animation:tapRing 1.45s ease-out infinite}
+}
+@keyframes missionPop{from{transform:scale(.87)}to{transform:scale(1)}}
+@keyframes rewardShine{0%,32%{background-position:155% 0}66%,100%{background-position:-55% 0}}
+@keyframes rewardBounce{0%,14%,24%,100%{transform:rotate(-9deg)}8%{transform:translateY(-5px) rotate(4deg)}19%{transform:translateY(-2px) rotate(-13deg)}}
+@keyframes rewardSpark{0%,100%{transform:scale(.62) rotate(-13deg);opacity:.7}50%{transform:scale(1.06) rotate(12deg)}}
+@keyframes handIn{from{opacity:0}to{opacity:1}}
+@keyframes guideTap{0%,60%,100%{transform:translateY(10px)}24%,46%{transform:translateY(0)}35%{transform:translateY(6px)}}
+@keyframes tapRing{0%,20%{opacity:0;transform:scale(.5)}25%{opacity:1}58%,100%{opacity:0;transform:scale(1.75)}}
 #growthTip{position:absolute;bottom:129px;left:50%;transform:translateX(-50%);padding:8px 19px 9px;
   background:linear-gradient(#613b2bf5,#382020f5);border:2px solid #ffda8b;border-radius:16px;
   box-shadow:0 3px #402117;font-size:21px;line-height:1.25;white-space:nowrap;color:#ffea8a;text-shadow:0 2px #2e1a10}

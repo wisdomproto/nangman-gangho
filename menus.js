@@ -153,7 +153,7 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
     };
     view.append(dialog);
     dialog.querySelector('.popupClose').focus({preventScroll:true});
-    for(const node of view.children)if(!node.inert&&node!==dialog){node.dataset.obscured='';node.inert=true}
+    for(const node of view.children)if(!node.inert&&node!==dialog&&node.id!=='guideHand'){node.dataset.obscured='';node.inert=true}
   }
   function info(text){
     const target=dialog?.querySelector('.dialogNotice')||pop;

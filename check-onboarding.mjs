@@ -1,0 +1,83 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {firstStep} from './activities.js';
+import {mainJob,record,claim} from './economy.js';
+import {fresh,levelXP,huntTarget,reward,save,restore,resetProgress} from './progress.js';
+
+const tip=(p,...args)=>firstStep(p,mainJob(p),...args);
+function lesson(index){
+  const p=fresh();
+  Object.assign(p.activities,{index:2,lesson:index});
+  return p;
+}
+
+test('first reward, single summon and earned XP follow the real mission and wallet',()=>{
+  const p=fresh();
+  assert.equal(tip(p),'');
+  record(p,'kill',20);
+  assert.equal(tip(p),'#taskPay');
+  assert.equal(tip(p,'menu'),'');
+  assert.ok(claim(p,'main',0));
+  assert.equal(tip(p),'#nav [data-pane="shop"]');
+  assert.equal(tip(p,'shop'),'[data-menu="draw:1"]');
+  p.stones=0;
+  assert.equal(tip(p),'');
+  record(p,'draw');
+  assert.equal(tip(p,'shop'),'#close');
+  assert.ok(claim(p,'main',0));
+  assert.equal(tip(p),'');
+  p.huntLoot.xp=levelXP(p);
+  p.huntLoot.kills=huntTarget;
+  assert.equal(tip(p),'#huntChest');
+  assert.equal(tip(p,'hunt'),'#takeHunt');
+  p.xp=levelXP(p);
+  assert.equal(tip(p,'character'),'[data-menu="levelUp"]');
+});
+
+test('intro follows character tabs, gear, learnable manuals and both dungeon keys',()=>{
+  const attack=lesson(1);
+  assert.equal(tip(attack,'character'),'[data-menu="train:0"]');
+  attack.coins=0;
+  assert.equal(tip(attack),'');
+  const points=lesson(2);
+  points.level=3;
+  assert.equal(tip(points,'character'),'[data-menu="char:1"]');
+  assert.equal(tip(points,'character','','1'),'[data-menu^="point:"]');
+  const gear=lesson(4);
+  assert.equal(tip(gear,'gear','forge'),'[data-menu="strike"]');
+  gear.ore=0;
+  assert.equal(tip(gear),'');
+  const book=lesson(6);
+  book.level=8;
+  for(;book.step<5;book.step++)reward(book);
+  assert.equal(tip(book,'book','learnList'),'[data-menu="detail:18"]');
+  assert.equal(tip(book,'book','art'),'[data-menu="learnNow:18"]');
+  for(const [i,kind] of [[8,'gold'],[10,'xp']]){
+    const p=lesson(i);
+    assert.equal(tip(p,'world'),'[data-do="dungeons"]');
+    assert.equal(tip(p,'dungeons'),'[data-do="trial:'+kind+'"]');
+    p.activities.keys[kind]=0;
+    assert.equal(tip(p),'');
+  }
+});
+
+test('first challenge is local, respects settings and never restarts on later missions',()=>{
+  let stored;
+  globalThis.localStorage={setItem:(_,data)=>{stored=data},getItem:()=>stored};
+  const p=lesson(3);
+  assert.equal(tip(p),'#challenge');
+  p.challengeTaught=true;
+  assert.ok(save(p));
+  assert.equal(tip(restore()),'');
+  assert.equal(tip(lesson(7)),'');
+  assert.equal(tip(lesson(5)),'');
+  stored=undefined;
+  const other=restore();
+  assert.equal(other.challengeTaught,false);
+  assert.equal(mainJob(other).n,1);
+  p.showHints=false;
+  assert.ok(resetProgress(p));
+  record(p,'kill',20);
+  assert.equal(tip(p),'');
+  assert.equal(p.challengeTaught,false);
+});

@@ -2,7 +2,7 @@ import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
 import {save,restore,resetProgress,stageOf,levelXP,deck,requirements,spare,growthState,reward,gearAlert,forgeFee,fee,trainingMax,forgeIndex,forgeState} from './progress.js';
 import {isLocalTest} from './rewarded.js';
 import {mainJob,resetPeriods,claim,listJobs} from './economy.js';
-import {activities,routes} from './activities.js';
+import {activities,routes,createOnboarding} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards,artBanner} from './menus.js';
 import {characterAlerts,huntLimit,huntTarget,accrueHunt,collectHunt,canCollect} from './progress.js';
@@ -19,6 +19,7 @@ const p=restore(),screenEl=$('screen'),view=$('view'),cover=$('cover'),canvas=$(
 const overlay=$('overlay'),content=$('content'),panel=$('panel');
 let battle=null,modal='',lastTime=0,accum=0,w,h,scale,portrait,ready=false,announcement=0;
 let draft,preview,pointer=null,afterScene=null,demoTick=null,repeatDemo=null,tipUntil=0;
+const onboarding=createOnboarding(view,p,()=>({active:!!battle&&!battle.lane,modal}),stopInput);
 const menus=createMenus({p,show,refresh,sound,exit:close,
   launchExam(run){
     announcement=0;battle.begin(true,true,run);close();
@@ -108,6 +109,7 @@ function resize(){
   updateExpand();
   Object.assign(screenEl.style,{width:vw+'px',height:vh+'px',left:Math.floor((width-vw)/2)+'px'});
   Object.assign(view.style,{width:w+'px',height:h+'px',transform:'scale('+scale+')'});
+  onboarding.schedule();
   const dpr=Math.min(devicePixelRatio,2.5,2480/Math.max(vw,vh));
   canvas.width=Math.round(vw*dpr);fieldHeight=Math.round(vh*dpr);canvas.height=fieldHeight;layoutDirty=true;
   view.style.setProperty('--logo',uiHeight*(portrait?.26:.58)+'px');
@@ -153,6 +155,7 @@ const menuButtons=Array.from($('nav').querySelectorAll('button'));
 const sectionOf=Object.fromEntries([...growthModes,'world'].map(name=>[name,name]));
 function setSection(mode){
   layoutDirty=true;
+  onboarding.schedule();
   const section=battle&&sectionOf[mode];
   view.classList.toggle('menuOpen',!!section);
   overlay.setAttribute('aria-modal',String(!section));
@@ -285,13 +288,15 @@ function hud(){
   if(job.n!==shownJob||job.count!==shownCount){
     shownJob=job.n;shownCount=job.count;
     write($('taskName'),job.name);
-    write($('taskCount'),ready?'받기 ›':job.count+'/'+job.goal);
+    write($('taskCount'),ready?'완료':job.count+'/'+job.goal);
+    $('taskPay').hidden=!ready;
+    $('taskFill').style.width=Math.min(100,job.count/job.goal*100)+'%';
     $('taskGold').hidden=!job.gold;
     write($('taskGold').lastElementChild,String(job.gold));
     write($('taskStones'),String(job.stones));
     $('guide').classList.toggle('pay',ready);
     $('guide').setAttribute('aria-label','임무 '+job.n+' · '+job.name+' '+job.count+'/'+job.goal+
-      (job.gold?' 금화 '+job.gold:'')+' 소환석 '+job.stones+(ready?' 받기':''));
+      (job.gold?' 금화 '+job.gold:'')+' 소환석 '+job.stones+(ready?' 보상 받기':''));
   }
   const lane=g.lane,stageNum=(map+1)+'-'+stage;
   const danger=!!boss&&boss.hp>0;
@@ -304,6 +309,7 @@ function hud(){
   $('chapter').classList.toggle('danger',danger);
   const left=g.total-g.kills;
   if(!lane)updateChest();
+  onboarding.sync(job);
   const held=p.huntLoot.kills;
   $('progress').style.width=(danger?boss.hp/boss.max:lane?left/g.total:Math.min(1,held/huntTarget))*100+'%';
   write($('objective'),danger?Math.ceil(100*boss.hp/boss.max)+'%':lane?'남은 적  '+left+' / '+g.total:
@@ -427,7 +433,7 @@ function menuProfile(canReset=false){
 }
 function syncMenu(saved=true){
   const reduced=battle?.reducedMotion??motionPreference.matches;
-  const values={music:p.sound&&p.music,effects:p.sound&&p.effects,damageNumbers:p.damageNumbers,screenShake:!reduced&&p.screenShake};
+  const values={music:p.sound&&p.music,effects:p.sound&&p.effects,damageNumbers:p.damageNumbers,screenShake:!reduced&&p.screenShake,showHints:p.showHints};
   for(const button of content.querySelectorAll('[role="switch"]:not([data-do="fullscreen"])')){
     const key=button.dataset.do.split(':')[1],enabled=values[key];
     button.disabled=key==='screenShake'&&reduced;
@@ -447,6 +453,7 @@ function gameMenu(){
     option('audio:effects','효과음','<path d="M3 9h4l5-5v16l-5-5H3ZM16 9q3 3 0 6m3-9q6 6 0 12"/>')+
     option('display:damageNumbers','피해량 표시','<path d="M2 14l5-5-2-6 7 4 6-5-1 7 5 3-6 2-1 7-4-6-6 5 2-6Z"/>')+
     option('display:screenShake','화면 흔들림','<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 8l-1 4 1 4m18-8 1 4-1 4m-10 1h2"/>')+
+    option('display:showHints','초보자 안내','<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01"/>')+
     (canExpand?option('fullscreen','전체 화면','<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>'):'')+
     '</div><p id="fullscreenHint" class="hint" role="status"'+(canExpand||installed||!touchScreen?' hidden':'')+
     '>전체 화면을 지원하지 않는 브라우저에서는 홈 화면에 추가한 뒤 앱으로 열어 보세요.</p>'+
@@ -530,6 +537,7 @@ function ending(){
 }
 function challenge(){
   if(!battle||p.won)return;
+  if(!p.challengeTaught&&mainJob(p).event==='stage'){p.challengeTaught=true;save(p)}
   $('growthTip').hidden=true;
   announcement=0;
   battle.begin(true,true);close();
@@ -707,6 +715,7 @@ $('guide').onclick=()=>{
 $('growthTip').onclick=()=>{if(battle&&!modal)followGuide($('growthTip').dataset.route)};
 function followGuide(route){
   const job=mainJob(p),mission=!route;
+  if(mission&&!modal&&job.event==='level'&&p.xp<levelXP(p)&&canCollect(p.huntLoot))return openChest();
   route??=job.route;
   if(route==='dungeons')return events.dungeons();
   if(route==='daily'||route==='jobs')return events.jobs(route==='daily'?'daily':'main');

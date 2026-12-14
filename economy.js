@@ -44,6 +44,14 @@ const milestones=[
   ['level',150,400,2400],['stage',90,400,0],['arts',45,400,3000],['stage',100,500,0]
 ];
 const invested=p=>p.growth.reduce((s,n)=>s+n,0);
+// Claimed missions already live in the player's save. Repeated goals and
+// post-story assignments never restart the introductory hand.
+export function firstMission(p,job){
+  const a=p.activities;
+  if(a.journey)return false;
+  if(!job.lesson)return a.index<2;
+  return (a.lesson||0)===milestones.findIndex(([event])=>event===job.event);
+}
 const totalArtLevel=p=>p.owned.reduce((sum,_,i)=>sum+tier(p,i),0);
 const lessonTypes={
   level:['캐릭터 Lv.',p=>p.level,'char'],attack:['공격 수련 Lv.',p=>p.training[0],'char'],

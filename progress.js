@@ -51,7 +51,8 @@ export function fresh(){
     autoArts:techniques.map(()=>true),fieldKills:0,continuous:false,owned:books.map((_,i)=>Number(i===12||i===13)),pages:empty(books.length),bag:parts.map(bagRow),wear:empty(4),
     draws:empty(4),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
     optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
-    huntLoot:emptyHunt(),preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0};
+    huntLoot:emptyHunt(),preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,
+    showHints:true,challengeTaught:false};
   resetPeriods(player);return player;
 }
 export function restore(){
@@ -122,7 +123,7 @@ export function save(p){
 }
 export function resetProgress(p){
   const next=fresh();
-  for(const key of ['sound','music','effects','damageNumbers','screenShake'])next[key]=p[key];
+  for(const key of ['sound','music','effects','damageNumbers','screenShake','showHints'])next[key]=p[key];
   // Commit only this game's save. The pagehide handler also saves the live object.
   if(!save(next))return false;
   for(const key of Object.keys(p))delete p[key];

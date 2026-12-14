@@ -173,6 +173,5 @@ export function playMenuEffect(body,kind,sound,source=''){
     }
     requestAnimationFrame(frame);
   }
-  if(manual)return t=>frame(start+t*1000);
   frame(start);
 }

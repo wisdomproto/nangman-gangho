@@ -154,7 +154,7 @@ console.log('Growth caps, manual promotions, old allocations, reset and fusion p
   const g=new Battle(x);
   for(let i=0;i<120*85;i++)g.tick(1/120);
   assert.equal(x.step,4);assert.equal(g.lane,null);assert.ok(!g.boss);
-  assert.ok(x.fieldKills>=30);assert.equal(x.ore,20);assert.equal(x.xp,0);assert.equal(x.coins,500);
+  assert.ok(x.fieldKills>=30);assert.equal(x.ore,20);assert.equal(x.xp,Math.floor(x.fieldKills*208/100));assert.equal(x.coins,500);
   assert.equal(x.huntLoot.ore,Math.floor(x.fieldKills/30));
   assert.equal(canCollect(x.huntLoot),x.fieldKills>=huntTarget);
   for(let i=0;i<120*360&&x.fieldKills<huntTarget;i++)g.tick(1/120);
@@ -514,7 +514,7 @@ console.log('Migration, economy, enchants, equipment, presets and learning OK');
   }
   assert.ok(clearedGroups>15&&maxX-minX>750&&maxY-minY>750);
   assert.ok(moved>90*120*.12&&moved<90*120*.75,'Alternate between travelling and fighting');
-  assert.equal(x.level,42);assert.equal(x.xp,0);assert.ok(x.huntLoot.xp>=levelXP(x));assert.equal(g.kills,x.fieldKills);
+  assert.equal(x.level,42);assert.ok(x.xp>=levelXP(x));assert.equal(g.kills,x.fieldKills);
   assert.ok(x.fieldKills>g.startCount);assert.equal(x.step,65);
   g.input={x:hero.x>900?-1:1,y:0};step(g,30);assert.equal(hunt.focus,null);
   g.input.x=0;step(g,180);assert.ok(hunt.focus);
@@ -715,17 +715,21 @@ for(const when of ['before','during','complete','nextWave']){
 }
 console.log('New loadout, six blink contacts, manual override, live tracking, retargeting and wave boundaries OK');
 
-// Field and offline payout use a single durable, bounded chest.
+// Kill XP is spendable immediately. Time bonuses and materials wait in the chest.
 {
   const p=fresh(),now=1714070000000;
   assert.equal(collectHunt(p,now),null);
-  for(let i=0;i<30;i++)gain(p,false,true,now);
-  assert.equal(p.kills,30);assert.equal(p.coins,500);assert.equal(p.xp,0);assert.equal(p.ore,20);
+  for(let i=0;i<30;i++){
+    const before=p.xp,drop=gain(p,false,true,now);
+    assert.equal(p.xp-before,drop);assert.equal(p.xp,Math.floor((i+1)*208/100));
+  }
+  assert.equal(p.kills,30);assert.equal(p.coins,500);assert.equal(p.xp,62);assert.equal(p.ore,20);
   assert.ok(!levelUp(p));assert.ok(!canCollect(p.huntLoot));
-  assert.equal(p.huntLoot.coins,90);assert.equal(p.huntLoot.ore,1);assert.equal(p.huntLoot.xp,62);
+  assert.equal(p.huntLoot.coins,90);assert.equal(p.huntLoot.ore,1);assert.equal(p.huntLoot.xp,0);
   save(p);const q=restore();assert.deepEqual(q,p);
   const full=accrueHunt(q,now+huntLimit*3);
   assert.equal(full.elapsed,huntLimit);
+  assert.equal(full.xp,2*720);assert.equal(q.xp,62);
   assert.equal(full.coins,90+6*720);assert.equal(full.stones,360);assert.equal(full.ore,73);
   // No elapsed duration can unlock the chest. Even a full offline wallet
   // must continue receiving normal field kills.
@@ -735,9 +739,10 @@ console.log('New loadout, six blink contacts, manual override, live tracking, re
   assert.equal(collectHunt(q,now+huntLimit*4),null);
   gain(q,false,true,now+huntLimit*4);
   const snap=structuredClone(q.huntLoot),balance=q.coins,experience=q.xp;
+  assert.equal(snap.xp,2*720);assert.equal(experience,332);assert.equal(q.xpRemainder,80);
   const writer=localStorage.setItem;localStorage.setItem=()=>{throw Error('full')};
   assert.equal(collectHunt(q,now+huntLimit*4),false);
-  assert.equal(q.coins,balance);assert.deepEqual(q.huntLoot,snap);
+  assert.equal(q.coins,balance);assert.equal(q.xp,experience);assert.deepEqual(q.huntLoot,snap);
   localStorage.setItem=writer;
   assert.equal(collectHunt(q,now+huntLimit*4).coins,snap.coins);
   assert.equal(q.coins,balance+snap.coins);assert.equal(q.xp,experience+snap.xp);assert.equal(q.level,1);
@@ -752,7 +757,8 @@ console.log('New loadout, six blink contacts, manual override, live tracking, re
   assert.ok(collectHunt(again,t+120000));
   assert.equal(canCollect(again.huntLoot),false);
   for(let i=0;i<huntTarget;i++)gain(again,false,true,t+120000);
-  assert.ok(collectHunt(again,t+120000));assert.equal(again.huntLoot.kills,0);
+  const earned=again.xp;
+  assert.equal(collectHunt(again,t+120000).xp,0);assert.equal(again.huntLoot.kills,0);assert.equal(again.xp,earned);
   const legacy=fresh();
   for(let i=0;i<210;i++)gain(legacy,false,true,t);
   accrueHunt(legacy,t+1200000);delete legacy.huntLoot.kills;save(legacy);
@@ -766,6 +772,27 @@ console.log('New loadout, six blink contacts, manual override, live tracking, re
   assert.deepEqual(characterAlerts(x).tabs,[false,false,true,false]);
   x.rank=1;assert.equal(characterAlerts(x).any,false);
   x.level=4;assert.deepEqual(characterAlerts(x).newPaths,[false,false,true,false]);
+}
+// Legacy chests have one sum for kills and timed XP. Credit it exactly once,
+// preserve both fractional bonuses and keep time-only rewards in the chest.
+{
+  const old=fresh(),now=1714070000000;
+  Object.assign(old,{xp:20,xpRemainder:80,fieldKills:30});
+  Object.assign(old.huntLoot,{at:now,kills:30,coins:96,ore:1,elapsed:60000,xp:64,xpRemainder:40});
+  save(old);
+  const p=restore();
+  assert.equal(p.level,1);assert.equal(p.xp,85);assert.equal(p.xpRemainder,20);
+  assert.equal(p.huntLoot.xp,0);assert.ok(!('xpRemainder' in p.huntLoot));
+  assert.equal(p.huntLoot.coins,96);assert.equal(p.huntLoot.ore,1);assert.equal(p.huntLoot.kills,30);
+  assert.ok(levelUp(p));assert.equal(p.xp,22);
+  for(let i=30;i<huntTarget;i++)gain(p,false,true,now);
+  accrueHunt(p,now+60000);save(p);
+  const again=restore();assert.deepEqual(again,p);
+  assert.equal(collectHunt(again,now+60000).xp,2);
+  assert.equal(restore().xp,p.xp+2);
+  Object.assign(old.huntLoot,{kills:0,xp:2,xpRemainder:0});save(old);
+  const timed=restore();assert.equal(timed.xp,20);assert.equal(timed.huntLoot.xp,2);
+  memory.delete(saveKey);
 }
 for(let lv=1;lv<=10;lv++)for(const bonus of [false,true]){
   const chances=Array.from({length:6},(_,i)=>drawOdds(lv,i,bonus));

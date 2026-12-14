@@ -1,6 +1,6 @@
 import {emptyCareer,restoreCareer,paths,examState,careerRun,careerBonus,cleared,hasSeal} from './career.js';
 export {paths,cleared};
-import {ledger,resetPeriods,record,drawCost,forgeFee} from './economy.js';
+import {ledger,resetPeriods,record,drawCost,forgeFee,levelXP} from './economy.js';
 import {studyPaths,pathRanks,tier,bookProgress} from './masters.js';
 import {acts,books,techniques,isSupport,parts,powerNames,trainingMax,forgeMax,forgeNames,forgeState,forgeStep,forgeStages} from './codex.js';
 export {parts,powerNames,trainingMax,forgeMax,forgeNames,forgeState,forgeStep,drawCost,forgeFee,tier};
@@ -45,7 +45,7 @@ const bagRow=()=>[1,...empty(gear[0].length-1)];
 const initialDeck=()=>[12,13,null,null,null,null,null,null];
 export const huntLimit=12*60*60*1000;
 export const huntTarget=150;
-const emptyHunt=()=>({kills:0,at:null,elapsed:0,carry:0,coins:0,xp:0,xpRemainder:0,ore:0,stones:0});
+const emptyHunt=()=>({kills:0,at:null,elapsed:0,carry:0,coins:0,xp:0,ore:0,stones:0});
 export function fresh(){
   const player={step:0,round:1,level:1,xp:0,xpRemainder:0,coins:500,stones:1000,activities:ledger(),school:2,insight:0,skin:0,ride:4,auto:true,sound:true,music:true,effects:true,damageNumbers:true,screenShake:true,
     autoArts:techniques.map(()=>true),fieldKills:0,continuous:false,owned:books.map((_,i)=>Number(i===12||i===13)),pages:empty(books.length),bag:parts.map(bagRow),wear:empty(4),
@@ -70,6 +70,16 @@ export function restore(){
       const fromCoins=Math.floor((h.coins-timedMax-batches*30)/2);
       const fromOre=batches>0?(batches-1)*30+1+p.fieldKills%30:0;
       h.kills=Math.min(p.fieldKills||0,Math.max(0,fromCoins,fromOre));
+    }
+    // Older chests pooled kill XP and timed XP. Move the mixed balance once,
+    // keeping purely timed rewards in place. Only old chests had a remainder.
+    const h=p.huntLoot;
+    if(h.xpRemainder!==undefined){
+      if(h.kills>0){p.xp+=h.xp;h.xp=0}
+      p.xpRemainder+=h.xpRemainder;
+      p.xp+=Math.floor(p.xpRemainder/100);
+      p.xpRemainder%=100;
+      delete h.xpRemainder;
     }
     p.career=restoreCareer(prior);
     delete p.pathSeen;
@@ -134,9 +144,14 @@ export function resetProgress(p){
 export const stageOf=p=>({map:Math.floor(p.step/10),stage:p.step%10+1,act:acts[Math.floor(p.step/10)]});
 export const xpPerArt=2;
 export const xpBonus=p=>p.owned.filter(Boolean).length*xpPerArt;
-export const levelXP=p=>48+Math.floor(Math.sqrt(p.level)*15);
+export {levelXP};
 export const trainingRate=[4,5,6,1,1,2];
-export const fee=(p,i)=>Math.floor((35+5*i)*(1+p.training[i]*.36)**1.45);
+export function fee(p,i){
+  const rank=p.training[i],base=(35+5*i)*(1+rank*.36)**1.45;
+  // Shorter tracks (e.g. damage reduction) approach their cap much sooner.
+  const late=Math.max(0,100*rank/trainingMax[i]-21);
+  return Math.floor(base+late**4/50);
+}
 export const spare=p=>p.level-1-p.growth.reduce((a,b)=>a+b,0);
 export const growthCap=10,growthRate=[3,4,5,1,1,2],growthBonus=10;
 export const growthNames=['힘','근골','내력','감각','호신','신법'];
@@ -482,14 +497,14 @@ export function collectHunt(p,now=Date.now()){
   if(!canCollect(h))return null;
   const loot={coins:h.coins,xp:h.xp,ore:h.ore,stones:h.stones};
   // Persist both halves of the transfer together. Keep partial timed drops.
-  const next={...p,huntLoot:{...emptyHunt(),at:Math.max(now,h.at),carry:(h.elapsed+h.carry)%600000,xpRemainder:h.xpRemainder}};
+  const next={...p,huntLoot:{...emptyHunt(),at:Math.max(now,h.at),carry:(h.elapsed+h.carry)%600000}};
   for(const key of Object.keys(loot))next[key]+=loot[key];
   if(!save(next))return false;
   Object.assign(p,next);
   return loot;
 }
 export function gain(p,elite,field=false,now=Date.now()){
-  p.kills++;record(p,'kill');
+  p.kills++;record(p,'kill',1,now);
   const wallet=field?accrueHunt(p,now):p;
   if(field){
     p.fieldKills++;
@@ -497,11 +512,13 @@ export function gain(p,elite,field=false,now=Date.now()){
     if(p.fieldKills%30===0){wallet.ore++;wallet.coins+=30}
   }
   wallet.coins+=elite?37:2;
-  // Hundredths are carried so the collection bonus also counts on 2 XP kills.
-  const units=(elite?20:2)*(100+xpBonus(p))+wallet.xpRemainder;
-  wallet.xp+=Math.floor(units/100);wallet.xpRemainder=units%100;
+  // Field and gate kills share one XP balance, including fractional art bonuses.
+  const units=(elite?20:2)*(100+xpBonus(p))+p.xpRemainder;
+  const earned=Math.floor(units/100);
+  p.xp+=earned;p.xpRemainder=units%100;
+  return earned;
 }
-// Only received XP can pay for a manual level.
+// Reaching the threshold unlocks a manual level, preserving surplus XP.
 export function levelUp(p){
   const cost=levelXP(p);
   if(p.xp<cost)return false;

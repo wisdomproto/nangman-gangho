@@ -4,6 +4,24 @@ import {tier,bookProgress} from './masters.js';
 export const drawCost=100;
 export const forgeFee=(p,i)=>4+2*p.forge[i];
 
+// Keep starter costs intact. The late curve flattens to its tangent at 240
+// so the endless campaign does not extrapolate a fifth power indefinitely.
+function lateXP(level){
+  const n=Math.max(0,level-40);
+  return Math.floor(Math.min(n,200)**5/200000)+Math.max(0,n-200)*40000;
+}
+export const levelXP=p=>48+Math.floor(Math.sqrt(p.level)*15)+lateXP(p.level);
+
+// Rewards taper after the last level objective. They still grow, but a
+// single daily quest no longer buys an entire level in later campaigns.
+const missionXP=level=>lateXP(Math.min(level,160))+Math.max(0,level-160)*1600;
+const missionRates={
+  daily:{kill:1,stage:2,xp:4},
+  weekly:{kill:4,stage:5,xp:7},
+  repeat:{kill:.1,stage:1,xp:1}
+};
+const gateXP={60:6500,70:65000,80:420000,90:1500000,100:2500000};
+
 // Calendar periods use the Korean game day. Keys carry over to a cap, claims do not.
 const dayAt=t=>Math.floor((t+9*3600000)/86400000);
 const period=id=>({id,counts:{},claimed:{}});
@@ -106,7 +124,7 @@ function continuingJob(p,n){
   const {journey,progress,index}=p.activities,{event,goal,slot}=journey;
   const bonus=Math.min(10,Math.floor((index-2)/rotation.length));
   const job=(name,route,stones,count=progress,gold=0)=>({
-    event,goal,slot,n,name,route,stones,gold,count:Math.min(goal,count)
+    event,goal,slot,n,name,route,stones,gold,xp:journey.xp||0,count:Math.min(goal,count)
   });
   switch(event){
     case 'train':return job(powerNames[slot]+' 수련','char',100,p.training[slot]);
@@ -149,7 +167,8 @@ function mainJob(p){
     const name=event==='stage'?Math.ceil(goal/10)+'-'+(goal%10||10)+' 돌파':
       route==='dungeons'?title+' '+goal+'층':event==='arts'||event==='points'?title:title+goal;
     const slot=event==='attack'||event==='forge'?0:event==='health'?1:undefined;
-    return {event,goal,stones,gold,name,route,n,slot,lesson:true,count:Math.min(goal,current(p))};
+    const xp=event==='stage'?gateXP[goal]||0:0;
+    return {event,goal,stones,gold,xp,name,route,n,slot,lesson:true,count:Math.min(goal,current(p))};
   }
   const [event,base,stones,gold]=guides[a.index%guides.length];
   const cycle=Math.min(8,Math.floor(a.index/guides.length));
@@ -173,10 +192,15 @@ function listJobs(p,key,time=Date.now()){
   const a=resetPeriods(p,time);
   if(key==='main')return [mainJob(p)];
   const bucket=a[key];
-  return (jobs[key]||[]).map(([event,name,goal,stones,gold=0,xp=0])=>({
-    event,name,goal,stones,gold,xp,count:bucket.counts[event]||0,paid:key!=='repeat'&&!!bucket.claimed[event],
+  const bonus=missionXP(p.level);
+  return (jobs[key]||[]).map(([event,name,goal,stones,gold=0,base=0])=>({
+    event,name,goal,stones,gold,xp:bucket.paidXP?.[event]??(base+Math.floor(bonus*(missionRates[key][event]||0))),
+    count:bucket.counts[event]||0,paid:key!=='repeat'&&!!bucket.claimed[event],
     n:key==='repeat'?(bucket.claimed[event]||0)+1:0
   }));
+}
+export function readyXPQuest(p,time=Date.now()){
+  return regular.find(key=>listJobs(p,key,time).some(j=>j.xp&&!j.paid&&j.count>=j.goal));
 }
 function claim(p,key,i,time=Date.now()){
   const job=listJobs(p,key,time)[i];
@@ -187,9 +211,15 @@ function claim(p,key,i,time=Date.now()){
     const b=p.activities[key];
     b.claimed[job.event]=(b.claimed[job.event]||0)+1;
     if(key==='repeat')b.counts[job.event]-=job.goal;
+    else (b.paidXP??={})[job.event]=job.xp;
   }
   p.coins+=job.gold||0;p.xp+=job.xp||0;p.stones+=job.stones;
-  if(key==='main'&&p.activities.lesson===milestones.length)p.activities.journey=nextGuide(p);
+  if(key==='main'&&p.activities.lesson===milestones.length){
+    const next=nextGuide(p);
+    if(['mastery','forge','train','dungeon','points','draw'].includes(next.event))
+      next.xp=Math.floor(missionXP(p.level)/2);
+    p.activities.journey=next;
+  }
   return job;
 }
 function available(p,id,time=Date.now()){
@@ -216,19 +246,23 @@ function rewardTicket(p,id,time=Date.now()){
   };
 }
 function dungeon(kind,level){
-  const t=trials[kind];
-  const amount=kind==='gold'?1500+500*(level-1):475+130*(level-1);
-  // One wave packs twelve enemies in the treasury. The tower sends three
-  // single targets. Both can be swept at the previously cleared floor.
-  const n=level-1;
-  return {...t,kind,level,amount,hp:kind==='gold'?.86*(1+n*.44)**3.7:.54*(1+n*.72)**3.6,
-    attack:.62*(1+.45*n)**2.26};
+  const t=trials[kind],n=level-1;
+  if(kind==='gold'){
+    // Preserve the first two guide objectives (floors 1 and 3). After that,
+    // raise the pressure every floor, with an extra step on every fifth.
+    const hard=level%5===0,depth=n+1.3*Math.max(0,level-3)+Math.floor(level/5);
+    const amount=1500+500*n+10*Math.min(20,n)**4+Math.max(0,n-20)*320000;
+    return {...t,kind,level,amount,hard,first:amount*(hard?3:2),
+      hp:.86*(1+depth*.44)**3.7,attack:.62*(1+.45*depth)**2.26};
+  }
+  const amount=475+130*n+Math.floor(missionXP(40+10*level)/5);
+  return {...t,kind,level,amount,first:amount*2,hp:.54*(1+n*.72)**3.6,attack:.62*(1+.45*n)**2.26};
 }
 // Spending and payout are one transaction. Leaving early costs no key.
 function complete(p,kind,level,sweep=false,time=Date.now()){
   const a=resetPeriods(p,time);
   if(!a.keys[kind]||level<1||level!==a.best[kind]+Number(!sweep))return 0;
-  const amount=dungeon(kind,level).amount*(sweep?1:2);
+  const floor=dungeon(kind,level),amount=sweep?floor.amount:floor.first;
   a.keys[kind]--;a.best[kind]=level;
   if(kind==='gold')p.coins+=amount;else p.xp+=amount;
   record(p,kind,1,time);record(p,'dungeon',1,time);

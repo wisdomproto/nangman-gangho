@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {fresh,deck,restore,salvage,salvageValue,gearGrade} from './progress.js';
+import {fresh,deck,restore,salvage,salvageValue,gearGrade,gain,levelXP,levelUp,fee,train,trainingMax,huntTarget} from './progress.js';
 import {Battle} from './combat.js';
-import {record,claim,mainJob,listJobs,resetPeriods,available,rewardTicket,complete,dungeon} from './economy.js';
+import {record,claim,mainJob,listJobs,resetPeriods,available,rewardTicket,complete,dungeon,readyXPQuest} from './economy.js';
 import {presentRewarded,isLocalTest} from './rewarded.js';
 
 for(const hostname of ['127.0.0.1','[::1]','localhost','example.org','localhost.example.org']){
@@ -30,6 +30,50 @@ for(const hostname of ['127.0.0.1','[::1]','localhost','example.org','localhost.
 
 const p=fresh();
 const mon=Date.parse('2030-01-07T00:00:00+09:00'),hour=3600e3,day=24*hour;
+// A high-level player sees the same numbers in the mission list and the
+// receipt. Leveling remains manual and a paid daily keeps its original value.
+{
+  for(let level=1;level<=40;level++)
+    assert.equal(levelXP({level}),48+Math.floor(Math.sqrt(level)*15));
+  for(let level=2;level<=500;level++)
+    assert.ok(levelXP({level})>=levelXP({level:level-1}));
+  const x=fresh();x.level=200;x.owned.fill(1);
+  const need=levelXP(x);
+  for(let i=0;i<300;i++)gain(x,false,true,mon);
+  assert.equal(x.xp,1248);assert.ok(x.xp<need/100);
+  assert.equal(x.huntLoot.xp,0);
+  assert.equal(readyXPQuest(x,mon),'daily');
+  const first=listJobs(x,'daily',mon)[0].xp;
+  assert.ok(first>need*.25&&first<need);
+  assert.equal(claim(x,'daily',0,mon).xp,first);
+  assert.equal(claim(x,'daily',0,mon),false);
+  assert.equal(readyXPQuest(x,mon),'repeat');
+  const extra=claim(x,'repeat',0,mon).xp;
+  assert.ok(extra>1248&&extra<first);
+  assert.equal(readyXPQuest(x,mon),undefined);
+  record(x,'stage',10,mon);
+  const daily=claim(x,'daily',3,mon);
+  assert.equal(readyXPQuest(x,mon),'weekly');
+  const weekly=claim(x,'weekly',1,mon);
+  assert.ok(weekly.xp>daily.xp&&daily.xp>first);
+  assert.equal(x.xp,1248+first+extra+daily.xp+weekly.xp);
+  assert.equal(x.level,200);assert.ok(levelUp(x));
+  assert.equal(listJobs(x,'daily',mon)[0].xp,first);
+  assert.ok(listJobs(x,'daily',mon+day)[0].xp>first);
+  assert.equal(claim(x,'daily',0,mon+day),false);
+  assert.equal(claim(x,'repeat',1,mon+day).xp,0);
+  const y=fresh();y.level=155;y.step=90;
+  Object.assign(y.activities,{index:2,lesson:31});
+  const goal=mainJob(y);assert.equal(goal.event,'stage');assert.equal(goal.goal,90);
+  assert.ok(goal.xp>levelXP(y));
+  assert.equal(claim(y,'main',0).xp,goal.xp);assert.equal(y.xp,goal.xp);
+  assert.equal(claim(y,'main',0),false);
+  const floor=14,run=dungeon('xp',floor);
+  y.activities.best.xp=floor-1;
+  assert.equal(complete(y,'xp',floor),run.amount*2);
+  assert.equal(complete(y,'xp',floor,true),run.amount);
+  assert.equal(y.xp,goal.xp+3*run.amount);
+}
 const a=resetPeriods(p,mon-1);
 assert.deepEqual(deck(p),[12,13,null,null,null,null,null,null]);
 assert.equal(a.keys.gold,10);
@@ -93,6 +137,55 @@ for(const kind of ['xp','gold']){
   assert.equal(run.xp,kind==='xp'?1425:0);
   assert.equal(run.coins,kind==='gold'?5000:500);
   assert.equal(run.activities.daily.counts[kind],2);
+}
+// Later training outgrows ordinary hunting, even on the shorter stat tracks.
+{
+  const x=fresh();
+  for(const [i,max] of trainingMax.entries()){
+    let last=0;
+    for(let k=0;k<max;k++){
+      x.training[i]=k;
+      const price=fee(x,i);
+      assert.ok(price>last);
+      if(k/max<=.21)assert.equal(price,Math.floor((35+5*i)*(1+k*.36)**1.45));
+      last=price;
+    }
+    assert.ok(last>500000);
+  }
+  x.training[0]=70;
+  for(let i=0;i<huntTarget;i++)gain(x,false,true,mon);
+  assert.ok(fee(x,0)>100*x.huntLoot.coins);
+  assert.ok(!train(x,0));
+  const a=resetPeriods(x,mon);
+  a.keys.gold=2;a.best.gold=9;
+  const floor=dungeon('gold',10),initial=x.coins;
+  assert.equal(complete(x,'gold',11,false,mon),0);
+  assert.equal(complete(x,'gold',10,true,mon),0);
+  assert.equal(complete(x,'gold',10,false,mon),floor.first);
+  assert.equal(complete(x,'gold',10,false,mon),0);
+  assert.equal(complete(x,'gold',10,true,mon),floor.amount);
+  assert.equal(a.keys.gold,0);
+  const price=fee(x,0);
+  assert.ok(floor.first>=price&&floor.amount<price);
+  assert.ok(train(x,0));
+  assert.equal(x.coins,initial+floor.first+floor.amount-price);
+  assert.equal(x.training[0],71);
+}
+{
+  for(let i=2;i<=100;i++){
+    const prev=dungeon('gold',i-1),next=dungeon('gold',i);
+    assert.ok(next.hp>prev.hp&&next.attack>prev.attack&&next.amount>prev.amount);
+    assert.equal(next.first,next.amount*(i%5===0?3:2));
+  }
+  // A loss at a higher floor leaves both the next attempt and the sweep available.
+  const x=fresh(),a=resetPeriods(x,mon);
+  a.keys.gold=1;a.best.gold=4;
+  const g=new Battle(x),before=structuredClone(x);
+  g.begin(true,true,dungeon('gold',5));
+  for(let i=0;i<34*120&&g.state!=='lost';i++)g.tick(1/120);
+  assert.equal(g.state,'lost');assert.deepEqual(x,before);
+  assert.equal(complete(x,'gold',4,true,mon),dungeon('gold',4).amount);
+  assert.equal(a.best.gold,4);assert.equal(a.keys.gold,0);
 }
 for(const scenario of ['deny','unsupported','cancel','empty','skipped','granted','throw']){
   const handlers=new Map(),slot={addService(){}},messages=[];

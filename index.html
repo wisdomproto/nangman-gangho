@@ -44,7 +44,12 @@
         <button id="guide">
           <small id="taskName">강호 임무</small><span id="taskCount"></span>
           <span class="taskProgress" aria-hidden="true"><i id="taskFill"></i></span>
-          <span class="taskLoot"><span id="taskGold"><i class="drop gold"></i><span></span></span><span><i class="drop crystal"></i><span id="taskStones"></span></span></span>
+          <span class="taskLoot">
+            <span id="taskGold"><i class="drop gold"></i><span></span></span>
+            <span id="taskXP" hidden><i class="drop experience"></i><span></span></span>
+            <span><i class="drop crystal"></i><span id="taskStones"></span></span>
+          </span>
+          <span id="xpRoute" hidden>임무 경험치 받기 ›</span>
           <span id="taskHint" hidden></span>
           <span id="taskPay" hidden>
             <svg viewBox="0 0 70 62" class="taskChest" aria-hidden="true">
@@ -78,6 +83,7 @@
         <button id="huntChest" aria-label="전리품 보상 열기" aria-haspopup="dialog" aria-controls="overlay" hidden>
           <i aria-hidden="true"></i><strong>전리품</strong><small id="huntCount">0명</small>
         </button>
+        <div id="xpGain" aria-hidden="true">경험치 <b></b></div>
         <div id="combo"></div>
         <div id="callout" role="status"></div>
         <button id="growthTip" hidden><small></small><span></span></button>
@@ -124,6 +130,7 @@
         <div id="panel">
           <button id="back" class="round" aria-label="이전 화면" hidden>‹</button>
           <h2 id="heading"></h2>
+          <button id="goldRoute"><i class="drop gold"></i>황금전 ›</button>
           <button id="close" class="round" aria-label="닫기">×</button>
           <div id="content"></div>
           <div id="flash" role="status" hidden></div>

@@ -1,5 +1,5 @@
 /* Preserve the glass HUD on the field and the warm paper of the lower menus. */
-.crystal,.drop.experience{
+.crystal{
   background-image:url('/murim/art/vault.webp');background-size:606% 606%;background-repeat:no-repeat;
 }
 
@@ -130,6 +130,8 @@
 .taskLoot,.taskLoot span{display:flex;align-items:center;gap:4px}
 .taskLoot{grid-column:1/-1;gap:15px;color:#aff6ff}
 #taskGold{color:#ffe38a}
+#taskXP{color:#95ffdd}
+#xpRoute{grid-column:1/-1;color:#9cffe3;text-align:center;border-top:1px solid #f8c38380;padding-top:5px}
 #guide .drop{height:22px;width:22px;display:block;border-radius:50%}
 #guide.pay{background:linear-gradient(155deg,#108367,#004b44 81%);border-color:#fff2a7;
   box-shadow:0 0 0 2px #833e19,0 5px #642b17,inset 0 2px #87efbb8c,0 0 21px #fff475bb;
@@ -205,6 +207,7 @@
 .onRoad #growthTip,.menuOpen #growthTip{display:none}
 .travel{display:flex;gap:9px;margin:7px auto 11px;align-items:center}
 .travel .go{flex:1;padding-inline:7px;min-height:49px}
+.travel .go.notify{position:relative}
 #panel>.travel,#panel #content>.travel{flex:none;width:100%}
 #view.portrait.menuOpen #panel[data-pane=world] .region canvas{width:clamp(182px,calc(var(--mapSize)*.40),292px)}
 .activity{padding:2px 1px;text-align:center}
@@ -213,8 +216,21 @@
 .wallet,.payout,.income,.bounty strong{display:flex;align-items:center;justify-content:center;gap:5px}
 .wallet{background:#623622;color:#ffedb5;border:2px solid #552c1b;border-radius:18px;padding:4px 12px 4px 6px;width:fit-content;margin:5px auto 14px;font-size:19px}
 .wallet .crystal{margin-left:16px}
+#view .wallet .go{min-height:35px;padding:4px 12px 6px;font-size:17px;margin-left:8px;border-radius:18px;box-shadow:inset 0 -3px #ef711b}
+#goldRoute{display:none}
+#panel:has(.trainGrid [data-cost]:disabled) #back[hidden]~#goldRoute{
+  display:flex;position:absolute;top:8px;left:14px;align-items:center;gap:5px;padding:3px 12px 3px 5px;
+  height:38px;font-size:19px;border-radius:20px;color:#ffea92;border:2px solid #d58c40;
+  background:#5c2919;box-shadow:0 2px #582415}
+#goldRoute .drop{width:25px;height:25px}
 .drop{width:29px;height:29px;display:inline-block;flex:none;border-radius:50%;box-shadow:0 1px 3px #5c25078c}
-.drop.experience{background-position:100% 75.6%}
+.drop.experience{background:linear-gradient(#2fd4b8,#05786d);border:1px solid #16675e;color:white;
+ font:900 11px/1 Arial,sans-serif;text-shadow:0 1px #054337;letter-spacing:-.5px;position:relative}
+.drop.experience:after{content:'EXP';position:absolute;inset:0;display:grid;place-items:center}
+#guide .drop.experience{font-size:9px}
+.questXP{display:flex;justify-content:center;align-items:center;gap:12px;font-size:18px;color:#085c50;
+  background:#fff4cf;border:2px solid #de9d58;border-radius:12px;min-height:44px;padding:5px 7px}
+.questXP .go{min-height:36px;font-size:17px;padding:4px 11px 7px;white-space:nowrap}
 .drop.gold{background:url('/murim/art/badges.webp') 33.33% 100%/400% 400%}
 .activity .tabs{gap:5px;margin:0 auto 10px;display:flex}
 .activity .tab{flex:1;font-size:19px;padding:7px 0}
@@ -226,7 +242,7 @@
 .job small{display:block;margin-top:5px;font-size:17px;color:#94553a}
 .job .go{font-size:18px;padding:7px 8px;width:92px}
 .job.paid{background:#f6deba;box-shadow:none}
-.income{font-size:18px;max-width:120px;flex-wrap:wrap}
+.income{font-size:18px;max-width:145px;flex-wrap:wrap}
 .payout{font-size:19px;color:#fff9cd;background:#17785e;border-radius:14px;padding:8px 6px;margin:10px 1px}
 .taskBar{display:block;position:relative;background:#593420;border:2px solid #743a16;border-radius:10px;margin-top:6px;height:20px;overflow:hidden;color:white}
 .taskBar span{display:block;background:linear-gradient(#50e5c7,#109177);height:100%;width:0}
@@ -237,6 +253,18 @@
 .jobScene{min-height:165px;background-image:linear-gradient(transparent 20%,#390a0bd6),url('/murim/art/vault.webp');align-items:flex-end;justify-content:center;font-size:29px}
 .jobScene.wait{min-height:192px}
 .gate b{font-size:27px}
+.gate em{display:inline-block;vertical-align:3px;font-size:17px;background:#ba3222;border:2px solid #ffc36f;
+  margin-left:9px;border-radius:8px;padding:2px 7px;font-style:normal;color:#fffbd8;-webkit-text-stroke:0;text-shadow:0 2px #862516}
+.dangerLine{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:18px;
+  margin:9px 0 0;padding:5px 11px;border-radius:8px;background:#ffead2;color:#a2361e}
+.dangerLine span{color:#804328}
+.activity .trialNote{margin:12px 0 4px;font-size:17px;line-height:1.34}
+#view .chamber .go:first-child{font-size:20px}
+#view.compact .chamber{margin-top:10px;padding:8px 11px}
+#view.compact .chamber .gate{min-height:69px}
+#view.compact .chamber .bounty{margin:9px 4px}
+#view.compact .chamber .travel{margin:6px 0}
+#view.compact .wallet{margin-bottom:8px}
 .chamber-xp .gate{background-image:linear-gradient(90deg,#183338e3,#081c2e33,#071923ce),url('/murim/art/snowgate.webp');background-position:center}
 .chamber{margin-top:16px}
 .chamber .travel{margin-bottom:5px}

@@ -1,5 +1,5 @@
-import {resetPeriods,mainJob,firstMission,drawCost,listJobs,claim,offers,available,rewardTicket,trials,dungeon,complete} from './economy.js';
-import {canCollect,huntTarget,levelXP,fee,forgeIndex,forgeFee,studyOrder,requirements,deck,
+import {resetPeriods,mainJob,firstMission,drawCost,listJobs,readyXPQuest,claim,offers,available,rewardTicket,trials,dungeon,complete} from './economy.js';
+import {canCollect,levelXP,fee,forgeIndex,forgeFee,studyOrder,requirements,deck,
   forgeNames,forgeOdds,growthNames,growthRate,powerNames,summonPrice,slots} from './progress.js';
 import {books} from './codex.js';
 import {timeLimit} from './challenge.js';
@@ -12,15 +12,17 @@ const fmt=n=>n.toLocaleString('ko-KR');
 const btn=(cmd,label,enabled=true,cls='green')=>`<button data-do="${cmd}" class="go ${cls}" ${enabled?'':'disabled'}>${label}</button>`;
 const tab=(cmd,name,on)=>`<button data-do="${cmd}" class="tab ${on?'on':''}">${name}</button>`;
 const icon=type=>`<i class="drop ${type==='xp'?'experience':type}"></i>`;
-const prize=j=>[j.gold?icon('gold')+fmt(j.gold)+'냥':'',j.xp?icon('xp')+'경험치 '+fmt(j.xp):'',j.stones?icon('crystal')+fmt(j.stones):''].filter(Boolean).map(part=>'<span>'+part+'</span>').join('');
-function routes(on=''){
-  return `<div class="travel">${Object.entries(links).map(([key,name])=>btn(key,name,true,key===on?'green':'')).join('')}</div>`;
+const prize=j=>[j.gold?icon('gold')+fmt(j.gold)+'냥':'',j.xp?icon('xp')+fmt(j.xp):'',j.stones?icon('crystal')+fmt(j.stones):''].filter(Boolean).map(part=>'<span>'+part+'</span>').join('');
+function routes(p,on=''){
+  const tab=on!=='jobs'&&readyXPQuest(p);
+  return `<div class="travel">${Object.entries(links).map(([key,name])=>key==='jobs'&&tab?
+    btn('jobs:'+tab,name,true,'notify'):btn(key,name,true,key===on?'green':'')).join('')}</div>`;
 }
 function activities({p,show,save,refresh,launch,sound}){
   let cancel=null;
   function book(mode,html,message=''){
-    show(mode,'강호 · '+links[mode],routes(mode)+`<div class="activity">
-      <div class="wallet">${icon('gold')}${fmt(p.coins)}냥 ${icon('crystal')}소환석 ${fmt(p.stones)}</div>
+    show(mode,'강호 · '+links[mode],routes(p,mode)+`<div class="activity">
+      <div class="wallet">${icon('gold')}${fmt(p.coins)}냥 ${icon('crystal')}소환석 ${fmt(p.stones)}${mode==='dungeons'?btn('toLevel','수련 ›',true,''):''}</div>
       ${message?`<div class="payout" role="status">${message}</div>`:''}${html}</div>`);
   }
   function commit(){save(p);refresh();sound('up')}
@@ -50,21 +52,28 @@ function activities({p,show,save,refresh,launch,sound}){
       help=`<div class="jobScene"><span>강호 길잡이</span></div>`;
       if(job.count<job.goal)help+=btn('followGuide',label[job.route],true,'');
     }
-    book('jobs',tabs+rows+`<p>${holidays[key]}</p>`+help,message);
+    const xp=`<div class="questXP">Lv.${p.level} · 경험치 ${fmt(p.xp)} / ${fmt(levelXP(p))}${
+      p.xp>=levelXP(p)?btn('toLevel','레벨업 ›'):''}</div>`;
+    book('jobs',tabs+xp+rows+`<p>${holidays[key]}</p>`+help,message);
   }
   function dungeons(message=''){
     const a=resetPeriods(p);
     const html=Object.keys(trials).map(kind=>{
       const best=a.best[kind],keys=a.keys[kind],d=dungeon(kind,best+1);
       const loot=n=>fmt(n)+d.unit;
-      const goal=kind==='gold'?'도적 36명 처치':'고수 3명 연속 격파';
+      const previous=best?dungeon(kind,best):null;
+      const count=d.groups.reduce((sum,n)=>sum+n,0);
+      const goal=kind==='gold'?'도적 '+count+'명 처치':'고수 '+count+'명 연속 격파';
+      const rise=key=>Math.round((d[key]/previous[key]-1)*100)+'%';
+      const danger=kind==='gold'&&previous?`<div class="dangerLine"><span>${best}층 대비</span>적 체력 +${rise('hp')} · 공격력 +${rise('attack')}</div>`:'';
       return `<div class="chamber chamber-${kind}">
-        <div class="gate"><b>${d.name} · ${d.level}층</b><span>열쇠 ${keys} / 10</span></div>
-        <div class="bounty"><span>${goal}</span><strong>${icon(kind)}최초 ${loot(d.amount*2)}</strong></div>
-        <div class="travel">${btn('sweep:'+kind,best?best+'층 소탕 · '+loot(dungeon(kind,best).amount):'첫 돌파 후 소탕',best&&keys,'')}
-          ${btn('trial:'+kind,'도전 · 30초',keys)}</div></div>`;
+        <div class="gate"><b>${d.name} · ${d.level}층${d.hard?'<em>강적</em>':''}</b><span>열쇠 ${keys} / 10</span></div>
+        ${danger}
+        <div class="bounty"><span>${goal}</span><strong>${icon(kind)}첫 돌파 ${loot(d.first)}</strong></div>
+        <div class="travel">${btn('sweep:'+kind,previous?best+'층 소탕 · '+loot(previous.amount):'첫 돌파 후 소탕',best&&keys,'')}
+          ${btn('trial:'+kind,'도전 · '+timeLimit+'초',keys)}</div></div>`;
     }).join('');
-    book('dungeons',html+`<p>돌파나 소탕 시 해당 열쇠 1개를 써요.<br>매일 자정에 각각 2개씩, 최대 10개까지 충전돼요.<br>경험치는 캐릭터에서 직접 레벨업할 때 사용해요.</p>`,message);
+    book('dungeons',html+`<p class="trialNote">첫 돌파 보상은 소탕의 2배예요.<br>황금전은 5층마다 적이 더 강해지고 3배를 받아요.<br>돌파·소탕 시 열쇠 1개 사용 · 매일 자정 2개 충전</p>`,message);
   }
   function supply(message=''){
     const a=resetPeriods(p);
@@ -165,14 +174,14 @@ export function firstStep(p,job,modal='',detail='',branch='0'){
     if(detail)return ['forge','learnList','art','learnable'].includes(detail)?'.popupClose':'';
     return '#close';
   }
-  if(event==='kill')return !modal&&!p.auto?'#auto':'';
+  if(event==='kill'||(event==='level'&&p.xp<levelXP(p)))return !modal&&!p.auto?'#auto':'';
   if(event==='stage')return !modal&&!p.challengeTaught?'#challenge':'';
   if(trial){
     if(!p.activities.keys[event])return '';
     if(modal==='world')return '[data-do="dungeons"]';
     if(modal==='dungeons')return '[data-do="trial:'+event+'"]';
   }
-  if((event==='level'&&p.xp<levelXP(p))||(slot!=null&&home==='character'&&p.coins<fee(p,slot))){
+  if(slot!=null&&home==='character'&&p.coins<fee(p,slot)){
     if(!canCollect(p.huntLoot))return '';
     if(!modal)return '#huntChest';
     return modal==='hunt'?'#takeHunt':modal===home&&!detail?'#close':'';
@@ -199,7 +208,7 @@ export function firstStep(p,job,modal='',detail='',branch='0'){
   }
   switch(event){
     case 'draw':return command('draw:1');
-    case 'level':return command('levelUp');
+    case 'level':return command(branch==='3'?'char:0':'levelUp');
     case 'attack':case 'health':return command(branch==='0'?'train:'+slot:'char:0');
     case 'points':return branch==='1'?'[data-menu^="point:"]':command('char:1');
     case 'forge':return command('forge:'+forgeIndex(0,p.wear[0]));
@@ -220,21 +229,20 @@ export function guideCopy(p,job,key,shop=1){
     case 'guide':
       return event==='kill'
         ? ['첫 임무 완료!', '여기서 금화와 소환석을 받으면\n다음 임무가 열려요.']
-        : ['임무 완료!', (job.gold?'금화 '+fmt(job.gold)+'냥과 ':'')+'소환석 '+fmt(job.stones)+'개를\n받고 다음 임무를 시작해요.'];
+        : ['임무 완료!', (job.xp?'경험치 '+fmt(job.xp)+'와 ':job.gold?'금화 '+fmt(job.gold)+'냥과 ':'')+'소환석 '+fmt(job.stones)+'개를\n받고 다음 임무를 시작해요.'];
     case 'auto':return ['자동 사냥','자동을 켜면 연우가 직접 적을 찾아\n무공을 써요.'];
-    case 'huntChest':return ['전리품을 열어 봐요','기본 전장에서 적을 잡을 때마다\n경험치와 금화가 이 상자에 쌓여요.'];
-    case 'takeHunt':return event==='level'
-      ? ['경험치 +'+fmt(p.huntLoot.xp),'모두 받기를 눌러야 이 경험치로\n레벨을 올릴 수 있어요.']
-      : ['금화 +'+fmt(p.huntLoot.coins)+'냥','상자에서 금화를 꺼내면\n능력치 수련에 쓸 수 있어요.'];
+    case 'huntChest':return ['전리품을 열어 봐요','수련에 필요한 금화가 모였어요.\n상자를 열어 보상을 확인해요.'];
+    case 'takeHunt':return ['금화 +'+fmt(p.huntLoot.coins)+'냥','상자에서 금화를 꺼내면\n능력치 수련에 쓸 수 있어요.'];
     case 'shop':return ['장비 소환','임무로 받은 소환석으로\n장비를 뽑아 볼까요?'];
     case 'draw':return [slots[shop]+' 소환','소환석 '+fmt(summonPrice(shop)*i)+'개를 쓰면\n'+slots[shop]+' '+i+'개를 얻어요.'];
     case 'character':
-      if(event==='level')return ['레벨을 올릴 시간이에요','경험치가 충분히 모였어요.\n캐릭터에서 직접 레벨을 올려요.'];
+      if(event==='level')return ['레벨을 올릴 시간이에요','적을 잡으면 경험치가 바로 쌓여요.\n캐릭터에서 직접 레벨을 올려요.'];
       if(event==='points')return ['성장점이 생겼어요','레벨을 올릴 때마다 성장점을 받아요.\n캐릭터에서 능력치를 키워 봐요.'];
       return [stat+' 수련','캐릭터에서 금화를 쓰면\n'+stat+'을 높일 수 있어요.'];
     case 'levelUp':return ['레벨업   Lv.'+p.level+' → Lv.'+(p.level+1),
       '레벨을 올리면 성장점을 받아요.\n경험치 '+fmt(levelXP(p))+' 소모  ·  성장점 +1'];
-    case 'char':return i===1?['성장 탭','여기서 성장점을 투자해요.\n이번엔 힘을 키워 볼까요?']
+    case 'char':return event==='level'?['수련 탭','수련 탭에서 모은 경험치로\n레벨을 올릴 수 있어요.']
+      :i===1?['성장 탭','여기서 성장점을 투자해요.\n이번엔 힘을 키워 볼까요?']
       :['수련 탭','여기에서 금화로 '+stat+'을 높여요.'];
     case 'train':return [powerNames[i]+' 수련   Lv.'+p.training[i]+' → Lv.'+(p.training[i]+1),
       '금화 '+fmt(fee(p,i))+'냥으로 한 단계 올려요.\n'+(goal-count===1?'이번 수련으로 임무가 끝나요.':'이번 목표는 수련 Lv.'+goal+'이에요.')];
@@ -261,14 +269,14 @@ export function guideCopy(p,job,key,shop=1){
     case 'dungeons':return [trial+' 입장','던전에서 '+trial+'을 찾아요.\n돌파에 성공할 때만 열쇠를 써요.'];
     case 'trial':{
       const run=dungeon(arg,p.activities.best[arg]+1);
-      const prize=arg==='gold'?'금화 '+fmt(run.amount*2)+'냥':'경험치 '+fmt(run.amount*2);
+      const prize=arg==='gold'?'금화 '+fmt(run.first)+'냥':'경험치 '+fmt(run.first);
       const enemies=run.groups.reduce((sum,n)=>sum+n,0);
       return [run.name+' '+run.level+'층',timeLimit+'초 안에 '+(arg==='gold'?'도적 ':'고수 ')+enemies+'명을 쓰러뜨리면\n'+prize+'을 받아요.'];
     }
     case 'close':case 'back':
       if(count<goal){
         if(event==='arts')return ['무공을 배웠어요','창을 닫고 다음 무공도 살펴봐요.'];
-        return ['전리품이 왔어요','창을 닫고 전리품 상자에서\n'+(event==='level'?'경험치를':'금화를')+' 꺼내요.'];
+        return ['전리품이 왔어요','창을 닫고 전리품 상자에서\n수련에 쓸 금화를 꺼내요.'];
       }
       if(event==='draw')return ['장비 소환 성공!','뽑은 장비는 장비 메뉴에 있어요.\n창을 닫고 임무 보상을 받아요.'];
       if(action==='back'&&event==='forge')return [forgeNames[weapon]+' 강화 성공!','같은 종류의 새 무기를 장착해도\n강화 수치는 유지돼요.'];
@@ -355,8 +363,7 @@ export function createOnboarding(view,p,state,stopInput){
     const job=mainJob(p),dialog=view.querySelector('.itemVeil');
     const waiting=job.event==='level'&&firstMission(p,job)&&job.count<job.goal&&p.xp<levelXP(p);
     hint.hidden=!waiting;
-    if(waiting)hint.textContent=canCollect(p.huntLoot)?'전리품 상자를 열어요':
-      '상자 속 경험치 +'+fmt(p.huntLoot.xp)+'\n'+huntTarget+'명 처치 후 수령';
+    if(waiting)hint.textContent='적을 잡으면 바로 획득\n경험치 '+fmt(p.xp)+' / '+fmt(levelXP(p));
     const selector=firstStep(p,job,modal,dialog?.dataset.detail,panel.dataset.branch);
     const fx=view.querySelector('.menuFx');
     if(fx){
@@ -419,7 +426,7 @@ export function createOnboarding(view,p,state,stopInput){
   document.fonts.ready.then(schedule);
   function sync(job){
     const key=[job.n,job.count>=job.goal,p.auto,canCollect(p.huntLoot),p.xp>=levelXP(p),p.showHints,
-      hint.hidden?0:p.huntLoot.xp].join('/');
+      hint.hidden?0:p.xp].join('/');
     if(key!==last){last=key;schedule()}
   }
   return {schedule,sync};

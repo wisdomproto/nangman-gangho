@@ -62,6 +62,12 @@ h1 img{display:block;width:100%}
 #lvl.ready{color:#fff8bf;background:#09755d;border-color:#633c1b;box-shadow:0 0 0 2px #ffe076}
 #lvl.ready:after{content:'↑';position:absolute;left:calc(100% - 1px);top:-4px;background:#ffdc63;border:2px solid #743c18;color:#733617;width:21px;height:21px;font:900 18px/20px Arial;border-radius:50%}
 .xp{height:10px}.xp i{background:linear-gradient(#7cffff,#09bdc3)}
+#xpGain{position:absolute;left:calc(var(--left) + 81px);top:85px;padding:3px 10px;border-radius:15px;
+  background:#2c1924c9;color:#89fff1;font-size:17px;line-height:19px;opacity:0;transition:opacity .24s}
+#xpGain b{color:#fff9dc;font-weight:400;font-variant-numeric:tabular-nums}
+#xpGain.visible{opacity:1;transition-duration:.08s}
+.portrait #xpGain{top:98px;left:calc(var(--left) + 5px)}
+.menuOpen #xpGain{display:none}
 #currency{position:absolute;top:22px;left:calc(var(--left) + 234px)}
 #currency>span{display:flex;align-items:center;gap:5px;background:#432118c2;border:2px solid #54291888;border-radius:20px;padding:0 13px 0 1px;color:#fff1b5;height:33px}
 .glyph{display:block;background:url('/murim/art/badges.webp') 0 0/400% 400%;border-radius:10px}

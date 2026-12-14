@@ -1,7 +1,7 @@
 import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
 import {save,restore,resetProgress,stageOf,levelXP,deck,requirements,spare,growthState,reward,gearAlert,forgeFee,fee,trainingMax,forgeIndex,forgeState} from './progress.js';
 import {isLocalTest} from './rewarded.js';
-import {mainJob,resetPeriods,claim,listJobs} from './economy.js';
+import {mainJob,resetPeriods,claim,listJobs,readyXPQuest} from './economy.js';
 import {activities,routes,createOnboarding} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards,artBanner} from './menus.js';
@@ -168,7 +168,7 @@ function setSection(mode){
 }
 function markGrowth(){
   const flags={character:characterAlerts(p).any,book:books.some((_,i)=>requirements(p,i).ready),
-    gear:gearAlert(p)};
+    gear:gearAlert(p),world:!!readyXPQuest(p)};
   for(const btn of menuButtons)btn.classList.toggle('notify',!!flags[btn.dataset.pane]);
 }
 function refresh(){
@@ -255,7 +255,7 @@ function updateChest(){
   }
   write($('huntKills'),h.kills.toLocaleString('ko-KR')+'명 처치');
   $('huntFill').style.width=Math.min(100,h.kills/huntTarget*100)+'%';
-  write($('huntStatus'),h.elapsed>=huntLimit?'시간 보상은 가득 찼어요. 사냥 보상은 계속 쌓여요.':'접속하지 않아도 시간 보상은 최대 12시간 쌓여요.');
+  write($('huntStatus'),h.elapsed>=huntLimit?'12시간 보너스가 가득 찼어요. 금화와 강화석은 계속 쌓여요.':'접속하지 않아도 보너스 경험치는 최대 12시간 쌓여요.');
   $('takeHunt').disabled=!ready;
 }
 function openChest(){
@@ -277,14 +277,22 @@ function hud(){
   $('hp').style.width=(g.hero.hp/s.max*100)+'%';
   const need=levelXP(p),canLevel=p.xp>=need;
   $('training').style.width=Math.min(100,p.xp/need*100)+'%';
+  const xpGain=$('xpGain'),recent=g.xpBurst&&g.time-g.chain<1.2;
+  xpGain.classList.toggle('visible',!!recent);
+  if(recent)write(xpGain.firstElementChild,'+'+g.xpBurst.amount);
   if($('lvl').classList.contains('ready')!==canLevel){
     $('lvl').classList.toggle('ready',canLevel);
     markGrowth();
   }
   write($('gold'),p.coins.toLocaleString('ko-KR'));
   write($('stones'),p.stones.toLocaleString('ko-KR'));
-  resetPeriods(p);
+  const day=resetPeriods(p).daily.id;
+  if(p.kills!==lastHunt||day!==lastDay||p.level!==lastLevel){
+    lastHunt=p.kills;lastDay=day;lastLevel=p.level;
+    worldButton.classList.toggle('notify',!!readyXPQuest(p));
+  }
   const job=mainJob(p),ready=job.count>=job.goal;
+  $('xpRoute').hidden=job.event!=='level'||ready||canLevel||!worldButton.classList.contains('notify');
   if(job.n!==shownJob||job.count!==shownCount){
     shownJob=job.n;shownCount=job.count;
     write($('taskName'),job.name);
@@ -292,11 +300,13 @@ function hud(){
     $('taskPay').hidden=!ready;
     $('taskFill').style.width=Math.min(100,job.count/job.goal*100)+'%';
     $('taskGold').hidden=!job.gold;
-    write($('taskGold').lastElementChild,String(job.gold));
+    write($('taskGold').lastElementChild,(job.gold||0).toLocaleString('ko-KR'));
+    $('taskXP').hidden=!job.xp;
+    write($('taskXP').lastElementChild,(job.xp||0).toLocaleString('ko-KR'));
     write($('taskStones'),String(job.stones));
     $('guide').classList.toggle('pay',ready);
     $('guide').setAttribute('aria-label','임무 '+job.n+' · '+job.name+' '+job.count+'/'+job.goal+
-      (job.gold?' 금화 '+job.gold:'')+' 소환석 '+job.stones+(ready?' 보상 받기':''));
+      (job.gold?' 금화 '+job.gold:'')+(job.xp?' 경험치 '+job.xp:'')+' 소환석 '+job.stones+(ready?' 보상 받기':''));
   }
   const lane=g.lane,stageNum=(map+1)+'-'+stage;
   const danger=!!boss&&boss.hp>0;
@@ -380,7 +390,7 @@ function world(){
     const cls=i+1===stage?'now':i+1<stage?'passed':'';
     return `<span class="${cls}">${i+1}</span>`;
   }).join('');
-  show('world','강호',routes()+`<div class="growthColumns"><div>
+  show('world','강호',routes(p)+`<div class="growthColumns"><div>
     <button data-do="map" class="region" aria-label="전장 지도 확대"><canvas id="regionMap" width="480" height="576"></canvas></button>
     </div><div><div class="detailCard">
     <h3>${map+1}장 · ${act.name}</h3>${focusLine(p.round+'회차',stage+'관 진행 중')}
@@ -492,7 +502,7 @@ function pause(){
     foot(action('audio:music','배경음악 '+(p.sound&&p.music?'켬':'끔'),p.sound&&p.music?'green':'secondary')+
       action('audio:effects','효과음 '+(p.sound&&p.effects?'켬':'끔'),p.sound&&p.effects?'green':'secondary'))+
     hint('전장을 드래그해 이동해요. 자동 모드에선 손을 떼면 다시 적을 찾아가요.<br>수동 모드에서는 기본 공격만 자동으로 나가요.')+
-    hint('기본 전장에서 적 '+huntTarget+'명을 처치하면 왼쪽에 전리품 상자가 나타나요. 경험치를 받은 뒤 캐릭터에서 레벨업을 눌러요.')+
+    hint('적을 처치하면 경험치가 바로 쌓여요. 캐릭터에서 직접 레벨업을 눌러요.<br>기본 전장에서 '+huntTarget+'명을 처치하면 전리품 상자에서 금화와 추가 보상을 받을 수 있어요.')+
     hint('도전하기를 눌러 30초 안에 모든 적을 잡으면 다음 관이 열려요.')+
     hint('PC는 방향키 또는 WASD로 이동하고, 1~8로 무공, 스페이스로 경공을 써요.')+
     foot(action('journal','강호록')+action('title','첫 화면')+action('resume','계속하기','green')));
@@ -594,6 +604,7 @@ function next(){
 }
 function suggestGrowth(hurt){
   if(p.xp>=levelXP(p))return ['char','캐릭터 레벨 올리기'];
+  if(readyXPQuest(p))return ['questXP','임무 경험치 받기'];
   if(growthState(p).ready)return ['points','성장 단계 승급하기'];
   if(spare(p)>0)return ['points','남은 성장점 '+spare(p)+'점 투자'];
   if(books.some((_,id)=>!p.owned[id]&&requirements(p,id).ready))return ['arts','새 무공 배우기'];
@@ -601,7 +612,10 @@ function suggestGrowth(hurt){
   const target=forgeIndex(slot,p.wear[slot]),smith=forgeState(p);
   if(smith.ready)return ['forge','장비 강화 단계 돌파하기'];
   if(p.ore>=forgeFee(p,target)&&p.forge[target]<smith.cap)return [hurt?'armor':'forge',hurt?'방어구 강화하기':'무기 강화하기'];
-  if(p.training[slot]<trainingMax[slot]&&p.coins>=fee(p,slot))return ['char',hurt?'체력 수련하기':'공격력 수련하기'];
+  if(p.training[slot]<trainingMax[slot]){
+    if(p.coins>=fee(p,slot))return ['char',hurt?'체력 수련하기':'공격력 수련하기'];
+    if(p.activities.keys.gold)return ['dungeons','황금전에서 수련비 모으기'];
+  }
   if(listJobs(p,'daily').some(j=>!j.paid&&j.count>=j.goal))return ['daily','일일 임무 보상 받기'];
   if(p.activities.keys.xp)return ['dungeons','연무탑에서 경험치 얻기'];
   if(p.activities.keys.gold)return ['dungeons','황금전에서 금화 얻기'];
@@ -615,7 +629,11 @@ function lost(){
   const hurt=battle.reason==='체력 소진';
   save(p);returnField();
   if(trial?.kind==='career'){menus.examResult(trial,message.replace('두목',trial.target));return}
-  if(trial){events.dungeons(message+' · 열쇠를 쓰지 않았어요.');return}
+  if(trial){
+    const retry=trial.kind==='gold'&&trial.level>1?
+      '<br>'+(trial.level-1)+'층을 소탕해 수련비를 모아 보세요.':'';
+    events.dungeons(message+' · 열쇠를 쓰지 않았어요.'+retry);return;
+  }
   const [route,text]=suggestGrowth(hurt),tip=$('growthTip');
   write(tip.firstElementChild,message);write(tip.lastElementChild,text);
   tip.dataset.route=route;tip.hidden=false;tipUntil=battle.time+12;
@@ -648,7 +666,7 @@ function command(key){
       if(loot===false){$('huntError').hidden=false;return}
       if(!loot)return;
       close();sound('up');
-      say('전리품 수령 · 금화 +'+loot.coins+' · 경험치 +'+loot.xp+
+      say('전리품 수령 · 금화 +'+loot.coins+(loot.xp?' · 추가 경험치 +'+loot.xp:'')+
         (loot.ore?' · 강화석 +'+loot.ore:'')+(loot.stones?' · 소환석 +'+loot.stones:''),2);
       break;
     }
@@ -658,6 +676,7 @@ function command(key){
     case 'cancelReset':gameMenu();break;
     case 'confirmReset':confirmReset();break;
     case 'followGuide':followGuide();break;
+    case 'toLevel':menus.home('character');break;
     case 'advance':{const cb=afterScene;afterScene=null;cb?.();break}
     case 'resume':close();break;
     case 'field':returnField();break;
@@ -693,13 +712,15 @@ content.onclick=e=>{
   else if(el?.dataset.do)command(el.dataset.do);
 };
 $('close').onclick=dismiss;
+$('goldRoute').onclick=()=>command('dungeons');
 $('settle').onclick=close;
 overlay.onclick=e=>{if(e.target===overlay&&!$('close').hidden)dismiss()};
 $('profile').onclick=()=>menus.home('profile');
 $('pause').onclick=pause;
 $('openMap').onclick=openMap;
 $('huntChest').onclick=openChest;
-let shownJob=0,shownCount=-1,guideLock=0;
+const worldButton=$('nav').querySelector('[data-pane="world"]');
+let shownJob=0,shownCount=-1,guideLock=0,lastHunt=-1,lastDay=-1,lastLevel=-1;
 $('guide').onclick=()=>{
   if(!battle||modal||battle.lane||performance.now()<guideLock)return;
   const job=claim(p,'main',0);
@@ -707,7 +728,7 @@ $('guide').onclick=()=>{
     guideLock=performance.now()+450;
     const ok=save(p);
     hud();sound('up');
-    say(ok?(job.gold?'금화 +'+job.gold+' · ':'')+'소환석 +'+job.stones:'저장 공간을 확인해 주세요',2);
+    say(ok?(job.gold?'금화 +'+job.gold+' · ':'')+(job.xp?'경험치 +'+job.xp.toLocaleString('ko-KR')+' · ':'')+'소환석 +'+job.stones:'저장 공간을 확인해 주세요',2);
     return;
   }
   followGuide();
@@ -715,7 +736,11 @@ $('guide').onclick=()=>{
 $('growthTip').onclick=()=>{if(battle&&!modal)followGuide($('growthTip').dataset.route)};
 function followGuide(route){
   const job=mainJob(p),mission=!route;
-  if(mission&&!modal&&job.event==='level'&&p.xp<levelXP(p)&&canCollect(p.huntLoot))return openChest();
+  if(route==='questXP'||(mission&&job.event==='level'&&p.xp<levelXP(p))){
+    const tab=readyXPQuest(p);
+    if(tab)return events.jobs(tab);
+    if(!mission)return events.jobs('daily');
+  }
   route??=job.route;
   if(route==='dungeons')return events.dungeons();
   if(route==='daily'||route==='jobs')return events.jobs(route==='daily'?'daily':'main');
@@ -795,7 +820,6 @@ function loop(now){
     if(modal==='hunt'&&now-hudAt>200){updateChest();hudAt=now}
     const browsing=growthModes.includes(modal);
     const live=!modal||browsing;
-    if(browsing)menus.sync(now/1000);
     let advanced=false;
     if(live){
       accum+=dt;
@@ -805,6 +829,8 @@ function loop(now){
       if(battle.state==='lost')lost();
       if(now-savedAt>15000){save(p);savedAt=now}
     }
+    // Enable the level button before the guide checks the XP earned this tick.
+    if(browsing)menus.sync(now/1000);
     // A high-refresh display can fire more callbacks than there are game ticks.
     if(advanced||layoutDirty||battle!==drawn||battle.info!==lastStage){
       const refreshMap=layoutDirty||now-mapAt>=1000/15||lastStage!==battle.info;

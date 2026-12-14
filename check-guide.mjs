@@ -13,8 +13,8 @@ record(x,'kill',20);
 assert.equal(take(x).n,1);
 draw(x,1,1);
 assert.equal(take(x).n,2);
-// Endgame fixture. Keep one training point below the cap to check clamping.
-Object.assign(x,{step:99,level:181,xp:1e9,coins:1e9,ore:1e6,insight:1e6});
+// Prefund thousands of post-story levels to isolate quest rotation from pacing.
+Object.assign(x,{step:99,level:181,xp:1e13,coins:1e9,ore:1e6,insight:1e6});
 x.training=[34,27,18,29,10,9];x.forge=[13,11,7,4];x.owned.fill(1);x.growth.fill(30);x.growthBreaks=3;
 x.activities.best={gold:4,xp:3};
 for(let i=3;i<36;i++)assert.equal(take(x).n,i);
@@ -86,11 +86,12 @@ for(let n=38;n<=10000;n++){
     default:assert.fail(event);
   }
   assert.equal(mainJob(p).count,goal);
-  const {stones,coins}=p;
+  const {stones,coins,xp}=p;
   assert.equal(take(p).n,n);
   assert.equal(take(p),false);
   assert.equal(p.stones-stones,job.stones);
   assert.equal(p.coins-coins,job.gold);
+  assert.equal(p.xp-xp,job.xp);
   if(n%99===0){save(p);assert.deepEqual(mainJob(restore()),mainJob(p))}
 }
 assert.equal(mainJob(p).n,10001);

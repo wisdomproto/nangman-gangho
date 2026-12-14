@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {firstStep,guideCopy} from './activities.js';
 import {mainJob,record,claim,dungeon} from './economy.js';
-import {fresh,levelXP,huntTarget,reward,save,restore,resetProgress,gain,fee,summonPrice,forgeFee} from './progress.js';
+import {fresh,levelXP,levelUp,huntTarget,reward,save,restore,resetProgress,gain,fee,summonPrice,forgeFee} from './progress.js';
 
 const tip=(p,...args)=>firstStep(p,mainJob(p),...args);
 function lesson(index){
@@ -11,19 +11,32 @@ function lesson(index){
   return p;
 }
 
-test('guide distinguishes XP in the field chest from spendable XP',()=>{
+test('field kills unlock the first two level-ups without opening a chest',()=>{
   const p=lesson(0),job=mainJob(p);
+  for(let level=1;level<job.goal;level++){
+    while(p.xp<levelXP(p)&&p.fieldKills<huntTarget){
+      assert.equal(tip(p),'');
+      gain(p,false,true,1000);
+    }
+    assert.ok(p.fieldKills<huntTarget);
+    assert.equal(p.huntLoot.xp,0);
+    assert.equal(p.level,level);
+    assert.equal(tip(p),'#nav [data-pane="character"]');
+    assert.equal(tip(p,'character'),'[data-menu="levelUp"]');
+    assert.equal(tip(p,'character','','3'),'[data-menu="char:0"]');
+    assert.ok(guideCopy(p,job,'levelUp')[1].includes(String(levelXP(p))));
+    assert.ok(levelUp(p));
+  }
+  assert.equal(tip(p),'#taskPay');
+});
+
+test('the chest detour still helps pay for training',()=>{
+  const p=lesson(1);
+  p.coins=0;
   for(let n=0;n<huntTarget;n++)gain(p,false,true,1000);
-  assert.equal(p.xp,0);
-  assert.ok(p.huntLoot.xp>0);
-  assert.match(guideCopy(p,job,'huntChest')[1],/상자/);
-  assert.ok(guideCopy(p,job,'takeHunt')[0].includes(String(p.huntLoot.xp)));
-  const held=p.huntLoot.xp;
-  gain(p,false,false,1000);
-  assert.ok(p.xp>0);
-  assert.equal(p.huntLoot.xp,held);
-  p.level=2;
-  assert.ok(guideCopy(p,job,'levelUp')[1].includes(String(levelXP(p))));
+  assert.equal(tip(p),'#huntChest');
+  assert.equal(tip(p,'hunt'),'#takeHunt');
+  assert.match(guideCopy(p,mainJob(p),'takeHunt')[0],/금화/);
 });
 
 test('guide uses current costs, progress and trial payouts without spending',()=>{
@@ -36,6 +49,8 @@ test('guide uses current costs, progress and trial payouts without spending',()=
   assert.ok(describe('strike').includes(forgeFee(p,0)+'개'));
   assert.ok(describe('trial:xp').includes(String(2*dungeon('xp',1).amount)));
   assert.equal(JSON.stringify(p),before);
+  p.activities.best.gold=4;
+  assert.ok(describe('trial:gold').includes(dungeon('gold',5).first.toLocaleString('ko-KR')));
 });
 
 test('first reward, single summon and earned XP follow the real mission and wallet',()=>{
@@ -55,8 +70,10 @@ test('first reward, single summon and earned XP follow the real mission and wall
   assert.equal(tip(p),'');
   p.huntLoot.xp=levelXP(p);
   p.huntLoot.kills=huntTarget;
-  assert.equal(tip(p),'#huntChest');
-  assert.equal(tip(p,'hunt'),'#takeHunt');
+  assert.equal(tip(p),'');
+  assert.equal(tip(p,'hunt'),'');
+  p.auto=false;
+  assert.equal(tip(p),'#auto');
   p.xp=levelXP(p);
   assert.equal(tip(p,'character'),'[data-menu="levelUp"]');
 });

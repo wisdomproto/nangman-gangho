@@ -52,7 +52,7 @@ export class Battle{
     this.hero.hp=this.status.max;
     this.hero.guard=this.time+.65;this.timer=this.time+.25;this.cooldown=this.time+.19;
     this.mobs=[];this.fx=[];this.tickets=[];this.haveBoss=false;this.boss=null;this.ally=false;this.second=false;
-    this.kills=0;this.combo=0;this.nextEnemy=this.time+.45;
+    this.kills=0;this.combo=0;this.xpBurst=null;this.nextEnemy=this.time+.45;
     this.elite=challenge&&(trial?trial.kind==='xp'||!!trial.boss:stage%5===0);
     if(challenge){makeLane(this);return}
     this.name='';
@@ -225,7 +225,12 @@ export class Battle{
     if(e.hp>0)return;
     if(e.home)e.camp.live--;
     this.kills++;this.combo=this.time-this.chain<2.2?this.combo+1:1;this.chain=this.time;
-    if(!this.preview&&!this.trial)gain(this.p,e.boss,!this.lane);
+    if(!this.preview&&!this.trial){
+      // Pay every kill immediately. Group nearby hits only for the HUD.
+      const xp=gain(this.p,e.boss,!this.lane);
+      if(!this.xpBurst||this.time-this.xpBurst.at>.45)this.xpBurst={at:this.time,amount:0};
+      this.xpBurst.amount+=xp;
+    }
     this.hero.hp=Math.min(this.status.max,this.hero.hp+this.status.heal);
     if(!shatter(this,e,true)){
       const dir=e.recoil?.dir??angle(this.hero,e);

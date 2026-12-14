@@ -28,16 +28,21 @@ async function install() {
   }
   await registerKey();
   const node = process.execPath.replaceAll('\\','/').replaceAll("'", "'\\''");
+  // GUI Git clients and regular terminals may not inherit the installer's PATH.
+  const invoke = command => {
+    const args = ' tools/art-push.mjs ' + command + ' "$@"';
+    return 'if command -v node >/dev/null 2>&1; then exec node' + args + "; fi; exec '" + node + "'" + args;
+  };
   for (const name of hooks) {
     const path = join(dir, name);
-    const args = ' tools/art-push.mjs ' + name + ' "$@"';
-    const script = ['#!/bin/sh',marker,'if command -v node >/dev/null 2>&1; then exec node' + args + '; fi',
-      "exec '" + node + "'" + args, ''].join('\n');
+    const script = ['#!/bin/sh',marker,invoke(name),''].join('\n');
     await writeFile(path, script, {mode:0o755});
     await chmod(path, 0o755);
   }
-  if (!git('config','--default','','--get','alias.art-push')) {
-    git('config','--local','alias.art-push','!node tools/art-push.mjs publish');
+  const alias = git('config','--default','','--get','alias.art-push');
+  const prefix = '!ng_art_push() { ';
+  if (!alias || alias === '!node tools/art-push.mjs publish' || alias.startsWith(prefix)) {
+    git('config','--local','alias.art-push',prefix + invoke('publish') + '; }; ng_art_push');
   }
   console.log('Installed WebP hooks for this checkout.');
 }

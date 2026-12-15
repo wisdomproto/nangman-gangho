@@ -1,6 +1,6 @@
 import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
 import {save,restore,resetProgress,stageOf,levelXP,deck,requirements,spare,growthState,reward,gearAlert,forgeFee,fee,trainingMax,forgeIndex,forgeState} from './progress.js';
-import {isLocalTest} from './rewarded.js';
+import {createScreenWake} from './screen-wake.js';
 import {mainJob,resetPeriods,claim,listJobs,readyXPQuest} from './economy.js';
 import {activities,routes,createOnboarding} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
@@ -35,6 +35,15 @@ const events=activities({p,show,save,refresh,sound,launch:d=>{
   announcement=0;battle.begin(true,true,d);close();
 }});
 const growthModes=['character','profile','book','gear','shop'];
+const combatLive=()=>!modal||growthModes.includes(modal);
+const screenWake=createScreenWake(navigator.wakeLock,active=>{
+  $('auto').classList.toggle('awake',active);
+  if(active)$('auto').title='자동 사냥 중 화면 유지';
+  else $('auto').removeAttribute('title');
+});
+function syncScreenWake(){
+  screenWake.set(!!battle&&p.auto&&p.keepAwake&&combatLive()&&document.visibilityState==='visible');
+}
 const keys=new Set();
 const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
 const phonePreview=new URLSearchParams(location.search).has('portrait');
@@ -158,6 +167,7 @@ const menuButtons=Array.from($('nav').querySelectorAll('button'));
 const sectionOf=Object.fromEntries([...growthModes,'world'].map(name=>[name,name]));
 function setSection(mode){
   layoutDirty=true;
+  syncScreenWake();
   onboarding.schedule();
   const section=battle&&sectionOf[mode];
   view.classList.toggle('menuOpen',!!section);
@@ -475,22 +485,23 @@ function setMenuOpen(open){
   for(const el of [cover,$('battle'),$('system')])el.inert=open;
   $('menu').setAttribute('aria-expanded',String(open));
 }
-function menuProfile(canReset=false){
+function menuProfile(showReset=false){
   const {map,stage,act}=stageOf(p);
   return `<div class="menuProfile"><canvas id="menuFace" width="136" height="136" aria-hidden="true"></canvas>
     <div><strong>${skins[p.skin].face} <span>Lv.${p.level}</span></strong>
     <small>${p.round}회차 · ${map+1}-${stage} ${act.name}</small></div>
-    ${canReset?action('reset','진행 초기화','resetLink'):''}</div>`;
+    ${showReset?action('reset','진행 초기화','resetLink'):''}</div>`;
 }
 function syncMenu(saved=true){
   const reduced=battle?.reducedMotion??motionPreference.matches;
-  const values={music:p.sound&&p.music,effects:p.sound&&p.effects,damageNumbers:p.damageNumbers,screenShake:!reduced&&p.screenShake,showHints:p.showHints};
+  const values={music:p.sound&&p.music,effects:p.sound&&p.effects,damageNumbers:p.damageNumbers,screenShake:!reduced&&p.screenShake,showHints:p.showHints,keepAwake:screenWake.supported&&p.keepAwake};
   for(const button of content.querySelectorAll('[role="switch"]:not([data-do="fullscreen"])')){
     const key=button.dataset.do.split(':')[1],enabled=values[key];
-    button.disabled=key==='screenShake'&&reduced;
+    button.disabled=(key==='screenShake'&&reduced)||(key==='keepAwake'&&!screenWake.supported);
     button.setAttribute('aria-checked',String(enabled));
-    write(button.lastElementChild,button.disabled?'기기 설정으로 끔':enabled?'켬':'끔');
+    write(button.lastElementChild,button.disabled?(key==='keepAwake'?'미지원':'기기 설정으로 끔'):enabled?'켬':'끔');
   }
+  $('wakeHint').hidden=!p.keepAwake||!screenWake.blocked;
   updateExpand();
   write(content.querySelector('[data-do="audio:sound"]'),p.sound?'전체 음소거':'음소거 해제');
   $('menuError').hidden=saved;
@@ -504,7 +515,7 @@ function menuAvatar(){
 function gameMenu(){
   const option=(cmd,label,path)=>`<button role="switch" data-do="${cmd}" aria-label="${label}">
     <svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>${label}<span aria-hidden="true"></span></button>`;
-  show('menu','게임 메뉴',menuProfile(isLocalTest())+
+  show('menu','게임 메뉴',menuProfile(true)+
     '<div class="menuOptions">'+
     option('audio:music','배경음악','<path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/>')+
     option('audio:effects','효과음','<path d="M3 9h4l5-5v16l-5-5H3ZM16 9q3 3 0 6m3-9q6 6 0 12"/>')+
@@ -512,8 +523,10 @@ function gameMenu(){
     option('display:screenShake','화면 흔들림','<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 8l-1 4 1 4m18-8 1 4-1 4m-10 1h2"/>')+
     option('display:showHints','초보자 안내','<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01"/>')+
     (canExpand?option('fullscreen','전체 화면','<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>'):'')+
+    option('display:keepAwake','자동 사냥 중 화면 유지','<circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/>')+
     '</div><p id="fullscreenHint" class="hint" role="status"'+(canExpand||installed||!touchScreen?' hidden':'')+
     '>전체 화면을 지원하지 않는 브라우저에서는 홈 화면에 추가한 뒤 앱으로 열어 보세요.</p>'+
+    '<p id="wakeHint" class="hint" role="status" hidden>화면 유지를 사용할 수 없었어요. 절전 모드와 브라우저 권한을 확인해 주세요.</p>'+
     '<p id="menuError" class="menuError" role="alert" hidden>설정을 저장하지 못했어요. 저장 공간을 확인해 주세요.</p>'+
     foot(action('audio:sound','')+action('resume',battle?'계속하기':'확인','green')));
   menuAvatar();
@@ -521,7 +534,7 @@ function gameMenu(){
   $('close').focus({preventScroll:true});
 }
 function askReset(){
-  if(modal!=='menu'||!isLocalTest())return;
+  if(modal!=='menu')return;
   show('reset','진행을 초기화할까요?',menuProfile()+
     '<p class="resetCopy">이 브라우저에 저장된 레벨과 전장 진행도, 무공, 장비, 재화, 임무 기록이 모두 사라져요.</p>'+
     '<p class="resetCopy">소리와 화면 설정은 유지돼요.</p>'+
@@ -531,7 +544,7 @@ function askReset(){
   content.querySelector('[data-do="cancelReset"]').focus({preventScroll:true});
 }
 function confirmReset(){
-  if(modal!=='reset'||!isLocalTest())return;
+  if(modal!=='reset')return;
   if(!resetProgress(p)){
     write($('resetWarning'),'저장할 수 없어 초기화하지 않았어요. 저장 공간을 확인해 주세요.');
     return;
@@ -853,7 +866,7 @@ $('chain').onclick=()=>{
   p.continuous=!p.continuous;save(p);hud();
   say(p.continuous?'일반 관문 돌파 시 다음 관 자동 도전':'돌파 후 결과를 확인해요');
 };
-$('auto').onclick=()=>{p.auto=!p.auto;save(p);refresh();say(p.auto?'자동 전투':'수동 전투 · 드래그로 이동')};
+$('auto').onclick=()=>{p.auto=!p.auto;syncScreenWake();save(p);refresh();say(p.auto?'자동 전투':'수동 전투 · 드래그로 이동')};
 $('menu').onclick=()=>{if(!modal){sound('ui');gameMenu()}};
 $('expand').onclick=toggleFullscreen;
 canvas.addEventListener('pointerdown',e=>{
@@ -902,9 +915,11 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{if(keys.delete(e.code))steer()});
 window.addEventListener('blur',stopInput);
 document.addEventListener('visibilitychange',()=>{
+  syncScreenWake();
   lastTime=performance.now();accum=0;stopInput();if(document.hidden)save(p);
 });
-window.addEventListener('pagehide',()=>save(p));
+window.addEventListener('pagehide',()=>{screenWake.set(false);save(p)});
+window.addEventListener('pageshow',syncScreenWake);
 function loop(now){
   if(passage){advancePassage(now);requestAnimationFrame(loop);return}
   // Allow a slow field frame to catch up without changing the fixed tick or
@@ -914,8 +929,7 @@ function loop(now){
   if(preview)avatar(preview,draft.skin,draft.ride,now/1000);
   if(battle&&!document.hidden){
     if(modal==='hunt'&&now-hudAt>200){updateChest();hudAt=now}
-    const browsing=growthModes.includes(modal);
-    const live=!modal||browsing;
+    const live=combatLive(),browsing=live&&!!modal;
     let advanced=false;
     if(live){
       accum+=dt;

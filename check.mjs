@@ -128,7 +128,7 @@ console.log('Growth caps, manual promotions, old allocations, reset and fusion p
 }
 // A reset survives the outgoing page's final save and preserves unrelated data.
 {
-  const player=fresh(),settings={sound:false,music:true,effects:false,damageNumbers:false,screenShake:false};
+  const player=fresh(),settings={sound:false,music:true,effects:false,damageNumbers:false,screenShake:false,keepAwake:false};
   Object.assign(player,settings,{level:117,step:60,skin:2,ride:0,kills:1251,coins:71,stones:20,legacy:true});
   player.owned[3]=4;player.bag[0][6]=5;player.activities.keys.gold=1;
   const before=structuredClone(player);

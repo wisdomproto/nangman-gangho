@@ -131,6 +131,9 @@ h1 img{display:block;width:100%}
 #auto{box-shadow:inset 0 3px #fff4,0 3px 0 #3b1c11;border:3px solid #542517;background:#865446;border-radius:50%;font-size:20px;text-shadow:0 2px #362417;width:63px;height:63px;margin:0 9px 23px 0;display:grid;place-content:center;gap:1px}
 #auto:before{content:'⟳';font:900 25px/.95 Arial}
 #auto.active{background:linear-gradient(#70ed8d,#059e74);border-color:#22543c;box-shadow:inset 0 2px #b2ffd2,0 3px 0 #154130}
+#auto.awake{position:relative}
+#auto.awake:after{content:'';position:absolute;right:-6px;top:-6px;width:24px;height:24px;border:2px solid #ffeeaa;border-radius:50%;box-shadow:0 2px 2px #45210caa;
+  background:#16594d center/18px 18px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='5.5' fill='%23ffe669'/%3E%3Cpath d='M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2' stroke='%23fff0a8' stroke-linecap='round' stroke-width='2.4'/%3E%3C/svg%3E")}
 #stick{display:none;width:108px;height:108px;position:absolute;border:3px solid #fff9;border-radius:50%;background:#45221554;transform:translate(-50%,-50%)}
 #stick i{width:48px;height:48px;position:absolute;left:27px;top:27px;background:#fffbd5b0;border:3px solid #6e3914;border-radius:50%}
 .g0{background-position:0% 0%}
@@ -351,7 +354,7 @@ button.go:disabled{filter:grayscale(.84);opacity:.68}
 .menuOptions{display:grid;margin:13px 0;background:#fff9e7;border:2px solid #e0b781;border-radius:17px;padding:0 15px;box-shadow:0 2px #ecc992}
 .menuOptions button{display:flex;align-items:center;text-align:left;gap:13px;min-height:64px;font-size:22px;padding:0 3px}
 .menuOptions button+button{border-top:2px solid #efdbb9}
-.menuOptions svg{width:26px;height:26px;stroke:#a56028;stroke-linejoin:round;stroke-linecap:round;stroke-width:2.4;fill:none}
+.menuOptions svg{flex:none;width:26px;height:26px;stroke:#a56028;stroke-linejoin:round;stroke-linecap:round;stroke-width:2.4;fill:none}
 .menuOptions svg ellipse{fill:#a56028}
 .menuOptions button span{margin-left:auto;display:flex;align-items:center;color:#845b43;font-size:18px;gap:10px}
 .menuOptions button span:after{content:"";width:67px;height:36px;border:2px solid #653b2b;border-radius:22px;box-shadow:inset 0 3px #51291630,0 2px white;
@@ -364,9 +367,12 @@ button.go:disabled{filter:grayscale(.84);opacity:.68}
 .resetCopy,.menuError{font-size:20px;line-height:1.45;margin:12px 8px;color:#683719;text-wrap:balance}
 .menuError{color:#ae3625;font-size:18px}
 .go.confirmReset{color:white;text-shadow:0 2px #912218;background:linear-gradient(#ff9971,#f25a37 48%,#e54c30 51%);box-shadow:inset 0 -4px #c0371f,0 3px #6d2819}
-#view:not(.portrait) #panel[data-pane=menu]{width:580px}
-#view:not(.portrait) .menuOptions{grid-template-columns:1fr 1fr;column-gap:24px}
-#view:not(.portrait) .menuOptions button{gap:8px;font-size:20px;min-height:54px}
+#view:not(.portrait) #panel[data-pane=menu]{width:620px;padding-block:12px 8px}
+#view:not(.portrait) #panel[data-pane=menu] h2{margin-bottom:7px}
+#view:not(.portrait) .menuProfile{padding-block:6px}
+#view:not(.portrait) #menuFace{width:52px;height:52px}
+#view:not(.portrait) .menuOptions{grid-template-columns:1fr 1fr;column-gap:24px;margin-block:8px}
+#view:not(.portrait) .menuOptions button{gap:8px;font-size:20px;min-height:50px}
 #view:not(.portrait) .menuOptions button:nth-child(2){border-top:none}
 #view:not(.portrait) .menuOptions button:last-child:nth-child(odd){grid-column:1/-1}
 #view:not(.portrait) .menuOptions button span{gap:6px}

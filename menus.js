@@ -771,13 +771,12 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
       const {level,need,have}=bookProgress(p,i),req=requirements(p,i);
       const on=assigned(p,i)?deck(p).indexOf(i):-1;
       const label=level?have+' / '+need:req.ready?'습득 가능':p.level<req.lv?'Lv.'+req.lv:Math.floor(100*req.done/req.total)+'%';
-      const meter=ranked?`<span class="artLevel">${b.kind} Lv.${level}</span>`:
-        `<span class="artMeter">${level?bar(have,need):bar(req.done,req.total,'unlearned')}<small>${label}</small></span>`;
+      const meter=pos>=0?'':`<span class="artMeter">${level?bar(have,need):bar(req.done,req.total,'unlearned')}<small>${label}</small></span>`;
       const tag=on>=0?`<i>${on+1}</i>`:'';
       const quick=pos<0&&level&&on<0?`<button class="slotStep plus" data-menu="equip:${i}" aria-label="${b.name} ${rankLabel(i)} 장착">+</button>`:'';
       const key=pos<0?'detail:'+i:'put:'+i+':'+pos;
       const card=`<button class="spell ${!level?'sealed ':''}${on>=0?'slotted ':''}${req.ready&&pos<0?'available notify':''}"
-        aria-label="${b.name} ${rankLabel(i)} ${b.kind} ${level?'Lv.'+level:'미습득'} ${ranked?'':label} ${pos<0?'상세':'선택'}" data-menu="${key}">
+        aria-label="${b.name} ${rankLabel(i)} ${b.kind} ${level?'Lv.'+level:'미습득'} ${pos>=0?'선택':(level?'비급 ':'')+label+' 상세'}" data-menu="${key}">
         ${artIcon(i,tag)}${meter}</button>`;
       return '<div class="slotWrap">'+card+quick+'</div>';
     }).join('');
@@ -864,7 +863,7 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
     const on=level?pick('auto:'+i,'자동 사용 '+(p.autoArts[i]?'켬':'끔'),p.autoArts[i]):'';
     const top=`<div class="manualTitle"><button data-menu="adjacent:-1" aria-label="이전 무공">‹</button>
       ${artIcon(i)}<div><h3>${gradeBadge(artGrade(i))}${b.name}</h3>
-      <small>${level?'Lv.'+level+' · ':''}${a.style||b.kind} · ${Number((a.cd*stats(p).cooldown).toFixed(1))}초</small></div>${on}
+      <small>${b.kind}${level?' Lv.'+level:''} · 재사용 ${Number((a.cd*stats(p).cooldown).toFixed(1))}초</small></div>${on}
       <button data-menu="adjacent:1" aria-label="다음 무공">›</button></div>`;
     const tracks=i===seekerId||[30,38,39,48,51].includes(i);
     const caption=i===seekerId||i===30||i===39||i===48?'분산 추적':'이동 표적';
@@ -904,7 +903,9 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
     }
     const manual=loop+block(line(art(i,Math.max(1,level)+plus),metric)+
       (!isSupport(i)?line('강화당 기본 위력 +'+Math.round(100*artRate(i))+'%',level?'다음 '+art(i,level+1):'습득 Lv.'+lv):'')+
-      (i>=18||i===4?line('준비 '+a.wind+'초 · 연출 약 '+a.span+'초',i===30?'최대 '+a.hits+'발':'사거리 '+a.range):'')+`<p>${a.note}${sun?' (최대 '+sun.heal+' 회복)':''}</p>`+(statusText(i)?`<div class="condition">${statusText(i)}</div>`:'')+
+      (i>=18||i===4?line('준비 '+a.wind+'초 · 연출 약 '+a.span+'초',i===30?'최대 '+a.hits+'발':'사거리 '+a.range):'')+
+      `<p>${a.style?`<b class="artStyle">${a.style}</b> · `:''}${a.note}${sun?' (최대 '+sun.heal+' 회복)':''}</p>`+
+      (statusText(i)?`<div class="condition">${statusText(i)}</div>`:'')+
       (isSupport(i)?note('지속 효과 · '+passives[i-5]+(is?' 편성 보너스 +1 적용 중':'')):'')+lesson);
     screen('book',level?'무공 관리':'무공 습득',top,manual,row(actions),'singleArt');
     demo(i,turns?dir:tracks?scene:0);

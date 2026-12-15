@@ -414,6 +414,7 @@
 #view .lesson strong{font-size:20px}
 #view .sealed .cover .needLevel{font-size:14px}
 #view .singleArt .paper .focusLine{min-height:30px;font-size:18px}
+.singleArt .artStyle{color:#833612;white-space:nowrap}
 #view .manuals .subhead>strong{font-size:19px}
 .spar .hear{right:auto;left:6px;display:flex;gap:6px;align-items:center;font-size:16px;padding:0 11px;color:#fff5cf;border:1px solid #ffda974d}
 .spar .hear::before{content:'';width:9px;height:9px;border-radius:50%;background:#e9baa4;box-shadow:0 1px 2px #3f211d}
@@ -513,13 +514,13 @@
 #view .manuals .slotWrap .slotStep{width:44px;height:44px;right:calc(50% - 55px);top:-12px}
 .manuals .slotStep.minus:before{inset:10px 7px;border-radius:9px}
 #view .manuals .spell{gap:7px}
-#view .manuals .artLevel{font-size:16px;line-height:18px;color:#61311e;white-space:nowrap}
 #view .manuals .cover>i{background:#166388;box-shadow:0 0 0 2px white;min-width:22px}
-#view .manuals .artMeter{display:grid;width:80px;isolation:isolate}
+#view .manuals .artMeter{display:grid;min-width:64px;isolation:isolate}
+#view:is(.compact,:not(.portrait)) .manuals .artMeter{min-width:56px}
 #view .manuals .artMeter>*{grid-area:1/1}
 #view .manuals .artMeter .progress{width:100%;height:18px;margin:0;background:#644333;border-radius:8px}
 .artMeter .progress:not(.unlearned)>i{background:linear-gradient(#8cede4,#1592d8)}
-#view .manuals .artMeter small{font-size:15px;line-height:18px;z-index:1;color:white;paint-order:stroke;-webkit-text-stroke:2px #412817}
+#view .manuals .artMeter small{padding:0 5px;white-space:nowrap;font-size:15px;line-height:18px;z-index:1;color:white;paint-order:stroke;-webkit-text-stroke:2px #412817}
 #view:is(.compact,:not(.portrait)) .manuals .slotWrap .deckCell,
 #view:is(.compact,:not(.portrait)) .manuals .deckCell :is(.glyph,i){width:54px;height:54px}
 #view:is(.compact,:not(.portrait)) .manuals .slotWrap .minus{right:calc(50% - 48px)}

@@ -244,7 +244,6 @@
 .compact .oneBatch .paper{padding-block:5px}
 .compact .fusionPreview .subhead{min-height:33px}
 #view.portrait.menuOpen #panel:is([data-page=salvage],[data-page=salvaged]){--height:532px}
-.sealed .cover .glyph{filter:grayscale(.65) saturate(.7);opacity:.68}
 .inspect,.manualTitle{display:flex;align-items:center;gap:19px;text-align:left;padding:10px 14px}
 .inspect h3,.manualTitle h3{margin:6px 0}
 .inspect .glyph{width:101px;height:101px;border-radius:20px}
@@ -352,7 +351,6 @@
 .slotWrap .deckCell:not(.empty) i{left:10px;right:auto;top:-3px}
 .manuals .spell.notify:after{right:auto;left:11px;top:-2px}
 .manuals .spell.slotted.notify:after{left:auto;right:11px}
-.manuals .spell.slotted .glyph{filter:brightness(.65)}
 .manuals .cover i{z-index:1}
 .manuals .spell .cover>.glyph{margin-bottom:1px}
 .manuals .slotWrap .spell{font-size:17px}
@@ -362,7 +360,6 @@
 .deckCell.justSet .glyph{animation:slotLight .7s ease-out both}
 @keyframes slotLight{0%{transform:scale(.7);filter:brightness(3)}38%{transform:scale(1.12);box-shadow:0 0 0 4px #fff5af,0 0 24px #ffc237}100%{transform:scale(1)}}
 .placing .deckCell:not(.moving) .glyph,.placing .deckCell.empty i{border-color:#ffdb5d;box-shadow:0 0 0 2px #b66a18,0 0 11px #ffa20091}
-.choosing .deckCell:not(.moving):disabled{opacity:.65}
 .manuals.selecting .shelf{background:radial-gradient(ellipse at 50% 39%,#a74f29,#5e2c20 63%,#401d19);
   display:grid;place-items:center;scrollbar-gutter:auto;padding:8px;color:#ffe5ab}
 .pickedArt{display:flex;flex-direction:column;align-items:center;gap:13px;padding:9px 0}

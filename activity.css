@@ -388,7 +388,6 @@
 .lesson b{color:#8a441c;font-size:21px}
 .lesson em{font-style:normal;font-size:16px;border-radius:9px;background:#f0d9b1;color:#7a4828;line-height:33px}
 .lesson small{display:block;color:#8e4c22;margin-top:3px;line-height:1.14;letter-spacing:-.4px}
-.lesson.later .glyph{opacity:.72}
 .lesson.available{background:#e6ffd9;border-color:#098566}
 .lesson.available :is(b,small),.lesson.learned em{color:#016954}
 .lesson.learned em{background:#caeee1}
@@ -456,7 +455,7 @@
 .itemVeil .dojo .guide{margin:5px 0}
 .itemVeil .dojo .manualTitle{padding:3px 0;gap:9px}
 .itemVeil .dojo .manualTitle>div{min-width:0}
-.itemVeil .singleArt .manualTitle small{font-size:15px}
+.itemVeil .singleArt .manualTitle small{font-size:15px;letter-spacing:-.4px;word-spacing:-1px}
 .itemVeil .singleArt .manualTitle .pickTab{padding-inline:6px;min-width:82px}
 .itemVeil .dojo .paper p{font-size:18px;margin:7px 0}
 .itemVeil .spar{margin-top:0;background:#efc686}
@@ -516,7 +515,6 @@
 #view .manuals .spell{gap:7px}
 #view .manuals .artLevel{font-size:16px;line-height:18px;color:#61311e;white-space:nowrap}
 #view .manuals .cover>i{background:#166388;box-shadow:0 0 0 2px white;min-width:22px}
-#view .manuals .sealed .cover>.glyph{filter:brightness(.62);opacity:.79}
 #view .manuals .artMeter{display:grid;width:80px;isolation:isolate}
 #view .manuals .artMeter>*{grid-area:1/1}
 #view .manuals .artMeter .progress{width:100%;height:18px;margin:0;background:#644333;border-radius:8px}
@@ -527,39 +525,41 @@
 #view:is(.compact,:not(.portrait)) .manuals .slotWrap .minus{right:calc(50% - 48px)}
 #view:is(.compact,:not(.portrait)) .manuals .cover>.glyph{width:61px;height:61px}
 
-/* The rank stays legible on sealed and equipped manuals. The slot number,
-   availability dot and equip controls stay in the upper corners. */
-.grade0{--ink:#455266}
-.grade1{--ink:#24733b}
-.grade2{--ink:#1454ac}
-.grade3{--ink:#722fbc}
-.grade4{--ink:#945006}
-.grade5{--ink:#ba1522}
+/* Keep the rim bright in every state. The inset shade only dims the artwork. */
+:is(.rankIcon,.rankTag).grade0{--rim:#e3ebf3;--ink:#455266}
+:is(.rankIcon,.rankTag).grade1{--rim:#68ef60;--ink:#24733b}
+:is(.rankIcon,.rankTag).grade2{--rim:#3eb9ff;--ink:#1454ac}
+:is(.rankIcon,.rankTag).grade3{--rim:#c57bff;--ink:#722fbc}
+:is(.rankIcon,.rankTag).grade4{--rim:#ffda26;--ink:#945006}
+:is(.rankIcon,.rankTag).grade5{--rim:#ff483c;--ink:#ba1522}
 .rankIcon{display:inline-grid;position:relative;vertical-align:middle;flex:none;justify-self:center;isolation:isolate}
-#view .rankIcon>.glyph{border:3px solid var(--rim,#dae3e9)}
+.manuals .spell.sealed,.lesson.later{--artShade:#140f236e}
+.manuals .spell.slotted,.choosing .deckCell:disabled{--artShade:#0c05134a}
+#view .rankIcon>.glyph{
+  border:5px solid var(--rim);
+  box-shadow:inset 0 0 0 1.5px #241627da,inset 0 0 0 72px var(--artShade,transparent),
+    0 0 0 2px #3e201c,0 2px 0 2px #4a1e1466;
+}
+#view :is(.lesson,.learnTiles,.consume) .rankIcon>.glyph,
+#view:is(.compact,:not(.portrait)) .deckCell .rankIcon>.glyph{border-width:4px}
 #view .rankTag{
   border-radius:7px;border:1.5px solid var(--rim,#dae3e9);padding:2px 8px;
   background:linear-gradient(#ffffff1f,transparent 54%,#2203153b),var(--ink);
   box-shadow:0 1px 0 1px #321921bd;color:white;font:16px/1 Jua,sans-serif;letter-spacing:-.4px;
   white-space:nowrap;pointer-events:none;text-shadow:0 1px 1px #1d0b18b3;
 }
-#view .rankIcon .rankTag{position:absolute;bottom:-3px;left:50%;translate:-50% 0}
-#view .grade5 .rankTag,#view .rankTag.grade5{color:#fff6c9}
+#view .rankTag.grade5{color:#fff6c9}
+#view .singleArt .manualTitle h3{display:flex;align-items:center;gap:6px}
+#view .singleArt .manualTitle .rankTag{padding:3px 6px;flex:none}
 .gradeKey{display:flex;justify-content:space-between;align-items:center;gap:3px;margin:4px 0 12px}
 .gradeKey i{font:700 20px/1 Arial;color:#8b4d29}
 #view .gradeKey .rankTag{flex:1;text-align:center;padding:5px 2px;font-size:17px}
-#view .manuals .cover .rankTag{bottom:-2px}
-#view .manuals .rankIcon:is(.grade4,.grade5)>.glyph{box-shadow:0 0 0 2px #601b13,0 0 9px var(--rim)}
-#view .manuals .spell.available .cover>.glyph{box-shadow:0 0 0 2px #0a7651,0 3px 5px #7c5420}
 #view .manuals .bookTools{min-height:48px;gap:5px}
 #view .manuals .bookOrder{gap:0;border-radius:12px;background:#cb8c4a;box-shadow:0 1px #844323}
 #view .bookOrder .pickTab{flex:auto;min-height:36px;padding:3px 10px;white-space:nowrap;font-size:17px;
   background:#fff0cc;border:2px solid #bf7c40;border-radius:12px 0 0 12px;box-shadow:none}
 #view .bookOrder .pickTab:last-child{border-radius:0 12px 12px 0}
 #view .bookOrder .pickTab[aria-pressed=true]{color:#fff7ce;background:linear-gradient(#aa6035,#77391e);border-color:#6d321c;text-shadow:0 2px #50200f}
-#view .lesson .rankTag,#view:is(.compact,:not(.portrait)) .deckCell .rankTag{font-size:15px;padding:1px 6px}
-#view .lesson .rankIcon>.glyph{border-width:2px}
-.learnTiles .rankIcon{margin-bottom:4px}
 #view:not(.portrait) .manuals .formation{padding:5px 8px 9px}
 #view:not(.portrait) .manuals .deckGrid{grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;padding-top:8px}
 #view:not(.portrait) .manuals .slotWrap .minus{width:36px;height:36px;top:-9px;right:calc(50% - 40px)}

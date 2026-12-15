@@ -16,9 +16,10 @@ const fmt=n=>n.toLocaleString('ko-KR');
 const pct=n=>Number((n*100).toFixed(1))+'%';
 const glyph=i=>`<span class="glyph g${i}"></span>`;
 const rankLabel=id=>grades[artGrade(id)];
+const gradeBadge=grade=>`<span class="rankTag grade${grade}">${grades[grade]}</span>`;
 function artIcon(id,slotTag=null){
-  return `<span class="rankIcon grade${artGrade(id)}${slotTag===null?'':' cover'}">
-    ${glyph(books[id].icon)}${slotTag||''}<span class="rankTag">${rankLabel(id)}</span></span>`;
+  return `<span class="rankIcon grade${artGrade(id)}${slotTag===null?'':' cover'}" role="img" aria-label="${rankLabel(id)} 등급">
+    ${glyph(books[id].icon)}${slotTag||''}</span>`;
 }
 const jewel=i=>`<span class="glyph jewel${i===12?' ore':''}" style="--x:${i%6*20}%;--y:${[55.4,75.6,97.9][Math.floor(i/6)]}%"></span>`;
 const gearIcon=(s,id)=>{
@@ -791,7 +792,7 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
         'lesson '+(has?'learned':r.ready?'available':'later'));
     }).join('');
     const owned=p.owned.filter(Boolean).length;
-    const key=grades.map((label,g)=>`<span class="rankTag grade${g}">${label}</span>`).join('<i aria-hidden="true">›</i>');
+    const key=grades.map((_,g)=>gradeBadge(g)).join('<i aria-hidden="true">›</i>');
     screen('book','무공 계보',head('무공 등급','총 '+owned+' / '+books.length+' 습득')+
       `<div class="gradeKey" aria-label="낮은 등급부터 높은 등급 순">${key}</div>`+
       tabRow('branch',schoolNames,branch,'lineages')+
@@ -862,8 +863,8 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
     const a=techniques[i],b=books[i],{have,level,need,left}=bookProgress(p,i),is=assigned(p,i);
     const on=level?pick('auto:'+i,'자동 사용 '+(p.autoArts[i]?'켬':'끔'),p.autoArts[i]):'';
     const top=`<div class="manualTitle"><button data-menu="adjacent:-1" aria-label="이전 무공">‹</button>
-      ${artIcon(i)}<div><h3>${b.name} ${level?'Lv.'+level:''}</h3>
-      <small>${a.style||b.kind} · ${Number((a.cd*stats(p).cooldown).toFixed(1))}초</small></div>${on}
+      ${artIcon(i)}<div><h3>${gradeBadge(artGrade(i))}${b.name}</h3>
+      <small>${level?'Lv.'+level+' · ':''}${a.style||b.kind} · ${Number((a.cd*stats(p).cooldown).toFixed(1))}초</small></div>${on}
       <button data-menu="adjacent:1" aria-label="다음 무공">›</button></div>`;
     const tracks=i===seekerId||[30,38,39,48,51].includes(i);
     const caption=i===seekerId||i===30||i===39||i===48?'분산 추적':'이동 표적';

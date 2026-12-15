@@ -34,8 +34,9 @@ function erupt(g,h,a,art,strike,later){
   // the damage query use exactly the same world samples, even on a narrow road.
   const branch=(i,stage,from)=>{
     const sign=(i+stage)%2?1:-1,reach=[119,254,402][stage];
-    const theta=(g.lane?0:a)+i*Math.PI/3+sign*.104;
-    const q={x:foot.x+Math.cos(theta)*reach,y:foot.y+Math.sin(theta)*reach*(g.lane?.22:.92)};
+    const road=g.lane&&!g.arena;
+    const theta=(road?0:a)+i*Math.PI/3+sign*.104;
+    const q={x:foot.x+Math.cos(theta)*reach,y:foot.y+Math.sin(theta)*reach*(road?.22:.92)};
     g.contain(q);
     let best=stage?96:53,target;
     for(const e of g.mobs){
@@ -45,7 +46,7 @@ function erupt(g,h,a,art,strike,later){
     }
     if(target){q.x+=(target.x-q.x)*.76;q.y+=(target.y-q.y)*.76}
     const angle=Math.atan2(q.y-from.y,q.x-from.x);
-    const bend=sign*Math.min(g.lane?14:33,dist(q,from)*.23);
+    const bend=sign*Math.min(road?14:33,dist(q,from)*.23);
     let prev=from;
     for(let j=1;j<=6;j++){
       later(.05*j,()=>{

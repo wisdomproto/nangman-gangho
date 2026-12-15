@@ -138,7 +138,7 @@ function continuingJob(p,n){
     case 'kill':return job('적 '+goal+'명 처치','field',100,progress,500+bonus*80);
   }
 }
-const trials={gold:{name:'황금전',groups:[12,12,12],unit:'냥'},xp:{name:'연무탑',groups:[1,1,1],unit:' 경험치'}};
+const trials={gold:{name:'황금전',groups:[9,9,9,9],unit:'냥'},xp:{name:'연무탑',groups:[1],unit:' 경험치'}};
 const offers={
   stones:{label:'소환석 300개',limit:2},
   gold:{label:'황금전 열쇠 1개',limit:1},

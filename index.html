@@ -120,6 +120,7 @@
         <div id="roadControls">
           <button id="leaveLane" aria-label="도전을 중단하고 기본 전장으로 복귀">‹  기본 전장</button>
           <button id="chain" aria-pressed="false">연속 도전</button>
+          <button id="arenaSkill" hidden aria-keyshortcuts="E"><i aria-hidden="true"></i><span></span><small></small></button>
         </div>
         <div id="mission" hidden><strong id="missionTitle"></strong><span id="missionGoal"></span></div>
         <div id="bossWarning" hidden></div>
@@ -130,6 +131,7 @@
         </div>
         <div id="stick"><i></i></div>
       </section>
+      <button id="passage" hidden aria-label="다음 관문으로 이동 중, 눌러서 건너뛰기"><canvas></canvas></button>
       <div id="system">
         <button class="round" id="menu" aria-label="메뉴" title="메뉴" aria-haspopup="dialog" aria-controls="overlay">
           <svg viewBox="0 0 26 26" aria-hidden="true"><path stroke-width="3.6" d="M4 6h18M4 13h18M4 20h18"/></svg>

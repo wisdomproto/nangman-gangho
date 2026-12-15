@@ -244,6 +244,9 @@
 .job.paid{background:#f6deba;box-shadow:none}
 .income{font-size:18px;max-width:145px;flex-wrap:wrap}
 .payout{font-size:19px;color:#fff9cd;background:#17785e;border-radius:14px;padding:8px 6px;margin:10px 1px}
+.trialRecord{margin-right:auto;padding-left:9px;text-align:left;color:white}
+.trialRecord small{display:block;margin-top:2px;color:#c1f8de}
+.trialRecord+span{margin-right:9px}
 .taskBar{display:block;position:relative;background:#593420;border:2px solid #743a16;border-radius:10px;margin-top:6px;height:20px;overflow:hidden;color:white}
 .taskBar span{display:block;background:linear-gradient(#50e5c7,#109177);height:100%;width:0}
 .taskBar b{position:absolute;inset:0;text-align:center;font:16px/17px Jua,sans-serif;-webkit-text-stroke:3px #55291b;paint-order:stroke}
@@ -265,7 +268,9 @@
 #view.compact .chamber .bounty{margin:9px 4px}
 #view.compact .chamber .travel{margin:6px 0}
 #view.compact .wallet{margin-bottom:8px}
-.chamber-xp .gate{background-image:linear-gradient(90deg,#183338e3,#081c2e33,#071923ce),url('/murim/art/snowgate.webp');background-position:center}
+.chamber .gate{background:linear-gradient(90deg,#301624cf,transparent 57%,#361019cf),url('/murim/art/arenas.webp') 0 10%/201% auto}
+.chamber-xp .gate{background-position:center,100% 4%}
+.chamber .trialHelp{font-size:17px;color:#83522b;line-height:1.3;margin:-5px 4px 9px;word-break:keep-all}
 .chamber{margin-top:16px}
 .chamber .travel{margin-bottom:5px}
 .chamber .go:first-child{flex:1.5}

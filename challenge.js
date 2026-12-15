@@ -1,4 +1,5 @@
 import {clamp} from './terrain.js';
+import {openArena,boundArena,arenaEntrance} from './arena.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const passes=['혈풍참','파암지옥','자전낙뢰','화룡유성','적룡포효'];
@@ -32,20 +33,21 @@ export function challengeStats(step,round=1){
   return {common:blend(0)*hpFactor,boss:current[stage===5?1:2]*hpFactor,
     attack:blend(3)*1.29**(round-1)};
 }
-function makeLane(g){
+function makeLane(g,intro=entry){
   const {map,stage}=g.info;
   const groups=g.trial?g.trial.groups:g.elite?[10,10,1]:stage%2?[15,15,15,15]:[20,20,20];
   const span=g.trial?.span??timeLimit;
-  const lane=g.lane={groups,group:0,midY,frozen:0,opened:g.time,entry:g.time+entry,span,finish:g.time+entry+span,
+  const lane=g.lane={groups,group:0,midY,frozen:0,opened:g.time,entry:g.time+intro,span,finish:g.time+intro+span,
     end:0,left:90,patterns:g.trial?.patterns??patterns[map][stage===5?0:1],hazards:[],turn:0,spell:'',bannerUntil:0};
   if(!g.trial)lane.stats=challengeStats(g.p.step,g.p.round);
   g.total=groups.reduce((a,b)=>a+b);
   g.startCount=g.total;g.name=g.elite?(stage===5?g.info.act.mid:g.info.act.boss):'';
   if(g.trial)g.name=g.trial.name;
+  g.cds.fill(0);g.nextEnemy=lane.entry+.25;
+  if(g.trial?.kind==='gold'||g.trial?.kind==='xp')return openArena(g);
   const h=g.hero;
   Object.assign(h,{x:110,y:midY,angle:0,hp:g.status.max,stride:0,guard:lane.entry+.5});
   g.camera={x:h.x+96,y:midY};g.cooldown=lane.entry+.05;
-  g.cds.fill(0);g.nextEnemy=lane.entry+.25;
   release(g);
 }
 function release(g){
@@ -76,12 +78,14 @@ function release(g){
   }
 }
 function constrain(g,p){
+  if(g.arena)return boundArena(g,p);
   const l=g.lane;
   p.x=clamp(p.x,l.left,l.end);
   p.y=clamp(p.y,midY-axisLimit,midY+axisLimit);
 }
 function entrance(g,dt){
-  const h=g.hero,l=g.lane,k=clamp(1-(l.entry-g.time)/entry,0,1);
+  if(g.arena)return arenaEntrance(g,dt);
+  const h=g.hero,l=g.lane,k=clamp((g.time-l.opened)/(l.entry-l.opened),0,1);
   h.x=110+185*k;h.moving=true;h.stride+=dt*2.7;
   g.camera.x=h.x+119*k;
 }

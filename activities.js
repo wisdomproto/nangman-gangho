@@ -62,14 +62,15 @@ function activities({p,show,save,refresh,launch,sound}){
       const best=a.best[kind],keys=a.keys[kind],d=dungeon(kind,best+1);
       const loot=n=>fmt(n)+d.unit;
       const previous=best?dungeon(kind,best):null;
-      const count=d.groups.reduce((sum,n)=>sum+n,0);
-      const goal=kind==='gold'?'도적 '+count+'명 처치':'고수 '+count+'명 연속 격파';
+      const goal=kind==='gold'?'금고 방어 · '+d.groups.length+'차 공세':'고수와 일대일 대련';
+      const help=kind==='gold'?'금종을 울려 몰려든 도적을 밀쳐내요.':'버튼이 빛날 때 받아치면 고수가 무방비가 돼요.';
       const rise=key=>Math.round((d[key]/previous[key]-1)*100)+'%';
       const danger=kind==='gold'&&previous?`<div class="dangerLine"><span>${best}층 대비</span>적 체력 +${rise('hp')} · 공격력 +${rise('attack')}</div>`:'';
       return `<div class="chamber chamber-${kind}">
         <div class="gate"><b>${d.name} · ${d.level}층${d.hard?'<em>강적</em>':''}</b><span>열쇠 ${keys} / 10</span></div>
         ${danger}
         <div class="bounty"><span>${goal}</span><strong>${icon(kind)}첫 돌파 ${loot(d.first)}</strong></div>
+        <div class="trialHelp">${help}</div>
         <div class="travel">${btn('sweep:'+kind,previous?best+'층 소탕 · '+loot(previous.amount):'첫 돌파 후 소탕',best&&keys,'')}
           ${btn('trial:'+kind,'도전 · '+timeLimit+'초',keys)}</div></div>`;
     }).join('');
@@ -146,10 +147,11 @@ function activities({p,show,save,refresh,launch,sound}){
       if(amount){commit();dungeons(`${trials[key].name} 소탕 · ${fmt(amount)}${trials[key].unit} 획득`)}
     }
   }
-  function result(d){
+  function result(d,arena){
     const amount=complete(p,d.kind,d.level);
     commit();
-    dungeons(`${d.name} ${d.level}층 돌파 · ${fmt(amount)}${d.unit} 획득`);
+    const v=arena.vault,record=v?'금고 내구도 '+Math.ceil(v.hp/v.max*100)+'%':'받아치기 '+arena.counters+'회 성공';
+    dungeons(`<div class="trialRecord">${d.name} ${d.level}층 돌파<small>${record}</small></div><span>${icon(d.kind)}+${fmt(amount)}${d.unit}</span>`);
   }
   return {jobs,result,command,dungeons};
 }
@@ -276,8 +278,8 @@ export function guideCopy(p,job,key,shop=1){
     case 'trial':{
       const run=dungeon(arg,p.activities.best[arg]+1);
       const prize=arg==='gold'?'금화 '+fmt(run.first)+'냥':'경험치 '+fmt(run.first);
-      const enemies=run.groups.reduce((sum,n)=>sum+n,0);
-      return [run.name+' '+run.level+'층',timeLimit+'초 안에 '+(arg==='gold'?'도적 ':'고수 ')+enemies+'명을 쓰러뜨리면\n'+prize+'을 받아요.'];
+      const goal=arg==='gold'?'금종으로 도적을 밀쳐 금고를 지켜요.':'빛날 때 받아쳐서 고수를 꺾어요.';
+      return [run.name+' '+run.level+'층',goal+'\n'+timeLimit+'초 안에 성공하면 '+prize+' 획득!'];
     }
     case 'close':case 'back':
       if(count<goal){

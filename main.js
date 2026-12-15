@@ -9,8 +9,10 @@ import {characterAlerts,huntLimit,huntTarget,huntLevel,huntRoom,accrueHunt,colle
 
 import {atlas,loadArt,loadForms,avatar,cell} from './actors.js';
 import {formSheets} from './forms.js';
-import {paint,paintMap,prepareEffects} from './render.js';
+import {paint,paintMap,prepareEffects,laneScenery} from './render.js';
+import {drawPassage} from './passage.js';
 import {remaining,timeLimit} from './challenge.js';
+import {arenaAction,arenaReady} from './arena.js';
 import {Battle} from './combat.js';
 import {switchAudio,sound,silenceArts,scoreFor} from './sound.js';
 import {clamp} from './terrain.js';
@@ -223,10 +225,29 @@ function orderSpells(){
     el.querySelector('.caption').textContent=b?.name||'';
   });
 }
+function arenaHud(g,intro){
+  const a=g.arena,b=$('arenaSkill'),gold=!!a.vault;
+  const can=arenaReady(g),casting=!gold&&g.boss.cast&&!g.boss.cast.done;
+  const seconds=gold?a.ready-g.time:casting?g.boss.cast.parry-g.time:g.boss.next-g.time;
+  const exposed=a.broken>g.time;
+  b.disabled=!can;
+  b.classList.toggle('bell',gold);
+  b.classList.toggle('timed',can&&!gold);
+  write(b.querySelector('span'),gold?'금종 울리기':'받아치기');
+  write(b.querySelector('small'),intro?'준비':can?(gold?'밀치기':'지금!'):exposed?'반격 성공':
+    gold||casting?Math.max(.1,seconds).toFixed(1)+'초':'대기');
+  const bar=$('bossWarning');
+  bar.hidden=intro||g.state!=='fight'||(gold?a.vault.hp>a.vault.max*.3:!casting&&!exposed);
+  bar.classList.toggle('counter',!gold&&(can||exposed));
+  if(!bar.hidden)write(bar,gold?'금고가 위험해요!':exposed?'반격 성공 · 피해 +65%':can?'지금 받아치기!':g.lane.spell+' 준비 중');
+}
 function roadHud(g){
   scoreFor(g);
   const l=g.lane;
   view.classList.toggle('onRoad',!!l);
+  view.classList.toggle('inArena',!!g.arena);
+  $('arenaSkill').hidden=!g.arena;
+  if(!g.arena)$('bossWarning').classList.remove('counter');
   $('profile').disabled=!!l;
   if(!l)return;
   const seconds=remaining(g),intro=g.time<l.entry,warning=g.time<l.bannerUntil&&g.boss?.hp>0&&!(g.boss.seal>g.time);
@@ -239,9 +260,11 @@ function roadHud(g){
   if(intro){
     const exam=g.trial?.kind==='career'?g.trial:null;
     write($('missionTitle'),exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관');
-    write($('missionGoal'),l.span+'초 안에 '+(exam?(exam.boss?exam.target+' 격파':'문하생 '+g.total+'명 처치'):g.trial?(g.trial.kind==='xp'?'고수 3명 격파':'도적 36명 처치'):g.elite?'부하 '+(g.total-1)+'명과 '+g.name+' 격파':'적 '+g.total+'명 처치'));
+    write($('missionGoal'),g.arena?(g.arena.vault?'금고 방어 · 금종으로 도적 밀치기':'일대일 대련 · 빛날 때 받아치기'):
+      l.span+'초 안에 '+(exam?(exam.boss?exam.target+' 격파':'문하생 '+g.total+'명 처치'):g.elite?'부하 '+(g.total-1)+'명과 '+g.name+' 격파':'적 '+g.total+'명 처치'));
     $('mission').style.opacity=clamp((l.entry-g.time)*3.8,0,1);
   }
+  if(g.arena)return arenaHud(g,intro);
   $('bossWarning').hidden=!warning;
   if(warning)write($('bossWarning'),l.spell);
 }
@@ -327,15 +350,19 @@ function hud(){
   write($('targetStage'),stageNum+'  ·  '+timeLimit+'초');
   const tag=lane?(danger?'두목전':(lane.group+1)+'/'+lane.groups.length+' 무리'):stage===5?'중간 보스':stage===10?'두목':'';
   const exam=g.trial?.kind==='career'?g.trial:null;
-  write($('stage'),exam?(exam.boss?'대련 · '+exam.target:'문하생 '+(lane.group+1)+' / '+lane.groups.length):g.trial?g.trial.level+'층 · '+(lane.group+1)+' / '+lane.groups.length:p.round+'회차  ·  '+stageNum+(tag?'  ·  '+tag:''));
-  write($('location'),g.trial?g.trial.name:danger?g.name:act.name);
+  const arena=g.arena,vault=arena?.vault;
+  write($('stage'),exam?(exam.boss?'대련 · '+exam.target:'문하생 '+(lane.group+1)+' / '+lane.groups.length):
+    arena?g.trial.name+' '+g.trial.level+'층 · '+(vault?'공세 '+arena.wave+'/'+lane.groups.length:'반격 '+arena.counters+'회'):
+    p.round+'회차  ·  '+stageNum+(tag?'  ·  '+tag:''));
+  write($('location'),arena?(vault?'금고 방어':g.name):g.trial?g.trial.name:danger?g.name:act.name);
   $('chapter').classList.toggle('danger',danger);
   const left=g.total-g.kills;
   if(!lane)updateChest();
   onboarding.sync(job);
   const held=p.huntLoot.kills;
-  $('progress').style.width=(danger?boss.hp/boss.max:lane?left/g.total:Math.min(1,held/huntTarget))*100+'%';
-  write($('objective'),danger?Math.ceil(100*boss.hp/boss.max)+'%':lane?'남은 적  '+left+' / '+g.total:
+  $('progress').style.width=(vault?vault.hp/vault.max:danger?boss.hp/boss.max:lane?left/g.total:Math.min(1,held/huntTarget))*100+'%';
+  write($('objective'),vault?'금고 '+Math.ceil(100*vault.hp/vault.max)+'% · 처치 '+g.kills+'/'+g.total:
+    arena?'고수 체력 '+Math.max(0,Math.ceil(100*boss.hp/boss.max))+'%':danger?Math.ceil(100*boss.hp/boss.max)+'%':lane?'남은 적  '+left+' / '+g.total:
     canCollect(p.huntLoot)?'전리품 수령 가능':'전리품까지 '+(huntTarget-held)+'명');
   const combo=g.combo>1&&g.time-g.chain<=2.15?g.combo:0;
   if($('combo').dataset.last!==String(combo)){
@@ -563,15 +590,50 @@ function introduce(){
 function ending(){
   scene('마교 토벌 · '+p.round+'회차 완결','소하 사저','산 아래서 웃음소리가 들렸다. 내공을 되찾은 아이들이 날린 연 열 개가 절벽 위로 올라왔다. 둘은 연줄을 타고 집으로 돌아갔다. “만두는 또 식었겠네.” “사저 몫은 따로 쪄 뒀어요.”',
     (p.round+1)+'회차 도전',()=>{
-      p.step=0;p.round++;p.won=false;p.read=[];save(p);battle.begin(true);introduce();
+      p.step=0;p.round++;p.won=false;p.read=[];save(p);
+      crossGate(()=>{battle.begin(true);introduce()});
     },'다음 회차에는 적이 더 강해져요. 무공, 장비, 레벨과 금화는 유지돼요.');
 }
-function challenge(){
+const gateButton=$('passage'),gateCanvas=gateButton.querySelector('canvas');
+let passage=null;
+function crossGate(arrive,fast=false){
+  if(passage)return;
+  const info=stageOf(p),reduced=motionPreference.matches;
+  close();
+  passage={info,arrive,reduced,start:performance.now(),duration:reduced?490:info.stage===1?1900:fast?1020:1480};
+  $('battle').inert=$('system').inert=true;
+  gateButton.hidden=false;
+  gateButton.setAttribute('aria-label',info.act.name+' '+info.stage+'관으로 이동 중 · 건너뛰기');
+  gateButton.focus({preventScroll:true});
+  sound('passage');advancePassage(passage.start);
+}
+function advancePassage(now,skip=false){
+  const trip=passage,u=skip?1:clamp((now-trip.start)/trip.duration,0,1);
+  if(u>=.62&&!trip.chime&&!skip){sound('gate');trip.chime=true}
+  if(u>=.85&&trip.arrive){
+    const arrive=trip.arrive;trip.arrive=null;
+    arrive();
+    fieldLayout(false);paint(canvas,$('map'),battle,w,h);
+  }
+  if(u>=1){
+    gateButton.hidden=true;passage=null;
+    $('battle').inert=$('system').inert=false;
+    lastTime=now;accum=0;
+    return;
+  }
+  if(gateCanvas.width!==canvas.width||gateCanvas.height!==fieldHeight){
+    gateCanvas.width=canvas.width;gateCanvas.height=fieldHeight;
+  }
+  gateButton.style.opacity=Math.min(1,u*11,(1-u)*7);
+  drawPassage(gateCanvas,p,trip.info,u,trip.reduced,laneScenery);
+}
+gateButton.onclick=()=>{if(passage)advancePassage(performance.now(),true)};
+function challenge(viaGate=false){
   if(!battle||p.won)return;
   if(!p.challengeTaught&&mainJob(p).event==='stage'){p.challengeTaught=true;save(p)}
   $('growthTip').hidden=true;
   announcement=0;
-  battle.begin(true,true);close();
+  battle.begin(true,true,null,viaGate?.84:undefined);close();
 }
 function returnField(message){
   announcement=0;
@@ -584,11 +646,11 @@ function stageDrops(loot){
 }
 function next(){
   if(battle.trial){
-    const run=battle.trial;
+    const run=battle.trial,arena=battle.arena;
     const elapsed=(battle.lane.span-remaining(battle)).toFixed(1);
     returnField();
     if(run.kind==='career')menus.examResult(run,'',elapsed);
-    else events.result(run);
+    else events.result(run,arena);
     return;
   }
   const {map,act,stage}=battle.info;
@@ -600,9 +662,16 @@ function next(){
   if(learned)sound('learn');
   const proceed=()=>{
     if(p.won){ending();return}
-    if(stage===10){battle.begin(true);introduce();return}
-    if(p.continuous)challenge();
-    else returnField();
+    crossGate(()=>{
+      if(stage===10){battle.begin(true);introduce();return}
+      if(p.continuous)challenge(true);
+      else returnField();
+      if(learned&&stage%5!==0){
+        const badge=document.createElement('div');
+        badge.className='passingArt';badge.innerHTML=artBanner(p,learned.id);
+        $('battle').append(badge);setTimeout(()=>badge.remove(),4200);
+      }
+    },p.continuous);
   };
   if(stage%5===0){
     const who=stage===5?'연우':map===5?'소하 사저':map===9?'마교주 단천악':act.boss;
@@ -610,11 +679,6 @@ function next(){
       p.won?'마지막 이야기':'계속하기',proceed,time+'초 · 획득 보상',loot);
   }else if(p.continuous){
     proceed();
-    if(learned){
-      const badge=document.createElement('div');
-      badge.className='passingArt';badge.innerHTML=artBanner(p,learned.id);
-      $('battle').append(badge);setTimeout(()=>badge.remove(),4200);
-    }
   }
   else{
     show('victory',(map+1)+'-'+stage+' 관문 돌파',
@@ -645,7 +709,7 @@ function suggestGrowth(hurt){
 }
 function lost(){
   const boss=battle.boss;
-  const message=battle.reason+' · '+(boss?.hp>0?'두목 체력 '+Math.ceil(boss.hp/boss.max*100)+'% 남음':'적 '+(battle.total-battle.kills)+'명 남음');
+  const message=battle.reason+' · '+(boss?.hp>0?(battle.arena?'고수':'두목')+' 체력 '+Math.ceil(boss.hp/boss.max*100)+'% 남음':'적 '+(battle.total-battle.kills)+'명 남음');
   const trial=battle.trial;
   const hurt=battle.reason==='체력 소진';
   save(p);returnField();
@@ -696,8 +760,8 @@ function command(key){
     case 'toLevel':menus.home('character');break;
     case 'advance':{const cb=afterScene;afterScene=null;cb?.();break}
     case 'resume':close();break;
-    case 'field':returnField();break;
-    case 'challenge':challenge();break;
+    case 'field':if(modal==='victory')crossGate(()=>returnField());else returnField();break;
+    case 'challenge':if(modal==='victory')crossGate(()=>challenge(true));else challenge();break;
     case 'title':goHome();break;
     case 'pause':pause();break;
     case 'world':world();break;
@@ -777,6 +841,7 @@ function followGuide(route){
   close();say('적 '+(job.goal-job.count)+'명 더 처치');
 }
 $('challenge').onclick=()=>{if(!modal){sound('ui');challenge()}};
+$('arenaSkill').onclick=()=>{if(!modal&&battle&&arenaAction(battle))hud()};
 $('leaveLane').onclick=()=>{
   if(modal)return;
   const run=battle.trial;save(p);
@@ -814,6 +879,12 @@ function steer(){
   battle.input={x:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),y:down('KeyS','ArrowDown')-down('KeyW','ArrowUp')};
 }
 window.addEventListener('keydown',e=>{
+  if(passage){
+    if(['Enter','Space','Escape'].includes(e.code)){
+      e.preventDefault();if(!e.repeat)advancePassage(performance.now(),true);
+    }
+    return;
+  }
   if(e.repeat||!$('loading').hidden)return;
   if(e.code==='Escape'){if(modal){if(!$('close').hidden){if(growthModes.includes(modal))menus.previous();else dismiss()}}else if(battle)pause();return}
   if(modal){if(modal==='story'&&e.code==='Enter'){e.preventDefault();command('advance')}return}
@@ -824,6 +895,7 @@ window.addEventListener('keydown',e=>{
   }
   if(/^(Key[WASD]|Arrow)/.test(e.code)){e.preventDefault();keys.add(e.code);steer()}
   if(e.code==='Space'){e.preventDefault();battle.request(dashId)}
+  if(e.code==='KeyE'&&battle.arena)$('arenaSkill').click();
   if(e.code==='KeyF')$('auto').click();
   if(/^[1-8]$/.test(e.key))trigger(Number(e.key)-1);
 });
@@ -834,6 +906,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('pagehide',()=>save(p));
 function loop(now){
+  if(passage){advancePassage(now);requestAnimationFrame(loop);return}
   // Allow a slow field frame to catch up without changing the fixed tick or
   // advancing the game through a suspended tab. Trials keep their real deadline.
   const dt=Math.min(battle?.lane?battle.lane.span+5:.2,Math.max(0,(now-lastTime)/1000));lastTime=now;
@@ -887,7 +960,7 @@ async function enter(fitting=false){
     scoreFor(null);switchAudio(p);
   }
   const skin=skins[p.skin].id,forms=formSheets(p.skin);
-  const list=fitting?[...skins.map(s=>s.id),'mounts']:ready?forms:[skin,...battleArt,...forms];
+  const list=fitting?[...skins.map(s=>s.id),'mounts']:ready?forms:[skin,...battleArt,...forms,'passgate','arenas','arena-arts'];
   if(!ready||list.some(key=>!atlas[key])){
     const label=fitting?'의상 준비 중':'전장 준비 중';
     loading.hidden=false;error.hidden=true;cover.classList.add('busy');

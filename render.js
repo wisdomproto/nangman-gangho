@@ -7,6 +7,7 @@ import {handForm} from './forms.js';
 import {electric} from './elements.js';
 import {sheets} from './technique-effects.js';
 import {atlas,cell,shadow,rider} from './actors.js';
+import {arenaView,court,treasure,arenaFlare} from './arena-art.js';
 import {recoilPose} from './reactions.js';
 import {lamps,illuminate,figure,lightPool} from './lighting.js';
 import {blinkId,seekerId,sunStats} from './codex.js';
@@ -20,7 +21,7 @@ const lit={};
 function prepareSheet(img,n){
   const count=n,rows=img==='dragon-hunt'?3:img==='swords'?2:img==='qi'||sheets.includes(img)?6:['ultimates','meridians','impacts','resonance'].includes(img)?5:4;
 
-  const soften=rows>=5||['blink','seeker','glacier','thunder','swords','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst'].includes(img);
+  const soften=rows>=5||['blink','seeker','glacier','thunder','swords','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst','arena-arts'].includes(img);
   const src=atlas[img],el=document.createElement('canvas');
   el.width=src.width;el.height=src.height;
   const dc=el.getContext('2d');dc.drawImage(src,0,0);
@@ -100,6 +101,7 @@ function prepareSunBurst(source){
 export async function prepareEffects(onProgress){
   const special={'gold-dragon':prepareDragon,prism:preparePrism};
   const release=['glacier','thunder','swords','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst',...sheets];
+  if(atlas['arena-arts'])release.push('arena-arts');
   const steps=['particles',...Object.keys(special),'forces','ultimates','meridians','impacts','resonance','qi','blink','seeker',...release];
   let frame=performance.now();
   for(const [i,name] of steps.entries()){
@@ -234,8 +236,13 @@ function releasePose(act,age){
 }
 function hero(c,g,lights){
   const t=g.time,h=g.hero,act=h.state;
-  let m;
-  if(act&&[2,3,4,26,40,44,48,50].includes(act.id))m=handForm(act,t);
+  const counter=t-(g.arena?.counterAt??-1);
+  let m,face=h.angle;
+  if(counter<.26){
+    face=Math.atan2(g.boss.y-h.y,g.boss.x-h.x);
+    const reach=Math.sin(Math.PI*ease(counter/.26));
+    m={frame:counter<.043?4:5,x:Math.cos(face)*reach*17,y:Math.sin(face)*reach*12-4*reach,tilt:.2*reach};
+  }else if(act&&[2,3,4,26,40,44,48,50].includes(act.id))m=handForm(act,t);
   else if(act?.id===blinkId){
     const hit=t-act.at-act.wind,reach=ease((hit+.036)/.068)*(1-ease((hit-.045)/.132));
     const rise=hit<0?Math.sin(Math.PI*(t-act.at)/act.wind):0;
@@ -253,7 +260,7 @@ function hero(c,g,lights){
   const pose=recoilPose(h,t);
   figure(c,lights,h.x,h.y,112,32,pose.up,unit((h.hurt-t)/.12),ctx=>{
     ctx.translate(pose.dx,0);ctx.rotate(pose.tilt);ctx.scale(1+pose.squeeze,1-pose.squeeze);
-    rider(ctx,g.p.skin,g.p.ride,t,h.angle,h.stride,h.moving,m);
+    rider(ctx,g.p.skin,g.p.ride,t,face,h.stride,h.moving,m);
   });
   line(c,h.x,h.y-(g.p.ride===4?84:115),53,5,h.hp/g.status.max,'#5bea7a');
   if(g.ally){
@@ -818,7 +825,7 @@ function roadTile(part){
   ctx.globalCompositeOperation='destination-in';ctx.fillStyle=mask;ctx.fillRect(0,0,tile.width,tile.height);
   return laneTiles[part]=tile;
 }
-function laneScenery(c,g,x,y,vw,vh){
+export function laneScenery(c,g,x,y,vw,vh){
   const id=g.info.map,sky=atlas.horizons;
   const ground=g.lane.midY-y,top=ground-211,base=ground+159;
   const sw=sky.width/2,sh=sky.height/5,ox=sw*(id%2)+3,oy=sh*(id>>1)+3;
@@ -966,6 +973,7 @@ function signature(c,z,t){
 }
 function viewRect(g,w,h){
   const t=g.time,shake=g.reducedMotion||g.p.screenShake===false?0:g.shake;
+  if(g.arena)return arenaView(g,w,h,shake);
   if(g.lane){
     const portrait=h>w,run=ease((t-g.lane.opened)/(g.lane.entry-g.lane.opened));
     const vw=portrait?453+177*run:Math.max(940,w/h*496),vh=h/w*vw;
@@ -990,7 +998,8 @@ export function paint(canvas,map,g,w,h,view=null){
   c.imageSmoothingQuality='low';
   const {x,y,vw,vh}=view||viewRect(g,w,h);
   c.setTransform(canvas.width/vw,0,0,canvas.height/vh,0,0);
-  if(g.lane)laneScenery(c,g,x,y,vw,vh);
+  if(g.arena)court(c,g,x,y,vw,vh);
+  else if(g.lane)laneScenery(c,g,x,y,vw,vh);
   else terrain(c,g.info.map,x,y,vw,vh);
   c.translate(-x,-y);
   const lights=lamps(g);illuminate(c,lights);
@@ -1017,8 +1026,14 @@ export function paint(canvas,map,g,w,h,view=null){
   // The tail sweeps behind the caster, above the enemy sprites.
   const dragons=g.fx.filter(f=>f.type==='dragon'&&!f.done);
   if(!dragons.length)queue.push(g.hero);
+  const vault=g.arena?.vault;
+  if(vault)queue.push(vault);
   queue.sort((a,b)=>a.y-b.y);
-  for(const e of queue)if(e===g.hero)hero(c,g,lights);else foe(c,e,t,lights);
+  for(const e of queue){
+    if(e===g.hero)hero(c,g,lights);
+    else if(e===vault)treasure(c,g);
+    else foe(c,e,t,lights);
+  }
   if(dragons.length){
     c.imageSmoothingQuality='low';
     for(const dragon of dragons)drawFx(c,dragon,t,g);
@@ -1038,10 +1053,11 @@ export function paint(canvas,map,g,w,h,view=null){
   for(const e of queue)if(e!==g.hero&&e.cast)enemyWindup(c,e,t);
   for(const f of g.fx)if(f.type==='danger')drawFx(c,f,t,g);
   if(g.lane)for(const z of g.lane.hazards)signature(c,z,t);
+  if(g.arena)arenaFlare(c,g,decal,line,lettering);
   numbers(c,g,view,x-100,y-70,x+vw+100,y+vh+155);
   for(let i=0;i<19;i++){
     const px=(i*233.49+t*(13+i%6)*2)%vw,py=(i*84.43+t*(31+3*i%8))%vh;
-    c.save();c.translate(x+px,y+py);c.rotate(i*6+t*2);c.fillStyle=['#ff7898bf','#5ba529bd','#fff9c2cd','#fa8257a1','#66d7ffb1','#fffbcad4','#cd6bdfd2','#ffffffcf','#d2a1ffbb','#ffb834cf'][g.info.map];
+    c.save();c.translate(x+px,y+py);c.rotate(i*6+t*2);c.fillStyle=g.arena?(g.arena.vault?'#ffdf73bf':'#ff8eafc7'):['#ff7898bf','#5ba529bd','#fff9c2cd','#fa8257a1','#66d7ffb1','#fffbcad4','#cd6bdfd2','#ffffffcf','#d2a1ffbb','#ffb834cf'][g.info.map];
     c.beginPath();c.ellipse(0,0,2,5,0,0,tau);c.fill();c.restore();
   }
   if(map&&!g.lane)paintMap(map,g,w,h,false);

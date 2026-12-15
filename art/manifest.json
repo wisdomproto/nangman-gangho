@@ -1,4 +1,14 @@
 {
+  "arena-arts.webp": {
+    "bytes": 275088,
+    "sha256": "7b3eecffbe5d8b3fecb9017fbd5804333672955756a9411468f95bc25d33bdc5",
+    "versioned": true
+  },
+  "arenas.webp": {
+    "bytes": 473308,
+    "sha256": "5646518404f05a6cf0e86a37a73e5554e98c3eb57d24e80db5093bdeb89948cd",
+    "versioned": true
+  },
   "armory-blade.webp": {
     "bytes": 470862,
     "sha256": "1dbddeb33c18f9886cf5425f94eb518c60f72bd4ea73541cf3232478387f5b72"
@@ -186,6 +196,11 @@
   "omens.webp": {
     "bytes": 737686,
     "sha256": "c7f917650b6e816bf2a0381f472599267af7da4be6f326b38b70798c94acbe59"
+  },
+  "passgate.webp": {
+    "bytes": 313868,
+    "sha256": "356169ca2cbc34e3c04e3ed549ba16c99694cb940e3cdc9b092d0512d4429fea",
+    "versioned": true
   },
   "point-jade.webp": {
     "bytes": 684140,

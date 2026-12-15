@@ -83,3 +83,27 @@
 #view.short.onRoad #roadControls button{padding:8px 14px}
 .finishTime{font-size:54px;line-height:1.08;color:#be4628;margin-top:8px}
 .finishTime small{font-size:24px;margin-left:5px}
+#passage{position:absolute;inset:0;width:100%;height:100%;z-index:12;padding:0;background:transparent;touch-action:manipulation}
+#view #passage:is(:active,:hover){filter:none;transform:none;scale:1}
+#passage canvas{display:block;width:100%;height:100%}
+#view.inArena #roadControls{gap:15px;align-items:center;pointer-events:none}
+#view.inArena #arenaSkill{display:flex;align-items:center;justify-content:center;gap:8px;width:221px;height:58px;
+  border:2px solid #381719;border-radius:32px;box-shadow:0 3px #411921,inset 0 0 0 2px #fbd077,inset 0 4px 3px #fff4;
+  background:linear-gradient(#52ecd9,#068e9b 58%,#145071);padding:4px 10px 4px 6px;font-size:21px;
+  color:white;text-shadow:0 2px 1px #31142b;transition:box-shadow .1s}
+#arenaSkill i{width:42px;height:42px;background:#130f21 url('/murim/art/arena-arts.webp') 66.667% 66.667%/400% 400%;border-radius:50%;border:2px solid #ffdf82}
+#arenaSkill small{border-radius:20px;background:#230a2480;color:#fffbe3;padding:4px 7px;font-size:16px;min-width:52px}
+#view.inArena #arenaSkill.bell{background:linear-gradient(#ffd751,#f8851c 60%,#cf430d)}
+#arenaSkill.bell i{background-position:66.667% 0}
+#view.inArena #arenaSkill:disabled{background:linear-gradient(#684652,#432336);box-shadow:0 3px #37121c,inset 0 0 0 2px #ffc68a82}
+#view.inArena #arenaSkill:disabled i{filter:grayscale(.5);opacity:.78}
+#view.inArena #arenaSkill.timed{box-shadow:0 0 0 3px #fff796,0 0 28px 8px #66fff7,inset 0 0 0 2px #fff5a7;scale:1.065}
+#view.inArena #bossWarning.counter{color:#fffcab;background:linear-gradient(90deg,transparent,#03737c 30% 70%,transparent)}
+#view.inArena #bossWarning.counter:before,#view.inArena #bossWarning.counter:after{color:#ffea88}
+#view.inArena:not(.portrait) #roadControls{flex-direction:column-reverse;align-items:flex-start;bottom:22px;gap:9px}
+#view.inArena:not(.portrait) #arenaSkill{height:52px}
+#view.inArena:not(.portrait) #chapter{top:84px;left:auto;right:var(--right);transform:none;width:214px}
+#view.inArena.portrait #bossWarning{top:21%;font-size:25px}
+#view.inArena.compact #bossWarning{top:24%}
+#view.inArena.short #bossWarning{top:26%}
+#view.inArena.portrait #mission span{font-size:20px}

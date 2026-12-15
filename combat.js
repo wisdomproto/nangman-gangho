@@ -1,4 +1,5 @@
 import {makeLane,constrain,entrance,laneClear,bossStep,resolve,remaining} from './challenge.js';
+import {arenaFoe,guardVault} from './arena.js';
 import {sunBursts} from './nine-suns.js';
 import {launchDragon,stepDragon} from './dragon.js';
 import {castRays,linearTarget,stepRay} from './rays.js';
@@ -41,9 +42,9 @@ export class Battle{
       h.hp=Math.max(1,Math.min(this.status.max,Math.floor(h.hp*this.status.max/before)));
     }
   }
-  begin(reset=false,challenge=false,trial=null){
+  begin(reset=false,challenge=false,trial=null,intro){
     this.trial=trial;
-    this.hunt=null;this.lane=null;this.reason='';this.refresh();
+    this.hunt=null;this.lane=null;this.arena=null;this.reason='';this.refresh();
     const {act,map,stage}=stageOf(this.p);
     this.info={act,map,stage};
     this.state='fight';this.ticks=0;this.pursuit=null;this.pending=-1;
@@ -54,7 +55,7 @@ export class Battle{
     this.mobs=[];this.fx=[];this.tickets=[];this.haveBoss=false;this.boss=null;this.ally=false;this.second=false;
     this.kills=0;this.combo=0;this.xpBurst=null;this.nextEnemy=this.time+.45;
     this.elite=challenge&&(trial?trial.kind==='xp'||!!trial.boss:stage%5===0);
-    if(challenge){makeLane(this);return}
+    if(challenge){makeLane(this,intro);return}
     this.name='';
     this.cds.fill(0);openField(this);
   }
@@ -194,6 +195,7 @@ export class Battle{
   damage(e,power,type=0,impact=null){
     if(!e||e.hp<=0||this.time<e.seal)return;
     const dot=impact?.periodic;
+    if(e.boss&&this.arena?.broken>this.time)power*=1.65;
     if(!dot&&this.trial?.kind==='career'&&this.trial.path===1&&techniques[type]?.category==='검법')power*=1.5;
     const crit=!dot&&Math.random()<this.status.crit;
     const shock=!dot&&e.shocked>this.time;
@@ -220,7 +222,7 @@ export class Battle{
         this.notify('사저 소하  ·  지금이야, 연우야!',2.65);
         this.visual('sunder',e,1.1);
         this.shake=7;
-      }else this.notify(this.name+' 격노!',.9);
+      }else if(!this.arena)this.notify(this.name+' 격노!',.9);
     }
     if(e.hp>0)return;
     if(e.home)e.camp.live--;
@@ -413,7 +415,7 @@ export class Battle{
     const h=this.hero,old={x:h.x,y:h.y};
     let closest,score=1e9;
     for(const e of this.mobs){
-      const d=dist(h,e)-(e===this.pursuit?18:0);
+      const d=dist(h,e)-(e===this.pursuit?18:0)+(this.arena?.vault?dist(e,this.arena.vault)*.72:0);
       if(e.hp>0&&d<score){closest=e;score=d}
     }
     this.pursuit=closest;
@@ -494,6 +496,7 @@ export class Battle{
   updateFoe(e,dt){
     const h=this.hero,d=dist(e,h),kind=enemies[e.kind],t=this.time;
     if(e.frozen>t||displace(this,e))return;
+    if(this.arena){arenaFoe(this,e,dt);return}
     if(e.home&&patrol(this,e,dt,d))return;
     if(this.lane&&e.camp&&!e.camp.awake){
       if(d>237&&e!==this.pursuit)return;
@@ -543,6 +546,9 @@ export class Battle{
       }
       this.contain(a);
     }
+  }
+  finishLane(){
+    this.state='clear';this.lane.stop=this.time;this.finish=this.time+.75;this.sound('up');
   }
   tick(dt){
     if(this.state!=='fight'&&this.state!=='clear')return;
@@ -599,9 +605,14 @@ export class Battle{
     for(const e of this.mobs)this.updateFoe(e,dt);
     if(this.lane)resolve(this);
     if(this.ticks%2===0)this.separate();
+    if(this.arena?.vault){
+      guardVault(this);
+      if(this.state==='lost')return;
+    }
     const follow=1-Math.exp(-dt*(this.hero.state?.id===blinkId&&!this.reducedMotion?14:8));
     let aim=this.hero.x;
-    if(this.lane){
+    if(this.arena)aim=this.arena.x;
+    else if(this.lane){
       const boss=this.boss?.hp>0&&this.boss,lead=(boss||this.pursuit)?.x??this.hero.x+230;
       // Keep the front rank in view. A rushing boss can cross behind the hero.
       const offset=clamp((lead-this.hero.x)*.49,boss?-172:65,172);
@@ -614,9 +625,7 @@ export class Battle{
       this.lane.stop=t;this.state='lost';this.reason='체력 소진';
     }else if(!this.mobs.length){
       if(!this.lane)return;
-      if(laneClear(this)){
-        this.state='clear';this.lane.stop=t;this.finish=t+.75;this.sound('up');
-      }
+      if(this.arena||laneClear(this))this.finishLane();
     }
   }
 }

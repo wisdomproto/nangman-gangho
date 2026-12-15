@@ -507,16 +507,16 @@
 #view:is(.short,:not(.portrait)) .itemVeil .dojo .rail{padding-block:4px 7px}
 #view:is(.short,:not(.portrait)) .itemVeil .spar canvas{max-height:175px}
 
-/* The numbers on arts belong to the progress bars, not the spell artwork. */
+/* Formation slots and the library share a four-column layout on phones. */
 #view .manuals .slotWrap{display:grid;justify-items:center}
 #view .manuals .slotWrap .deckCell{width:72px;height:72px}
 #view .manuals .deckCell :is(.glyph,i),#view .manuals .cover>.glyph{width:72px;height:72px}
 #view .manuals .slotWrap .slotStep{width:44px;height:44px;right:calc(50% - 55px);top:-12px}
 .manuals .slotStep.minus:before{inset:10px 7px;border-radius:9px}
-#view .manuals .spell{gap:5px}
+#view .manuals .spell{gap:7px}
+#view .manuals .artLevel{font-size:16px;line-height:18px;color:#61311e;white-space:nowrap}
 #view .manuals .cover>i{background:#166388;box-shadow:0 0 0 2px white;min-width:22px}
 #view .manuals .sealed .cover>.glyph{filter:brightness(.62);opacity:.79}
-#view .manuals .spell.available .cover>.glyph{border-color:#68ffac;box-shadow:0 0 0 2px #037250,0 3px 5px #7c5420}
 #view .manuals .artMeter{display:grid;width:80px;isolation:isolate}
 #view .manuals .artMeter>*{grid-area:1/1}
 #view .manuals .artMeter .progress{width:100%;height:18px;margin:0;background:#644333;border-radius:8px}
@@ -526,6 +526,48 @@
 #view:is(.compact,:not(.portrait)) .manuals .deckCell :is(.glyph,i){width:54px;height:54px}
 #view:is(.compact,:not(.portrait)) .manuals .slotWrap .minus{right:calc(50% - 48px)}
 #view:is(.compact,:not(.portrait)) .manuals .cover>.glyph{width:61px;height:61px}
+
+/* The rank stays legible on sealed and equipped manuals. The slot number,
+   availability dot and equip controls stay in the upper corners. */
+.grade0{--ink:#455266}
+.grade1{--ink:#24733b}
+.grade2{--ink:#1454ac}
+.grade3{--ink:#722fbc}
+.grade4{--ink:#945006}
+.grade5{--ink:#ba1522}
+.rankIcon{display:inline-grid;position:relative;vertical-align:middle;flex:none;justify-self:center;isolation:isolate}
+#view .rankIcon>.glyph{border:3px solid var(--rim,#dae3e9)}
+#view .rankTag{
+  border-radius:7px;border:1.5px solid var(--rim,#dae3e9);padding:2px 8px;
+  background:linear-gradient(#ffffff1f,transparent 54%,#2203153b),var(--ink);
+  box-shadow:0 1px 0 1px #321921bd;color:white;font:16px/1 Jua,sans-serif;letter-spacing:-.4px;
+  white-space:nowrap;pointer-events:none;text-shadow:0 1px 1px #1d0b18b3;
+}
+#view .rankIcon .rankTag{position:absolute;bottom:-3px;left:50%;translate:-50% 0}
+#view .grade5 .rankTag,#view .rankTag.grade5{color:#fff6c9}
+.gradeKey{display:flex;justify-content:space-between;align-items:center;gap:3px;margin:4px 0 12px}
+.gradeKey i{font:700 20px/1 Arial;color:#8b4d29}
+#view .gradeKey .rankTag{flex:1;text-align:center;padding:5px 2px;font-size:17px}
+#view .manuals .cover .rankTag{bottom:-2px}
+#view .manuals .rankIcon:is(.grade4,.grade5)>.glyph{box-shadow:0 0 0 2px #601b13,0 0 9px var(--rim)}
+#view .manuals .spell.available .cover>.glyph{box-shadow:0 0 0 2px #0a7651,0 3px 5px #7c5420}
+#view .manuals .bookTools{min-height:48px;gap:5px}
+#view .manuals .bookOrder{gap:0;border-radius:12px;background:#cb8c4a;box-shadow:0 1px #844323}
+#view .bookOrder .pickTab{flex:auto;min-height:36px;padding:3px 10px;white-space:nowrap;font-size:17px;
+  background:#fff0cc;border:2px solid #bf7c40;border-radius:12px 0 0 12px;box-shadow:none}
+#view .bookOrder .pickTab:last-child{border-radius:0 12px 12px 0}
+#view .bookOrder .pickTab[aria-pressed=true]{color:#fff7ce;background:linear-gradient(#aa6035,#77391e);border-color:#6d321c;text-shadow:0 2px #50200f}
+#view .lesson .rankTag,#view:is(.compact,:not(.portrait)) .deckCell .rankTag{font-size:15px;padding:1px 6px}
+#view .lesson .rankIcon>.glyph{border-width:2px}
+.learnTiles .rankIcon{margin-bottom:4px}
+#view:not(.portrait) .manuals .formation{padding:5px 8px 9px}
+#view:not(.portrait) .manuals .deckGrid{grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;padding-top:8px}
+#view:not(.portrait) .manuals .slotWrap .minus{width:36px;height:36px;top:-9px;right:calc(50% - 40px)}
+#view:not(.portrait) .manuals .slotStep.minus:before{inset:8px 4px}
+#view:not(.portrait) :is([data-detail=choose],[data-detail=place]) .popupBody{width:min(100%,656px);max-height:calc(100% - 68px)}
+#view:not(.portrait) .choosing .scrolls{grid-template-columns:repeat(6,minmax(0,1fr));padding-top:2px}
+#view:not(.portrait) .manuals .pin{padding-top:6px}
+#view:not(.portrait) .manuals .bookTools{min-height:43px}
 
 /* The vault is the background of the summon page, with the controls below it. */
 #view.portrait.menuOpen #panel[data-page=market]{--height:735px}
@@ -605,6 +647,7 @@
 .rewardTile b{position:absolute;right:-2px;bottom:-2px;color:#fff;white-space:nowrap;padding:2px 5px 1px;background:#2b1216e8;border-radius:7px;
  font-size:18px;font-weight:400;text-shadow:0 2px #1c0d08}
 .rewardTile>span{line-height:1.1;word-break:keep-all}
+.rewardTile.drop-page b{top:-3px;bottom:auto}
 .rewardTile .jewel{background-image:url('/murim/art/vault.webp');background-size:605% 605%;background-position:var(--x) var(--y);background-repeat:no-repeat}
 .drop-ore .jewel{filter:hue-rotate(66deg) saturate(1.2)}
 #huntItems .rewardCards{margin:0}
@@ -663,7 +706,7 @@
 .artReveal>div:last-child{display:grid;gap:2px;min-width:49%}
 #view .artReveal small{font-size:20px;color:#ffd369;letter-spacing:2px}
 #view .artReveal strong{font-size:29px;color:#fff7d8;font-weight:400;line-height:1.22}
-#view .artReveal span:not(.glyph){font-size:18px;color:#96ffd9}
+#view .artReveal>div:last-child>span{font-size:18px;color:#96ffd9}
 .artGlow{position:relative}
 .artGlow .glyph{width:84px;height:84px;border-radius:20px;border:3px solid #fff7c4;box-shadow:0 0 0 2px #dc8a2b,0 0 24px #ffa732}
 .artGlow:before{content:'';position:absolute;inset:-76%;z-index:-1;

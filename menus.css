@@ -121,7 +121,7 @@
 #view .dojo .raiseLevel:disabled small{color:#ffe5ba}
 .trainGrid{display:grid;grid-template-columns:1fr 1fr;gap:11px 10px;min-height:100%;padding:2px 0 5px}
 .drill{display:grid;grid-template-columns:59px 1fr;gap:5px 9px;text-align:left;align-items:center;align-content:center;color:#5b301e;font-size:21px;background:linear-gradient(#fff9df,#fff1c8);border:2px solid #db9d5f;border-radius:17px;box-shadow:0 3px #d89250,inset 0 2px white;padding:9px 11px}
-.drill>.glyph,.dojo .manualTitle>.glyph{width:58px;height:58px;box-shadow:0 2px #77442b,0 0 0 2px #724028;border-radius:13px}
+.drill>.glyph,.dojo .manualTitle .glyph{width:58px;height:58px;box-shadow:0 2px #77442b,0 0 0 2px #724028;border-radius:13px}
 .drill>div{letter-spacing:-.6px}
 .drill.guided{border-color:#087964;background:linear-gradient(#f6ffe7,#d6f6d5);box-shadow:0 3px #087964,inset 0 0 0 2px #fff}
 .drill.guided>div>span{color:#006453}

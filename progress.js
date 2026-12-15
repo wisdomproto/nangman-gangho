@@ -328,6 +328,13 @@ for(const [path,nodes] of studyPaths.entries()){
   }
 }
 export const studyOrder=syllabus.map((_,i)=>i).sort((a,b)=>syllabus[a][1]-syllabus[b][1]||teachings[a]-teachings[b]);
+// The six item grades follow each manual's base unlock level, independent
+// of the nine school steps, the equipment cost and the player's training.
+const artGradeStarts=[1,6,24,74,117,170];
+const artGrades=syllabus.map(([,lv])=>artGradeStarts.findLastIndex(start=>lv>=start));
+export const artGrade=id=>artGrades[id];
+export const rankedArts=p=>studyOrder.filter(id=>p.owned[id]).sort((a,b)=>
+  artGrade(b)-artGrade(a)||tier(p,b)-tier(p,a)||syllabus[b][1]-syllabus[a][1]);
 export function requirements(p,i){
   const [,lv,slot,grade,stage,prior]=syllabus[i],{level,have,need}=bookProgress(p,i);
   const item=lessonGear[i],advanced=item!==undefined;

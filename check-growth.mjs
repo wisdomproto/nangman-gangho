@@ -3,7 +3,7 @@
 // node murim/check-growth.mjs --arts [--json]
 import assert from 'node:assert/strict';
 import {Battle} from './combat.js';
-import {fresh,stats,studyOrder,syllabus,deck,reward,gearGrade,huntLevel,openSlots} from './progress.js';
+import {fresh,stats,studyOrder,syllabus,deck,reward,gearGrade,huntLevel,openSlots,grades,artGrade} from './progress.js';
 import {mainJob,resetPeriods} from './economy.js';
 import {fight,grow,trials,followLessons} from './tools/route.mjs';
 import {books,isSupport,techniques} from './codex.js';
@@ -43,15 +43,16 @@ if(process.argv.includes('--arts')){
     const [rank,level,,,gate]=syllabus[id],cd=techniques[id].cd;
     const solo=measure(id,true,1),pack=measure(id,false,1);
     const up=measure(id,true,4);
-    return {id,name:books[id].name,grade:pathRanks[rank],level,gate,cd,support:isSupport(id),solo:solo.damage,
+    // Existing offline comparisons group the nine school steps by "grade".
+    return {id,name:books[id].name,grade:pathRanks[rank],artGrade:grades[artGrade(id)],level,gate,cd,support:isSupport(id),solo:solo.damage,
       upgraded:up.damage,pack:pack.damage,targets:pack.targets,rate:fmt(solo.damage/cd),packRate:fmt(pack.damage/cd)};
   });
-  // Compare damage per base cooldown by grade. Support skills trade damage
-  // for healing, movement or protection and are measured separately.
-  for(const metric of ['rate','packRate']){
+  // Check both the public grade and the school step. Support skills trade
+  // damage for healing, movement or protection and are measured separately.
+  for(const [field,labels] of [['artGrade',grades],['grade',pathRanks]])for(const metric of ['rate','packRate']){
     let last=0;
-    for(const rank of pathRanks){
-      const attacks=rows.filter(a=>a.grade===rank&&!a.support);
+    for(const rank of labels){
+      const attacks=rows.filter(a=>a[field]===rank&&!a.support);
       const mean=attacks.reduce((sum,a)=>sum+a[metric],0)/attacks.length;
       assert.ok(mean>last,rank+' '+metric);last=mean;
     }

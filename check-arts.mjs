@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {Battle} from './combat.js';
 import {books,techniques} from './codex.js';
-import {fresh,syllabus,requirements,learn} from './progress.js';
+import {fresh,syllabus,requirements,learn,artGrade,grades,rankedArts,studyOrder} from './progress.js';
 
 // Fixed grid. Activate each art once at level 1. No auto-casts or critical hits.
 const results=[];
@@ -111,6 +111,25 @@ for(const start of branches){
   lengths.push(rank+1);
 }
 assert.deepEqual(lengths.sort(),[9,9,9,9,9,9]);assert.equal(visited.size,54);
+// A manual's fixed grade is independent of its training and equipment cost.
+{
+  const p=fresh(),order=studyOrder.slice();
+  assert.deepEqual(grades.map((_,g)=>order.filter(id=>artGrade(id)===g).length),[6,6,13,10,12,7]);
+  assert.equal(grades[artGrade(12)],'일반');
+  assert.equal(grades[artGrade(2)],'전설');
+  assert.equal(grades[artGrade(4)],'신화');
+  p.owned[12]=210;
+  p.owned[48]=1;p.owned[4]=6;p.owned[49]=3;
+  const before=structuredClone(p);
+  assert.deepEqual(rankedArts(p),[4,49,48,12,13]);
+  assert.deepEqual(studyOrder,order);
+  assert.deepEqual(p,before);
+  p.owned[48]=10;
+  assert.equal(rankedArts(p)[0],48);
+  p.owned[49]=10;
+  assert.equal(rankedArts(p)[0],49);
+  assert.equal(artGrade(12),0);
+}
 // Redirect flying attacks when their target dies. Stay in the current camp,
 // continue from the previous position and hit the new target, even if it moves.
 for(const id of [30,38,39,51]){

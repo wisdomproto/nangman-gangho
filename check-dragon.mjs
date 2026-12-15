@@ -133,6 +133,29 @@ for(const when of [15,40]){
   stepDragon(g,f,1/120,()=>22);
   assert.equal(f.done,true);assert.equal(hits.length,0);
 }
+// If another attack clears the camp during takeoff, every head still
+// needs a valid atlas frame through the entire withdrawal.
+for(const reduced of [false,true]){
+  const {g,add,cast,tick,dragon,hits}=scene();
+  g.reducedMotion=reduced;
+  const last=add(355,0);
+  cast(last);tick(35);
+  const trio=dragon().team;
+  assert.equal(trio.length,3);
+  assert.ok(trio.every(f=>f.progress>0&&f.progress<.1));
+  last.hp=0;tick();
+  assert.ok(trio.every(f=>f.withdraw&&!f.biteAt));
+  for(let i=0;i<42;i++){
+    for(const f of trio){
+      const {frame}=dragonPose(f,g.time,reduced);
+      assert.ok(frame>=0&&frame<=7,'invalid dragon withdrawal frame '+frame);
+    }
+    tick();
+  }
+  tick(4);
+  assert.equal(dragon(),undefined);
+  assert.equal(hits.length,0);
+}
 // The mouth closes after the bite and re-opens on the short-range rise.
 // Exercise both the normal and reduced-motion paths.
 for(const reduced of [false,true]){

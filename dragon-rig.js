@@ -53,7 +53,9 @@ export function dragonPose(f,time,reduced=false){
   const breath=.048*Math.sin(p*4.1)+.088*Math.sin(Math.PI*unit(after/.19));
   const size=Math.min(emerge,204*(.19+.81*ease(age/.234)))*(1+force*breath);
   const bite=time-(f.biteAt??-1);
-  const frame=after>0?5.22*p+1.78*smooth(after/.082)-near*3.1*smooth((after-.077)/.119):
+  // A lost target also starts the fade. Only a completed dive reached
+  // the bite pose that the closing and reopening frames start from.
+  const frame=after>0&&p===1?5.22+1.78*smooth(after/.082)-near*3.1*smooth((after-.077)/.119):
     Math.max(5.22*p,(5.22+1.78*smooth(bite/.082))*(1-smooth((bite-.09)/.21)));
 
   // A link has a fixed length at a given extension. A steeper bend uses

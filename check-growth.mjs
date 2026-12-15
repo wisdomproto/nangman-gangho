@@ -3,7 +3,7 @@
 // node murim/check-growth.mjs --arts [--json]
 import assert from 'node:assert/strict';
 import {Battle} from './combat.js';
-import {fresh,stats,studyOrder,syllabus,deck,reward,gearGrade} from './progress.js';
+import {fresh,stats,studyOrder,syllabus,deck,reward,gearGrade,huntLevel,openSlots} from './progress.js';
 import {mainJob,resetPeriods} from './economy.js';
 import {fight,grow,trials,followLessons} from './tools/route.mjs';
 import {books,isSupport,techniques} from './codex.js';
@@ -71,6 +71,7 @@ function run(label){
     const s=stats(p);
     const row={stage:campaign(p.step),day:today+1,lv:p.level,strength:s.strength,attack:fmt(s.attack),max:s.max,
       training:p.training[0],guide:mainJob(p).n-1,arts:p.owned.filter(Boolean).length,slots:deck(p).slice(),
+      huntLevel:huntLevel(p),openSlots:openSlots(p),
       grade:p.wear.map(gearGrade).join(''),forge:p.forge.slice(),trials:runs.length};
     rng=seed+p.step*65497+failures*257;
     const result=fight(p);
@@ -93,6 +94,7 @@ function run(label){
   const clears=log.filter(r=>r.win).length;
   assert.equal(clears,p.won?100:p.step);
   assert.ok(log.every(r=>r.seconds<=30&&r.slots.length===8));
+  assert.ok(log.every(r=>r.slots.slice(r.openSlots).every(id=>id===null)));
   assert.ok(runs.length<=(today+1)*4);
   return {label,seed,clears,log,runs};
 }

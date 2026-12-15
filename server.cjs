@@ -40,10 +40,15 @@ http.createServer((request, response) => {
   const full = path.join(__dirname, file);
   fs.stat(full, (error, info) => {
     if (error || !info.isFile()) return response.writeHead(404).end();
+    // Revalidate unversioned local files without resending unchanged sheets.
+    const etag = 'W/"' + info.size.toString(16) + '-' + Math.trunc(info.mtimeMs * 1000).toString(16) + '"';
+    const cache = {'Cache-Control': 'no-cache', 'ETag': etag};
+    const tags = request.headers['if-none-match']?.split(/,\s*/);
+    if (tags?.includes(etag) || tags?.includes('*')) return response.writeHead(304, cache).end();
     response.writeHead(200, {
+      ...cache,
       'Content-Type': types[path.extname(file)],
-      'Content-Length': info.size,
-      'Cache-Control': 'no-cache'
+      'Content-Length': info.size
     });
     if (request.method === 'HEAD') return response.end();
     const stream = fs.createReadStream(full);

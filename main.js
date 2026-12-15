@@ -5,13 +5,14 @@ import {mainJob,resetPeriods,claim,listJobs,readyXPQuest} from './economy.js';
 import {activities,routes,createOnboarding} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards,artBanner} from './menus.js';
-import {characterAlerts,huntLimit,huntTarget,accrueHunt,collectHunt,canCollect} from './progress.js';
+import {characterAlerts,huntLimit,huntTarget,huntLevel,huntRoom,accrueHunt,collectHunt,canCollect,slotLevels,openSlots} from './progress.js';
 
-import {loadArt,loadForms,avatar,cell} from './actors.js';
+import {atlas,loadArt,loadForms,avatar,cell} from './actors.js';
+import {formSheets} from './forms.js';
 import {paint,paintMap,prepareEffects} from './render.js';
 import {remaining,timeLimit} from './challenge.js';
 import {Battle} from './combat.js';
-import {switchAudio,sound,silenceArts,preloadCues,scoreFor} from './sound.js';
+import {switchAudio,sound,silenceArts,scoreFor} from './sound.js';
 import {clamp} from './terrain.js';
 
 const $=id=>document.getElementById(id);
@@ -176,7 +177,7 @@ function refresh(){
   avatar($('face'),p.skin,p.ride,0,'face');
   battle?.refresh();
   if(battle){hud();markGrowth()}
-  $('start').querySelector('span').textContent=p.won?'결말 보기':p.kills||p.step?'강호 이어하기':'강호로 출발!';
+  updateStart();
   if($('menuFace'))avatar($('menuFace'),p.skin,p.ride,0,'face');
   $('auto').classList.toggle('active',p.auto);
   $('auto').setAttribute('aria-pressed',String(p.auto));
@@ -194,6 +195,9 @@ const controls=Array.from({length:9},(_,i)=>{
 });
 function trigger(index){
   if(!battle||modal)return;
+  if(index<8&&index>=openSlots(p)){
+    say((index+1)+'번 무공 칸은 Lv.'+slotLevels[index]+'에 열려요');return;
+  }
   const id=controls[index].id;
   if(id===-1){
     if(battle.lane)say('기본 전장에서 무공을 편성할 수 있어요');
@@ -203,14 +207,18 @@ function trigger(index){
   battle.request(id);
 }
 function orderSpells(){
+  const count=openSlots(p);
   deck(p).forEach((slot,k)=>{
-    const entry=controls[k],id=slot??-1;
+    const entry=controls[k],locked=k>=count,id=locked?-2:slot??-1;
     if(id===entry.id)return;
     entry.id=id;
     const el=entry.el,b=books[id];
-    el.title=b?(k+1)+' · '+b.name+' · '+techniques[id].note:(k+1)+'번 칸에 무공 편성';
+    el.title=locked?(k+1)+'번 무공 칸 · Lv.'+slotLevels[k]+'에 열림':
+      b?(k+1)+' · '+b.name+' · '+techniques[id].note:(k+1)+'번 칸에 무공 편성';
     el.setAttribute('aria-label',b?.name||el.title);
     el.classList.toggle('empty',!b);
+    el.classList.toggle('locked',locked);el.disabled=locked;
+    if(locked)write(entry.number,'Lv.'+slotLevels[k]);
     el.querySelector('.pic').className=b?'pic glyph g'+b.icon:'pic blankIcon';
     el.querySelector('.caption').textContent=b?.name||'';
   });
@@ -255,7 +263,8 @@ function updateChest(){
   }
   write($('huntKills'),h.kills.toLocaleString('ko-KR')+'명 처치');
   $('huntFill').style.width=Math.min(100,h.kills/huntTarget*100)+'%';
-  write($('huntStatus'),h.elapsed>=huntLimit?'12시간 보너스가 가득 찼어요. 금화와 강화석은 계속 쌓여요.':'접속하지 않아도 보너스 경험치는 최대 12시간 쌓여요.');
+  write($('huntStatus'),!huntRoom(p)?'사냥 한도 Lv.'+huntLevel(p)+'에 도달했어요. 관문을 돌파하면 한도가 올라요.':
+    h.elapsed>=huntLimit?'12시간 보너스가 가득 찼어요. 금화와 강화석은 계속 쌓여요.':'접속하지 않아도 보너스 경험치는 최대 12시간 쌓여요.');
   $('takeHunt').disabled=!ready;
 }
 function openChest(){
@@ -278,8 +287,12 @@ function hud(){
   const need=levelXP(p),canLevel=p.xp>=need;
   $('training').style.width=Math.min(100,p.xp/need*100)+'%';
   const xpGain=$('xpGain'),recent=g.xpBurst&&g.time-g.chain<1.2;
-  xpGain.classList.toggle('visible',!!recent);
-  if(recent)write(xpGain.firstElementChild,'+'+g.xpBurst.amount);
+  const capped=!g.lane&&!recent&&!huntRoom(p);
+  xpGain.classList.toggle('visible',!!recent||capped);
+  if(recent||capped){
+    write(xpGain.firstElementChild,capped?'사냥 한도':'경험치');
+    write(xpGain.lastElementChild,capped?'Lv.'+huntLevel(p):'+'+g.xpBurst.amount);
+  }
   if($('lvl').classList.contains('ready')!==canLevel){
     $('lvl').classList.toggle('ready',canLevel);
     markGrowth();
@@ -333,6 +346,7 @@ function hud(){
   if(g.time>=tipUntil)$('growthTip').hidden=true;
   orderSpells();
   controls.forEach(({el,shade,number,id:i})=>{
+    if(i===-2)return;
     const left=i<0?0:g.cds[i]-g.time,cool=left>0;
     const duration=i===dashId?s.dash:i<0?1:techniques[i].cd*s.cooldown;
     el.classList.toggle('cool',cool);
@@ -454,6 +468,12 @@ function syncMenu(saved=true){
   write(content.querySelector('[data-do="audio:sound"]'),p.sound?'전체 음소거':'음소거 해제');
   $('menuError').hidden=saved;
 }
+function menuAvatar(){
+  const face=$('menuFace'),key=skins[p.skin].id;
+  const draw=()=>{if(face.isConnected)avatar(face,p.skin,p.ride,0,'face')};
+  if(atlas[key])draw();
+  else loadArt([key]).then(draw).catch(()=>{face.hidden=true});
+}
 function gameMenu(){
   const option=(cmd,label,path)=>`<button role="switch" data-do="${cmd}" aria-label="${label}">
     <svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>${label}<span aria-hidden="true"></span></button>`;
@@ -469,7 +489,7 @@ function gameMenu(){
     '>전체 화면을 지원하지 않는 브라우저에서는 홈 화면에 추가한 뒤 앱으로 열어 보세요.</p>'+
     '<p id="menuError" class="menuError" role="alert" hidden>설정을 저장하지 못했어요. 저장 공간을 확인해 주세요.</p>'+
     foot(action('audio:sound','')+action('resume',battle?'계속하기':'확인','green')));
-  if(ready)avatar($('menuFace'),p.skin,p.ride,0,'face');
+  menuAvatar();
   syncMenu();setMenuOpen(true);
   $('close').focus({preventScroll:true});
 }
@@ -480,7 +500,7 @@ function askReset(){
     '<p class="resetCopy">소리와 화면 설정은 유지돼요.</p>'+
     '<p class="menuError" id="resetWarning" role="alert">초기화하면 이전 진행 기록을 되돌릴 수 없어요.</p>'+
     foot(action('cancelReset','취소','green')+action('confirmReset','초기화','confirmReset')));
-  if(ready)avatar($('menuFace'),p.skin,p.ride,0,'face');
+  menuAvatar();
   content.querySelector('[data-do="cancelReset"]').focus({preventScroll:true});
 }
 function confirmReset(){
@@ -502,7 +522,8 @@ function pause(){
     foot(action('audio:music','배경음악 '+(p.sound&&p.music?'켬':'끔'),p.sound&&p.music?'green':'secondary')+
       action('audio:effects','효과음 '+(p.sound&&p.effects?'켬':'끔'),p.sound&&p.effects?'green':'secondary'))+
     hint('전장을 드래그해 이동해요. 자동 모드에선 손을 떼면 다시 적을 찾아가요.<br>수동 모드에서는 기본 공격만 자동으로 나가요.')+
-    hint('적을 처치하면 경험치가 바로 쌓여요. 캐릭터에서 직접 레벨업을 눌러요.<br>기본 전장에서 '+huntTarget+'명을 처치하면 전리품 상자에서 금화와 추가 보상을 받을 수 있어요.')+
+    hint('현재 사냥 한도는 Lv.'+huntLevel(p)+'예요. 모아 둔 경험치와 전리품 경험치도 포함해요. 관문을 돌파하면 한도가 올라요.<br>임무와 연무탑에서는 한도를 넘어 경험치를 얻을 수 있어요.')+
+    hint('적을 잡으면 경험치가 바로 쌓여요. 캐릭터에서 직접 레벨업을 눌러요.<br>기본 전장에서 '+huntTarget+'명을 처치하면 전리품을 받을 수 있어요.')+
     hint('도전하기를 눌러 30초 안에 모든 적을 잡으면 다음 관이 열려요.')+
     hint('PC는 방향키 또는 WASD로 이동하고, 1~8로 무공, 스페이스로 경공을 써요.')+
     foot(action('journal','강호록')+action('title','첫 화면')+action('resume','계속하기','green')));
@@ -639,12 +660,8 @@ function lost(){
   tip.dataset.route=route;tip.hidden=false;tipUntil=battle.time+12;
 }
 function start(){
-  if(!ready)return;
-  // Request only on the first start gesture. Respect a manual exit after that.
-  if(touchScreen&&!triedImmersive&&!installed&&!expanded())void toggleFullscreen();
-  scoreFor(null);
   accrueHunt(p);
-  switchAudio(p);sound('ui');cover.hidden=true;$('battle').hidden=false;$('pause').hidden=false;
+  sound('ui');cover.hidden=true;$('battle').hidden=false;$('pause').hidden=false;
   // Hunting can continue behind a manual. Only the visible demonstration
   // contributes skill sounds while its page is open.
   battle=new Battle(p,say,(...cue)=>{if(!modal)sound(...cue)});
@@ -695,10 +712,12 @@ function command(key){
       if(modal==='dress')draft.skin=i;else draft.ride=i;
       wardrobe(modal,true);break;
     case 'equip':
-      Object.assign(p,draft);loadForms(p.skin);save(p);close();if(!battle)start();else say('꾸미기 적용 완료',1);break;
+      Object.assign(p,draft);save(p);close();
+      if(!battle)enter();else{loadForms(p.skin);say('꾸미기 적용 완료',1)}
+      break;
   }
 }
-$('start').onclick=start;$('fitting').onclick=()=>wardrobe('dress');
+$('start').onclick=()=>enter();$('fitting').onclick=()=>enter(true);
 $('nav').onclick=e=>{
   const key=e.target.closest('button')?.dataset.pane;
   if(!key||!battle||(modal&&!sectionOf[modal]))return;
@@ -737,6 +756,7 @@ $('growthTip').onclick=()=>{if(battle&&!modal)followGuide($('growthTip').dataset
 function followGuide(route){
   const job=mainJob(p),mission=!route;
   if(route==='questXP'||(mission&&job.event==='level'&&p.xp<levelXP(p))){
+    if(mission&&p.huntLoot.xp&&!huntRoom(p)&&canCollect(p.huntLoot))return openChest();
     const tab=readyXPQuest(p);
     if(tab)return events.jobs(tab);
     if(!mission)return events.jobs('daily');
@@ -794,11 +814,14 @@ function steer(){
   battle.input={x:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),y:down('KeyS','ArrowDown')-down('KeyW','ArrowUp')};
 }
 window.addEventListener('keydown',e=>{
-  if(e.repeat||!ready)return;
+  if(e.repeat||!$('loading').hidden)return;
   if(e.code==='Escape'){if(modal){if(!$('close').hidden){if(growthModes.includes(modal))menus.previous();else dismiss()}}else if(battle)pause();return}
   if(modal){if(modal==='story'&&e.code==='Enter'){e.preventDefault();command('advance')}return}
   if(e.target===$('menu')&&(e.code==='Enter'||e.code==='Space'))return;
-  if(!battle){if(e.code==='Enter')start();return}
+  if(!battle){
+    if(e.code==='Enter'&&e.target.tagName!=='BUTTON'){e.preventDefault();enter()}
+    return;
+  }
   if(/^(Key[WASD]|Arrow)/.test(e.code)){e.preventDefault();keys.add(e.code);steer()}
   if(e.code==='Space'){e.preventDefault();battle.request(dashId)}
   if(e.code==='KeyF')$('auto').click();
@@ -844,17 +867,69 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 let drawn,lastStage,mapAt=-100,hudAt=-100,savedAt=0;
-async function init(){
-  try{
-    await Promise.all([loadArt(battleArt),loadForms(p.skin),document.fonts.ready]);
-    cell($('guideFace').getContext('2d'),'cast',0,0,82,215,211);
-    prepareEffects();preloadCues();
-    ready=true;refresh();$('start').disabled=false;$('fitting').disabled=false;
-    updateExpand();
-    requestAnimationFrame(loop);
-  }catch(err){
-    $('start').disabled=false;$('start').firstElementChild.nextElementSibling.textContent='다시 불러오기';
-    $('start').onclick=()=>location.reload();console.error(err);
-  }
+function updateStart(){
+  write($('start').querySelector('span'),p.won?'결말 보기':p.kills||p.step?'강호 이어하기':'게임 시작');
 }
-init();
+function progress(label,value){
+  const pct=Math.floor(value);
+  write($('loadStatus'),label);
+  write($('loadPct'),pct+'%');
+  $('loadTrack').setAttribute('aria-valuenow',String(pct));
+  $('loadFill').style.width=pct+'%';
+}
+const nextFrame=()=>new Promise(requestAnimationFrame);
+async function enter(fitting=false){
+  const loading=$('loading'),error=$('loadError');
+  if(battle||modal||(!loading.hidden&&error.hidden))return;
+  // Fullscreen and audio both need the original tap, before any network wait.
+  if(!fitting){
+    if(touchScreen&&!triedImmersive&&!installed&&!expanded())void toggleFullscreen();
+    scoreFor(null);switchAudio(p);
+  }
+  const skin=skins[p.skin].id,forms=formSheets(p.skin);
+  const list=fitting?[...skins.map(s=>s.id),'mounts']:ready?forms:[skin,...battleArt,...forms];
+  if(!ready||list.some(key=>!atlas[key])){
+    const label=fitting?'의상 준비 중':'전장 준비 중';
+    loading.hidden=false;error.hidden=true;cover.classList.add('busy');
+    $('system').hidden=$('welcome').inert=true;
+    $('loadTrack').hidden=$('loadStatus').parentElement.hidden=false;
+    progress(label,0);
+    let frame,pose=-1;
+    const ctx=$('traveller').getContext('2d');
+    const run=t=>{
+      const step=motionPreference.matches?0:[1,2,3,2][Math.floor(t/100)%4];
+      if(atlas[skin]&&step!==pose){
+        ctx.clearRect(0,0,180,136);cell(ctx,skin,0,step,90,132,123);pose=step;
+      }
+      frame=requestAnimationFrame(run);
+    };
+    frame=requestAnimationFrame(run);
+    try{
+      const effects=!fitting&&!ready;
+      await loadArt(list,(done,total)=>progress(label,(effects?70:99)*done/total));
+      if(effects){
+        progress('무공 준비 중',70);
+        await nextFrame();
+        await prepareEffects((done,total)=>progress('무공 준비 중',70+29*done/total));
+        cell($('guideFace').getContext('2d'),'cast',0,0,82,215,211);
+        ready=true;refresh();
+      }
+      progress('준비 완료',100);
+      await nextFrame();
+      const bar=$('loadFill').getAnimations?.()||[];
+      await Promise.allSettled(bar.filter(a=>a.transitionProperty==='width').map(a=>a.finished));
+    }catch(err){
+      if(!fitting)switchAudio({...p,sound:false});
+      $('loadTrack').hidden=$('loadStatus').parentElement.hidden=true;
+      error.hidden=false;
+      $('retryLoad').onclick=()=>enter(fitting);
+      $('retryLoad').focus({preventScroll:true});
+      console.error(err);return;
+    }finally{cancelAnimationFrame(frame)}
+    loading.hidden=true;cover.classList.remove('busy');
+    $('system').hidden=$('welcome').inert=false;
+  }
+  if(fitting)wardrobe('dress');else start();
+}
+updateStart();$('start').disabled=false;$('fitting').disabled=false;
+requestAnimationFrame(loop);

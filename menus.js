@@ -7,7 +7,7 @@ import {prepareExam,trialWeapon,commitCareer} from './progress.js';
 import {examState,currentRank,lastRank,hasSeal,licensed,pathTitle,careerWin,claimSeal,careerBonus} from './career.js';
 import {playMenuEffect,playAscension} from './menu-effects.js';
 import {loadForms,avatar,cell} from './actors.js';
-import {save,stats,tier,deck,assigned,put,learn,levelXP,levelUp,xpBonus,xpPerArt,studyOrder,syllabus,bookGroups,requirements,
+import {save,stats,tier,deck,activeDeck,openSlots,slotLevels,assigned,put,learn,levelXP,levelUp,huntLevel,huntRoom,xpBonus,xpPerArt,studyOrder,syllabus,bookGroups,requirements,
  bookProgress,parts,gear,gearOrder,gearLine,gearGrade,gearBonus,canFuse,gearNames,gearPercent,setSkill,sets,grades,slots,equip,best,recommended,combine,fusionPlan,salvage,salvageValue,
  forgeFee,forgeOdds,enhance,optionFee,optionTables,optionLevel,optionGrade,paths,ranks,titles,friends,cleared,fee,spare,train,roll,selectOptions,
  forgeIndex,forgeStep,forgeNames,forgeState,forgeDisplay,forgeValue,advanceForge,gearAlert,
@@ -23,7 +23,7 @@ const gearIcon=(s,id)=>{
 };
 
 export function artBanner(p,id,available=false){
-  const position=deck(p).indexOf(id);
+  const position=activeDeck(p).indexOf(id);
   const detail=available?'조건 달성 · 눌러서 배우기 ›':position<0?'편성 가득 참 · 무공에서 교체':(position+1)+'번 칸에 자동 장착';
   const star=Array.from({length:11},(_,j)=>`<i style="--a:${j*137}deg;--dist:${46+j%3*14}px;--delay:${j*32}ms"></i>`).join('');
   return `<div class="artReveal" role="status"><div class="artGlow">${glyph(books[id].icon)}${star}</div>
@@ -198,11 +198,11 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
       if(animated.offsetWidth)paintAvatar(animated,time);
       portraitAt=time;
     }
-    const key=[p.level,p.coins,p.xp,p.kills,p.ore,p.stones].join('/');
+    const key=[p.level,p.coins,p.xp,p.huntLoot.xp,p.kills,p.ore,p.stones].join('/');
     if(stamp===key)return;
     stamp=key;
     const xp=levelXP(p),bindings={coins:fmt(p.coins)+'냥',xp:fmt(p.xp)+' / '+fmt(xp),
-      levelHint:p.xp>=xp?'성장점 +1':fmt(xp-p.xp)+' 부족',spare:spare(p)+'점',ore:fmt(p.ore)+'개'};
+      levelHint:p.xp>=xp?'성장점 +1':!huntRoom(p)?(p.level<huntLevel(p)?'전리품 확인':'사냥 한도 도달'):fmt(xp-p.xp)+' 부족',spare:spare(p)+'점',ore:fmt(p.ore)+'개'};
     const strike=route==='forge'&&active().querySelector('[data-menu="strike"]');
     if(strike){
       const low=p.ore<forgeFee(p,slot);
@@ -254,6 +254,7 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
     route='library';render(y);
   }
   function finishSlot(id,index,remove=false){
+    if(index<0||index>=openSlots(p))return;
     const current=deck(p)[index];
     if(remove){
       if(current!==id)return;
@@ -311,7 +312,7 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
       case 'upgradeList':upgradeList();break;
       case 'learnable':{
         const ids=studyOrder.filter(id=>syllabus[id][1]===p.level&&!p.owned[id]&&requirements(p,id).ready);
-        screen('character','새 무공 습득 가능',head('연우 Lv.'+p.level+' 달성','성장점 +1'),
+        screen('character','새 무공 습득 가능',head('연우 Lv.'+p.level+' 달성',slotLevels.includes(p.level)?openSlots(p)+'번 무공 칸 열림':'성장점 +1'),
           ids.map(id=>btn('detail:'+id,artBanner(p,id,true),'artLink')).join(''),row(go('back','나중에 배우기',true,'secondary')));
         break;
       }
@@ -332,11 +333,12 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
   function profile(){
     const s=stats(p);
     const headshot=`<div class="landscape">${face('full','','animated')}<div><small>${titles[p.rank]} · ${pathTitle(p)}</small><h3>Lv.${p.level} 연우</h3>${skins[p.skin].name} · ${steeds[p.ride]}</div></div>`;
-    const fields=[['전투력',fmt(s.strength)],['최대 체력',fmt(s.max)],['기본 공격',fmt(Math.round(s.attack*28))],
+    const fields=[['전투력',fmt(s.strength)],['사냥 경험치 한도','Lv.'+huntLevel(p)+' · 관문 돌파 시 증가'],['최대 체력',fmt(s.max)],['기본 공격',fmt(Math.round(s.attack*28))],
       ['치명타 확률',pct(s.crit)],['치명타 피해',pct(s.critPower)],['피해 감소',pct(1-s.resist)],
       ['이동 속도',Math.round(s.speed)],['경공 재사용',Number(s.dash.toFixed(2))+'초'],
       ['전직 효과','공격력 · 체력 +'+careerBonus(p,gearLine(p.wear[0])).total+'%']];
-    screen('profile','소협 정보',headshot,block(fields.map(([n,v])=>line(n,v)).join('')),
+    screen('profile','소협 정보',headshot,block(fields.map(([n,v])=>line(n,v)).join(''))+
+      note('모아 둔 경험치와 전리품 경험치도 사냥 한도에 포함돼요.<br>한도에 도달하면 임무와 연무탑에서 경험치를 얻어요.'),
       row(go('dress','의상 바꾸기',true,'')+go('char:0','수련하러 가기')));
   }
   function dress(ride){
@@ -737,10 +739,13 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
 
   function formation(moving=-1,target=-1){
     const editing=moving>=0||target>=0;
+    const open=activeDeck(p);
     const barTop=editing?head(target>=0?'아래에서 무공 선택':'장착할 자리 선택','편성 '+(p.preset+1)):
-      head('무공 편성　'+deck(p).filter(i=>i!==null).length+' / 8'+
+      head('무공 편성　'+open.filter(i=>i!==null).length+' / '+open.length+
         '<button class="lineageHelp" data-menu="legacy" aria-label="무공 계보와 보유 효과" title="무공 계보와 보유 효과">?</button>',tabRow('preset',presetNames,p.preset,'presets'));
     const cells=deck(p).map((id,k)=>{
+      if(k>=open.length)return `<div class="slotWrap"><button class="deckCell empty locked" disabled
+        aria-label="${k+1}번 무공 칸 · Lv.${slotLevels[k]}에 열림"><i>Lv.${slotLevels[k]}</i></button></div>`;
       const book=books[id];
       const key=moving>=0?'put:'+moving+':'+k:target>=0?'choose:'+k:book?'detail:'+id:'blank';
       const text=book?glyph(book.icon):'<i>+</i>';
@@ -757,7 +762,7 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
       const b=books[i];
       if(pos>=0&&!p.owned[i])return '';
       const {level,need,have}=bookProgress(p,i),req=requirements(p,i);
-      const on=deck(p).indexOf(i);
+      const on=assigned(p,i)?deck(p).indexOf(i):-1;
       const label=level?have+' / '+need:req.ready?'습득 가능':p.level<req.lv?'Lv.'+req.lv:Math.floor(100*req.done/req.total)+'%';
       const meter=level?bar(have,need):bar(req.done,req.total,'unlearned');
       const tag=on>=0?`<i>${on+1}</i>`:'';
@@ -990,7 +995,8 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
       case 'levelUp':
         if(levelUp(p)){
           const unlocked=studyOrder.some(id=>syllabus[id][1]===p.level&&!p.owned[id]&&requirements(p,id).ready);
-          commit(unlocked?'':'연우 Lv.'+p.level+' 달성!  ·  성장점 +1');
+          const slot=slotLevels.includes(p.level)?' · '+openSlots(p)+'번 무공 칸 열림':'';
+          commit(unlocked?'':'연우 Lv.'+p.level+' 달성! · 성장점 +1'+slot);
           if(unlocked)navigate('learnable');
         }
         return;
@@ -1118,13 +1124,13 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
       case 'blank':info('목록의 ＋를 누르면 앞쪽 빈칸부터 채워요');return;
       case 'equip':{
         if(!p.owned[i]||assigned(p,i))return;
-        const empty=deck(p).indexOf(null);
+        const empty=activeDeck(p).indexOf(null);
         if(empty>=0)finishSlot(i,empty);
         else navigate('place:'+i);
         return;
       }
       case 'place':navigate(key);return;
-      case 'choose':navigate(key,route.startsWith('choose:'));return;
+      case 'choose':if(i>=0&&i<openSlots(p))navigate(key,route.startsWith('choose:'));return;
       case 'put':finishSlot(i,j);return;
       case 'remove':if(assigned(p,i))finishSlot(i,deck(p).indexOf(i),true);return;
       case 'turn':

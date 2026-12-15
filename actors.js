@@ -6,13 +6,28 @@ export const atlas={};
 export async function loadForms(skin){
   await loadArt(formSheets(skin).filter(key=>!atlas[key]));
 }
-export async function loadArt(keys){
-  await Promise.all(keys.map(async key=>{
-    const pic=new Image();
-    pic.src='/murim/art/'+key+'.webp';
-    await pic.decode();
-    atlas[key]=pic;
+const pending=new Map();
+function loadImage(key){
+  if(atlas[key])return Promise.resolve();
+  if(pending.has(key))return pending.get(key);
+  const pic=new Image();
+  pic.src='/murim/art/'+key+'.webp';
+  const timer=setTimeout(()=>pic.removeAttribute('src'),40000);
+  const job=pic.decode().then(()=>{atlas[key]=pic}).finally(()=>{
+    clearTimeout(timer);pending.delete(key);
+  });
+  pending.set(key,job);
+  return job;
+}
+export async function loadArt(keys,onProgress){
+  const unique=[...new Set(keys)];
+  let done=0;
+  const results=await Promise.allSettled(unique.map(async key=>{
+    await loadImage(key);
+    onProgress?.(++done,unique.length);
   }));
+  const failed=results.find(r=>r.status==='rejected');
+  if(failed)throw failed.reason;
 }
 export function cell(c,key,row,col,x,y,size,flip=1,tilt=0){
   const [sx,sy,sw,sh,pivot]=frames[key][row][col];

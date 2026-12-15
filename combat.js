@@ -8,7 +8,7 @@ import {startBlink,stepBlink} from './blink.js';
 import {onContact,shatter,updateElements} from './elements.js';
 import {castArt,stepArt,canPursue} from './technique-effects.js';
 import {artScale} from './masters.js';
-import {stats,examProfile,gain,stageOf,assigned,deck} from './progress.js';
+import {stats,examProfile,gain,stageOf,assigned,activeDeck} from './progress.js';
 import {react,contact,playerRecoil,displace} from './reactions.js';
 import {openField,replenish,patrol,navigate,recover} from './hunt.js';
 import {W,H,limit,clamp} from './terrain.js';
@@ -228,8 +228,11 @@ export class Battle{
     if(!this.preview&&!this.trial){
       // Pay every kill immediately. Group nearby hits only for the HUD.
       const xp=gain(this.p,e.boss,!this.lane);
-      if(!this.xpBurst||this.time-this.xpBurst.at>.45)this.xpBurst={at:this.time,amount:0};
-      this.xpBurst.amount+=xp;
+      if(!xp)this.xpBurst=null;
+      else{
+        if(!this.xpBurst||this.time-this.xpBurst.at>.45)this.xpBurst={at:this.time,amount:0};
+        this.xpBurst.amount+=xp;
+      }
     }
     this.hero.hp=Math.min(this.status.max,this.hero.hp+this.status.heal);
     if(!shatter(this,e,true)){
@@ -463,7 +466,7 @@ export class Battle{
     // A normal auto pass visits each equipped slot once in formation order.
     // Out-of-range and unavailable arts don't block the next ready slot.
     const distant=field&&(!group?.live||!close);
-    const options=this.p.auto?deck(this.p).filter(id=>{
+    const options=this.p.auto?activeDeck(this.p).filter(id=>{
       if(id===null||!this.p.autoArts[id]||this.cds[id]>this.time||controlled&&id===blinkId)return false;
       if(!distant)return true;
       if(!group?.live||!field.prey||id!==blinkId&&id!==seekerId&&!canPursue(id))return false;

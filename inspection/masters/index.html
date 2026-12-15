@@ -136,7 +136,7 @@ function boot(){
   };
   requestAnimationFrame(loop);
 }
-Promise.all([loadArt(battleArt),loadForms(p.skin),document.fonts.ready]).then(()=>{prepareEffects();boot()})
+Promise.all([loadArt(battleArt),loadForms(p.skin),document.fonts.ready]).then(()=>prepareEffects()).then(boot)
   .catch(err=>{by('load').textContent='시연을 불러오지 못했어요.';console.error(err)});
 </script>
 </body>

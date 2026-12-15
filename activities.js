@@ -1,5 +1,5 @@
 import {resetPeriods,mainJob,firstMission,drawCost,listJobs,readyXPQuest,claim,offers,available,rewardTicket,trials,dungeon,complete} from './economy.js';
-import {canCollect,levelXP,fee,forgeIndex,forgeFee,studyOrder,requirements,deck,
+import {canCollect,levelXP,fee,forgeIndex,forgeFee,studyOrder,requirements,activeDeck,huntRoom,huntTarget,
   forgeNames,forgeOdds,growthNames,growthRate,powerNames,summonPrice,slots} from './progress.js';
 import {books} from './codex.js';
 import {timeLimit} from './challenge.js';
@@ -174,6 +174,10 @@ export function firstStep(p,job,modal='',detail='',branch='0'){
     if(detail)return ['forge','learnList','art','learnable'].includes(detail)?'.popupClose':'';
     return '#close';
   }
+  if(event==='level'&&p.xp<levelXP(p)&&!huntRoom(p)&&canCollect(p.huntLoot)&&p.huntLoot.xp){
+    if(!modal)return '#huntChest';
+    return modal==='hunt'?'#takeHunt':modal===home&&!detail?'#close':'';
+  }
   if(event==='kill'||(event==='level'&&p.xp<levelXP(p)))return !modal&&!p.auto?'#auto':'';
   if(event==='stage')return !modal&&!p.challengeTaught?'#challenge':'';
   if(trial){
@@ -231,8 +235,10 @@ export function guideCopy(p,job,key,shop=1){
         ? ['첫 임무 완료!', '여기서 금화와 소환석을 받으면\n다음 임무가 열려요.']
         : ['임무 완료!', (job.xp?'경험치 '+fmt(job.xp)+'와 ':job.gold?'금화 '+fmt(job.gold)+'냥과 ':'')+'소환석 '+fmt(job.stones)+'개를\n받고 다음 임무를 시작해요.'];
     case 'auto':return ['자동 사냥','자동을 켜면 연우가 직접 적을 찾아\n무공을 써요.'];
-    case 'huntChest':return ['전리품을 열어 봐요','수련에 필요한 금화가 모였어요.\n상자를 열어 보상을 확인해요.'];
-    case 'takeHunt':return ['금화 +'+fmt(p.huntLoot.coins)+'냥','상자에서 금화를 꺼내면\n능력치 수련에 쓸 수 있어요.'];
+    case 'huntChest':return event==='level'?['경험치가 도착했어요','전리품에 쌓인 보너스 경험치를\n받으면 레벨을 올릴 수 있어요.']:
+      ['전리품을 열어 봐요','수련에 필요한 금화가 모였어요.\n상자를 열어 보상을 확인해요.'];
+    case 'takeHunt':return event==='level'?['경험치 +'+fmt(p.huntLoot.xp),'보상을 받고 캐릭터에서\n레벨을 올려요.']:
+      ['금화 +'+fmt(p.huntLoot.coins)+'냥','상자에서 금화를 꺼내면\n능력치 수련에 쓸 수 있어요.'];
     case 'shop':return ['장비 소환','임무로 받은 소환석으로\n장비를 뽑아 볼까요?'];
     case 'draw':return [slots[shop]+' 소환','소환석 '+fmt(summonPrice(shop)*i)+'개를 쓰면\n'+slots[shop]+' '+i+'개를 얻어요.'];
     case 'character':
@@ -260,7 +266,7 @@ export function guideCopy(p,job,key,shop=1){
     case 'learnList':return ['무공 배우기','지금 배울 수 있는 무공을\n한눈에 볼 수 있어요.'];
     case 'detail':return [books[i].name,'습득 조건을 모두 채웠어요.\n어떤 기술인지 먼저 살펴봐요.'];
     case 'learnNow':{
-      const empty=deck(p).indexOf(null);
+      const empty=activeDeck(p).indexOf(null);
       return [books[i].name+' 습득',empty<0?'편성이 가득 찼어요. 배운 뒤에\n다른 무공과 바꿔서 써요.'
         :'배우면 '+(empty+1)+'번 칸에 바로 장착돼요.\n전투에서 쓸 수 있어요.'];
     }
@@ -276,6 +282,7 @@ export function guideCopy(p,job,key,shop=1){
     case 'close':case 'back':
       if(count<goal){
         if(event==='arts')return ['무공을 배웠어요','창을 닫고 다음 무공도 살펴봐요.'];
+        if(event==='level')return ['경험치가 도착했어요','창을 닫고 전리품 상자에서\n보너스 경험치를 받아요.'];
         return ['전리품이 왔어요','창을 닫고 전리품 상자에서\n수련에 쓸 금화를 꺼내요.'];
       }
       if(event==='draw')return ['장비 소환 성공!','뽑은 장비는 장비 메뉴에 있어요.\n창을 닫고 임무 보상을 받아요.'];
@@ -363,7 +370,8 @@ export function createOnboarding(view,p,state,stopInput){
     const job=mainJob(p),dialog=view.querySelector('.itemVeil');
     const waiting=job.event==='level'&&firstMission(p,job)&&job.count<job.goal&&p.xp<levelXP(p);
     hint.hidden=!waiting;
-    if(waiting)hint.textContent='적을 잡으면 바로 획득\n경험치 '+fmt(p.xp)+' / '+fmt(levelXP(p));
+    if(waiting)hint.textContent=!huntRoom(p)&&p.huntLoot.xp?'전리품 경험치 받기\n'+(canCollect(p.huntLoot)?'상자를 열어 보세요':(huntTarget-p.huntLoot.kills)+'명 더 처치'):
+      '적을 잡으면 바로 획득\n경험치 '+fmt(p.xp)+' / '+fmt(levelXP(p));
     const selector=firstStep(p,job,modal,dialog?.dataset.detail,panel.dataset.branch);
     const fx=view.querySelector('.menuFx');
     if(fx){
@@ -426,7 +434,7 @@ export function createOnboarding(view,p,state,stopInput){
   document.fonts.ready.then(schedule);
   function sync(job){
     const key=[job.n,job.count>=job.goal,p.auto,canCollect(p.huntLoot),p.xp>=levelXP(p),p.showHints,
-      hint.hidden?0:p.xp].join('/');
+      hint.hidden?0:p.xp,hint.hidden||!p.huntLoot.xp?0:p.huntLoot.kills].join('/');
     if(key!==last){last=key;schedule()}
   }
   return {schedule,sync};

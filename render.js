@@ -97,16 +97,24 @@ function prepareSunBurst(source){
   return {sheet,count:cols,rows,rate};
 }
 // Do the one-time pixel conversion during loading, before the first impact.
-export function prepareEffects(){
-  makeParticles();
-  if(!lit['gold-dragon']){
-    lit['gold-dragon']=prepareDragon(atlas['gold-dragon']);
-    delete atlas['gold-dragon'];
-  }
-  if(!lit.prism){lit.prism=preparePrism(atlas.prism);delete atlas.prism}
-  for(const name of ['forces','ultimates','meridians','impacts','resonance','qi','blink','seeker','fissure','glacier','thunder','swords','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst',...sheets]){
-    if(!lit[name])prepareSheet(name,name==='swords'?2:name==='ultimates'?5:4);
-    if(sheets.includes(name)||['glacier','thunder','swords','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst'].includes(name))delete atlas[name];
+export async function prepareEffects(onProgress){
+  const special={'gold-dragon':prepareDragon,prism:preparePrism};
+  const release=['glacier','thunder','swords','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst',...sheets];
+  const steps=['particles',...Object.keys(special),'forces','ultimates','meridians','impacts','resonance','qi','blink','seeker',...release];
+  let frame=performance.now();
+  for(const [i,name] of steps.entries()){
+    if(name==='particles')makeParticles();
+    else if(!lit[name]){
+      if(special[name])lit[name]=special[name](atlas[name]);
+      else prepareSheet(name,name==='swords'?2:name==='ultimates'?5:4);
+    }
+    if(special[name]||release.includes(name))delete atlas[name];
+    onProgress?.(i+1,steps.length);
+    // Let the browser present progress between CPU-heavy sprite conversions.
+    if(performance.now()-frame>10){
+      await new Promise(requestAnimationFrame);
+      frame=performance.now();
+    }
   }
 }
 export function decal(c,x,y,w,h,img,n,row,f,alpha=1,anchor=.5){

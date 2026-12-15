@@ -24,8 +24,29 @@ body.framed #screen{position:fixed;top:0;box-shadow:0 0 44px #2408138f,0 0 0 2px
 #welcome,#system{margin:var(--ui-insets)}
 #overlay{box-shadow:0 0 0 160px #2d162881}
 #view .itemVeil{box-shadow:0 0 0 160px #160f16bd}
-#cover{background:linear-gradient(112deg,#fff1ab22,transparent 54%),url('/murim/art/wide.webp') center 45%/cover}
+#cover{background:url("/murim/art/scene.webp") center/cover}
+@media (orientation:landscape){
+  #view:not(.portrait) #cover{background:linear-gradient(112deg,#fff1ab22,transparent 54%),url('/murim/art/wide.webp') center 45%/cover}
+}
 #cover:after{content:'';position:absolute;pointer-events:none;inset:0;background:linear-gradient(to top,#5a251128,transparent 12%)}
+#loading{position:absolute;inset:0;z-index:2;pointer-events:auto;
+  background:linear-gradient(0deg,#220e21f5,#391721d9 16%,transparent 46%)}
+#cover.busy #welcome button{visibility:hidden}
+.departure{position:absolute;bottom:calc(var(--edge-bottom) + 7%);left:50%;translate:-50% 0;
+  width:min(65%,640px);text-align:center;color:#fff8d8;font-size:24px;text-shadow:0 2px 3px #2c0d1c}
+.portrait .departure{bottom:calc(var(--edge-bottom) + 7.8%);width:min(78%,500px)}
+#loadTrack{background:#391522;border:3px solid #ffdb78;border-radius:14px;padding:3px;height:25px;
+  box-shadow:0 0 0 2px #512313,0 5px 0 #2b0d1c88,inset 0 3px 5px #1a0e18}
+#loadFill{position:relative;height:100%;border-radius:10px;width:0;transition:width .12s linear;
+  background:linear-gradient(#fffabb,#60ffd9 30%,#1adbb1 55%,#08a893);box-shadow:0 0 11px #81ffccab}
+#loadFill:after{content:'';position:absolute;top:50%;right:0;translate:50% -50%;rotate:45deg;
+  width:15px;height:15px;border-radius:4px;background:#fff8cb;border:2px solid #ffbc46;box-shadow:0 0 14px #ffd348}
+#traveller{position:absolute;width:108px;height:82px;right:0;bottom:11px;translate:50% 0;filter:drop-shadow(0 3px 2px #36122180)}
+.loadLine{display:flex;align-items:center;justify-content:space-between;margin:15px 1px 0;line-height:1.25}
+#loadPct{font-weight:normal;font-variant-numeric:tabular-nums;color:#ffdf72}
+#loadError p{margin:0 0 14px;font-size:20px;word-break:keep-all}
+#loadError button{margin:auto;min-width:150px}
+#loading:has(#loadError:not([hidden])){background:linear-gradient(0deg,#260d20,#351323e6 23%,transparent 66%)}
 #welcome{position:absolute;inset:0 auto 0 4%;width:40%;display:flex;align-items:center;justify-content:center;flex-direction:column;z-index:2}
 h1{width:min(92%,var(--logo));margin:0 0 4px;filter:drop-shadow(0 7px 0 #bf67342e);animation:float 4.6s ease-in-out infinite}
 h1 img{display:block;width:100%}
@@ -162,7 +183,6 @@ button.go:disabled{filter:grayscale(.84);opacity:.68}
 .path button{padding:11px;border-radius:10px;background:#ffdda6;text-align:left}
 .path button:disabled{background:#e2cfaf;color:#976d52}
 .path button.active{background:#8becbc;color:#006e54}
-#view.portrait #cover{background-image:url("/murim/art/scene.webp");background-position:center;background-size:cover}
 .portrait #welcome{width:auto;inset:0;display:block}
 .portrait h1{position:absolute;left:50%;translate:-50% -50%;top:13.6%;width:min(61%,var(--logo));margin:0}
 .portrait .play,.portrait .link{position:absolute;left:50%;translate:-50% -50%}

@@ -37,7 +37,7 @@ const mon=Date.parse('2030-01-07T00:00:00+09:00'),hour=3600e3,day=24*hour;
     assert.equal(levelXP({level}),48+Math.floor(Math.sqrt(level)*15));
   for(let level=2;level<=500;level++)
     assert.ok(levelXP({level})>=levelXP({level:level-1}));
-  const x=fresh();x.level=200;x.owned.fill(1);
+  const x=fresh();x.level=200;x.round=2;x.step=23;x.owned.fill(1);
   const need=levelXP(x);
   for(let i=0;i<300;i++)gain(x,false,true,mon);
   assert.equal(x.xp,1248);assert.ok(x.xp<need/100);

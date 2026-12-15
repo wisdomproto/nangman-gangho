@@ -4,6 +4,14 @@
 #view #skills .action .pic{border-width:2.5px;box-shadow:inset 0 0 0 2px #ffe395,0 3px #48251c,0 4px 3px #35191866}
 #view #skills .empty .pic{background:#3818278f;box-shadow:inset 0 0 0 2px #e9bf8b7f,0 3px #48251c88;border-color:#44242cc2}
 #view #skills .empty b{font:28px/1 Jua;color:#fff2c4a8;-webkit-text-stroke:0;text-shadow:none}
+#view #skills .locked .pic{background:linear-gradient(#402434ba,#492231e0);border-color:#502928;box-shadow:inset 0 0 0 2px #edba7466,0 2px #50231f80}
+#view #skills .locked .shade{display:none}
+#view #skills .locked b,#view .slotWrap .deckCell.locked>i{
+  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;
+  color:#ffe7ae;font:16px/1 Jua,sans-serif;text-shadow:0 2px 1px #462019}
+#view .slotWrap .deckCell.locked>i{background:#3b1f1ac7;border-color:#a67048;box-shadow:inset 0 2px 5px #180f1799}
+#view #skills .locked b:before,#view .slotWrap .deckCell.locked>i:before{
+  content:'';width:24px;height:24px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M7 14V9a7 7 0 0 1 14 0v5' fill='none' stroke='%23462418' stroke-width='7'/%3E%3Cpath d='M7 14V9a7 7 0 0 1 14 0v5' fill='none' stroke='%23ffebae' stroke-width='3.5'/%3E%3Crect x='2' y='10' width='24' height='17' rx='5' fill='%23eba54f' stroke='%23462418' stroke-width='2'/%3E%3Crect x='4' y='12' width='20' height='11' rx='3' fill='%23ffda85'/%3E%3Cpath d='M12 22l.6-3.7a3 3 0 1 1 2.8 0L16 22Z' fill='%236b3726'/%3E%3C/svg%3E")}
 #view #skills .caption{display:none}
 #view #skills b{font-size:20px}
 #view #auto{margin:0}

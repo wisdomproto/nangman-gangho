@@ -295,9 +295,19 @@ export function sets(wear){
   const sorted=wear.map(gearGrade).sort((a,b)=>b-a);
   return {pair:sorted[1],full:sorted[3]};
 }
-// A learned support art always grants its base effect. In a slot it counts as one level higher.
+// Keep all eight saved positions in every preset. A locked position in an
+// older save becomes active again at its unlock level without losing the art.
+export const slotLevels=[1,1,3,6,10,20,30,40];
+export function openSlots(p){
+  const locked=slotLevels.findIndex(level=>level>p.level);
+  return locked===-1?slotLevels.length:locked;
+}
 export const deck=p=>p.decks[p.preset];
-export const assigned=(p,id)=>deck(p).includes(id);
+export const activeDeck=p=>deck(p).slice(0,openSlots(p));
+export function assigned(p,id){
+  const index=deck(p).indexOf(id);
+  return index>=0&&index<openSlots(p);
+}
 export {bookProgress};
 export const bookGroups=pathRanks;
 // [rank, level, equipment slot, grade, clears, prerequisite]. Old saves retain
@@ -331,9 +341,10 @@ export function requirements(p,i){
     ready:level?have+p.insight>=need:checks.every(Boolean)};
 }
 export function put(p,i,index){
-  if(!(index>=0&&index<8)||!Number.isInteger(index)||!p.owned[i])return false;
+  const count=openSlots(p);
+  if(!(index>=0&&index<count)||!Number.isInteger(index)||!p.owned[i])return false;
   const list=deck(p),before=list.indexOf(i);
-  if(before!==-1)list[before]=list[index];
+  if(before!==-1)list[before]=before<count?list[index]:null;
   list[index]=i;return true;
 }
 // Only the explicit confirmation can spend a spare item and a manual.
@@ -471,6 +482,22 @@ export function draw(p,id,n){
   }
   save(p);return result;
 }
+// Level reachable by hunting at the start of each chapter. Interpolate
+// within the chapter and continue the curve across repeat campaigns.
+const huntLevels=[3,15,27,39,51,63,75,95,125,155,185];
+export function huntLevel(p){
+  const n=cleared(p),chapter=Math.floor(n/10);
+  if(chapter>=10)return huntLevels[10]+n-100;
+  return huntLevels[chapter]+Math.floor((huntLevels[chapter+1]-huntLevels[chapter])*(n%10)/10);
+}
+// Count unspent XP and the unclaimed time bonus too. Neither banking XP
+// nor delaying a level-up can restart the same stage's hunting allowance.
+export function huntRoom(p){
+  const limit=huntLevel(p);
+  let room=-p.xp-p.huntLoot.xp;
+  for(let level=p.level;level<limit;level++)room+=levelXP({level});
+  return Math.max(0,room);
+}
 // Online and offline use the same clock. A reload never simulates kills or claims.
 export function accrueHunt(p,now=Date.now()){
   const h=p.huntLoot;
@@ -485,7 +512,7 @@ export function accrueHunt(p,now=Date.now()){
   if(minutes){
     const chapter=Math.min(10,Math.floor(cleared(p)/10));
     h.coins+=(6+chapter*2)*minutes;
-    h.xp+=(2+chapter)*minutes;
+    h.xp+=Math.min(huntRoom(p),(2+chapter)*minutes);
     h.stones+=intervals(120000);
     h.ore+=intervals(600000);
   }
@@ -514,8 +541,9 @@ export function gain(p,elite,field=false,now=Date.now()){
   wallet.coins+=elite?37:2;
   // Field and gate kills share one XP balance, including fractional art bonuses.
   const units=(elite?20:2)*(100+xpBonus(p))+p.xpRemainder;
-  const earned=Math.floor(units/100);
-  p.xp+=earned;p.xpRemainder=units%100;
+  const room=huntRoom(p),earned=Math.min(room,Math.floor(units/100));
+  p.xp+=earned;
+  if(room)p.xpRemainder=earned===room?0:units%100;
   return earned;
 }
 // Reaching the threshold unlocks a manual level, preserving surplus XP.

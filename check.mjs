@@ -10,7 +10,7 @@ import {grow,trials} from './tools/route.mjs';
 import {resetPeriods} from './economy.js';
 import {growthState,investGrowth,advanceGrowth,refundGrowth,fusionPlan,growthBonus} from './progress.js';
 import {optionLevel,optionGrade,optionTables,fee,trainingMax} from './progress.js';
-import {characterAlerts,accrueHunt,collectHunt,canCollect,huntLimit,huntTarget,drawOdds,rankChance,bonusRank} from './progress.js';
+import {characterAlerts,accrueHunt,collectHunt,canCollect,huntLimit,huntTarget,huntRoom,slotLevels,drawOdds,rankChance,bonusRank} from './progress.js';
 import {acts,dashId,techniques,blinkId,seekerId,isSupport,steeds} from './codex.js';
 
 const seed=Number(process.argv[2]||81);
@@ -151,10 +151,11 @@ console.log('Growth caps, manual promotions, old allocations, reset and fusion p
 // trial also must not change the campaign cursor, even on a boss stage.
 {
   const x=fresh();x.step=4;
+  const quota=huntRoom(x);
   const g=new Battle(x);
   for(let i=0;i<120*85;i++)g.tick(1/120);
   assert.equal(x.step,4);assert.equal(g.lane,null);assert.ok(!g.boss);
-  assert.ok(x.fieldKills>=30);assert.equal(x.ore,20);assert.equal(x.xp,Math.floor(x.fieldKills*208/100));assert.equal(x.coins,500);
+  assert.ok(x.fieldKills>=30);assert.equal(x.ore,20);assert.equal(x.xp,Math.min(quota,Math.floor(x.fieldKills*208/100)));assert.equal(x.coins,500);
   assert.equal(x.huntLoot.ore,Math.floor(x.fieldKills/30));
   assert.equal(canCollect(x.huntLoot),x.fieldKills>=huntTarget);
   for(let i=0;i<120*360&&x.fieldKills<huntTarget;i++)g.tick(1/120);
@@ -182,7 +183,7 @@ console.log('Growth caps, manual promotions, old allocations, reset and fusion p
   g.hero.hp=0;g.tick(1/120);assert.equal(g.reason,'체력 소진');
 }
 {
-  const x=fresh();x.auto=false;x.owned.fill(1);
+  const x=fresh();x.level=slotLevels.at(-1);x.auto=false;x.owned.fill(1);
   for(let id=0;id<8;id++)assert.ok(put(x,id,id));
   assert.deepEqual(deck(x),[0,1,2,3,4,5,6,7]);
   for(let id=0;id<techniques.length;id++){
@@ -356,7 +357,7 @@ for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
 console.log('Round scaling, summons, merge, save and dash OK');
 
 function duel(){
-  const player=fresh();player.decks[0]=[0,1,2,3,4,7,blinkId,seekerId];
+  const player=fresh();player.level=slotLevels.at(-1);player.decks[0]=[0,1,2,3,4,7,blinkId,seekerId];
   for(const id of deck(player))player.owned[id]=1;
   const g=new Battle(player);
   g.preview=true;g.mobs=[];g.p.auto=false;g.cooldown=0;g.nextEnemy=0;
@@ -475,7 +476,7 @@ console.log('Migration, economy, enchants, equipment, presets and learning OK');
 
 // Banking XP and spending one level are distinct actions, including after reload.
 {
-  const x=fresh();
+  const x=fresh();x.step=3;
   x.xp=levelXP(x)-1;
   assert.equal(levelUp(x),false);assert.equal(x.level,1);
   gain(x,true);for(let i=0;i<99;i++)gain(x,false);
@@ -702,7 +703,8 @@ for(const how of ['dash','auto','manual']){
 }
 for(const when of ['before','during','complete','nextWave']){
   const g=duel(),one=spar(g,1080,1140,{});
-  g.status.crit=0;g.cast(seekerId,one);
+  // Measure raw contacts independently of the attack bonus from the unlocked loadout.
+  g.status.crit=0;g.status.attack=1;g.cast(seekerId,one);
   if(when==='before'||when==='during'){
     step(g,when==='before'?7:21);g.request(dashId);
   }
@@ -718,6 +720,7 @@ console.log('New loadout, six blink contacts, manual override, live tracking, re
 // Kill XP is spendable immediately. Time bonuses and materials wait in the chest.
 {
   const p=fresh(),now=1714070000000;
+  p.step=40; // Enough hunting capacity for the whole twelve-hour timer test.
   assert.equal(collectHunt(p,now),null);
   for(let i=0;i<30;i++){
     const before=p.xp,drop=gain(p,false,true,now);
@@ -729,8 +732,8 @@ console.log('New loadout, six blink contacts, manual override, live tracking, re
   save(p);const q=restore();assert.deepEqual(q,p);
   const full=accrueHunt(q,now+huntLimit*3);
   assert.equal(full.elapsed,huntLimit);
-  assert.equal(full.xp,2*720);assert.equal(q.xp,62);
-  assert.equal(full.coins,90+6*720);assert.equal(full.stones,360);assert.equal(full.ore,73);
+  assert.equal(full.xp,6*720);assert.equal(q.xp,62);
+  assert.equal(full.coins,90+14*720);assert.equal(full.stones,360);assert.equal(full.ore,73);
   // No elapsed duration can unlock the chest. Even a full offline wallet
   // must continue receiving normal field kills.
   assert.equal(collectHunt(q,now+huntLimit*4),null);
@@ -739,7 +742,7 @@ console.log('New loadout, six blink contacts, manual override, live tracking, re
   assert.equal(collectHunt(q,now+huntLimit*4),null);
   gain(q,false,true,now+huntLimit*4);
   const snap=structuredClone(q.huntLoot),balance=q.coins,experience=q.xp;
-  assert.equal(snap.xp,2*720);assert.equal(experience,332);assert.equal(q.xpRemainder,80);
+  assert.equal(snap.xp,6*720);assert.equal(experience,332);assert.equal(q.xpRemainder,80);
   const writer=localStorage.setItem;localStorage.setItem=()=>{throw Error('full')};
   assert.equal(collectHunt(q,now+huntLimit*4),false);
   assert.equal(q.coins,balance);assert.equal(q.xp,experience);assert.deepEqual(q.huntLoot,snap);
@@ -749,7 +752,7 @@ console.log('New loadout, six blink contacts, manual override, live tracking, re
   assert.equal(collectHunt(q,now+huntLimit*4),null);assert.deepEqual(restore(),q);
   const t=now+huntLimit*4;
   gain(q,false,true,t+30000);assert.equal(collectHunt(q,t+31000),null);
-  assert.equal(accrueHunt(q,t+59999).coins,2);assert.equal(accrueHunt(q,t+60000).coins,8);
+  assert.equal(accrueHunt(q,t+59999).coins,2);assert.equal(accrueHunt(q,t+60000).coins,16);
   assert.equal(accrueHunt(q,t+120000).stones,1);
   save(q);const again=restore();
   assert.equal(again.huntLoot.kills,1);
@@ -785,6 +788,7 @@ console.log('New loadout, six blink contacts, manual override, live tracking, re
   assert.equal(p.huntLoot.xp,0);assert.ok(!('xpRemainder' in p.huntLoot));
   assert.equal(p.huntLoot.coins,96);assert.equal(p.huntLoot.ore,1);assert.equal(p.huntLoot.kills,30);
   assert.ok(levelUp(p));assert.equal(p.xp,22);
+  p.step=5;
   for(let i=30;i<huntTarget;i++)gain(p,false,true,now);
   accrueHunt(p,now+60000);save(p);
   const again=restore();assert.deepEqual(again,p);

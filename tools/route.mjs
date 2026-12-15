@@ -1,7 +1,7 @@
 // Play policies for node checks only. No currency grants, stat overrides or ad rewards.
 import assert from 'node:assert/strict';
 import {careerWin} from '../career.js';
-import {prepareExam} from '../progress.js';
+import {prepareExam,openSlots} from '../progress.js';
 import {Battle} from '../combat.js';
 import {remaining} from '../challenge.js';
 import {levelUp,spare,train,learn,studyOrder,put,draw,enhance,combine,ranks,investGrowth,advanceGrowth,best,summonPrice,forgeIndex,advanceForge} from '../progress.js';
@@ -45,8 +45,8 @@ function study(p){
     while(learn(p,id)){}
   }
   const known=studyOrder.filter(id=>p.owned[id]&&!isSupport(id));
-  const selected=known.slice(-8).reverse();
-  selected.forEach((id,i)=>put(p,id,i));
+  const selected=known.slice(-openSlots(p)).reverse();
+  selected.forEach((id,i)=>assert.ok(put(p,id,i)));
   for(const id of selected)if(p.insight&&learn(p,id,'insight'))break;
 }
 function quests(p){

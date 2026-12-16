@@ -96,7 +96,7 @@ test('intro follows character tabs, gear, learnable manuals and both dungeon key
   for(;book.step<5;book.step++)reward(book);
   assert.equal(mainJob(book).count,2);
   for(const id of [14,15,18]){
-    assert.equal(tip(book,'book','learnList'),'[data-menu="detail:'+id+'"]');
+    assert.equal(tip(book,'book','learnList'),'[data-menu="learnNow:'+id+'"]');
     assert.equal(tip(book,'book','art'),'[data-menu="learnNow:'+id+'"]');
     assert.ok(learn(book,id));
   }

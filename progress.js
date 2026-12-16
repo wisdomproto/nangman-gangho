@@ -336,15 +336,18 @@ export const artGrade=id=>artGrades[id];
 export const rankedArts=p=>studyOrder.filter(id=>p.owned[id]).sort((a,b)=>
   artGrade(b)-artGrade(a)||tier(p,b)-tier(p,a)||syllabus[b][1]-syllabus[a][1]);
 export function requirements(p,i){
-  const [,lv,slot,grade,stage,prior]=syllabus[i],{level,have,need}=bookProgress(p,i);
+  const [,lv,slot,grade,stage,prior]=syllabus[i],progress=bookProgress(p,i);
+  const {level,have,left}=progress;
   const item=lessonGear[i],advanced=item!==undefined;
   const copies=advanced?p.bag[slot][item]-Number(p.wear[slot]===item):0;
   const equipment=advanced?copies>0:p.bag[slot].some((n,id)=>n>0&&gearGrade(id)>=grade);
   const reached=cleared(p)>=stage,trained=prior===undefined||!!p.owned[prior];
   const checks=prior===undefined?[reached]:[equipment,p.level>=lv,reached,trained];
   if(advanced)checks.push(have>=1);
-  return {lv,slot,grade,equipment,prior,reached,trained,stage,item,advanced,copies,done:checks.filter(Boolean).length,total:checks.length,
-    ready:level?have+p.insight>=need:checks.every(Boolean)};
+  // The detail view and the quick actions quote the same payment. Spend manuals first.
+  const fund=level?(left?'insight':''):(advanced?'materials':'');
+  return {...progress,lv,slot,grade,equipment,prior,reached,trained,stage,item,advanced,copies,fund,
+    done:checks.filter(Boolean).length,total:checks.length,ready:level?left<=p.insight:checks.every(Boolean)};
 }
 export function put(p,i,index){
   const count=openSlots(p);
@@ -353,7 +356,7 @@ export function put(p,i,index){
   if(before!==-1)list[before]=before<count?list[index]:null;
   list[index]=i;return true;
 }
-// Only the explicit confirmation can spend a spare item and a manual.
+// Check the chosen payment again before consuming anything, including spare equipment.
 export function learn(p,i,fund=''){
   const {level,have,need,left}=bookProgress(p,i);
   if(!level){

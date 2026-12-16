@@ -360,7 +360,7 @@
 #view.compact .equipment .pin{padding-top:7px}
 
 /* Character requirements stay separate from an art's upgrade level. */
-#view .manuals .barActions,.itemVeil .manualCost .barActions{gap:16px}
+#view .manuals .barActions{gap:16px}
 #view .manuals .formation .subhead strong{display:flex;align-items:center;gap:7px}
 #view .manuals .lineageHelp{display:grid;place-items:center;width:42px;height:42px;min-height:0;padding:0;
   isolation:isolate;font-size:22px;text-shadow:0 1px #fff0ac;
@@ -369,8 +369,8 @@
   border-radius:50%;border:2px solid #552810;background:linear-gradient(#fff4b2,#ffb344);box-shadow:inset 0 2px #fffbdf,0 2px #361707}
 #view .manuals .barActions small{display:inline-block;min-width:38px;padding:2px 6px;border-radius:9px;
   background:#56261124;color:inherit;font-size:16px;line-height:1.2}
-#view .itemVeil .manualCost .paper+.paper{margin-top:12px}
-#view .itemVeil .manualCost .barActions .go:last-child{flex:2;font-size:19px}
+.singleArt .artCost{color:#04644e;font-size:18px;line-height:1.25;margin:0 0 6px;text-align:center}
+.singleArt .artCost.lack{color:#97371f}
 #view .itemVeil .upgrades .lesson{grid-template-columns:62px 55px 1fr 106px}
 #view .itemVeil .upgrades .lesson em{font-size:17px}
 #view .upgrades .lesson .progress{display:block;height:13px;margin:5px 0 0}
@@ -392,6 +392,10 @@
 .lesson.available :is(b,small),.lesson.learned em{color:#016954}
 .lesson.learned em{background:#caeee1}
 .lesson.available em{color:#fffcdd;background:#078063;box-shadow:0 2px #004e40;font-size:18px}
+#view .itemVeil .curriculum .quickLesson{grid-template-columns:minmax(0,1fr) 92px}
+.quickLesson .lessonDetail{display:grid;grid-template-columns:62px 57px 1fr;align-items:center;gap:8px;text-align:left}
+.quickLesson .lessonDetail small{font-size:17px;line-height:1.25}
+#view .itemVeil .quickLesson .go{min-height:48px;padding-inline:5px}
 
 /* New art icons are shared by the cast bar, the book and the school list. */
 :is(.g24,.g30,.g36,.g42,.g48,.g54){--col:0%}
@@ -483,14 +487,13 @@
 .gearDiff b{color:#087653}.gearDiff .negative{color:#c43a26}
 .learnTiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
 .learnTiles button{display:flex;flex-direction:column;align-items:center;gap:4px;color:#08704f;font-size:16px;letter-spacing:-.3px}
-.learnTiles .glyph,.sourceRow .glyph,.consume .glyph{width:58px;height:58px;border:2px solid #734021;border-radius:11px}
+.learnTiles .glyph,.sourceRow .glyph{width:58px;height:58px;border:2px solid #734021;border-radius:11px}
 .learnTiles .lack{color:#b33421}
 .learnTiles button span{color:#66412c;font-size:15px}
-.sourceRow,.consume{display:flex;align-items:center;text-align:left;gap:12px;width:100%;padding:9px 12px}
-.sourceRow{background:#fff2cd;border:2px solid #cf995d;border-radius:14px;margin-bottom:9px;box-shadow:0 3px #c78e53}
+.sourceRow{display:flex;align-items:center;text-align:left;gap:12px;width:100%;padding:9px 12px;
+ background:#fff2cd;border:2px solid #cf995d;border-radius:14px;margin-bottom:9px;box-shadow:0 3px #c78e53}
 .sourceRow small{display:block;font-size:17px;color:#825637;margin-top:5px}
 .sourceRow b{margin-left:auto;font-size:33px;color:#a56027}
-.consume span{flex:1}
 @media(prefers-reduced-motion:no-preference){
   .itemVeil{animation:dimIn .15s ease-out}
   .popupBody{animation:liftIn .17s cubic-bezier(.19,.86,.28,1.12)}
@@ -551,7 +554,7 @@
   box-shadow:inset 0 0 0 1.5px #241627da,inset 0 0 0 72px var(--artShade,transparent),
     0 0 0 2px #3e201c,0 2px 0 2px #4a1e1466;
 }
-#view :is(.lesson,.learnTiles,.consume) .rankIcon>.glyph,
+#view :is(.lesson,.learnTiles) .rankIcon>.glyph,
 #view:is(.compact,:not(.portrait)) .deckCell .rankIcon>.glyph{border-width:4px}
 #view .rankTag{
   border-radius:7px;border:1.5px solid var(--rim,#dae3e9);padding:2px 8px;
@@ -695,8 +698,6 @@
 .gearFamily .on .glyph{box-shadow:0 0 0 3px #00836d}
 .gradeList b.on,.gearFamily:has(.on) b{background:#03725d;color:#fff9ce;border-radius:9px}
 .gearFamily b{padding:6px 10px}
-#view .curriculum .lesson.notify{position:relative}
-#view .curriculum .lesson.notify:after{right:-4px;top:-3px}
 #view .rewardTile .experience{background:radial-gradient(ellipse at 38% 22%,#6bfcd7,#0ab8a9 42%,#016276 72%,#033647);display:grid;
  place-items:center;font:900 23px/1 Arial;letter-spacing:-1px;text-shadow:0 2px #04504b;color:#e3fff4}
 .rewardTile .experience:after{content:'EXP';margin-bottom:10px}
@@ -724,15 +725,40 @@
  background:repeating-conic-gradient(#ffcd5c66 0deg,transparent 7deg,transparent 18deg);mask-image:radial-gradient(black 15%,transparent 70%)}
 .artGlow i{position:absolute;display:block;left:50%;top:50%;transform:rotate(var(--a)) translateY(var(--dist));background:#fff4a7;
  width:10px;height:13px;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);opacity:.73}
+.artReveal.artResult{position:absolute;z-index:1;left:10px;right:10px;top:5px;pointer-events:none;margin:0;
+  min-height:0;padding:10px;gap:24px;box-shadow:inset 0 0 0 2px #ffd583,0 4px 10px #3a170456}
+.artResult>canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.artResult .artGlow .glyph{width:78px;height:78px}
+/* In the lesson list only the heading is replaced. Keep the filter row accessible. */
+[data-detail=learnList] .pin .subhead{min-height:58px}
+[data-detail=learnList] .artResult{height:56px;padding:2px 10px;gap:11px;border-radius:13px}
+[data-detail=learnList] .artResult .artGlow .glyph{width:41px;height:41px;border-radius:10px}
+#view [data-detail=learnList] .artResult>div:last-child{display:flex;align-items:center;gap:10px;min-width:0}
+#view [data-detail=learnList] .artResult small{font-size:17px;letter-spacing:0;white-space:nowrap}
+#view [data-detail=learnList] .artResult strong{font-size:21px;white-space:nowrap}
+#view [data-detail=learnList] .artResult>div:last-child>span{font-size:16px;line-height:1.2}
+.artResult.artUpgrade{border-color:#13474a;background:radial-gradient(ellipse at 21% 49%,#137969,transparent 51%),
+  linear-gradient(115deg,#124840,#10213b 65%,#104443);box-shadow:inset 0 0 0 2px #85fad6,0 4px 10px #12343166;text-shadow:0 2px #09252b}
+.artUpgrade .artGlow:before{background:repeating-conic-gradient(#53fed477 0deg,transparent 8deg,transparent 21deg)}
+.artUpgrade .artGlow i{background:#b9ffef}
+#view .artUpgrade small{color:#82ffdb}
+#view .artUpgrade>div:last-child>span{font-size:21px;color:#cbebff}
+.artUpgrade b{display:inline-block;color:#ffe474;font-size:24px;font-weight:400}
 @media(prefers-reduced-motion:no-preference){
  .artReveal{animation:revealScroll .42s ease-out backwards}
  .artGlow:before{animation:turnRays 20s linear infinite}
  .artGlow .glyph{animation:unseal .62s cubic-bezier(.21,.78,.21,1.2) both}
  .artGlow i{animation:starlight 1.2s var(--delay) ease-out 2 both}
+ .artResult .artGlow:before{animation-duration:5s}
+ .artResult.artUpgrade{animation:levelRise .26s ease-out both}
+ .artUpgrade .artGlow .glyph{animation:levelPop .38s ease-out both}
+ .artUpgrade b{animation:levelPop .36s .15s ease-out both}
  .artReveal:after{content:'';pointer-events:none;position:absolute;inset:0;
   background:linear-gradient(115deg,transparent 37%,#fff1be88 50%,transparent 62%);animation:scriptShine 1s .25s both}
 }
 @keyframes revealScroll{from{clip-path:inset(0 50%)}to{clip-path:inset(0)}}
+@keyframes levelRise{from{opacity:0;translate:0 14px}}
+@keyframes levelPop{from{scale:.66;opacity:.25}60%{scale:1.13;filter:brightness(1.5)}to{scale:1}}
 @keyframes turnRays{to{rotate:360deg}}
 @keyframes unseal{from{scale:.28;rotate:-18deg;filter:brightness(2)}72%{scale:1.07;filter:brightness(1.65)}to{scale:1;rotate:0deg}}
 @keyframes starlight{0%{opacity:0;transform:rotate(var(--a)) translateY(22px)}40%{opacity:1}100%{opacity:.25;transform:rotate(var(--a)) translateY(var(--dist))}}

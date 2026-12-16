@@ -63,20 +63,75 @@ export function playAscension(canvas,skin,sound,manual=false){
   frame(start);
 }
 
+// A short, non-interactive ribbon over the preview or the list header. It never
+// moves the buttons, captures a tap or changes the player's progress.
+export function playArtResult(dialog,markup,learning){
+  const host=dialog.querySelector('.popupBody');
+  host.insertAdjacentHTML('beforeend',markup);
+  const banner=host.lastElementChild;
+  banner.classList.add('artResult');
+  const duration=learning?2050:1550;
+  const preview=host.querySelector('.spar');
+  if(preview){
+    const shelf=host.querySelector('.shelf');
+    const top=shelf.offsetTop+Math.max(0,(Math.min(shelf.clientHeight,preview.offsetHeight+26)-banner.offsetHeight)/2);
+    banner.style.top=Math.max(0,Math.min(top,shelf.offsetTop+shelf.offsetHeight-banner.offsetHeight))+'px';
+  }
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+    setTimeout(()=>banner.remove(),duration);
+    return;
+  }
+  const icon=banner.querySelector('.artGlow'),x=icon.offsetLeft+icon.offsetWidth/2,y=icon.offsetTop+icon.offsetHeight/2;
+  const canvas=document.createElement('canvas'),c=canvas.getContext('2d');
+  const w=banner.clientWidth,h=banner.clientHeight,ratio=Math.min(devicePixelRatio,2);
+  canvas.width=w*ratio;canvas.height=h*ratio;c.scale(ratio,ratio);
+  banner.prepend(canvas);
+  const start=performance.now();
+  function frame(now){
+    if(!banner.isConnected)return;
+    const elapsed=now-start;
+    if(elapsed>=duration){banner.remove();return}
+    const t=elapsed/1000,u=clamp(t/.62),ease=1-(1-u)**3;
+    banner.style.opacity=clamp((duration-elapsed)/230);
+    c.clearRect(0,0,w,h);
+    c.globalCompositeOperation='lighter';
+    // An opening burst for a new technique, rising jade sparks for a new level.
+    if(u<1){
+      const size=learning?110+180*ease:205-83*ease;
+      decal(c,x,y,size,size,learning?'resonance':'qi',4,learning?4:0,3*u,1-u*u);
+    }
+    c.save();
+    for(let i=0;i<34;i++){
+      const a=i*2.4,phase=(t*.81+i*.618)%1;
+      const r=30+(58+i%8*8)*ease+24*phase;
+      const px=learning?x+Math.cos(a+t*.35)*r:(i*79)%w+6*Math.sin(a+t*6);
+      const py=learning?y+Math.sin(a+t*.35)*r*.68-t*12:h*(1-phase);
+      c.fillStyle=i%3===0?'#fff8bc':learning?'#ffba3e':'#4fffe3';
+      c.globalAlpha=Math.sin(phase*Math.PI)*(.33+.56*(1-u));
+      const size=1+i%3;
+      c.fillRect(px-size,py-1,size*2,2);
+      c.fillRect(px-1,py-size,2,size*(learning?2:4));
+    }
+    c.restore();
+    requestAnimationFrame(frame);
+  }
+  frame(start);
+}
+
 // The transaction is already complete. Closing or skipping only removes visuals.
 export function playMenuEffect(body,kind,sound,source=''){
   const forge=kind==='success'||kind==='fail',split=kind==='salvage',fusion=kind==='fusion';
-  const promotion=kind==='growth',study=kind==='study'||promotion;
+  const promotion=kind==='growth';
   const w=body.clientWidth,h=body.clientHeight,bounds=body.getBoundingClientRect();
   const hitSound=kind==='success'?'up':kind;
-  if(!w||!h||matchMedia('(prefers-reduced-motion: reduce)').matches){if(!study)sound(hitSound);return}
+  if(!w||!h||matchMedia('(prefers-reduced-motion: reduce)').matches){if(!promotion)sound(hitSound);return}
   const center=el=>{
     const r=el.getBoundingClientRect();
     return [(r.left+r.width/2-bounds.left)*w/bounds.width,(r.top+r.height/2-bounds.top)*h/bounds.height];
   };
   const [sx,sy]=forge?center(body.querySelector('.smith .rail')||body):[w/2,h*.42];
-  const target=body.querySelector(promotion?'.hexCore':study?'.singleArt .manualTitle .glyph':'.forgeWheel [aria-pressed=true] .glyph');
-  if((forge||study)&&!target)return;
+  const target=body.querySelector(promotion?'.hexCore':'.forgeWheel [aria-pressed=true] .glyph');
+  if((forge||promotion)&&!target)return;
   const [x,y]=target?center(target):
     split?center(body.querySelector('.salvageLoot .ore')):[w/2,h*.4];
   const cards=[...body.querySelectorAll('.prize')].map((card,i)=>({
@@ -87,7 +142,7 @@ export function playMenuEffect(body,kind,sound,source=''){
   layer.append(canvas);body.append(layer);
   const c=canvas.getContext('2d'),ratio=Math.min(devicePixelRatio,1.6);
   canvas.width=w*ratio;canvas.height=h*ratio;c.scale(ratio,ratio);
-  const animations=[],hit=study?0:forge?.3:fusion?.42:split?.35:.32;
+  const animations=[],hit=promotion?0:forge?.3:fusion?.42:split?.35:.32;
   const fail=kind==='fail';
   if(target){
     const movement=fail?['none','translateX(-5px)','translateX(5px)','translateX(-3px)','none']:
@@ -137,7 +192,7 @@ export function playMenuEffect(body,kind,sound,source=''){
     c.restore();
   }
   const start=performance.now();
-  if(!study)sound(forge?'forge':kind);
+  if(!promotion)sound(forge?'forge':kind);
   function frame(now){
     if(done||!layer.isConnected)return;
     const t=Math.max(0,(now-start)/1000),age=t-hit;
@@ -152,7 +207,7 @@ export function playMenuEffect(body,kind,sound,source=''){
         const d=85-i*10;
         decal(c,px,py,d,d,'qi',4,1,1.3,1-i/7);
       }
-    }else if(!study){
+    }else if(!promotion){
       c.fillStyle='rgba(24,14,33,'+(.88*clamp(1-age/.22))+')';c.fillRect(0,0,w,h);
       if(kind==='summon'){
         const beam=Math.sin(Math.PI*clamp((age+.17)/.3));
@@ -162,7 +217,7 @@ export function playMenuEffect(body,kind,sound,source=''){
       }
       burst(x,y,t/(hit+.26),394,'qi',split?0:1);
     }
-    burst(x,y,age/.5,target&&!promotion?192:348,split||study?'resonance':'impacts',split?1:fail?3:4);
+    burst(x,y,age/.5,target&&!promotion?192:348,split||promotion?'resonance':'impacts',split?1:fail?3:4);
     sparks(x,y,age/.56,target?98:213,32,split?'#c39eff':fail?'#df6345':'#ffcc49');
     for(const {point:[px,py],delay,rare:isRare} of cards){
       const u=(age-delay)/.35;

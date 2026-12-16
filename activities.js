@@ -202,8 +202,7 @@ export function firstStep(p,job,modal='',detail='',branch='0'){
       return r.ready&&!r.advanced;
     });
     if(id===undefined)return '';
-    if(detail==='learnList')return command('detail:'+id);
-    if(detail==='art')return command('learnNow:'+id);
+    if(detail==='learnList'||detail==='art')return command('learnNow:'+id);
   }
   if(!modal)return home?nav(home):'';
   if(modal!==home)return '';
@@ -374,7 +373,7 @@ export function createOnboarding(view,p,state,stopInput){
     if(waiting)hint.textContent=!huntRoom(p)&&p.huntLoot.xp?'전리품 경험치 받기\n'+(canCollect(p.huntLoot)?'상자를 열어 보세요':(huntTarget-p.huntLoot.kills)+'명 더 처치'):
       '적을 잡으면 바로 획득\n경험치 '+fmt(p.xp)+' / '+fmt(levelXP(p));
     const selector=firstStep(p,job,modal,dialog?.dataset.detail,panel.dataset.branch);
-    const fx=view.querySelector('.menuFx');
+    const fx=view.querySelector('.menuFx,.artResult');
     if(fx){
       observer.observe(fx.parentElement,{childList:true});
       stop();return;
@@ -385,7 +384,7 @@ export function createOnboarding(view,p,state,stopInput){
       const weapon=root.querySelector(command('forgeSlot:'+forgeIndex(0,p.wear[0])));
       if(weapon?.getAttribute('aria-pressed')==='false')el=weapon;
     }
-    if(selector&&!el&&dialog?.dataset.detail==='art'&&job.event==='arts'&&dialog.querySelector('.artReveal')){
+    if(selector&&!el&&dialog?.dataset.detail==='art'&&job.event==='arts'&&dialog.querySelector('[data-menu^="upgrade:"]')){
       el=dialog.querySelector('.popupClose');
     }
     const button=el&&el.closest('button');

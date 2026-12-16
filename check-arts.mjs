@@ -97,13 +97,20 @@ for(const start of branches){
       p.bag[slot][grade]=1;
     }
     const beforeCoins=p.coins;
-    const {advanced,item}=requirements(p,next);
+    const {advanced,item,fund}=requirements(p,next);
     if(advanced){
       p.pages[next]=1;p.bag[slot][item]=1;
-      assert.ok(!learn(p,next));assert.ok(learn(p,next,'materials'));
-      assert.equal(p.pages[next],0);assert.equal(p.bag[slot][item],0);
+      assert.equal(fund,'materials');
+      p.wear[slot]=item;
+      assert.ok(!requirements(p,next).ready);assert.ok(!learn(p,next,fund));
+      assert.equal(p.pages[next],1);assert.equal(p.bag[slot][item],1);
+      p.bag[slot][item]++;
+      assert.ok(requirements(p,next).ready);
+      assert.ok(!learn(p,next));assert.ok(learn(p,next,fund));
+      assert.equal(p.pages[next],0);assert.equal(p.bag[slot][item],1);
+      assert.equal(p.wear[slot],item);
     }else{
-      assert.ok(learn(p,next));assert.equal(p.bag[slot][grade],1);
+      assert.equal(fund,'');assert.ok(learn(p,next,fund));assert.equal(p.bag[slot][grade],1);
     }
     assert.equal(p.coins,beforeCoins);
     before=next;
@@ -160,14 +167,20 @@ for(const id of [30,38,39,51]){
  const p=fresh();p.insight=1;p.pages[12]=1;
  const before=structuredClone(p);
  assert.equal(learn(p,12),false);assert.deepEqual(p,before);
- assert.equal(learn(p,12,'insight'),true);assert.equal(p.insight,0);assert.equal(p.coins,500);
+ const mixed=requirements(p,12);
+ assert.ok(mixed.ready);assert.equal(mixed.fund,'insight');assert.equal(mixed.left,1);
+ assert.equal(learn(p,12,mixed.fund),true);assert.equal(p.insight,0);assert.equal(p.coins,500);
  assert.equal(p.pages[12],0);assert.equal(p.owned[12],3);
  const after=structuredClone(p);
+ assert.equal(learn(p,12,requirements(p,12).fund),false);assert.deepEqual(p,after);
  assert.equal(learn(p,12,'coins'),false);assert.deepEqual(p,after);
  assert.equal(requirements(p,12).ready,false);
  p.insight=3;assert.equal(requirements(p,12).ready,true);
  assert.ok(learn(p,12,'insight'));assert.equal(p.owned[12],6);assert.equal(p.insight,0);
- p.pages[12]=4;assert.equal(learn(p,12,'coins'),false);assert.ok(learn(p,12));assert.equal(p.coins,500);
+ p.pages[12]=5;p.insight=12;
+ const manuals=requirements(p,12);
+ assert.equal(manuals.fund,'');assert.equal(learn(p,12,'coins'),false);assert.ok(learn(p,12,manuals.fund));
+ assert.equal(p.pages[12],1);assert.equal(p.insight,12);assert.equal(p.coins,500);
  p.owned[13]=2;p.insight=1;assert.ok(learn(p,13,'insight'));assert.equal(p.pages[13],0);assert.equal(p.owned[13],3);
 }
 if(!process.argv.includes('--json'))console.log('54 casts, hit windows, homing and all six paths OK');

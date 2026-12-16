@@ -946,6 +946,7 @@
 .drawDelta{background:#127262;color:white;padding:2px 7px;border-radius:8px}
 .drawDelta.lower{background:#ae3f26}
 #view .itemVeil .drawCompare .rail .barActions{align-items:stretch}
+#view .itemVeil .drawCompare .rail .go{flex-direction:column;gap:1px}
 #view .itemVeil .drawCompare .rail .go:first-child{flex:1.45}
 .drawCompare .rail small{display:block;font-size:15px}
 #view:is(.compact,:not(.portrait)) .drawCompare .wornStrip .glyph{width:46px;height:46px}

@@ -79,12 +79,14 @@ test('auto draw stops inside a batch before charging for the next piece and neve
   const copy=restore();
   assert.deepEqual(copy,p);assert.equal(createAutoSummon(copy).resume(),false);
   const preview=compareDraw(p,p.summon.pending);
-  assert.ok(preview.difference>0);assert.ok(resolveDraw(p,'equip'));
+  assert.equal(auto.afterComparison,7);
+  assert.ok(preview.difference>0);assert.ok(auto.decide('equip'));
   assert.equal(stats(p).strength,preview.after);
   assert.equal(p.bag[0][0],1);assert.equal(p.bag[0][id],1);
   assert.equal(p.wear[0],id);assert.equal(resolveDraw(p,'sell'),false);
-  assert.equal(auto.step(),undefined);
-  assert.ok(auto.resume());auto.stop();assert.equal(auto.step(),undefined);
+  assert.equal(auto.run.active,true);assert.equal(auto.remaining,7);
+  assert.equal(auto.run.kept,1);assert.equal(auto.resume(),false);
+  auto.stop();assert.equal(auto.step(),undefined);
   assert.equal(p.stones,700);
 });
 
@@ -158,6 +160,7 @@ test('a matching set or bonus can pause a weaker drop, and disabled filters allo
   assert.equal(auto.step(),'compare');
   assert.ok(compareDraw(p,p.summon.pending).difference<0);
   assert.ok(auto.decide('keep'));
+  assert.equal(auto.run.active,false);
   assert.ok(setDrawPreference(p,'sets',false));
   assert.ok(setDrawPreference(p,'stat',2));
   assert.equal(restore().summon.stat,2);
@@ -165,7 +168,7 @@ test('a matching set or bonus can pause a weaker drop, and disabled filters allo
   assert.ok(auto.decide('sell'));
   assert.equal(p.coins,540);assert.equal(p.bag[0][1],1);
   assert.ok(setDrawPreference(p,'stat',-1));
-  assert.ok(auto.resume());assert.equal(auto.step(),'running');
+  assert.equal(auto.run.active,true);assert.equal(auto.step(),'running');
   assert.equal(auto.run.sold,2);assert.equal(auto.run.kept,1);
   assert.equal(p.coins,580);assert.equal(p.bag[0][1],1);
 });
@@ -183,9 +186,66 @@ test('a six-item batch costs only the remaining budget and writes the stop and c
   assert.equal(p.summon.pending.bonus,true);assert.equal(p.summon.pending.id,4);
   assert.deepEqual(restore(),p);
   assert.ok(auto.decide('equip'));assert.equal(p.wear[0],4);
-  assert.ok(auto.resume());assert.equal(auto.step(),'end');
+  assert.equal(auto.run.active,true);assert.equal(auto.step(),'end');
   assert.equal(p.draws,11);assert.equal(p.stones,50);
   assert.equal(auto.resume(),false);
+});
+
+test('each sale continues the original run until its last draw, without spending newly earned stones',t=>{
+  t.mock.method(Math,'random',()=>0);
+  const p=fresh();p.stones=300;p.summon.grade=0;
+  const auto=createAutoSummon(p);
+  assert.ok(auto.start());
+  p.stones+=500;
+  for(let n=1;n<=3;n++){
+    assert.equal(auto.step(),'compare');
+    assert.equal(auto.step(),undefined);
+    assert.equal(auto.afterComparison,3-n);
+    assert.ok(auto.decide('sell'));
+    assert.equal(auto.run.active,n<3);
+    assert.equal(auto.run.sold,n);
+    assert.equal(auto.run.count,n);
+    assert.equal(p.stones,800-100*n);
+    assert.equal(auto.decide('sell'),false);
+  }
+  assert.equal(auto.step(),undefined);
+  assert.equal(p.draws,3);assert.equal(p.coins,560);
+});
+
+test('manual, reloaded and explicitly stopped comparisons never resume a run',t=>{
+  t.mock.method(Math,'random',()=>0);
+  const p=fresh();p.summon.grade=0;
+  const auto=createAutoSummon(p);
+  assert.ok(auto.start());assert.equal(auto.step(),'compare');
+  const copy=restore(),reloaded=createAutoSummon(copy);
+  assert.equal(reloaded.afterComparison,0);
+  assert.ok(reloaded.decide('sell'));assert.equal(reloaded.step(),undefined);
+  auto.stop();
+  assert.equal(auto.afterComparison,0);
+  assert.ok(auto.decide('sell'));assert.equal(auto.step(),undefined);
+  assert.equal(draw(p,1,'compare').length,1);
+  assert.equal(auto.afterComparison,0);
+  assert.ok(auto.decide('sell'));assert.equal(auto.step(),undefined);
+  assert.equal(auto.run.count,1);assert.equal(auto.run.sold,0);
+  assert.equal(p.draws,2);assert.equal(p.stones,800);
+});
+
+test('a failed decision stays paused until saved, and insufficient stones prevent resuming',t=>{
+  t.mock.method(Math,'random',()=>0);
+  const p=fresh();p.summon.grade=0;
+  const auto=createAutoSummon(p);
+  assert.ok(auto.start());assert.equal(auto.step(),'compare');
+  const fail=t.mock.method(localStorage,'setItem',()=>{throw Error('quota')});
+  assert.equal(auto.decide('sell'),false);
+  assert.equal(auto.run.active,false);assert.equal(auto.run.sold,0);
+  assert.equal(auto.afterComparison,9);
+  fail.mock.restore();
+  assert.ok(auto.decide('sell'));assert.equal(auto.run.active,true);
+  assert.equal(auto.step(),'compare');
+  p.stones=99;
+  assert.equal(auto.afterComparison,0);
+  assert.ok(auto.decide('sell'));assert.equal(auto.run.active,false);
+  assert.equal(auto.step(),undefined);assert.equal(p.stones,99);
 });
 
 test('closing a comparison with the last stone spent keeps the alert and sale is single-use',t=>{

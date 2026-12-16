@@ -618,11 +618,17 @@ export function resolveDraw(p,action){
   return true;
 }
 export const drawBudget=p=>Math.min(p.summon.limit||Infinity,Math.floor(p.stones/drawCost));
-// A run lives only in this tab. A suspended run must be resumed explicitly.
+// Only a comparison from this live run can restart it after a decision.
 // Check each item before spending for the next one, even in a fast batch.
 export function createAutoSummon(p){
-  let run=null;
-  function stop(){if(run)run.active=false}
+  let run=null,comparison=null;
+  function stop(){
+    comparison=null;
+    if(run)run.active=false;
+  }
+  function remaining(){
+    return run?Math.min(run.total-run.count,Math.floor(p.stones/drawCost)):0;
+  }
   function start(){
     if(run?.active||!canDraw(p))return false;
     run={active:true,total:drawBudget(p),count:0,sold:0,kept:0,gold:0,xp:0};
@@ -635,13 +641,17 @@ export function createAutoSummon(p){
   }
   function step(){
     if(!run?.active)return;
-    const count=Math.min(p.summon.batch,run.total-run.count,Math.floor(p.stones/drawCost));
+    const count=Math.min(p.summon.batch,remaining());
     if(!canDraw(p)||count<=0){stop();return 'end'}
     const results=commitDraws(p,count,'auto');
     if(!results.length){stop();return 'error'}
     run.count+=results.length;
     for(const r of results){
-      if(r.action==='compare'){stop();return 'compare'}
+      if(r.action==='compare'){
+        run.active=false;
+        comparison=p.summon.pending;
+        return 'compare';
+      }
       tally(r.action,r);
     }
     if(run.count>=run.total||!canDraw(p)){stop();return 'end'}
@@ -653,12 +663,22 @@ export function createAutoSummon(p){
   }
   function decide(action){
     if(!p.summon.pending)return false;
+    const fromRun=comparison===p.summon.pending;
     const reward=saleValue(p,p.summon.pending);
     if(!resolveDraw(p,action))return false;
-    if(run)tally(action,reward);
+    comparison=null;
+    if(fromRun){
+      tally(action,reward);
+      if(action==='equip'||action==='sell')resume();
+    }
     return true;
   }
-  return {get run(){return run},start,resume,step,stop,decide,clear(){run=null}};
+  return {
+    get run(){return run},
+    get remaining(){return remaining()},
+    get afterComparison(){return comparison&&comparison===p.summon.pending?remaining():0},
+    start,resume,step,stop,decide,clear(){stop();run=null}
+  };
 }
 // Level reachable by hunting at the start of each chapter. Interpolate
 // within the chapter and continue the curve across repeat campaigns.

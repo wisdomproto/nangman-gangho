@@ -992,7 +992,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       <div class="summonMeter"><b>연우 Lv.${p.level}</b>${next?bar(p.level,next):bar(1,1)}<span>${next?'Lv.'+next+'에 소환 Lv.'+(level+1):'최고 레벨'}</span></div>
       <small>${untilBonus}회 뒤 ${grades[guaranteed]} 이상 확정 · 수련점 +1</small>${status}</div>`;
     const resume=run&&run.count<run.total;
-    const remaining=resume?Math.min(run.total-run.count,Math.floor(p.stones/drawCost)):drawBudget(p);
+    const remaining=resume?auto.remaining:drawBudget(p);
     const autoLabel=remaining?(resume?'자동 소환 재개':'자동 소환')+' · 최대 '+fmt(remaining)+'회':'소환석 부족';
     const buttons=r?row(go('compare','장비 비교  ›',true,'green notify')):
       row(go('draw:1','<strong>1회 소환</strong>'+stone(drawCost),canDraw(p),'green')+
@@ -1027,7 +1027,9 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   function compare(){
     const r=p.summon.pending;
     const {id,slot:s}=r,{wear,worn,before,after,difference}=compareDraw(p,r);
-    const top=head('장비 비교',parts[s]+' · '+(r.bonus?'확정 소환':'착용 장비'))+
+    const left=auto.afterComparison;
+    const status=left?'장착·판매 후 자동 소환 · 최대 '+fmt(left)+'회':parts[s]+' · '+(r.bonus?'확정 소환':'착용 장비');
+    const top=head('장비 비교',status)+
       `<div class="wornStrip">${parts.map((part,i)=>`<div class="${s===i?'match':''}">${equipBox(i,p.wear[i])}${part}</div>`).join('')}</div>`;
     const card=(item,newItem)=>{
       const {stat,value}=gearBonus(item);
@@ -1044,7 +1046,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const gold=saleValue(p,r);
     const detail=block(line('전투력',fmt(before)+' → '+fmt(after)+'　'+delta)+setChanges);
     const buttons=go('decide:sell','판매<small>+'+fmt(gold.gold)+'냥'+(gold.xp?' · 경험치 +'+gold.xp:'')+'</small>',true,'')+
-      go('decide:keep','보관',true,'secondary')+go('decide:equip',worn===id?'장착 중':'장착',worn!==id);
+      go('decide:keep',left?'보관<small>소환 멈춤</small>':'보관',true,'secondary')+go('decide:equip',worn===id?'장착 중':'장착',worn!==id);
     screen('shop','장비 비교',top,change+detail,row(buttons),'drawCompare');
   }
   function rates(level){
@@ -1279,10 +1281,14 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         if(!r||route!=='compare')return;
         const name=gear[r.slot][r.id],value=saleValue(p,r);
         if(!auto.decide(a)){info('저장 공간을 확인해 주세요');return}
-        refresh();previous();
         sound(a==='equip'?'equip':'up');
-        info(a==='equip'?name+' 장착 · 기존 장비 보관':a==='keep'?name+' 보관':
-          name+' 판매 · +'+value.gold+'냥'+(value.xp?' · 경험치 +'+value.xp:''));
+        const message=a==='equip'?name+' 장착 · 기존 장비 보관':a==='keep'?name+' 보관':
+          name+' 판매 · +'+value.gold+'냥'+(value.xp?' · 경험치 +'+value.xp:'');
+        if(auto.run?.active){
+          elapsed=0;exit();say(message+' · 자동 소환 재개');
+        }else{
+          refresh();previous();info(message);
+        }
         return;
       }
       case 'clearLoot':items=[];render(0);return;

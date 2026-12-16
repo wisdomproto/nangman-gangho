@@ -7,6 +7,9 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const offset=(p,a,r)=>({x:p.x+Math.cos(a)*r,y:p.y+Math.sin(a)*r});
 const tau=2*Math.PI;
 const population=11;
+// Expand each encounter rather than scattering more distant patrols on the map.
+// Every fourth camp is a bigger rush. Keep a ceiling on repeat campaigns.
+const reinforcements=[0,2,4,6,8,11,14,17,20,24];
 function site(g,initial){
   const f=g.hunt,h=g.hero;
   let best,score=-Infinity;
@@ -25,14 +28,24 @@ function site(g,initial){
 function addGroup(g,p,initial){
   if(!p)return;
   const f=g.hunt;
-  const count=Math.floor(random(7,11))+Math.floor(g.info.map/4);
+  const regular=Math.floor(random(7,11))+Math.floor(g.info.map/4);
+  const extra=f.extra+(++f.arrivals%4===0?Math.floor(f.extra/2):0);
+  const count=regular+extra;
   const camp={...p,count,live:count,awake:false};
   f.groups.push(camp);
   const heading=random(0,tau);
   for(let i=0;i<count;i++){
-    const home=offset(p,heading+i*2.4,14+Math.sqrt(i)*random(26,35));
-    const e=g.spawn(home,i%6===5?2:i%5===1?1:0,false,.2+random(0,.36));
-    e.camp=camp;e.home=home;e.home.x=clamp(home.x,bounds.x+34,bounds.r-34);e.patrol=heading+i*2.4;
+    // Leave ranged enemies in the middle. A light outer rank reaches the
+    // hero first, then closes in around the same point as the main pack.
+    const flank=i>=regular;
+    const home=offset(p,heading+i*2.4,14+Math.sqrt(i)*(extra?random(19,24):random(26,35)));
+    home.x=clamp(home.x,bounds.x+34,bounds.r-34);
+    home.y=clamp(home.y,bounds.y+34,bounds.b-34);
+    const delay=.2+random(0,.36);
+    const e=flank?g.footSoldier(home,delay):g.spawn(home,i%6===5?2:i%5===1?1:0,false,delay);
+    e.patrolTick=i%8;
+    e.camp=camp;e.home=home;
+    e.patrol=heading+i*(extra?1.71:2.4);
     if(!initial)e.arrived=g.time;
   }
   g.total+=count;
@@ -40,7 +53,8 @@ function addGroup(g,p,initial){
 }
 function openField(g){
   const h=g.hero;
-  g.hunt={groups:[],trail:[],focus:null,prey:null,refill:0,vx:0,vy:0};
+  const extra=reinforcements[g.info.crowd];
+  g.hunt={groups:[],trail:[],focus:null,prey:null,refill:0,vx:0,vy:0,extra,arrivals:0,look:0};
   const a=random(0,tau);
   h.x=960+random(-200,200);h.y=1140+random(-200,200);h.angle=a;
   g.camera={x:h.x,y:h.y-25};g.total=0;
@@ -58,9 +72,19 @@ function replenish(g){
     for(const e of g.mobs)if(e.camp===c&&e.hp>0){x+=e.x;y+=e.y;count++}
     if(count){c.x=x/count;c.y=y/count}
   }
-  if(f.groups.length<population&&g.mobs.length<125){
+  // Nearby groups start to close in as the hero approaches. Limit this
+  // advance so distant camps stay in place and the hero still crosses the map.
+  if(f.extra&&g.p.auto&&f.groups.filter(c=>c.awake).length<(f.extra>=14?3:2)){
+    let next,nearest=315+f.extra*18;
+    for(const c of f.groups)if(!c.awake){
+      const d=distance(g.hero,c);
+      if(d<nearest){nearest=d;next=c}
+    }
+    if(next)next.awake=true;
+  }
+  if(f.groups.length<population){
     addGroup(g,site(g,false),false);
-    f.refill=g.time+random(.28,.57);
+    f.refill=g.time+random(.28,.57)/(1+f.extra*.036);
   }else f.refill=g.time+.15;
 }
 // Walk around home until the hero reaches the group. A target selection

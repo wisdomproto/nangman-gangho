@@ -396,10 +396,11 @@ function hud(){
     arena?'고수 체력 '+Math.max(0,Math.ceil(100*boss.hp/boss.max))+'%':danger?Math.ceil(100*boss.hp/boss.max)+'%':lane?'남은 적  '+left+' / '+g.total:
     canCollect(p.huntLoot)?'전리품 수령 가능':'전리품까지 '+(huntTarget-held)+'명');
   const combo=g.combo>1&&g.time-g.chain<=2.15?g.combo:0;
-  if($('combo').dataset.last!==String(combo)){
-    $('combo').dataset.last=String(combo);
-    $('combo').innerHTML=combo?'<b>'+combo+'</b> 연참':'';
-  }
+  const sweep=g.sweep?.count>=10&&g.time-g.sweep.at<.96?g.sweep.count:0;
+  const counter=$('combo'),burst=counter.lastElementChild;
+  counter.hidden=!combo;burst.hidden=!sweep;
+  if(combo)write(counter.firstElementChild,String(combo));
+  if(sweep)write(burst,sweep+'명 격파!');
   if(g.time>=announcement)write($('callout'),'');
   if(g.time>=tipUntil)$('growthTip').hidden=true;
   orderSpells();

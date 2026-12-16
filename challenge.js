@@ -33,9 +33,16 @@ export function challengeStats(step,round=1){
   return {common:blend(0)*hpFactor,boss:current[stage===5?1:2]*hpFactor,
     attack:blend(3)*1.29**(round-1)};
 }
+// Keep the three/four encounters and the shared deadline. Wider late
+// formations give area attacks whole ranks to cut through at once.
+function gateGroups(scale,stage){
+  const waves=stage%5===0?2:stage%2?4:3;
+  const total=scale===9?180:60+scale*12;
+  return waves===2?[total/6,total/6,1]:Array(waves).fill(total/waves);
+}
 function makeLane(g,intro=entry){
   const {map,stage}=g.info;
-  const groups=g.trial?g.trial.groups:g.elite?[10,10,1]:stage%2?[15,15,15,15]:[20,20,20];
+  const groups=g.trial?g.trial.groups:gateGroups(g.info.crowd,stage);
   const span=g.trial?.span??timeLimit;
   const lane=g.lane={groups,group:0,midY,frozen:0,opened:g.time,entry:g.time+intro,span,finish:g.time+intro+span,
     end:0,left:90,patterns:midBossPatterns[map],hazards:[],turn:0,spell:'',bannerUntil:0};
@@ -52,11 +59,14 @@ function makeLane(g,intro=entry){
 }
 function release(g){
   const l=g.lane,n=l.groups[l.group],boss=g.elite&&(!!g.trial||l.group===l.groups.length-1);
-  const x=630+l.group*795;
+  // Avoid long empty runs when a wide attack wipes the pack at maximum range.
+  const crowd=g.info.crowd;
+  const x=!l.group?630-crowd*10:!crowd?l.end+390:
+    clamp(g.hero.x+1020-crowd*52,l.end+40,l.end+390);
   l.end=x+405;
   // Advance the left boundary only after the hero has finished a section.
   l.left=Math.max(90,Math.min(g.hero.x-200,x-970));
-  const camp={awake:false},cols=n===10?4:6;
+  const camp={awake:false};
   if(boss){
     const e=g.spawn({x,y:midY},3,true);
     if(g.trial?.kind==='career'){
@@ -72,11 +82,19 @@ function release(g){
     e.camp=camp;e.next=g.time+.65;
     g.second=false;g.boss=e;g.haveBoss=true;
   }else{
+    const regular=g.elite?10:l.groups.length===4?15:20;
+    const cols=n===10?4:Math.max(6,Math.ceil(n/6)),rows=Math.ceil(n/cols);
+    const gap=Math.min(34,144/(rows-1));
     for(let j=0;j<n;j++){
-      const rank=Math.floor(j/cols);
-      const kind=j%7===5?2:j%4===2?1:0;
-      const pos={x:x+(j%cols)*38+(rank%2)*13,y:midY+34*(rank-(Math.ceil(n/cols)-1)/2)};
-      const e=g.spawn(pos,kind,false,.15+rank*.09);
+      const rank=Math.floor(j/cols),col=j%cols;
+      // Spread the original fighters through the ranks. Extra foot soldiers
+      // rush the front, without adding a wall of ranged casters at the back.
+      const index=Math.floor(j*regular/n);
+      const flank=index===Math.floor((j-1)*regular/n);
+      const kind=flank?0:index%7===5?2:index%4===2?1:0;
+      const pos={x:x+col*(cols>6?31:38)+(rank%2)*13,y:midY+gap*(rank-(rows-1)/2)};
+      const delay=.15+rank*.09;
+      const e=flank?g.footSoldier(pos,delay):g.spawn(pos,kind,false,delay);
       e.camp=camp;
     }
   }
@@ -91,7 +109,7 @@ function entrance(g,dt){
   if(g.arena)return arenaEntrance(g,dt);
   const h=g.hero,l=g.lane,k=clamp((g.time-l.opened)/(l.entry-l.opened),0,1);
   h.x=110+185*k;h.moving=true;h.stride+=dt*2.7;
-  g.camera.x=h.x+119*k;
+  g.camera.x=h.x+(119+g.info.crowd*6)*k;
 }
 function laneClear(g){
   const l=g.lane;

@@ -46,14 +46,14 @@ export class Battle{
     this.trial=trial;
     this.hunt=null;this.lane=null;this.arena=null;this.reason='';this.refresh();
     const {act,map,stage}=stageOf(this.p);
-    this.info={act,map,stage};
+    this.info={act,map,stage,crowd:trial?0:this.p.round>1?9:map};
     this.state='fight';this.ticks=0;this.pursuit=null;this.pending=-1;
     this.hold=0;this.nextStop=0;this.hero.shieldUntil=0;this.hero.counter=null;this.hero.recoil=null;this.hero.combo=null;
     this.shake=0;this.hero.hurt=0;this.hero.state=null;this.hero.dash=null;this.hero.moving=false;
     this.hero.hp=this.status.max;
     this.hero.guard=this.time+.65;this.timer=this.time+.25;this.cooldown=this.time+.19;
     this.mobs=[];this.fx=[];this.tickets=[];this.haveBoss=false;this.boss=null;this.ally=false;this.second=false;
-    this.kills=0;this.combo=0;this.xpBurst=null;this.nextEnemy=this.time+.45;
+    this.kills=0;this.combo=0;this.sweep=null;this.xpBurst=null;this.nextEnemy=this.time+.45;
     this.elite=challenge&&(trial?trial.kind==='xp'||!!trial.boss:stage%5===0);
     if(challenge){makeLane(this,intro);return}
     this.name='';
@@ -75,6 +75,12 @@ export class Battle{
       }
     }else if(map>=4&&kind===0&&Math.random()<.55){e.sheet='cast';e.type=1}
     this.contain(e);this.mobs.push(e);
+    return e;
+  }
+  footSoldier(pos,delay){
+    const e=this.spawn(pos,0,false,delay);
+    e.footSoldier=true;e.speed*=1.28;e.size=40;e.r=12;
+    if(this.lane)e.hp=e.max=Math.ceil(e.max*.38);
     return e;
   }
   // Charge, emission and recovery share one pose clock. During a release
@@ -189,7 +195,10 @@ export class Battle{
         if(style==='crit')f.style=style;
         return;
       }
-      p.label=this.visual('text',p,.54,{txt,style,dx:drift*.34,y:p.y-lift,recent:this.time,suns:burst?1:0});
+      let y=p.y-lift;
+      if(this.info.crowd&&!this.preview&&Math.abs(p.x-this.hero.x)<70&&Math.abs(y-this.hero.y)<110)
+        y=Math.min(y,this.hero.y-(this.p.ride===4?86:112));
+      p.label=this.visual('text',p,.54,{txt,style,dx:drift*.34,y,recent:this.time,suns:burst?1:0});
     }else this.visual('text',p,.59,{txt,style,dx:drift,x:p.x+(player?side*51:0),y:p.y-lift});
   }
   damage(e,power,type=0,impact=null){
@@ -230,6 +239,11 @@ export class Battle{
     if(e.home)e.camp.live--;
     this.kills++;this.combo=this.time-this.chain<2.2?this.combo+1:1;this.chain=this.time;
     if(!this.preview&&!this.trial){
+      // Count a short burst separately from the long-running combo.
+      if(this.info.crowd&&!e.boss){
+        if(!this.sweep||this.time-this.sweep.at>.36)this.sweep={at:this.time,count:0};
+        this.sweep.count++;
+      }
       // Pay every kill immediately. Group nearby hits only for the HUD.
       const xp=gain(this.p,e.boss,!this.lane);
       if(!xp)this.xpBurst=null;
@@ -241,8 +255,14 @@ export class Battle{
     this.hero.hp=Math.min(this.status.max,this.hero.hp+this.status.heal);
     if(!shatter(this,e,true)){
       const dir=e.recoil?.dir??angle(this.hero,e);
-      this.visual('fade',e,.39,{actor:e,tap:impact?.tap,dir:dir+(type===5?Math.PI:0),side:e.recoil?.sign||1,
-        travel:clamp(Math.hypot(e.slide?.x||0,e.slide?.y||0)*.83,24,98),lift:Math.max(28,e.recoil?.up||0)});
+      // Spread defeated foot soldiers along the blow. Stagger the arcs
+      // without delaying rewards, the next cast, or the next wave.
+      const fan=!this.reducedMotion&&e.footSoldier&&!dot;
+      const phase=fan?e.stride%1:0;
+      const travel=clamp(Math.hypot(e.slide?.x||0,e.slide?.y||0)*.83,24,98);
+      this.visual('fade',e,.39+phase*.14,{actor:e,tap:impact?.tap,
+        dir:dir+(type===5?Math.PI:0)+(fan?(phase-.5)*1.15:0),side:e.recoil?.sign||1,
+        travel:travel+(fan?22+phase*45:0),lift:Math.max(28,e.recoil?.up||0)+(fan?30-phase*21:0)});
     }
     if(!this.trial)this.visual('coin',e,.60,{dir:random(-1,1)});
     // In timed battles finishLane owns the victory cue, including counters.
@@ -255,8 +275,16 @@ export class Battle{
     else if((id===2||id===26)&&camp&&within.length>1){
       return linearTarget(this,id,within);
     }else if(id===1||id===15){
-      const score=a=>within.reduce((n,b)=>n+(dist(a,b)<techniques[id].radius*.85),0);
-      within.sort((a,b)=>score(b)-score(a));
+      // A packed wave only needs one density score per candidate.
+      const r2=(techniques[id].radius*.85)**2;
+      let best,most=0;
+      for(const a of within){
+        let hits=0;
+        for(const b of within)if((a.x-b.x)**2+(a.y-b.y)**2<r2)hits++;
+        if(hits>most){most=hits;best=a}
+        if(most===within.length)break;
+      }
+      return best;
     }else within.sort((a,b)=>dist(h,a)-dist(h,b));
     return within[0];
   }
@@ -419,13 +447,15 @@ export class Battle{
   }
   moveHero(dt){
     const h=this.hero,old={x:h.x,y:h.y};
+    const aim=this.input,controlled=!!(aim.x||aim.y);
+    const roaming=this.hunt&&this.p.auto&&!controlled&&!this.preview;
     let closest,score=1e9;
-    for(const e of this.mobs){
+    // navigate() already finds a live target for automatic field combat.
+    if(!roaming)for(const e of this.mobs){
       const d=dist(h,e)-(e===this.pursuit?18:0)+(this.arena?.vault?dist(e,this.arena.vault)*.72:0);
       if(e.hp>0&&d<score){closest=e;score=d}
     }
     this.pursuit=closest;
-    const aim=this.input,controlled=!!(aim.x||aim.y);
     if(this.hunt&&(controlled||!this.p.auto)&&this.hunt.focus){
       this.hunt.focus=null;this.hunt.prey=null;this.hunt.vx=this.hunt.vy=0;
     }
@@ -447,7 +477,7 @@ export class Battle{
       const d=h.dash,k=unit((this.time-d.at)/(d.span||.177));
       Object.assign(h,around(d,d.a,(d.reach??171)*(1-(1-k)**2)));h.angle=d.a;
       if(k>=1)h.dash=null;
-    }else if(this.hunt&&this.p.auto&&!controlled&&!this.preview){
+    }else if(roaming){
       const steer=navigate(this,dt);
       if(steer){
         const pace=h.state?.id>=0?.76:1;
@@ -465,8 +495,12 @@ export class Battle{
     const d=dist(h,old);
     h.moving=d>.02;h.stride+=d/72;
     if(this.time>this.until)this.pending=-1;
-    if(!closest||h.dash||this.cooldown>this.time)return;
-    const field=this.p.auto&&!controlled&&!this.preview&&this.hunt;
+    if(h.dash||this.cooldown>this.time||(!closest&&!roaming))return;
+    // Let a wide rank get into the portrait frame before the first ranged
+    // auto-cast. Never delay manual input, a boss or a chase after a straggler.
+    if(this.lane&&this.info.crowd&&this.p.auto&&!controlled&&this.pending<0&&
+       this.mobs.length>12&&dist(h,closest)>490-25*this.info.crowd)return;
+    const field=roaming&&this.hunt;
     const group=field?.focus;
     // Save single-target finishers for stragglers. Use a quick basic hit
     // instead of charging another volley for one weakened opponent in reach.
@@ -534,11 +568,13 @@ export class Battle{
     this.contain(e);
   }
   separate(){
-    for(let i=0;i<this.mobs.length;i++){
-      const a=this.mobs[i];
+    // Distant patrols cannot collide with a charging pack.
+    const bodies=this.hunt?.extra?this.mobs.filter(e=>!e.home||e.camp.awake):this.mobs;
+    for(let i=0;i<bodies.length;i++){
+      const a=bodies[i];
       if(a.home&&!a.camp.awake)continue;
       for(let j=-1;j<i;j++){
-        const b=j<0?this.hero:this.mobs[j];
+        const b=j<0?this.hero:bodies[j];
         const dx=a.x-b.x,dy=a.y-b.y,r=a.r+b.r;
         if(Math.abs(dx)>r||Math.abs(dy)>r)continue;
         const d=Math.sqrt(dx*dx+dy*dy)||.1;
@@ -626,7 +662,14 @@ export class Battle{
     }
     for(const e of this.mobs)if(e.hp>0&&(e.burn||e.frozen))updateElements(this,e);
     this.mobs=this.mobs.filter(e=>e.hp>0);
-    for(const e of this.mobs)this.updateFoe(e,dt);
+    for(const e of this.mobs){
+      // Stagger the patrol steps of distant sleeping groups. Aggro, active
+      // movement, damage and ability timers still run on the combat clock.
+      if(e.home&&!e.camp.awake&&this.hunt.extra&&
+          (Math.abs(e.x-this.hero.x)>405||Math.abs(e.y-this.hero.y)>680)){
+        if((this.ticks+e.patrolTick)%8===0)this.updateFoe(e,dt*8);
+      }else this.updateFoe(e,dt);
+    }
     if(this.lane)resolve(this);
     if(this.ticks%2===0)this.separate();
     if(this.arena?.vault){
@@ -635,11 +678,18 @@ export class Battle{
     }
     const follow=1-Math.exp(-dt*(this.hero.state?.id===blinkId&&!this.reducedMotion?14:8));
     let aim=this.hero.x;
-    if(this.arena)aim=this.arena.x;
+    if(this.hunt?.extra&&!this.reducedMotion){
+      // A small horizontal lead keeps approaching packs in the narrow viewport.
+      const f=this.hunt,c=this.p.auto&&!this.input.x&&!this.input.y&&f.focus;
+      const lead=c?clamp((c.x-this.hero.x)*.38,-3*f.extra,3*f.extra):0;
+      f.look+=(lead-f.look)*(1-Math.exp(-dt*3.5));
+      aim+=f.look;
+    }else if(this.arena)aim=this.arena.x;
     else if(this.lane){
       const boss=this.boss?.hp>0&&this.boss,lead=(boss||this.pursuit)?.x??this.hero.x+230;
       // Keep the front rank in view. A rushing boss can cross behind the hero.
-      const offset=clamp((lead-this.hero.x)*.49,boss?-172:65,172);
+      const margin=boss?0:this.info.crowd*3;
+      const offset=clamp((lead-this.hero.x)*.49+margin*2,boss?-172:65,172+margin);
       aim=Math.min(this.lane.end-130,this.hero.x+offset);
     }
     this.camera.x+=(aim-this.camera.x)*follow;

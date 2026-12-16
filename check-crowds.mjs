@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {Battle} from './combat.js';
+import {fresh} from './progress.js';
+import {bounds} from './terrain.js';
+
+function seed(t){
+  let state=179;
+  t.mock.method(Math,'random',()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296));
+}
+
+test('the starter field stays small and later chapters send bigger real packs',t=>{
+  seed(t);
+  for(let chapter=0;chapter<10;chapter++){
+    const p=fresh();
+    p.step=chapter*10;
+    const g=new Battle(p);
+    const counts=g.hunt.groups.map(c=>c.live);
+    assert.equal(counts.length,11);
+    assert.equal(counts.reduce((a,b)=>a+b),g.mobs.length);
+    if(!chapter)assert.ok(counts.every(n=>n>=7&&n<=10));
+    if(chapter===9){
+      assert.ok(counts.every(n=>n>=33&&n<=48));
+      assert.equal(counts.filter(n=>n>=45).length,2);
+    }
+    for(const c of g.hunt.groups){
+      const pack=g.mobs.filter(e=>e.camp===c);
+      assert.equal(pack.length,c.live);
+      assert.ok(pack.filter(e=>!e.footSoldier).length<=12);
+      assert.ok(pack.every(e=>!e.footSoldier||e.kind===0));
+    }
+  }
+});
+
+test('automatic sweeps keep moving, respawning and crediting every kill once',t=>{
+  seed(t);
+  const p=fresh();
+  p.step=98;p.level=174;p.owned.fill(1);p.decks[0]=[1,3,2,46,45,44,43,42];
+  const g=new Battle(p),start={...g.hero};
+  let best=0,distance=0;
+  for(let tick=0;tick<120*24;tick++){
+    g.tick(1/120);
+    best=Math.max(best,g.sweep?.count||0);
+    distance=Math.max(distance,Math.hypot(g.hero.x-start.x,g.hero.y-start.y));
+    if(tick%60)continue;
+    assert.ok(g.hunt.groups.length<=11&&g.mobs.length<=11*48);
+    assert.equal(g.total-g.kills,g.hunt.groups.reduce((n,c)=>n+c.live,0));
+    assert.ok(g.mobs.every(e=>e.x>=bounds.x&&e.x<=bounds.r&&e.y>=bounds.y&&e.y<=bounds.b));
+  }
+  assert.ok(best>=25);
+  assert.ok(distance>350);
+  assert.ok(g.kills>g.startCount);
+  assert.equal(p.kills,g.kills);
+  assert.equal(p.huntLoot.kills,g.kills);
+  assert.equal(p.activities.daily.counts.kill,g.kills);
+  assert.equal(p.huntLoot.ore,Math.floor(g.kills/30));
+  assert.equal(p.coins,500);
+});
+
+test('late ranks fit the road and close in before automatic attacks without delaying manual casts',t=>{
+  seed(t);
+  const p=fresh();
+  p.step=97;p.level=174;p.owned[1]=1;p.decks[0]=[1,null,null,null,null,null,null,null];
+  const g=new Battle(p,undefined,undefined,true);
+  assert.deepEqual(g.lane.groups,[60,60,60]);
+  assert.equal(g.mobs.filter(e=>e.footSoldier).length,40);
+  assert.ok(g.mobs.every(e=>Math.abs(e.y-g.lane.midY)<=74));
+  g.time=g.lane.entry;g.cooldown=0;g.hero.x=192;
+  g.tick(1/120);
+  assert.equal(g.hero.state,null);
+  g.request(1);g.tick(1/120);
+  assert.equal(g.hero.state.id,1);
+  p.round=2;p.step=4;
+  g.begin(true,true);
+  assert.deepEqual(g.lane.groups,[30,30,1]);
+});

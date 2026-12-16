@@ -222,7 +222,8 @@ for(let step=0;step<100;step++){
   assert.equal(g.elite,stage===5||stage===10);
   assert.equal(g.boss,null);
   const onPath=a=>a.x>=g.lane.left&&a.x<=g.lane.end&&Math.abs(a.y-g.lane.midY)<=74;
-  assert.equal(g.total,g.elite?21:60);
+  const crowd=[60,72,84,96,108,120,132,144,156,180][map];
+  assert.equal(g.total,g.elite?crowd/3+1:crowd);
   assert.equal(g.name,stage===10?act.boss:stage===5?act.mid:'');
   for(let t=0;t<33*120;t++){
     const {x,y}=g.hero;

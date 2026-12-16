@@ -931,10 +931,13 @@ function numbers(c,g,view,left,top,right,bottom){
     // a short second row instead of stacking the digits over one another.
     const y=f.y-ease((g.time-f.at)/f.duration)*35;
     const w=Math.max(30,f.txt.length*14)+(f.suns>1?66:0);
+    // Leave room to see the falling enemies between simultaneous damage
+    // labels. Exclusion zones stay anchored to impact positions as text rises.
+    if(g.info.crowd&&!g.preview&&labels.some(a=>Math.abs(f.x-a.x)<(a.w+w)*.5+22&&Math.abs(f.y-a.base)<57))continue;
     let offset=0;
     while(offset<60&&labels.some(a=>Math.abs(f.x-a.x)<(a.w+w)*.5&&Math.abs(y-offset-a.y)<23))offset+=24;
     if(offset>=60)continue;
-    labels.push({x:f.x,y:y-offset,w});
+    labels.push({x:f.x,y:y-offset,w,base:f.y});
     c.save();c.translate(0,-offset);drawFx(c,f,g.time,g);c.restore();
   }
 }
@@ -1034,12 +1037,13 @@ function viewRect(g,w,h){
   if(g.arena)return arenaView(g,w,h,shake);
   if(g.lane){
     const portrait=h>w,run=ease((t-g.lane.opened)/(g.lane.entry-g.lane.opened));
-    const vw=portrait?453+177*run:Math.max(940,w/h*496),vh=h/w*vw;
+    const vw=portrait?453+(177+g.info.crowd*6)*run:Math.max(940,w/h*496),vh=h/w*vw;
     const x=g.camera.x-vw*.5+shake*Math.sin(t*172);
     const y=g.lane.midY-vh*(portrait?.477:.56)+shake*Math.cos(t*148);
     return {x,y,vw,vh};
   }
-  const zoom=Math.max(w/W,h/H,Math.min(w/530,h/615));
+  const reach=1+(g.hunt?.extra||0)/160;
+  const zoom=Math.max(w/W,h/H,Math.min(w/530,h/615)/reach);
   const vw=w/zoom,vh=h/zoom;
   const horizontal=g.dock?(w-g.dock)/zoom:vw;
   const x=clamp(g.camera.x-horizontal/2+shake*Math.sin(t*172),0,W-horizontal);
@@ -1081,7 +1085,8 @@ export function paint(canvas,map,g,w,h,view=null){
     duelStrike(c,z,t,g.reducedMotion,decal,lit[sheet]?.sheet);
   }
   const canSee=e=>e.x>x-150&&e.y>y-105&&e.x<x+vw+150&&e.y<y+vh+160;
-  const queue=g.mobs.filter(canSee);
+  const inPack=e=>e.x>x-64&&e.x<x+vw+64&&e.y>y-48&&e.y<y+vh+96;
+  const queue=g.mobs.filter(e=>e.home&&!e.camp.awake?inPack(e):canSee(e));
   // Ranged casts can land inside the viewport even when their owner is outside.
   for(const e of g.mobs){
     const a=e.cast;
@@ -1113,13 +1118,14 @@ export function paint(canvas,map,g,w,h,view=null){
     hero(c,g,lights);
   }
   c.imageSmoothingQuality='low';
-  for(const f of g.fx)if(f.type==='fade'||f.type==='mist')drawFx(c,f,t,g);
+  for(const f of g.fx)if((f.type==='fade'||f.type==='mist')&&canSee(f))drawFx(c,f,t,g);
   for(const f of g.fx){
+    if((f.type==='coin'||f.type==='shatter')&&!canSee(f))continue;
     if(f.type==='whirlwind')drawWind(c,f,t,true,g.reducedMotion,decal,lit.whirlwind.sheet);
     else if(f.type!=='dragon'&&!f.under&&!['name','text','danger','fade','contact','gather','blink','mist','finisher'].includes(f.type))drawFx(c,f,t,g);
   }
   for(const f of g.fx)if(f.type==='gather'&&!behindHero(f))drawFx(c,f,t,g);
-  for(const f of g.fx)if(f.type==='contact')drawFx(c,f,t,g);
+  for(const f of g.fx)if(f.type==='contact'&&canSee(f))drawFx(c,f,t,g);
   for(const f of g.fx)if(f.type==='finisher')finishingBlow(c,f,unit((t-f.at)/f.duration));
   for(const e of queue)if(e!==g.hero&&(e.frozen>t||e.burn||e.shocked>t))status(c,e,t);
   // Keep incoming attacks readable even during the player's area attacks.

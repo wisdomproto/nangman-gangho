@@ -10,7 +10,7 @@ import {grow,trials} from './tools/route.mjs';
 import {resetPeriods} from './economy.js';
 import {growthState,investGrowth,advanceGrowth,refundGrowth,fusionPlan,growthBonus} from './progress.js';
 import {optionLevel,optionGrade,optionTables,fee,trainingMax,setName,setSkill} from './progress.js';
-import {characterAlerts,accrueHunt,collectHunt,canCollect,huntLimit,huntTarget,huntRoom,slotLevels,drawOdds,rankChance,bonusRank} from './progress.js';
+import {characterAlerts,accrueHunt,collectHunt,canCollect,huntLimit,huntTarget,huntRoom,slotLevels,drawOdds,gradeOpensAt,bonusRank} from './progress.js';
 import {menuAlerts,forgeAlerts,canDraw,drawCost,forgeFee} from './progress.js';
 import {acts,dashId,techniques,blinkId,seekerId,isSupport,steeds} from './codex.js';
 
@@ -848,8 +848,7 @@ for(let lv=1;lv<=10;lv++)for(const bonus of [false,true]){
   assert.ok(Math.abs(chances.reduce((a,b)=>a+b,0)-1)<1e-10);
   assert.ok(chances.every(x=>x>=0));
   for(let i=0;i<6;i++){
-    const prob=i<=(bonus?bonusRank(lv):0)?1:rankChance(lv)**i;
-    assert.ok(Math.abs(chances.slice(i).reduce((a,b)=>a+b,0)-prob)<1e-10);
+    assert.equal(chances[i]>0,lv>=gradeOpensAt(i)&&(!bonus||i>=bonusRank(lv)));
   }
 }
 console.log('Claim safety, timed loot, notification paths and ten levels of summon odds OK');

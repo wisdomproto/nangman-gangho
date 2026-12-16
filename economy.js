@@ -41,7 +41,8 @@ const jobs={
     ['draw','장비 소환',10,50],['gold','황금전 완료',1,100],['xp','연무탑 완료',1,100]
   ]
 };
-// Opening pair. The last three entries only finish a pending job in older saves.
+// The first two action counters retain their original save IDs. The last
+// three entries only finish a pending job in older saves.
 const guides=[
   ['kill',20,100,450],
   ['draw',1,200,0],
@@ -61,6 +62,12 @@ const milestones=[
   ['stage',70,350,0],['arts',36,350,2000],['stage',80,400,0],
   ['level',150,400,2400],['stage',90,400,0],['arts',45,400,3000],['stage',100,500,0]
 ];
+// Teach growth before sending a new player to the summon screen. Older
+// players who already claimed the draw keep their current milestone targets.
+const beforeFirstDraw=milestones.findIndex(([event])=>event==='forge');
+const firstTargets={attack:1,points:1};
+export const guideKillGap=30;
+export const guideReady=p=>p.kills>=(p.activities.guideAfterKills||0);
 const invested=p=>p.growth.reduce((s,n)=>s+n,0);
 // Claimed missions already live in the player's save. Repeated goals and
 // post-story assignments never restart the introductory hand.
@@ -161,8 +168,10 @@ function mainJob(p){
   const a=p.activities,lesson=a.lesson||0,n=a.index+lesson+1;
   if(a.journey)return continuingJob(p,n);
   // Let a partially completed old guide pay out before switching to milestones.
-  if(a.index>=2&&!a.progress&&lesson<milestones.length){
-    const [event,goal,stones,gold]=milestones[lesson];
+  const introduction=a.index===1&&lesson<beforeFirstDraw;
+  if((introduction||a.index>=2)&&!a.progress&&lesson<milestones.length){
+    const [event,target,stones,gold]=milestones[lesson];
+    const goal=introduction?firstTargets[event]??target:target;
     const [title,current,route]=lessonTypes[event];
     const name=event==='stage'?Math.ceil(goal/10)+'-'+(goal%10||10)+' 돌파':
       route==='dungeons'?title+' '+goal+'층':event==='arts'||event==='points'?title:title+goal;
@@ -174,8 +183,10 @@ function mainJob(p){
   const cycle=Math.min(8,Math.floor(a.index/guides.length));
   const goal=base+(event==='kill'?cycle*10:0);
   const name=event==='kill'?'적 '+goal+'명 처치':event==='draw'?'장비 '+goal+'회 소환':'던전 '+goal+'회 완료';
+  // Players who tried summoning on their own don't need to spend again for the tutorial.
+  const count=a.index===1&&p.draws>0?goal:a.progress;
   return {event,name,goal,stones,gold:gold?gold+cycle*110:0,
-    route:({draw:'shop',dungeon:'dungeons',kill:'field'})[event],n,count:a.progress};
+    route:({draw:'shop',dungeon:'dungeons',kill:'field'})[event],n,count};
 }
 function record(p,event,n=1,time=Date.now()){
   const a=resetPeriods(p,time);
@@ -213,6 +224,9 @@ function claim(p,key,i,time=Date.now()){
   return job;
 }
 function payJob(p,key,job,times){
+  // Only the spotlight waits for more combat. The actual mission remains
+  // playable and claimable immediately, including via "claim all".
+  if(key==='main'&&firstMission(p,job))p.activities.guideAfterKills=p.kills+guideKillGap;
   if(job.lesson)p.activities.lesson=(p.activities.lesson||0)+1;
   else if(key==='main'){p.activities.index++;p.activities.progress=0}
   else{
@@ -232,11 +246,10 @@ function payJob(p,key,job,times){
 export function claimAll(p,time=Date.now()){
   const {coins,xp,stones}=p;
   let count=0;
-  // A permanent milestone can reveal another already completed milestone.
-  // Opening and post-story assignments reset to an unmet goal on payment.
+  // Include previously completed milestones and the first summon, even if it was done early.
   if(claim(p,'main',0,time)){
     count++;
-    while(mainJob(p).lesson&&claim(p,'main',0,time))count++;
+    while((p.activities.index===1||mainJob(p).lesson)&&claim(p,'main',0,time))count++;
   }
   for(const key of regular){
     for(const job of listJobs(p,key,time)){

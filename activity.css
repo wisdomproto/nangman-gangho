@@ -844,6 +844,7 @@
 .itemVeil .rates{grid-template-columns:36% 1fr 1fr;gap:3px;font-size:19px;padding-inline:12px}
 .itemVeil .rates .glyph{width:42px;height:42px}
 .itemVeil .rates>div{gap:7px}
+.itemVeil .rates .gradeLock{grid-column:2/-1;color:#815236;background:#f3dfb5;border-radius:9px;padding:5px 0}
 .itemVeil .rates+.guide{margin-top:15px}
 .gradeSeal{display:inline-grid;place-items:center;color:white;font-size:20px;line-height:1;min-width:32px;height:32px;border-radius:9px;box-shadow:inset 0 0 0 2px #ffffff60,0 2px 0 #6231139c;text-shadow:0 2px 1px #311a2866}
 .grade-S{background:linear-gradient(#ff8740,#ce2126)}

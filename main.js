@@ -23,7 +23,6 @@ const p=restore(),screenEl=$('screen'),view=$('view'),cover=$('cover'),canvas=$(
 const overlay=$('overlay'),content=$('content'),panel=$('panel');
 let battle=null,modal='',lastTime=0,accum=0,w,h,scale,portrait,ready=false,announcement=0;
 let draft,preview,pointer=null,afterScene=null,demoTick=null,repeatDemo=null,tipUntil=0;
-const onboarding=createOnboarding(view,p,()=>({active:!!battle&&!battle.lane,modal}),stopInput);
 const menus=createMenus({p,show,refresh,sound,say,exit:close,
   launchExam(run){
     announcement=0;battle.begin(true,true,run);close();
@@ -32,6 +31,8 @@ const menus=createMenus({p,show,refresh,sound,say,exit:close,
     repeatDemo=()=>{silenceArts();demoTick=practice(i,variant);demoTick(0)};
     repeatDemo();
   }});
+// Let a running summon and its equipment decisions finish before a guide takes focus.
+const onboarding=createOnboarding(view,p,()=>({active:!!battle&&!battle.lane&&!menus.summoning,modal}),stopInput);
 const events=activities({p,show,save,refresh,sound,launch:d=>{
   announcement=0;battle.begin(true,true,d);close();
 }});

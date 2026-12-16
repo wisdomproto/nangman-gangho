@@ -513,7 +513,7 @@ function restoreSummon(p,prior){
 }
 function validPreference(p,key,value){
   switch(key){
-    case 'grade':return Number.isInteger(value)&&!!grades[value];
+    case 'grade':return Number.isInteger(value)&&!!grades[value]&&gradeOpensAt(value)<=drawLevel(p);
     case 'limit':return drawLimits.includes(value);
     case 'batch':return batchUnlock[drawBatches.indexOf(value)]<=drawLevel(p);
     case 'watch':return value===-1||Number.isInteger(value)&&!!parts[value];
@@ -534,11 +534,31 @@ export function drawProgress(p){
   const level=drawLevel(p);
   return {level,next:summonLevels[level],untilBonus:10-p.draws%10,guaranteed:bonusRank(level)};
 }
-export const rankChance=level=>.28+.028*level;
-export function drawOdds(level,grade,bonus=false){
-  const r=rankChance(level),floor=bonus?bonusRank(level):0;
-  if(grade<floor)return 0;
-  return (grade===floor?1:r**grade)-(grade===grades.length-1?0:r**(grade+1));
+// Per 10,000 rolls, in the order of grades. Zeroes are locked equipment
+// grades, including on the guaranteed tenth draw. Both views use this table.
+const drawWeights=[
+  [7300,2200, 500,   0,  0,  0],
+  [6600,2550, 850,   0,  0,  0],
+  [6000,2700,1200, 100,  0,  0],
+  [5300,2900,1500, 300,  0,  0],
+  [4600,3000,1850, 500, 50,  0],
+  [3900,3100,2100, 750,150,  0],
+  [3400,3000,2300,1050,250,  0],
+  [2900,2850,2450,1400,375, 25],
+  [2400,2700,2600,1700,525, 75],
+  [1900,2500,2800,1900,750,150]
+];
+const guaranteedWeights=drawWeights.map((weights,i)=>{
+  const floor=bonusRank(i+1),result=weights.slice();
+  for(let g=0;g<floor;g++){result[floor]+=result[g];result[g]=0}
+  return result;
+});
+const weightsFor=(level,bonus)=>(bonus?guaranteedWeights:drawWeights)[level-1];
+export const drawOdds=(level,grade,bonus=false)=>weightsFor(level,bonus)[grade]/10000;
+export const gradeOpensAt=grade=>drawWeights.findIndex(row=>row[grade]>0)+1;
+export function rollGrade(level,bonus,roll=Math.random()){
+  let ticket=Math.floor(roll*10000);
+  return weightsFor(level,bonus).findIndex(weight=>(ticket-=weight)<0);
 }
 export const canDraw=(p,n=1)=>!p.summon.pending&&(n===1||n===10)&&p.stones>=drawCost*n;
 export function menuAlerts(p){
@@ -576,7 +596,7 @@ function rollEquipment(p,mode){
   const lv=drawLevel(p),bonus=++p.draws%10===0;
   if(bonus)p.insight++;
   const slot=Math.floor(Math.random()*parts.length);
-  const grade=Math.max(bonus?bonusRank(lv):0,Math.min(grades.length-1,Math.floor(Math.log(1-Math.random())/Math.log(rankChance(lv)))));
+  const grade=rollGrade(lv,bonus);
   const id=grade+Math.floor(Math.random()*3)*grades.length;
   const r={text:gear[slot][id],slot,id,grade,bonus,first:!p.bag[slot][id],study:bonus};
   r.action=mode==='auto'?autoChoice(p,r):mode;
@@ -669,7 +689,7 @@ export function createAutoSummon(p){
     comparison=null;
     if(fromRun){
       tally(action,reward);
-      if(action==='equip'||action==='sell')resume();
+      resume();
     }
     return true;
   }

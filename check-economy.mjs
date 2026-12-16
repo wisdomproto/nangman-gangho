@@ -59,7 +59,7 @@ const mon=Date.parse('2030-01-07T00:00:00+09:00'),hour=3600e3,day=24*hour;
   const x=fresh();
   record(x,'kill',2501,mon-1);
   assert.equal(claimAll(x,mon).count,9); // main and eight repeats, no expired daily or weekly
-  assert.equal(mainJob(x).event,'draw');
+  assert.equal(mainJob(x).event,'level');
   assert.equal(x.activities.repeat.counts.kill,101);
   record(x,'train',1,mon);
   assert.equal(readyQuest(x,mon),'daily');
@@ -119,7 +119,7 @@ assert.equal(claim(p,'daily',0,mon-1).stones,120);
 assert.equal(claim(p,'daily',0,mon-1),false);
 assert.ok(claim(p,'main',0,mon-1));
 assert.equal(claim(p,'main',0,mon-1),false);
-assert.equal(mainJob(p).event,'draw');
+assert.equal(mainJob(p).event,'level');
 const past=rewardTicket(p,'stones',mon-1);
 assert.equal(past.grant(mon),false);
 assert.equal(listJobs(p,'daily',mon)[0].count,0);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {fresh,save,restore,resetProgress,draw,drawLevel,drawProgress,maxDrawLevel,levelXP,levelUp,stats,
-  menuAlerts,canDraw,studyOrder,requirements,rankChance,createAutoSummon,resolveDraw,compareDraw,setDrawPreference} from './progress.js';
+  menuAlerts,canDraw,studyOrder,requirements,rollGrade,drawOdds,gradeOpensAt,bonusRank,createAutoSummon,resolveDraw,compareDraw,setDrawPreference} from './progress.js';
 
 const memory=new Map();
 globalThis.localStorage={getItem:key=>memory.get(key),setItem:(key,value)=>memory.set(key,value)};
@@ -22,6 +22,36 @@ test('equipment tier follows hero levels, including the last level, regardless o
   p.level=1000;
   assert.equal(drawLevel(p),10);
   assert.ok(save(p));assert.deepEqual(restore(),p);
+});
+
+test('all 10,000 tickets at each tier match both odds columns and exclude locked grades',()=>{
+  assert.deepEqual([0,1,2,3,4,5].map(gradeOpensAt),[1,1,1,3,5,8]);
+  const tiers=[2,2,3,3,4,4,4,5,5,5];
+  for(let level=1;level<=maxDrawLevel;level++){
+    for(const bonus of [false,true]){
+      const counts=[0,0,0,0,0,0];
+      for(let ticket=0;ticket<10000;ticket++){
+        const grade=rollGrade(level,bonus,(ticket+.5)/10000);
+        counts[grade]++;
+      }
+      assert.deepEqual(counts,counts.map((_,g)=>Math.round(drawOdds(level,g,bonus)*10000)));
+      assert.equal(counts.findLastIndex(Boolean),tiers[level-1]);
+      assert.equal(counts.findIndex(Boolean),bonus?bonusRank(level):0);
+      if(level===1)assert.deepEqual(counts,bonus?[0,0,10000,0,0,0]:[7300,2200,500,0,0,0]);
+    }
+  }
+});
+
+test('highest roll respects the hero level on a manual pull, an automatic pull and the guarantee',t=>{
+  t.mock.method(Math,'random',()=>1-Number.EPSILON);
+  for(const [level,grade] of [[1,2],[19,2],[20,3],[49,3],[50,4],[124,4],[125,5]]){
+    const p=fresh();p.level=level;p.stones=1300;
+    assert.equal(setDrawPreference(p,'grade',5),grade===5);
+    assert.equal(draw(p,1,'compare')[0].grade,grade);
+    assert.ok(resolveDraw(p,'keep'));
+    assert.ok(draw(p,10).every(r=>r.grade===grade));
+    assert.equal(draw(p,1,'auto')[0].grade,grade);
+  }
 });
 
 test('one pool includes all four slots, charges 100, and counts the tenth across single and bulk pulls',t=>{
@@ -126,7 +156,9 @@ test('first copies, spare art materials, watched slots and sale opt-out survive 
   const {item,slot}=req;
   p.summon.watch=-1;p.summon.sell=true;
   p.wear[slot]=item;p.bag[slot][item]=1;
-  seq=[slot/4,1-rankChance(1)**(item%6+.1),Math.floor(item/6)/3];
+  p.level=200;
+  const below=Array.from({length:item%6},(_,g)=>drawOdds(10,g)).reduce((a,b)=>a+b,0);
+  seq=[slot/4,below+drawOdds(10,item%6)/2,Math.floor(item/6)/3];
   const [drop]=draw(p,1,'auto');
   assert.equal(drop.id,item);assert.equal(drop.action,'keep');assert.equal(p.bag[slot][item],2);
 });
@@ -160,11 +192,11 @@ test('a matching set or bonus can pause a weaker drop, and disabled filters allo
   assert.equal(auto.step(),'compare');
   assert.ok(compareDraw(p,p.summon.pending).difference<0);
   assert.ok(auto.decide('keep'));
-  assert.equal(auto.run.active,false);
+  assert.equal(auto.run.active,true);assert.equal(auto.run.kept,1);
   assert.ok(setDrawPreference(p,'sets',false));
   assert.ok(setDrawPreference(p,'stat',2));
   assert.equal(restore().summon.stat,2);
-  assert.ok(auto.resume());assert.equal(auto.step(),'compare');
+  assert.equal(auto.step(),'compare');
   assert.ok(auto.decide('sell'));
   assert.equal(p.coins,540);assert.equal(p.bag[0][1],1);
   assert.ok(setDrawPreference(p,'stat',-1));
@@ -191,7 +223,7 @@ test('a six-item batch costs only the remaining budget and writes the stop and c
   assert.equal(auto.resume(),false);
 });
 
-test('each sale continues the original run until its last draw, without spending newly earned stones',t=>{
+test('keeping or selling continues the original run only until its last draw',t=>{
   t.mock.method(Math,'random',()=>0);
   const p=fresh();p.stones=300;p.summon.grade=0;
   const auto=createAutoSummon(p);
@@ -201,15 +233,16 @@ test('each sale continues the original run until its last draw, without spending
     assert.equal(auto.step(),'compare');
     assert.equal(auto.step(),undefined);
     assert.equal(auto.afterComparison,3-n);
-    assert.ok(auto.decide('sell'));
+    assert.ok(auto.decide(n===2?'sell':'keep'));
     assert.equal(auto.run.active,n<3);
-    assert.equal(auto.run.sold,n);
+    assert.equal(auto.run.sold,Number(n>=2));
+    assert.equal(auto.run.kept,n-auto.run.sold);
     assert.equal(auto.run.count,n);
     assert.equal(p.stones,800-100*n);
     assert.equal(auto.decide('sell'),false);
   }
   assert.equal(auto.step(),undefined);
-  assert.equal(p.draws,3);assert.equal(p.coins,560);
+  assert.equal(p.draws,3);assert.equal(p.coins,520);assert.equal(p.bag[0][0],3);
 });
 
 test('manual, reloaded and explicitly stopped comparisons never resume a run',t=>{

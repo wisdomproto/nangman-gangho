@@ -1,4 +1,4 @@
-import {resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claim,claimAll,offers,available,rewardTicket,trials,dungeon,complete} from './economy.js';
+import {resetPeriods,mainJob,firstMission,guideReady,drawCost,listJobs,claimable,claim,claimAll,offers,available,rewardTicket,trials,dungeon,complete} from './economy.js';
 import {canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarget,
   forgeNames,forgeOdds,growthNames,growthRate,powerNames} from './progress.js';
 import {books} from './codex.js';
@@ -183,7 +183,7 @@ const section={draw:'shop',level:'character',attack:'character',health:'characte
 // Only point at actions the player can take. All taps still go through the
 // regular controls, including their costs, confirmations and disabled states.
 export function firstStep(p,job,modal='',detail='',branch='0'){
-  if(!p.showHints||!firstMission(p,job))return '';
+  if(!p.showHints||!guideReady(p)||!firstMission(p,job))return '';
   const {event,goal,count,slot}=job,home=section[event];
   const done=count>=goal,trial=event==='gold'||event==='xp';
   if(done){
@@ -372,7 +372,7 @@ export function createOnboarding(view,p,state,stopInput){
   function update(){
     pending=false;
     const {active,modal}=state();
-    if(!active||!p.showHints){hint.hidden=true;stop();return}
+    if(!active||!p.showHints||!guideReady(p)){hint.hidden=true;stop();return}
     const job=mainJob(p),dialog=view.querySelector('.itemVeil');
     const waiting=job.event==='level'&&firstMission(p,job)&&job.count<job.goal&&p.xp<levelXP(p);
     hint.hidden=!waiting;
@@ -440,7 +440,7 @@ export function createOnboarding(view,p,state,stopInput){
   view.addEventListener('transitionend',e=>{if(e.propertyName==='scale')schedule()});
   document.fonts.ready.then(schedule);
   function sync(job){
-    const key=[job.n,job.count>=job.goal,p.auto,canCollect(p.huntLoot),p.xp>=levelXP(p),p.showHints,
+    const key=[state().active,job.n,job.count>=job.goal,guideReady(p),p.auto,canCollect(p.huntLoot),p.xp>=levelXP(p),p.showHints,
       hint.hidden?0:p.xp,hint.hidden||!p.huntLoot.xp?0:p.huntLoot.kills].join('/');
     if(key!==last){last=key;schedule()}
   }

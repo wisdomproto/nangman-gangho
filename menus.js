@@ -13,7 +13,7 @@ import {save,stats,tier,deck,activeDeck,openSlots,slotLevels,assigned,put,learn,
  parts,gear,gearOrder,gearLine,gearGrade,gearBonus,canFuse,gearNames,gearPercent,setName,setSkill,sets,grades,equip,best,recommended,combine,fusionPlan,salvage,salvageValue,
  forgeFee,forgeOdds,enhance,optionFee,optionTables,optionLevel,optionGrade,paths,ranks,titles,friends,cleared,fee,spare,train,roll,selectOptions,
  forgeIndex,forgeStep,forgeNames,forgeState,forgeDisplay,forgeValue,advanceForge,forgeAlerts,gearAlert,
- powerNames,trainingRate,trainingMax,canDraw,draw,drawProgress,drawLevel,summonLevels,maxDrawLevel,drawCost,drawOdds,
+ powerNames,trainingRate,trainingMax,canDraw,draw,drawProgress,drawLevel,summonLevels,maxDrawLevel,drawCost,drawOdds,gradeOpensAt,
  drawLimits,drawBudget,drawBatches,batchUnlock,createAutoSummon,compareDraw,setDrawPreference,saleValue} from './progress.js';
 const fmt=n=>n.toLocaleString('ko-KR');
 const pct=n=>Number((n*100).toFixed(1))+'%';
@@ -1010,7 +1010,10 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       const locked=level<batchUnlock[i];
       return [n,n+'개'+(locked?'<small>Lv.'+batchUnlock[i]+'</small>':''),locked];
     }),s.batch);
-    const grade=choices('grade',grades.map((name,i)=>[i,`<span class="grade${i}">${name}</span>`]),s.grade);
+    const grade=choices('grade',grades.map((name,i)=>{
+      const unlock=gradeOpensAt(i),locked=level<unlock;
+      return [i,`<span class="grade${i}">${name}</span>`+(locked?'<small>Lv.'+unlock+'</small>':''),locked];
+    }),s.grade);
     const partsList=choices('watch',[-1,0,1,2,3].map(i=>[i,parts[i]||'없음']),s.watch);
     const statsList=choices('stat',[-1,2,4,5].map(i=>[i,powerNames[i]||'없음']),s.stat);
     const toggle=(op,text)=>btn('drawPref:'+op+':'+Number(!s[op]),text+'<b>'+(s[op]?'켬':'끔')+'</b>','drawToggle '+(s[op]?'on':''));
@@ -1028,7 +1031,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const r=p.summon.pending;
     const {id,slot:s}=r,{wear,worn,before,after,difference}=compareDraw(p,r);
     const left=auto.afterComparison;
-    const status=left?'장착·판매 후 자동 소환 · 최대 '+fmt(left)+'회':parts[s]+' · '+(r.bonus?'확정 소환':'착용 장비');
+    const status=left?'선택 후 자동 소환 · 최대 '+fmt(left)+'회':parts[s]+' · '+(r.bonus?'확정 소환':'착용 장비');
     const top=head('장비 비교',status)+
       `<div class="wornStrip">${parts.map((part,i)=>`<div class="${s===i?'match':''}">${equipBox(i,p.wear[i])}${part}</div>`).join('')}</div>`;
     const card=(item,newItem)=>{
@@ -1046,14 +1049,16 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const gold=saleValue(p,r);
     const detail=block(line('전투력',fmt(before)+' → '+fmt(after)+'　'+delta)+setChanges);
     const buttons=go('decide:sell','판매<small>+'+fmt(gold.gold)+'냥'+(gold.xp?' · 경험치 +'+gold.xp:'')+'</small>',true,'')+
-      go('decide:keep',left?'보관<small>소환 멈춤</small>':'보관',true,'secondary')+go('decide:equip',worn===id?'장착 중':'장착',worn!==id);
+      go('decide:keep','보관',true,'secondary')+go('decide:equip',worn===id?'장착 중':'장착',worn!==id);
     screen('shop','장비 비교',top,change+detail,row(buttons),'drawCompare');
   }
   function rates(level){
     const {level:current,untilBonus}=drawProgress(p);
     if(!level)level=current;
     const rows=grades.map((name,i)=>{
-      const chance=bonus=>(100*drawOdds(level,i,bonus)).toFixed(3)+'%';
+      const unlock=gradeOpensAt(i);
+      if(unlock>level)return `<div>${gearIcon(0,i)}${name}</div><small class="gradeLock">연우 Lv.${summonLevels[unlock-1]}부터</small>`;
+      const chance=bonus=>(100*drawOdds(level,i,bonus)).toFixed(2)+'%';
       return `<div>${gearIcon(0,i)}${name}</div><span>${chance(false)}</span><span>${chance(true)}</span>`;
     });
     const turn=d=>btn('seeRate:'+(level+d),d<0?'‹':'›','rateStep',level+d>0&&level+d<=maxDrawLevel);
@@ -1313,5 +1318,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     command('detail:'+i);
   }
   back.onclick=previous;
-  return {home,direct,sync,reset,command,previous,examResult,summonBadge,tickSummon,stopSummon};
+  return {home,direct,sync,reset,command,previous,examResult,summonBadge,tickSummon,stopSummon,
+    get summoning(){return !!(auto.run?.active||p.summon.pending)}
+  };
 }

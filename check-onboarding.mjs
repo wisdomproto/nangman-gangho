@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {firstStep,guideCopy} from './activities.js';
-import {mainJob,record,claim,dungeon} from './economy.js';
+import {mainJob,record,claim,claimAll,dungeon,guideKillGap} from './economy.js';
 import {fresh,levelXP,levelUp,huntTarget,reward,learn,nextLesson,requirements,save,restore,resetProgress,gain,fee,drawCost,forgeFee} from './progress.js';
 
 const tip=(p,...args)=>firstStep(p,mainJob(p),...args);
@@ -53,21 +53,90 @@ test('guide uses current costs, progress and trial payouts without spending',()=
   assert.ok(describe('trial:gold').includes(dungeon('gold',5).first.toLocaleString('ko-KR')));
 });
 
-test('first reward, single summon and earned XP follow the real mission and wallet',()=>{
+test('opening missions leave real combat between prompts and introduce summoning after 1-5',()=>{
   const p=fresh();
+  const hunt=n=>{for(let i=0;i<n;i++)gain(p,false,true,1000)};
+  const collect=event=>{
+    assert.equal(mainJob(p).event,event);
+    assert.equal(tip(p),'#taskPay');
+    assert.ok(claim(p,'main',0));
+    assert.equal(tip(p),'');
+    hunt(guideKillGap-1);
+    assert.equal(tip(p),'');
+    hunt(1);
+  };
   assert.equal(tip(p),'');
-  record(p,'kill',20);
-  assert.equal(tip(p),'#taskPay');
+  hunt(20);
   assert.equal(tip(p,'menu'),'');
-  assert.ok(claim(p,'main',0));
+  collect('kill');
+  assert.equal(mainJob(p).event,'level');
+  assert.equal(tip(p),'#nav [data-pane="character"]');
+  assert.ok(levelUp(p));
+  hunt(30);
+  assert.ok(levelUp(p));
+  collect('level');
+  assert.equal(tip(p,'character'),'[data-menu="train:0"]');
+  p.training[0]=1;
+  collect('attack');
+  assert.equal(tip(p,'character'),'[data-menu="char:1"]');
+  p.growth[0]=1;
+  collect('points');
+  assert.equal(tip(p),'#challenge');
+  assert.equal(p.draws,0);
+  for(;p.step<5;p.step++){
+    assert.equal(mainJob(p).event,'stage');
+    reward(p);
+  }
+  collect('stage');
+  assert.equal(mainJob(p).n,6);
   assert.equal(tip(p),'#nav [data-pane="shop"]');
   assert.equal(tip(p,'shop'),'[data-menu="draw:1"]');
   p.stones=0;
   assert.equal(tip(p),'');
   record(p,'draw');
   assert.equal(tip(p,'shop'),'#close');
-  assert.ok(claim(p,'main',0));
+  collect('draw');
+  assert.equal(mainJob(p).event,'forge');
+  assert.equal(tip(p),'#nav [data-pane="gear"]');
+});
+
+test('a player who summoned early can collect the first draw mission without spending again',()=>{
+  const p=fresh();
+  Object.assign(p.activities,{index:1,lesson:3});
+  p.step=5;p.draws=1;p.stones=0;
+  assert.equal(mainJob(p).event,'stage');
+  const copy=structuredClone(p);
+  assert.equal(claim(p,'main',0).event,'stage');
+  p.kills+=guideKillGap;
+  assert.equal(mainJob(p).event,'draw');
+  assert.equal(tip(p),'#taskPay');
+  assert.equal(claim(p,'main',0).event,'draw');
+  assert.equal(claimAll(copy).count,2);
+  for(const player of [p,copy]){
+    assert.equal(player.stones,350);
+    assert.equal(player.draws,1);
+    assert.equal(mainJob(player).event,'forge');
+  }
+});
+
+test('early play and already earned rewards survive the guide reorder',()=>{
+  const p=fresh();
+  record(p,'kill',20);claim(p,'main',0);
+  p.level=3;
   assert.equal(tip(p),'');
+  assert.equal(claim(p,'main',0).event,'level');
+  assert.equal(mainJob(p).event,'attack');
+  const old=fresh();
+  Object.assign(old.activities,{index:1,progress:1});
+  assert.equal(claim(old,'main',0).event,'draw');
+  assert.equal(mainJob(old).event,'level');
+  assert.equal(mainJob(old).n,3);
+  assert.equal(old.stones,1200);
+  assert.equal(claim(old,'main',0),false);
+});
+
+test('level guidance uses the actual wallet even with unclaimed hunt XP',()=>{
+  const p=lesson(0);
   p.huntLoot.xp=levelXP(p);
   p.huntLoot.kills=huntTarget;
   assert.equal(tip(p),'');

@@ -11,13 +11,15 @@ const take=p=>claim(p,'main',0);
 const x=fresh();
 record(x,'kill',20);
 assert.equal(take(x).n,1);
-draw(x,1);
-assert.equal(take(x).n,2);
+assert.equal(mainJob(x).event,'level');
 // Prefund thousands of post-story levels to isolate quest rotation from pacing.
 Object.assign(x,{step:99,level:181,xp:1e13,coins:1e9,ore:1e6,insight:1e6});
 x.training=[34,27,18,29,10,9];x.forge=[13,11,7,4];x.owned.fill(1);x.growth.fill(30);x.growthBreaks=3;
 x.activities.best={gold:4,xp:3};
-for(let i=3;i<36;i++)assert.equal(take(x).n,i);
+for(let i=2;i<36;i++){
+  if(i===6){assert.equal(mainJob(x).event,'draw');draw(x,1)}
+  assert.equal(take(x).n,i);
+}
 assert.equal(take(x),false);
 x.won=true;
 assert.equal(take(x).n,36);

@@ -1,4 +1,4 @@
-import {resetPeriods,mainJob,firstMission,drawCost,listJobs,readyXPQuest,claim,offers,available,rewardTicket,trials,dungeon,complete} from './economy.js';
+import {resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claim,claimAll,offers,available,rewardTicket,trials,dungeon,complete} from './economy.js';
 import {canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarget,
   forgeNames,forgeOdds,growthNames,growthRate,powerNames,summonPrice,slots} from './progress.js';
 import {books} from './codex.js';
@@ -8,34 +8,30 @@ import {playReveal} from './menu-effects.js';
 
 const modes={main:'메인',daily:'일일',weekly:'주간',repeat:'반복'};
 const holidays={main:'보상을 받으면 다음 임무가 열려요. 회차가 바뀌어도 계속 이어져요.',daily:'매일 자정 초기화',weekly:'월요일 자정 초기화',repeat:'보상을 받을 때마다 다시 도전할 수 있어요.'};
-const links={jobs:'임무',dungeons:'던전',supply:'광고 보상'};
 const fmt=n=>n.toLocaleString('ko-KR');
 const btn=(cmd,label,enabled=true,cls='green')=>`<button data-do="${cmd}" class="go ${cls}" ${enabled?'':'disabled'}>${label}</button>`;
-const tab=(cmd,name,on)=>`<button data-do="${cmd}" class="tab ${on?'on':''}">${name}</button>`;
 const icon=type=>`<i class="drop ${type==='xp'?'experience':type}"></i>`;
 const prize=j=>[j.gold?icon('gold')+fmt(j.gold)+'냥':'',j.xp?icon('xp')+fmt(j.xp):'',j.stones?icon('crystal')+fmt(j.stones):''].filter(Boolean).map(part=>'<span>'+part+'</span>').join('');
-function routes(p,on=''){
-  const tab=on!=='jobs'&&readyXPQuest(p);
-  return `<div class="travel">${Object.entries(links).map(([key,name])=>key==='jobs'&&tab?
-    btn('jobs:'+tab,name,true,'notify'):btn(key,name,true,key===on?'green':'')).join('')}</div>`;
-}
 function activities({p,show,save,refresh,launch,sound}){
   let cancel=null;
-  function book(mode,html,message=''){
-    show(mode,'강호 · '+links[mode],routes(p,mode)+`<div class="activity">
+  function book(mode,html,message='',{key=mode,tabs='',footer=''}={}){
+    show(mode,'강호',`<div class="activity">
       <div class="wallet">${icon('gold')}${fmt(p.coins)}냥 ${icon('crystal')}소환석 ${fmt(p.stones)}${mode==='dungeons'?btn('toLevel','수련 ›',true,''):''}</div>
-      ${message?`<div class="payout" role="status">${message}</div>`:''}${html}</div>`);
+      ${tabs}<div class="activityList" data-list="${key}">${html}</div>
+      ${message?`<div class="payout" role="status">${message}</div>`:''}${footer}</div>`);
   }
-  function commit(){save(p);refresh();sound('up')}
-  function jobs(key='main',message=''){
+  function commit(){const saved=save(p);refresh();sound('up');return saved}
+  function jobs(key,message=''){
+    const time=Date.now();
+    const lists=Object.fromEntries(Object.keys(modes).map(k=>[k,listJobs(p,k,time)]));
+    const ready=Object.keys(modes).filter(k=>lists[k].some(claimable));
+    key??=ready[0]||'main';
     const tabs=`<div class="tabs">${Object.entries(modes).map(([k,name])=>{
-      const available=listJobs(p,k).some(j=>!j.paid&&j.count>=j.goal);
-      return tab('jobs:'+k,name+(available?' •':''),key===k);
+      return `<button data-do="jobs:${k}" aria-pressed="${key===k}" class="tab ${key===k?'on':''} ${ready.includes(k)?'notify':''}">${name}</button>`;
     }).join('')}</div>`;
-    const rows=listJobs(p,key).map((j,i)=>{
-      const ready=j.count>=j.goal;
-      const label=j.paid?'완료':ready?'받기':j.event==='ad'?'보상 보기':'진행 중';
-      const next=!ready&&j.event==='ad',pay=ready&&!j.paid;
+    const rows=lists[key].map((j,i)=>{
+      const pay=claimable(j),next=!j.paid&&!pay&&j.event==='ad';
+      const label=j.paid?'완료':next?'보상 보기':'진행 중';
       const tag=pay?'button':'div',cmd='claim:'+key+':'+i;
       return `<${tag} class="job ${j.paid?'paid':''}" ${pay?`data-do="${cmd}"`:''}>
         <span><strong>${j.n?'제'+j.n+'회 · ':''}${j.name}</strong>
@@ -46,16 +42,16 @@ function activities({p,show,save,refresh,launch,sound}){
     }).join('');
     let help='';
     if(key==='main'){
-      const job=mainJob(p);
+      const [job]=lists.main;
       const label={shop:'소환하러 가기',dungeons:'던전 고르기',field:'전장으로',stage:'다음 관 도전',
-        char:job.event==='level'?'레벨 올리기':'캐릭터 수련',points:'성장점 투자',arts:'무공 배우기',
+        char:'캐릭터 수련',points:'성장점 투자',arts:'무공 배우기',
         book:'무공 강화',forge:'장비 강화'};
       help=`<div class="jobScene"><span>강호 길잡이</span></div>`;
-      if(job.count<job.goal)help+=btn('followGuide',label[job.route],true,'');
+      if(job.count<job.goal&&job.event!=='level')help+=btn('followGuide',label[job.route],true,'');
     }
-    const xp=`<div class="questXP">Lv.${p.level} · 경험치 ${fmt(p.xp)} / ${fmt(levelXP(p))}${
-      p.xp>=levelXP(p)?btn('toLevel','레벨업 ›'):''}</div>`;
-    book('jobs',tabs+xp+rows+`<p>${holidays[key]}</p>`+help,message);
+    const footer=`<div class="questBar"><span>${ready.length?ready.map(k=>modes[k]).join(' · ')+' 보상':'받을 보상이 없어요'}</span>
+      ${btn('claimAll:'+key,'모두 받기',ready.length)}</div>`;
+    book('jobs',rows+`<p>${holidays[key]}</p>`+help,message,{key,tabs,footer});
   }
   function dungeons(message=''){
     const a=resetPeriods(p);
@@ -131,10 +127,12 @@ function activities({p,show,save,refresh,launch,sound}){
     if(cancel){if(op==='skip')cancel();return}
     if(op==='jobs')jobs(key);
     if(op==='dungeons')dungeons();
-    if(op==='claim'){
-      const j=claim(p,key,Number(index));
-      if(j)commit();
-      jobs(key,j?`${prize(j)} 지급 완료`:'');
+    if(op==='claim'||op==='claimAll'){
+      const all=op==='claimAll';
+      const j=all?claimAll(p):claim(p,key,Number(index));
+      if(all?!j.count:!j)return jobs(key);
+      const saved=commit();
+      jobs(key,saved?`${all?fmt(j.count)+'건 ':''}수령 ${prize(j)}`:'기기에 저장하지 못했어요. 저장 공간을 확인해 주세요.');
     }
     if(op==='supply')supply();
     if(op==='offer')offer(key);
@@ -174,7 +172,7 @@ function activities({p,show,save,refresh,launch,sound}){
   return {jobs,result,command,dungeons};
 }
 
-export {activities,routes};
+export {activities};
 
 // First-time field and menu guidance.
 const nav=name=>'#nav [data-pane="'+name+'"]';

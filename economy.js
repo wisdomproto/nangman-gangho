@@ -37,7 +37,7 @@ const jobs={
     ['gold','황금전 완료',7,500,5000],['xp','연무탑 완료',7,500,0,1500]
   ],
   repeat:[
-    ['kill','적 처치',300,50],['level','레벨업',1,50],['stage','관문 돌파',5,50],
+    ['kill','적 처치',300,50],['level','캐릭터 레벨 1 상승',1,50],['stage','관문 돌파',5,50],
     ['draw','장비 소환',10,50],['gold','황금전 완료',1,100],['xp','연무탑 완료',1,100]
   ]
 };
@@ -199,28 +199,54 @@ function listJobs(p,key,time=Date.now()){
     n:key==='repeat'?(bucket.claimed[event]||0)+1:0
   }));
 }
+export const claimable=job=>!job.paid&&job.count>=job.goal;
+export function readyQuest(p,time=Date.now()){
+  return claimable(mainJob(p))?'main':regular.find(key=>listJobs(p,key,time).some(claimable));
+}
 export function readyXPQuest(p,time=Date.now()){
-  return regular.find(key=>listJobs(p,key,time).some(j=>j.xp&&!j.paid&&j.count>=j.goal));
+  return regular.find(key=>listJobs(p,key,time).some(j=>j.xp&&claimable(j)));
 }
 function claim(p,key,i,time=Date.now()){
   const job=listJobs(p,key,time)[i];
-  if(!job||job.paid||job.count<job.goal)return false;
+  if(!job||!claimable(job))return false;
+  payJob(p,key,job,1);
+  return job;
+}
+function payJob(p,key,job,times){
   if(job.lesson)p.activities.lesson=(p.activities.lesson||0)+1;
   else if(key==='main'){p.activities.index++;p.activities.progress=0}
   else{
     const b=p.activities[key];
-    b.claimed[job.event]=(b.claimed[job.event]||0)+1;
-    if(key==='repeat')b.counts[job.event]-=job.goal;
+    b.claimed[job.event]=(b.claimed[job.event]||0)+times;
+    if(key==='repeat')b.counts[job.event]-=job.goal*times;
     else (b.paidXP??={})[job.event]=job.xp;
   }
-  p.coins+=job.gold||0;p.xp+=job.xp||0;p.stones+=job.stones;
+  p.coins+=(job.gold||0)*times;p.xp+=(job.xp||0)*times;p.stones+=job.stones*times;
   if(key==='main'&&p.activities.lesson===milestones.length){
     const next=nextGuide(p);
     if(['mastery','forge','train','dungeon','points','draw'].includes(next.event))
       next.xp=Math.floor(missionXP(p.level)/2);
     p.activities.journey=next;
   }
-  return job;
+}
+export function claimAll(p,time=Date.now()){
+  const {coins,xp,stones}=p;
+  let count=0;
+  // A permanent milestone can reveal another already completed milestone.
+  // Opening and post-story assignments reset to an unmet goal on payment.
+  if(claim(p,'main',0,time)){
+    count++;
+    while(mainJob(p).lesson&&claim(p,'main',0,time))count++;
+  }
+  for(const key of regular){
+    for(const job of listJobs(p,key,time)){
+      if(!claimable(job))continue;
+      const times=key==='repeat'?Math.floor(job.count/job.goal):1;
+      payJob(p,key,job,times);
+      count+=times;
+    }
+  }
+  return {count,gold:p.coins-coins,xp:p.xp-xp,stones:p.stones-stones};
 }
 function available(p,id,time=Date.now()){
   const a=resetPeriods(p,time);

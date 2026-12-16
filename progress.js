@@ -208,8 +208,8 @@ export function characterAlerts(p){
   const rank=cleared(p)>=ranks[p.rank+1];
   const newPaths=paths.map((_,id)=>id>0&&examState(p,id).open);
   const training=p.training.some((n,i)=>n<trainingMax[i]&&p.coins>=fee(p,i));
-  const tabs=[training,growth,rank,hasSeal(p)||newPaths.some(Boolean)];
-  return {level,tabs,newPaths,any:level||tabs.some(Boolean)};
+  const tabs=[level||training,growth,rank,hasSeal(p)||newPaths.some(Boolean)];
+  return {level,tabs,newPaths,any:tabs.some(Boolean)};
 }
 export const friends=[
   ['홀로 여행','혼자서도 씩씩하게',0],
@@ -265,11 +265,18 @@ export function advanceForge(p){
   p.forgeBreaks++;
   return true;
 }
+function canEnhance(p,i,cap){
+  return Number.isInteger(i)&&i>=0&&i<forgeNames.length&&p.forge[i]<cap&&p.ore>=forgeFee(p,i);
+}
+export function forgeAlerts(p){
+  const state=forgeState(p);
+  // The breakthrough takes the place of the strike button until claimed.
+  const available=forgeNames.map((_,i)=>!state.ready&&canEnhance(p,i,state.cap));
+  return {...state,available,any:state.ready||available.some(Boolean)};
+}
 export function enhance(p,i){
-  if(!Number.isInteger(i)||!forgeNames[i]||!(p.forge[i]<forgeState(p).cap))return '';
-  const cost=forgeFee(p,i);
-  if(p.ore<cost)return '';
-  p.ore-=cost;
+  if(!canEnhance(p,i,forgeState(p).cap))return '';
+  p.ore-=forgeFee(p,i);
   if(Math.random()*100<forgeOdds(p,i)){
     p.forge[i]++;p.miss[i]=0;return '강화 성공 · '+forgeNames[i]+' +'+p.forge[i];
   }
@@ -421,7 +428,7 @@ function highest(row,current){
   return best;
 }
 export const recommended=p=>p.bag.map((row,i)=>highest(row,p.wear[i]));
-export const gearAlert=p=>forgeState(p).ready||p.bag.some(a=>a.some((n,i)=>canFuse(i,n)))||
+export const gearAlert=p=>forgeAlerts(p).any||p.bag.some(a=>a.some((n,i)=>canFuse(i,n)))||
   recommended(p).some((id,s)=>id!==p.wear[s]);
 export function best(p){
   const next=recommended(p),changed=next.filter((id,i)=>p.wear[i]!==id).length;
@@ -480,10 +487,15 @@ export function drawOdds(level,grade,bonus=false){
   return (grade===floor?1:r**grade)-(grade===grades.length-1?0:r**(grade+1));
 }
 export const summonPrice=shop=>shop===3?2*drawCost:drawCost;
+export const canDraw=(p,id,n)=>Number.isInteger(id)&&id>0&&id<slots.length&&
+  (n===1||n===10)&&p.stones>=summonPrice(id)*n;
+export function menuAlerts(p){
+  return {character:characterAlerts(p).any,book:books.some((_,i)=>requirements(p,i).ready),
+    gear:gearAlert(p),shop:slots.some((_,id)=>canDraw(p,id,1))};
+}
 export function draw(p,id,n){
-  const price=summonPrice(id)*n;
-  if(![1,2,3].includes(id)||![1,10].includes(n)||p.stones<price)return [];
-  p.stones-=price;record(p,'draw',n);
+  if(!canDraw(p,id,n))return [];
+  p.stones-=summonPrice(id)*n;record(p,'draw',n);
   const result=[];
   for(let i=0;i<n;i++){
     const lv=drawLevel(p,id);

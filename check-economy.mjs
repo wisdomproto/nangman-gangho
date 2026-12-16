@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {fresh,deck,restore,salvage,salvageValue,gearGrade,gain,levelXP,levelUp,fee,train,trainingMax,huntTarget} from './progress.js';
 import {Battle} from './combat.js';
-import {record,claim,mainJob,listJobs,resetPeriods,available,rewardTicket,complete,dungeon,readyXPQuest} from './economy.js';
+import {record,claim,claimAll,mainJob,listJobs,resetPeriods,available,rewardTicket,complete,dungeon,readyQuest,readyXPQuest} from './economy.js';
 import {presentRewarded,isLocalTest} from './rewarded.js';
 
 for(const hostname of ['127.0.0.1','[::1]','localhost','example.org','localhost.example.org']){
@@ -30,6 +30,42 @@ for(const hostname of ['127.0.0.1','[::1]','localhost','example.org','localhost.
 
 const p=fresh();
 const mon=Date.parse('2030-01-07T00:00:00+09:00'),hour=3600e3,day=24*hour;
+// One receipt covers all tabs, including completed milestones and backlogged repeats.
+{
+  const x=fresh();
+  x.level=155;x.activities.index=2;x.training[0]=3;
+  for(const [event,n] of Object.entries({kill:2707,stage:11,draw:31,level:4,train:1,xp:2}))record(x,event,n,mon);
+  assert.ok(claim(x,'daily',0,mon));
+  assert.ok(claim(x,'repeat',0,mon));
+  const single=structuredClone(x);
+  let count=0;
+  for(const key of ['main','daily','weekly','repeat']){
+    for(const i of listJobs(single,key,mon).keys())while(claim(single,key,i,mon))count++;
+  }
+  const expected={count,gold:single.coins-x.coins,xp:single.xp-x.xp,stones:single.stones-x.stones};
+  assert.equal(readyQuest(x,mon),'main');
+  assert.deepEqual(claimAll(x,mon),expected);
+  assert.deepEqual(x,single);
+  assert.equal(mainJob(x).event,'points');
+  assert.equal(x.level,155);
+  assert.equal(x.activities.repeat.counts.kill,7);
+  assert.equal(x.activities.repeat.claimed.kill,9);
+  assert.equal(available(x,'stones',mon),2);
+  assert.equal(readyQuest(x,mon),undefined);
+  assert.deepEqual(claimAll(x,mon),{count:0,gold:0,xp:0,stones:0});
+  assert.deepEqual(x,single);
+}
+{
+  const x=fresh();
+  record(x,'kill',2501,mon-1);
+  assert.equal(claimAll(x,mon).count,9); // main and eight repeats, no expired daily or weekly
+  assert.equal(mainJob(x).event,'draw');
+  assert.equal(x.activities.repeat.counts.kill,101);
+  record(x,'train',1,mon);
+  assert.equal(readyQuest(x,mon),'daily');
+  assert.equal(readyXPQuest(x,mon),undefined);
+  assert.deepEqual(claimAll(x,mon),{count:1,gold:500,xp:0,stones:100});
+}
 // A high-level player sees the same numbers in the mission list and the
 // receipt. Leveling remains manual and a paid daily keeps its original value.
 {

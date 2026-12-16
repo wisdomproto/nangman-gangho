@@ -11,6 +11,7 @@ import {resetPeriods} from './economy.js';
 import {growthState,investGrowth,advanceGrowth,refundGrowth,fusionPlan,growthBonus} from './progress.js';
 import {optionLevel,optionGrade,optionTables,fee,trainingMax,setName,setSkill} from './progress.js';
 import {characterAlerts,accrueHunt,collectHunt,canCollect,huntLimit,huntTarget,huntRoom,slotLevels,drawOdds,rankChance,bonusRank} from './progress.js';
+import {menuAlerts,forgeAlerts,canDraw,summonPrice,forgeFee} from './progress.js';
 import {acts,dashId,techniques,blinkId,seekerId,isSupport,steeds} from './codex.js';
 
 const seed=Number(process.argv[2]||81);
@@ -780,12 +781,48 @@ console.log('New loadout, six blink contacts, manual override, live tracking, re
   const x=fresh();assert.deepEqual(characterAlerts(x).tabs,[true,false,false,false]);
   x.coins=35;assert.ok(characterAlerts(x).any);assert.ok(train(x,0));assert.equal(characterAlerts(x).any,false);
   x.coins=34;assert.equal(characterAlerts(x).tabs[0],false);
-  x.xp=levelXP(x);assert.ok(characterAlerts(x).level);levelUp(x);
+  x.xp=levelXP(x);assert.ok(characterAlerts(x).level&&characterAlerts(x).tabs[0]);levelUp(x);
   assert.deepEqual(characterAlerts(x).tabs,[false,true,false,true]);
   x.step=2;x.path=1;x.career.wins[0]=2;investGrowth(x,0);
   assert.deepEqual(characterAlerts(x).tabs,[false,false,true,false]);
   x.rank=1;assert.equal(characterAlerts(x).any,false);
   x.level=4;assert.deepEqual(characterAlerts(x).newPaths,[false,false,true,false]);
+}
+// Use the same thresholds as the operation, including separate weapon tracks.
+{
+  const x=Object.assign(fresh(),{coins:0,stones:0,ore:0});
+  assert.deepEqual(menuAlerts(x),{character:false,book:false,gear:false,shop:false});
+  for(const id of [1,2,3])for(const n of [1,10]){
+    x.stones=summonPrice(id)*n-1;
+    assert.equal(canDraw(x,id,n),false);
+    assert.equal(menuAlerts(x).shop,x.stones>=summonPrice(1));
+    x.stones++;
+    assert.equal(canDraw(x,id,n),true);
+    assert.equal(menuAlerts(x).shop,true);
+  }
+  x.stones=summonPrice(3)-1;
+  assert.ok(canDraw(x,1,1)&&canDraw(x,2,1)&&!canDraw(x,3,1));
+  for(const i of [0,1,2,3,4,5]){
+    x.forge.fill(1);x.forge[i]=0;
+    x.ore=forgeFee(x,i)-1;
+    assert.equal(menuAlerts(x).gear,false);
+    x.ore++;
+    assert.equal(menuAlerts(x).gear,true);
+    assert.deepEqual(forgeAlerts(x).available,x.forge.map((_,j)=>i===j));
+    assert.ok(enhance(x,i));
+    assert.equal(menuAlerts(x).gear,false);
+  }
+  x.forge.fill(4);
+  assert.ok(menuAlerts(x).gear&&forgeAlerts(x).ready);
+  assert.ok(!forgeAlerts(x).available.some(Boolean));
+  advanceForge(x);
+  assert.equal(menuAlerts(x).gear,false);
+  x.forge.fill(30);x.forgeBreaks=5;x.ore=999;
+  assert.equal(menuAlerts(x).gear,false);
+  x.bag[0][0]=3;assert.ok(menuAlerts(x).gear);
+  x.bag[0][0]=1;x.bag[2][1]=1;assert.ok(menuAlerts(x).gear);
+  best(x);assert.equal(menuAlerts(x).gear,false);
+  x.pages[12]=3;assert.ok(menuAlerts(x).book);
 }
 // Legacy chests have one sum for kills and timed XP. Credit it exactly once,
 // preserve both fractional bonuses and keep time-only rewards in the chest.

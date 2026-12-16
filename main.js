@@ -1,11 +1,11 @@
 import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
-import {save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,spare,growthState,reward,gearAlert,forgeFee,fee,trainingMax,forgeIndex,forgeState} from './progress.js';
+import {save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,spare,growthState,reward,menuAlerts,canDraw,fee,trainingMax,forgeIndex,forgeAlerts} from './progress.js';
 import {createScreenWake} from './screen-wake.js';
-import {mainJob,resetPeriods,claim,listJobs,readyXPQuest} from './economy.js';
-import {activities,routes,createOnboarding} from './activities.js';
+import {mainJob,resetPeriods,claim,listJobs,readyQuest,readyXPQuest} from './economy.js';
+import {activities,createOnboarding} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards} from './menus.js';
-import {characterAlerts,huntLimit,huntTarget,huntLevel,huntRoom,accrueHunt,collectHunt,canCollect,slotLevels,openSlots} from './progress.js';
+import {huntLimit,huntTarget,huntLevel,huntRoom,accrueHunt,collectHunt,canCollect,slotLevels,openSlots} from './progress.js';
 
 import {atlas,loadArt,loadForms,avatar,cell} from './actors.js';
 import {formSheets} from './forms.js';
@@ -165,7 +165,11 @@ const foot=str=>'<div class="foot">'+str+'</div>';
 const hint=str=>'<p class="hint">'+str+'</p>';
 const notice=str=>str?'<p class="notice">'+str+'</p>':'';
 const menuButtons=Array.from($('nav').querySelectorAll('button'));
-const sectionOf=Object.fromEntries([...growthModes,'world'].map(name=>[name,name]));
+const worldTabs=$('worldTabs');
+const worldButton=$('nav').querySelector('[data-pane="world"]');
+const jobsButton=worldTabs.querySelector('[data-do="jobs"]');
+const sectionOf=Object.fromEntries(growthModes.map(name=>[name,name]));
+for(const btn of worldTabs.children)sectionOf[btn.dataset.do]='world';
 function setSection(mode){
   layoutDirty=true;
   syncScreenWake();
@@ -173,6 +177,13 @@ function setSection(mode){
   const section=battle&&sectionOf[mode];
   view.classList.toggle('menuOpen',!!section);
   overlay.setAttribute('aria-modal',String(!section));
+  worldTabs.hidden=section!=='world';
+  if(!worldTabs.hidden)for(const btn of worldTabs.children){
+    const active=btn.dataset.do===mode;
+    btn.classList.toggle('green',active);
+    if(active)btn.setAttribute('aria-current','page');
+    else btn.removeAttribute('aria-current');
+  }
   for(const btn of menuButtons){
     if(btn.dataset.pane===section)btn.setAttribute('aria-current','page');
     else btn.removeAttribute('aria-current');
@@ -180,10 +191,17 @@ function setSection(mode){
   if(battle&&!growthModes.includes(mode)){battle.peek=0;battle.dock=0}
   if(section){battle.refresh();hud();markGrowth()}
 }
+let hasQuestXP=false;
+function markQuests(){
+  hasQuestXP=!!readyXPQuest(p);
+  const ready=hasQuestXP||!!readyQuest(p);
+  worldButton.classList.toggle('notify',ready);
+  jobsButton.classList.toggle('notify',ready);
+}
 function markGrowth(){
-  const flags={character:characterAlerts(p).any,book:books.some((_,i)=>requirements(p,i).ready),
-    gear:gearAlert(p),world:!!readyXPQuest(p)};
-  for(const btn of menuButtons)btn.classList.toggle('notify',!!flags[btn.dataset.pane]);
+  const flags=menuAlerts(p);
+  for(const btn of menuButtons)if(btn!==worldButton)btn.classList.toggle('notify',!!flags[btn.dataset.pane]);
+  markQuests();
 }
 function refresh(){
   if(!ready)return;
@@ -336,10 +354,10 @@ function hud(){
   const day=resetPeriods(p).daily.id;
   if(p.kills!==lastHunt||day!==lastDay||p.level!==lastLevel){
     lastHunt=p.kills;lastDay=day;lastLevel=p.level;
-    worldButton.classList.toggle('notify',!!readyXPQuest(p));
+    markQuests();
   }
   const job=mainJob(p),ready=job.count>=job.goal;
-  $('xpRoute').hidden=job.event!=='level'||ready||canLevel||!worldButton.classList.contains('notify');
+  $('xpRoute').hidden=job.event!=='level'||ready||canLevel||!hasQuestXP;
   if(job.n!==shownJob||job.count!==shownCount){
     shownJob=job.n;shownCount=job.count;
     write($('taskName'),job.name);
@@ -397,12 +415,18 @@ function stopInput(){
   if(battle)battle.input={x:0,y:0};
 }
 function show(mode,title,body,canClose=true){
+  const list=mode===modal&&sectionOf[mode]==='world'&&content.querySelector('.activityList');
+  const scroll=list?.scrollTop;
   $('growthTip').hidden=true;
   if(!growthModes.includes(mode)){menus.reset();$('settle').hidden=true}
   if(demoTick)silenceArts();
   stopInput();modal=mode;preview=null;demoTick=null;repeatDemo=null;overlay.hidden=false;panel.dataset.pane=mode;
   setSection(mode);
   $('heading').textContent=title;$('close').hidden=!canClose;content.innerHTML=body;content.scrollTop=0;
+  if(scroll){
+    const next=content.querySelector('.activityList');
+    if(next?.dataset.list===list.dataset.list)next.scrollTop=scroll;
+  }
 }
 function close(){
   const fromMenu=modal==='menu'||modal==='reset';
@@ -442,7 +466,7 @@ function world(){
     const cls=i+1===stage?'now':i+1<stage?'passed':'';
     return `<span class="${cls}">${i+1}</span>`;
   }).join('');
-  show('world','강호',routes(p)+`<div class="growthColumns"><div>
+  show('world','강호',`<div class="growthColumns"><div>
     <button data-do="map" class="region" aria-label="전장 지도 확대"><canvas id="regionMap" width="480" height="576"></canvas></button>
     </div><div><div class="detailCard">
     <h3>${map+1}장 · ${act.name}</h3>${focusLine(p.round+'회차',stage+'관 진행 중')}
@@ -699,9 +723,9 @@ function suggestGrowth(hurt){
   if(spare(p)>0)return ['points','남은 성장점 '+spare(p)+'점 투자'];
   if(nextLesson(p)!==undefined)return ['arts','새 무공 배우기'];
   const slot=Number(hurt);
-  const target=forgeIndex(slot,p.wear[slot]),smith=forgeState(p);
+  const target=forgeIndex(slot,p.wear[slot]),smith=forgeAlerts(p);
   if(smith.ready)return ['forge','장비 강화 단계 돌파하기'];
-  if(p.ore>=forgeFee(p,target)&&p.forge[target]<smith.cap)return [hurt?'armor':'forge',hurt?'방어구 강화하기':'무기 강화하기'];
+  if(smith.available[target])return [hurt?'armor':'forge',hurt?'방어구 강화하기':'무기 강화하기'];
   if(p.training[slot]<trainingMax[slot]){
     if(p.coins>=fee(p,slot))return ['char',hurt?'체력 수련하기':'공격력 수련하기'];
     if(p.activities.keys.gold)return ['dungeons','황금전에서 수련비 모으기'];
@@ -709,7 +733,7 @@ function suggestGrowth(hurt){
   if(listJobs(p,'daily').some(j=>!j.paid&&j.count>=j.goal))return ['daily','일일 임무 보상 받기'];
   if(p.activities.keys.xp)return ['dungeons','연무탑에서 경험치 얻기'];
   if(p.activities.keys.gold)return ['dungeons','황금전에서 금화 얻기'];
-  if(p.stones>=100)return ['shop','장비 소환하기'];
+  if(canDraw(p,1,1))return ['shop','장비 소환하기'];
   return ['jobs','강호 임무 확인하기'];
 }
 function lost(){
@@ -771,7 +795,7 @@ function command(key){
     case 'pause':pause();break;
     case 'world':world();break;
     case 'shop':menus.home('shop');break;
-    case 'jobs':case 'dungeons':case 'supply':case 'claim':case 'trial':case 'sweep':
+    case 'jobs':case 'dungeons':case 'supply':case 'claim':case 'claimAll':case 'trial':case 'sweep':
     case 'offer':case 'watch':case 'skip':events.command(key);break;
     case 'map':openMap();break;
     case 'journal':journal();break;
@@ -790,11 +814,11 @@ $('start').onclick=()=>enter();$('fitting').onclick=()=>enter(true);
 $('nav').onclick=e=>{
   const key=e.target.closest('button')?.dataset.pane;
   if(!key||!battle||(modal&&!sectionOf[modal]))return;
-  if(key===modal)close();
+  if(key===sectionOf[modal])close();
   else if(growthModes.includes(key)){sound('ui');menus.home(key)}
   else command(key);
 };
-content.onclick=e=>{
+worldTabs.onclick=content.onclick=e=>{
   const el=e.target.closest('button');
   if(el?.dataset.menu)menus.command(el.dataset.menu);
   else if(el?.dataset.do)command(el.dataset.do);
@@ -807,7 +831,6 @@ $('profile').onclick=()=>menus.home('profile');
 $('pause').onclick=pause;
 $('openMap').onclick=openMap;
 $('huntChest').onclick=openChest;
-const worldButton=$('nav').querySelector('[data-pane="world"]');
 let shownJob=0,shownCount=-1,guideLock=0,lastHunt=-1,lastDay=-1,lastLevel=-1;
 $('guide').onclick=()=>{
   if(!battle||modal||battle.lane||performance.now()<guideLock)return;
@@ -815,7 +838,7 @@ $('guide').onclick=()=>{
   if(job){
     guideLock=performance.now()+450;
     const ok=save(p);
-    hud();sound('up');
+    refresh();sound('up');
     say(ok?(job.gold?'금화 +'+job.gold+' · ':'')+(job.xp?'경험치 +'+job.xp.toLocaleString('ko-KR')+' · ':'')+'소환석 +'+job.stones:'저장 공간을 확인해 주세요',2);
     return;
   }

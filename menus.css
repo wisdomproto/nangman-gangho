@@ -198,8 +198,14 @@
 .standItem small,.setLink{letter-spacing:-.3px;color:#fff2d0;white-space:nowrap;border-radius:10px;background:#462319de;padding:3px 8px}
 .dojo .standItem small{font-size:15px}
 .setLink{position:absolute;bottom:13px;left:50%;translate:-50%;color:#ffe895;font-size:17px;padding:7px 10px}
-.slotArt{display:block;position:relative;--rim:#ffe0a5}
-.grade1{--rim:#94ef5e}.grade2{--rim:#5dcaff}.grade3{--rim:#d393ff}.grade4{--rim:#ffda49}.grade5{--rim:#ff7757}
+.slotArt{display:block;position:relative}
+/* Shared by gear, set seals, reward frames and martial arts. */
+.grade0{--rim:#e3ebf3;--ink:#455266}
+.grade1{--rim:#68ef60;--ink:#24733b}
+.grade2{--rim:#3eb9ff;--ink:#1454ac}
+.grade3{--rim:#c57bff;--ink:#722fbc}
+.grade4{--rim:#ffda26;--ink:#945006}
+.grade5{--rim:#ff483c;--ink:#ba1522}
 .slotArt .glyph,.cover>.glyph{width:73px;height:73px;border:3px solid var(--rim,#fff1be);box-shadow:0 2px 0 2px #743c23,0 0 0 2px #5b2d21;border-radius:14px}
 .slotArt b,.slotArt i,.cover i,.deckCell:not(.empty) i{position:absolute;right:0;bottom:-1px;background:#3a211ae8;font-size:16px;border-radius:7px;padding:2px 5px 1px;color:#fff6da}
 .slotArt i,.cover i,.deckCell:not(.empty) i{font-style:normal;background:#007b63;color:white;bottom:auto;top:-5px;left:-5px;right:auto;font-size:15px;box-shadow:0 1px 2px #48312264}
@@ -265,6 +271,8 @@
 .forgeNode .glyph{width:66px;height:66px;border-radius:15px;border:3px solid var(--rim,#fcda94);
  box-shadow:0 3px 0 1px #412015,0 0 0 2px #532711}
 .forgeNode.absent .glyph{filter:saturate(.3) brightness(.8)}
+.forgeNode.notify:after{right:calc(50% - 39px);top:0}
+#view:is(.compact,:not(.portrait)) .forgeNode.notify:after{right:calc(50% - 32px)}
 .forgeNode>span:last-child{font-size:17px;padding:3px 7px 2px;white-space:nowrap;border-radius:8px;background:#321916df}
 .forgeNode[aria-pressed=true] .glyph{box-shadow:0 0 0 3px #fff6bd,0 0 0 6px #e8982d,0 0 24px 7px #ffd65dad}
 .forgeNode[aria-pressed=true]>span:last-child{background:#ffde73;color:#4e2418;box-shadow:0 2px 0 #60280d}

@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {firstStep,guideCopy} from './activities.js';
 import {mainJob,record,claim,dungeon} from './economy.js';
-import {fresh,levelXP,levelUp,huntTarget,reward,save,restore,resetProgress,gain,fee,summonPrice,forgeFee} from './progress.js';
+import {fresh,levelXP,levelUp,huntTarget,reward,learn,save,restore,resetProgress,gain,fee,summonPrice,forgeFee} from './progress.js';
 
 const tip=(p,...args)=>firstStep(p,mainJob(p),...args);
 function lesson(index){
@@ -94,8 +94,13 @@ test('intro follows character tabs, gear, learnable manuals and both dungeon key
   const book=lesson(6);
   book.level=8;
   for(;book.step<5;book.step++)reward(book);
-  assert.equal(tip(book,'book','learnList'),'[data-menu="detail:18"]');
-  assert.equal(tip(book,'book','art'),'[data-menu="learnNow:18"]');
+  assert.equal(mainJob(book).count,2);
+  for(const id of [14,15,18]){
+    assert.equal(tip(book,'book','learnList'),'[data-menu="detail:'+id+'"]');
+    assert.equal(tip(book,'book','art'),'[data-menu="learnNow:'+id+'"]');
+    assert.ok(learn(book,id));
+  }
+  assert.equal(mainJob(book).count,5);
   for(const [i,kind] of [[8,'gold'],[10,'xp']]){
     const p=lesson(i);
     assert.equal(tip(p,'world'),'[data-do="dungeons"]');

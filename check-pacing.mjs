@@ -4,7 +4,7 @@ import {Battle} from './combat.js';
 import {claim,complete,mainJob} from './economy.js';
 import {firstStep,guideCopy} from './activities.js';
 import {fresh,gain,huntLevel,huntRoom,levelUp,levelXP,huntLimit,huntTarget,accrueHunt,collectHunt,
-  save,restore,slotLevels,openSlots,deck,assigned,activeDeck,put,stats,reward} from './progress.js';
+  save,restore,slotLevels,openSlots,deck,assigned,activeDeck,put,stats,reward,requirements,learn} from './progress.js';
 
 let saved;
 globalThis.localStorage={setItem:(_,data)=>{saved=data},getItem:()=>saved};
@@ -86,8 +86,42 @@ test('all presets enforce the same level gates for manual and automatic placemen
     }
   }
   const starter=fresh();starter.step=1;reward(starter);
-  assert.ok(starter.owned[14]);assert.ok(!assigned(starter,14));
+  starter.step++;
+  assert.equal(starter.owned[14],0);
+  assert.ok(learn(starter,14));assert.ok(!assigned(starter,14));
   assert.equal(deck(starter)[2],null);
+});
+test('entry gates only unlock lessons, including after reload or a level up',()=>{
+  const p=fresh(),initial=structuredClone(p.decks);
+  assert.equal(p.owned.filter(Boolean).length,2);
+  for(const [stage,id] of [[2,14],[5,15],[10,16],[15,17]]){
+    p.step=stage-1;
+    assert.equal(learn(p,id),false);
+    const loot=reward(p);
+    p.step++;
+    assert.ok(!loot.some(item=>item.kind==='art'||item.kind==='page'));
+    assert.ok(requirements(p,id).ready);
+    p.xp=levelXP(p);assert.ok(levelUp(p));
+    save(p);
+    const again=restore();
+    assert.equal(again.owned.filter(Boolean).length,2);
+    assert.deepEqual(again.decks,initial);
+    assert.ok(requirements(again,id).ready);
+  }
+  delete p.school;
+  save(p);
+  const legacy=restore();
+  assert.deepEqual(legacy.owned,p.owned);
+  assert.deepEqual(legacy.decks,initial);
+  assert.ok(legacy.pages[18]);
+  p.level=40;
+  const before=[p.coins,p.insight,...p.pages];
+  for(const id of [17,14,16,15])assert.ok(learn(p,id));
+  assert.deepEqual([p.coins,p.insight,...p.pages],before);
+  assert.deepEqual(deck(p),[12,13,17,14,16,15,null,null]);
+  save(p);
+  assert.deepEqual(restore().owned,p.owned);
+  assert.deepEqual(restore().decks,p.decks);
 });
 test('locked positions in old presets grant no active or support effects until unlocked',()=>{
   const p=fresh();p.owned.fill(1);p.decks[0]=[12,13,14,15,16,17,18,5];

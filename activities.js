@@ -194,13 +194,12 @@ export function firstStep(p,job,modal='',detail='',branch='0'){
   }
   if(event==='draw'&&p.stones<drawCost)return '';
   if(event==='forge'&&p.ore<forgeFee(p,forgeIndex(0,p.wear[0])))return '';
-  // Starter arts come from stage clears. Never steer the player into an
-  // automatic lesson or a later lesson that would consume equipment.
+  // Guide the player to a free lesson, including newly unlocked starter arts.
   if(event==='arts'){
     const id=studyOrder.find(i=>{
       if(p.owned[i])return false;
       const r=requirements(p,i);
-      return r.ready&&r.prior!==undefined&&!r.advanced;
+      return r.ready&&!r.advanced;
     });
     if(id===undefined)return '';
     if(detail==='learnList')return command('detail:'+id);

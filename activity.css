@@ -514,7 +514,14 @@
 #view .manuals .slotWrap .slotStep{width:44px;height:44px;right:calc(50% - 55px);top:-12px}
 .manuals .slotStep.minus:before{inset:10px 7px;border-radius:9px}
 #view .manuals .spell{gap:7px}
-#view .manuals .cover>i{background:#166388;box-shadow:0 0 0 2px white;min-width:22px}
+.manuals .artState{position:absolute;bottom:-3px;left:50%;transform:translateX(-50%);pointer-events:none;
+  display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;
+  height:23px;padding:0 8px;font:16px/1 Jua,sans-serif;color:#552a10;border:2px solid #623314;border-radius:9px;
+  background:linear-gradient(#fff6b6,#ffbd44);box-shadow:inset 0 1px #ffffffa8,0 1px 1px #30161066}
+.manuals .slotted .artState{padding:0 6px 0 2px;color:white;border-color:#12355c;text-shadow:0 1px #002756;
+  background:linear-gradient(#198bcc,#094d92)}
+.manuals .artState b{display:grid;place-items:center;min-width:17px;height:17px;border-radius:6px;
+  background:#f4fbff;color:#0d477d;font:16px/1 Jua,sans-serif;text-shadow:none}
 #view .manuals .artMeter{display:grid;min-width:64px;isolation:isolate}
 #view:is(.compact,:not(.portrait)) .manuals .artMeter{min-width:56px}
 #view .manuals .artMeter>*{grid-area:1/1}
@@ -534,8 +541,11 @@
 :is(.rankIcon,.rankTag).grade4{--rim:#ffda26;--ink:#945006}
 :is(.rankIcon,.rankTag).grade5{--rim:#ff483c;--ink:#ba1522}
 .rankIcon{display:inline-grid;position:relative;vertical-align:middle;flex:none;justify-self:center;isolation:isolate}
-.manuals .spell.sealed,.lesson.later{--artShade:#140f236e}
-.manuals .spell.slotted,.choosing .deckCell:disabled{--artShade:#0c05134a}
+.manuals .spell.sealed:not(.available){--artShade:#160f23a1}
+.manuals .spell.sealed:not(.available) .glyph{background-color:#3b3342a8;background-blend-mode:luminosity}
+.manuals .spell.sealed:not(.available) .cover:after{position:absolute;right:3px;bottom:4px;pointer-events:none}
+.lesson.later{--artShade:#140f236e}
+.choosing .deckCell:disabled{--artShade:#0c05134a}
 #view .rankIcon>.glyph{
   border:5px solid var(--rim);
   box-shadow:inset 0 0 0 1.5px #241627da,inset 0 0 0 72px var(--artShade,transparent),
@@ -648,7 +658,7 @@
 .rewardTile b{position:absolute;right:-2px;bottom:-2px;color:#fff;white-space:nowrap;padding:2px 5px 1px;background:#2b1216e8;border-radius:7px;
  font-size:18px;font-weight:400;text-shadow:0 2px #1c0d08}
 .rewardTile>span{line-height:1.1;word-break:keep-all}
-.rewardTile.drop-page b{top:-3px;bottom:auto}
+.rewardTile.drop-page .navIcon{background-position:50% 0;background-color:#ffe6a8}
 .rewardTile .jewel{background-image:url('/murim/art/vault.webp');background-size:605% 605%;background-position:var(--x) var(--y);background-repeat:no-repeat}
 .drop-ore .jewel{filter:hue-rotate(66deg) saturate(1.2)}
 #huntItems .rewardCards{margin:0}
@@ -714,10 +724,6 @@
  background:repeating-conic-gradient(#ffcd5c66 0deg,transparent 7deg,transparent 18deg);mask-image:radial-gradient(black 15%,transparent 70%)}
 .artGlow i{position:absolute;display:block;left:50%;top:50%;transform:rotate(var(--a)) translateY(var(--dist));background:#fff4a7;
  width:10px;height:13px;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);opacity:.73}
-.passingArt{position:absolute;left:50%;translate:-50%;top:25%;width:min(420px,90%);pointer-events:none}
-#view .artReveal+.rewardCards{gap:8px;padding-inline:6px}
-#view .artReveal+.rewardCards .rewardTile{flex-basis:67px}
-#view .artReveal+.rewardCards .glyph{width:60px;height:60px}
 @media(prefers-reduced-motion:no-preference){
  .artReveal{animation:revealScroll .42s ease-out backwards}
  .artGlow:before{animation:turnRays 20s linear infinite}

@@ -252,17 +252,18 @@ for(let step=0;step<100;step++){
   assert.equal(!!g.boss,g.elite);assert.equal(g.lane.group,g.lane.groups.length-1);
   assert.ok(remaining(g)>0);assert.ok(Math.abs(g.lane.stop+.75-g.finish)<1e-8);
   if(g.ally)ally++;
-  const insight=p.insight;
+  const insight=p.insight,known=p.owned.slice(),presets=structuredClone(p.decks);
   const receipt=reward(p);
   assert.equal(receipt[0].kind,'gear');assert.equal(receipt[0].qty,1);
   assert.equal(receipt.find(r=>r.kind==='coins').qty,g.elite?150:38);
   if(step===0)assert.deepEqual(receipt.map(r=>r.kind),['gear','ore','coins']);
-  if(step===1)assert.equal(receipt.find(r=>r.kind==='art').id,14);
+  assert.ok(!receipt.some(r=>r.kind==='art'));
+  assert.deepEqual(p.owned,known);
+  assert.deepEqual(p.decks,presets);
   assert.equal(p.insight-insight,Number(g.elite));
   assert.equal(p.level,startLevel,'No automatic level in a trial or its rewards');
   if(g.elite)elites++;
   save(p);  // The campaign saves even when there was no gear to fuse.
-  if([1,4,9,14].includes(step))assert.ok(p.owned[({1:14,4:15,9:16,14:17})[step]]>0);
   if(step<19)assert.ok(p.owned.slice(0,12).every(n=>!n));
   if(stage===10)spans.push([act.name,Math.round(hiX-loX),Math.round(hiY-loY)]);
 }

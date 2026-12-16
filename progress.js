@@ -112,16 +112,16 @@ export function restore(){
     p.pages=books.map((_,i)=>p.pages[i]??0);
     p.owned=books.map((_,i)=>p.owned[i]??0);
     if(prior.owned&&!prior.school){
-      // Preserve prior purchases, learned levels and loadouts. Backfill missed lessons once.
+      // Only the two starting arts are granted. Older saves keep their learned arts.
       for(const id of studyOrder){
         if(teachings[id]>cleared(p)||p.owned[id])continue;
-        if(syllabus[id][0]===0){
+        if(teachings[id]===0){
           p.owned[id]=1;
           for(const slots of p.decks){
             const free=slots.indexOf(null);
             if(free>=0)slots[free]=id;
           }
-        }else if(!p.pages[id])p.pages[id]=1;
+        }else if(syllabus[id][0]>0&&!p.pages[id])p.pages[id]=1;
       }
     }
     resetPeriods(p);
@@ -341,8 +341,7 @@ export function requirements(p,i){
   const copies=advanced?p.bag[slot][item]-Number(p.wear[slot]===item):0;
   const equipment=advanced?copies>0:p.bag[slot].some((n,id)=>n>0&&gearGrade(id)>=grade);
   const reached=cleared(p)>=stage,trained=prior===undefined||!!p.owned[prior];
-  const checks=[equipment,p.level>=lv,reached];
-  if(prior!==undefined)checks.push(trained);
+  const checks=prior===undefined?[reached]:[equipment,p.level>=lv,reached,trained];
   if(advanced)checks.push(have>=1);
   return {lv,slot,grade,equipment,prior,reached,trained,stage,item,advanced,copies,done:checks.filter(Boolean).length,total:checks.length,
     ready:level?have+p.insight>=need:checks.every(Boolean)};
@@ -575,11 +574,8 @@ export function reward(p){
   if(bonus)give('insight',1);
   const step=cleared(p)+1,lesson=teachings.indexOf(step);
   record(p,'stage');
-  if(lesson>=0&&syllabus[lesson][0]===0&&!p.owned[lesson]){
-    p.owned[lesson]=1;
-    put(p,lesson,deck(p).indexOf(null));
-    loot.push({kind:'art',id:lesson,qty:1});
-  }else if(lesson>=0||stage%2===0){
+  // A clear unlocks the lesson in the library. Only materials can drop here.
+  if(lesson>=0?syllabus[lesson][0]>0:stage%2===0){
     const pool=studyOrder.filter(id=>teachings[id]<=step);
     const pick=lesson>=0?lesson:pool[Math.floor(Math.random()*pool.length)];
     p.pages[pick]++;

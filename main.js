@@ -4,7 +4,7 @@ import {createScreenWake} from './screen-wake.js';
 import {mainJob,resetPeriods,claim,listJobs,readyXPQuest} from './economy.js';
 import {activities,routes,createOnboarding} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
-import {createMenus,rewardCards,artBanner} from './menus.js';
+import {createMenus,rewardCards} from './menus.js';
 import {characterAlerts,huntLimit,huntTarget,huntLevel,huntRoom,accrueHunt,collectHunt,canCollect,slotLevels,openSlots} from './progress.js';
 
 import {atlas,loadArt,loadForms,avatar,cell} from './actors.js';
@@ -582,7 +582,7 @@ function read(i){
 function scene(title,who,message,button,fn,extra='',loot=null){
   afterScene=fn;
   show('story',title,'<div class="scene"><canvas width="300" height="300"></canvas><div><strong>'+who+'</strong><p>'+message+'</p></div></div>'+
-    (loot?hint(extra)+stageDrops(loot):notice(extra))+foot(action('advance',button,'green')),false);
+    (loot?hint(extra)+rewardCards(loot):notice(extra))+foot(action('advance',button,'green')),false);
   const can=content.querySelector('canvas');
   if(who==='소하 사저'||who==='마교주 단천악'){
     cell(can.getContext('2d'),'cast',who==='소하 사저'?0:3,0,148,278,260);
@@ -653,10 +653,6 @@ function returnField(message){
   battle.begin(true);close();
   if(message)say(message,2.55);
 }
-function stageDrops(loot){
-  const learned=loot.find(r=>r.kind==='art');
-  return (learned?artBanner(p,learned.id):'')+rewardCards(loot.filter(r=>r.kind!=='art'));
-}
 function next(){
   if(battle.trial){
     const run=battle.trial,arena=battle.arena;
@@ -671,19 +667,12 @@ function next(){
   battle.state='settled';
   if(p.step===99)p.won=true;else p.step++;
   save(p);
-  const learned=loot.find(r=>r.kind==='art');
-  if(learned)sound('learn');
   const proceed=()=>{
     if(p.won){ending();return}
     crossGate(()=>{
       if(stage===10){battle.begin(true);introduce();return}
       if(p.continuous)challenge(true);
       else returnField();
-      if(learned&&stage%5!==0){
-        const badge=document.createElement('div');
-        badge.className='passingArt';badge.innerHTML=artBanner(p,learned.id);
-        $('battle').append(badge);setTimeout(()=>badge.remove(),4200);
-      }
     },p.continuous);
   };
   if(stage%5===0){
@@ -696,7 +685,7 @@ function next(){
   else{
     show('victory',(map+1)+'-'+stage+' 관문 돌파',
       `<div class="finishTime">${time}<small>초</small></div>`+
-      hint(`${act.name} · ${battle.kills}명 처치`)+stageDrops(loot)+
+      hint(`${act.name} · ${battle.kills}명 처치`)+rewardCards(loot)+
       foot(action('field','기본 전장')+action('challenge','다음 관 도전','green')),false);
   }
 }

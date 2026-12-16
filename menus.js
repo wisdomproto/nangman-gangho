@@ -28,9 +28,9 @@ const gearIcon=(s,id)=>{
   return s===3?jewel(grade):`<span class="glyph arsenal" style="background-position:${grade*20}% ${s*50}%"></span>`;
 };
 
-export function artBanner(p,id,available=false){
+function artBanner(p,id,available=false){
   const position=activeDeck(p).indexOf(id);
-  const detail=available?'조건 달성 · 눌러서 배우기 ›':position<0?'편성 가득 참 · 무공에서 교체':(position+1)+'번 칸에 자동 장착';
+  const detail=available?'무공 메뉴에서 배우기 ›':position<0?'편성 가득 참 · 무공에서 교체':(position+1)+'번 칸에 자동 장착';
   const star=Array.from({length:11},(_,j)=>`<i style="--a:${j*137}deg;--dist:${46+j%3*14}px;--delay:${j*32}ms"></i>`).join('');
   return `<div class="artReveal" role="status"><div class="artGlow">${artIcon(id)}${star}</div>
     <div><small>${available?'습득 가능':'새 무공 습득'}</small><strong>${books[id].name}</strong><span>${detail}</span></div></div>`;
@@ -42,7 +42,7 @@ export function rewardCards(items){
   };
   return '<div class="rewardCards" role="list">'+items.map(({kind,slot,id,qty},k)=>{
     const [name,icon,grade]=kind==='gear'?[gear[slot][id],gearIcon(slot,id),gearGrade(id)]:
-      kind==='page'?[books[id].name+' 비급',artIcon(id),artGrade(id)]:currency[kind];
+      kind==='page'?[books[id].name+' 비급','<span class="glyph navIcon"></span>',artGrade(id)]:currency[kind];
     const count=kind==='gear'||kind==='page'?'×'+qty:'+'+fmt(qty);
     return `<div class="rewardTile grade${grade} drop-${kind}" role="listitem" style="--order:${k}">
       <div>${icon}<b>${count}</b></div><span>${name}</span></div>`;
@@ -766,17 +766,20 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
   function scrolls(pos=-1){
     const ranked=pos>=0||bookView===1;
     const ids=ranked?rankedArts(p):studyOrder;
+    const slots=activeDeck(p);
     const items=ids.map(i=>{
       const b=books[i];
       const {level,need,have}=bookProgress(p,i),req=requirements(p,i);
-      const on=assigned(p,i)?deck(p).indexOf(i):-1;
-      const label=level?have+' / '+need:req.ready?'습득 가능':p.level<req.lv?'Lv.'+req.lv:Math.floor(100*req.done/req.total)+'%';
+      const on=slots.indexOf(i);
+      const label=level?have+' / '+need:req.ready?'습득 가능':req.prior===undefined?oneBased(req.stage)+' 돌파':
+        p.level<req.lv?'Lv.'+req.lv:Math.floor(100*req.done/req.total)+'%';
       const meter=pos>=0?'':`<span class="artMeter">${level?bar(have,need):bar(req.done,req.total,'unlearned')}<small>${label}</small></span>`;
-      const tag=on>=0?`<i>${on+1}</i>`:'';
+      const tag=level?`<span class="artState" aria-hidden="true">${on>=0?'<b>'+(on+1)+'</b>장착':'보유'}</span>`:'';
+      const status=level?'Lv.'+level+(on>=0?' '+(on+1)+'번 칸 장착 중':' 보유 중, 미장착'):'미습득';
       const quick=pos<0&&level&&on<0?`<button class="slotStep plus" data-menu="equip:${i}" aria-label="${b.name} ${rankLabel(i)} 장착">+</button>`:'';
       const key=pos<0?'detail:'+i:'put:'+i+':'+pos;
       const card=`<button class="spell ${!level?'sealed ':''}${on>=0?'slotted ':''}${req.ready&&pos<0?'available notify':''}"
-        aria-label="${b.name} ${rankLabel(i)} ${b.kind} ${level?'Lv.'+level:'미습득'} ${pos>=0?'선택':(level?'비급 ':'')+label+' 상세'}" data-menu="${key}">
+        aria-label="${b.name} ${rankLabel(i)} ${b.kind} ${status} ${pos>=0?'선택':(level?'비급 ':'')+label+' 상세'}" data-menu="${key}">
         ${artIcon(i,tag)}${meter}</button>`;
       return '<div class="slotWrap">'+card+quick+'</div>';
     }).join('');
@@ -829,16 +832,16 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
     const missing=lessons.filter(r=>!r.known),available=missing.filter(r=>r.ready);
     const tabs=tabRow('lessons',['전체 '+lessons.length,'미습득 '+missing.length,'습득 가능 '+available.length],lessonFilter);
     const list=[lessons,missing,available][lessonFilter].map(r=>{
-      const {id,lv,slot,grade,stage,prior,known,ready}=r;
+      const {id,lv,slot,grade,stage,known,ready}=r;
       const left=[];
       if(p.level<lv)left.push('Lv.'+lv+' 달성');
       if(!r.reached)left.push(oneBased(stage)+' 돌파');
       if(!r.trained)left.push('선행 무공 습득');
-      if(!r.equipment)left.push(r.advanced?'재료 장비 필요':grades[grade]+' '+parts[slot]+' 이상');
+      if(r.prior!==undefined&&!r.equipment)left.push(r.advanced?'재료 장비 필요':grades[grade]+' '+parts[slot]+' 이상');
       if(r.advanced&&!p.pages[id])left.push('비급 필요');
       const detail=known?'무공 Lv.'+tier(p,id)+(assigned(p,id)?' · 편성 중':''):
-        ready?'모든 조건 달성':prior===undefined?oneBased(stage)+' 돌파 시 자동 습득':left.slice(0,2).join(' · ')+(left.length>2?' 외 '+(left.length-2)+'개':'');
-      const state=known?'습득 완료':ready?'배우기 ›':prior===undefined?'자동':'조건 '+r.done+'/'+r.total;
+        ready?'모든 조건 달성':left.slice(0,2).join(' · ')+(left.length>2?' 외 '+(left.length-2)+'개':'');
+      const state=known?'습득 완료':ready?'배우기 ›':'조건 '+r.done+'/'+r.total;
       return btn('detail:'+id,`<b>Lv.${lv}</b>${artIcon(id)}
         <span aria-label="${books[id].name}"><small>${detail}</small></span><em>${state}</em>`,
         'lesson '+(known?'learned':ready?'available notify':p.level<lv?'later':''));
@@ -882,8 +885,8 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
       actions=go((left?'fund:':'upgrade:')+i,left?(ready?'강화 재료 확인':'재료 보기'):'비급 '+need+'권으로 강화',true,ready?'green notify':'green')+
         go((is?'remove:':'equip:')+i,is?'해제':'장착',true,is?'releaseArt':'');
     }else if(prior===undefined){
-      lesson=note(oneBased(stage)+' 관문을 돌파하면 자동으로 배워요.');
-      actions=go('exitBook','전장으로');
+      lesson=note(ready?'재료 없이 바로 배울 수 있어요.':oneBased(stage)+' 관문을 돌파한 뒤 여기서 배울 수 있어요.');
+      actions=ready?go('learnNow:'+i,'배우기',true,'green notify'):go('exitBook',oneBased(stage)+' 돌파하러 가기');
     }else{
       const {item,advanced,copies}=requirements(p,i);
       const tile=(key,img,name,text,ok)=>`<button data-menu="${key}" class="${ok?'met':'lack'}">${img}
@@ -1130,7 +1133,9 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
       case 'allySet':if(cleared(p)>=friends[ally][2]){p.friend=ally;commit('동료 변경 완료')}return;
       case 'preset':p.preset=i;save(p);refresh();render();return;
       case 'bookView':bookView=i;render(0);return;
-      case 'detail':dir=0;scene=0;navigate('art:'+i,route==='learnable');return;
+      case 'detail':
+        if(route==='learnable')home('book');
+        dir=0;scene=0;navigate('art:'+i);return;
       case 'adjacent':{
         const current=Number(route.split(':')[1]);
         const ids=bookView&&stack.at(-1)?.route==='library'&&p.owned[current]?rankedArts(p):studyOrder;
@@ -1165,6 +1170,7 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
       case 'library':case 'upgradeList':case 'fund':navigate(key);return;
       case 'exitBook':exit();return;
       case 'learnNow':case 'useMaterials':case 'upgrade':case 'points':{
+        if(op==='learnNow'&&route!=='art:'+i)return;
         if(op==='useMaterials'&&route!=='study:'+i)return;
         if(op==='points'&&route!=='fund:'+i)return;
         const fund=op==='useMaterials'?'materials':op==='points'?'insight':'';

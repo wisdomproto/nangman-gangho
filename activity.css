@@ -360,25 +360,18 @@
 #view.compact .equipment .pin{padding-top:7px}
 
 /* Character requirements stay separate from an art's upgrade level. */
-#view .manuals .barActions{gap:16px}
 #view .manuals .formation .subhead strong{display:flex;align-items:center;gap:7px}
 #view .manuals .lineageHelp{display:grid;place-items:center;width:42px;height:42px;min-height:0;padding:0;
   isolation:isolate;font-size:22px;text-shadow:0 1px #fff0ac;
   background:none;box-shadow:none;border:none;color:#653211;position:relative}
 #view .manuals .lineageHelp:before{content:"";position:absolute;width:28px;height:28px;z-index:-1;
   border-radius:50%;border:2px solid #552810;background:linear-gradient(#fff4b2,#ffb344);box-shadow:inset 0 2px #fffbdf,0 2px #361707}
-#view .manuals .barActions small{display:inline-block;min-width:38px;padding:2px 6px;border-radius:9px;
-  background:#56261124;color:inherit;font-size:16px;line-height:1.2}
 .singleArt .artCost{color:#04644e;font-size:18px;line-height:1.25;margin:0 0 6px;text-align:center}
 .singleArt .artCost.lack{color:#97371f}
-#view .itemVeil .upgrades .lesson{grid-template-columns:62px 55px 1fr 106px}
-#view .itemVeil .upgrades .lesson em{font-size:17px}
-#view .upgrades .lesson .progress{display:block;height:13px;margin:5px 0 0}
 #view .drill .go.coinBtn{position:relative;overflow:visible}
 #view .drill .go.trainingHeld{background:linear-gradient(#f6ffb2,#ffd347 48%,#ffc22c 50%,#ff9427);
   box-shadow:inset 0 0 7px white,0 0 12px #ff9a28;transform:translateY(2px)}
 #view .sealed .cover .needLevel{background:#653a26;color:#ffeca9;top:-5px;left:-9px;font-size:15px}
-#view.portrait.menuOpen #panel[data-page=learnList]{--height:862px}
 .curriculum .switches{margin:4px 0 8px}
 .curriculum .lesson{display:grid;width:100%;grid-template-columns:62px 57px 1fr 81px;align-items:center;
   gap:8px;text-align:left;margin:0 0 8px;padding:9px;border:2px solid #d8aa6e;border-radius:13px;
@@ -392,10 +385,6 @@
 .lesson.available :is(b,small),.lesson.learned em{color:#016954}
 .lesson.learned em{background:#caeee1}
 .lesson.available em{color:#fffcdd;background:#078063;box-shadow:0 2px #004e40;font-size:18px}
-#view .itemVeil .curriculum .quickLesson{grid-template-columns:minmax(0,1fr) 92px}
-.quickLesson .lessonDetail{display:grid;grid-template-columns:62px 57px 1fr;align-items:center;gap:8px;text-align:left}
-.quickLesson .lessonDetail small{font-size:17px;line-height:1.25}
-#view .itemVeil .quickLesson .go{min-height:48px;padding-inline:5px}
 
 /* New art icons are shared by the cast bar, the book and the school list. */
 :is(.g24,.g30,.g36,.g42,.g48,.g54){--col:0%}
@@ -729,14 +718,6 @@
   min-height:0;padding:10px;gap:24px;box-shadow:inset 0 0 0 2px #ffd583,0 4px 10px #3a170456}
 .artResult>canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
 .artResult .artGlow .glyph{width:78px;height:78px}
-/* In the lesson list only the heading is replaced. Keep the filter row accessible. */
-[data-detail=learnList] .pin .subhead{min-height:58px}
-[data-detail=learnList] .artResult{height:56px;padding:2px 10px;gap:11px;border-radius:13px}
-[data-detail=learnList] .artResult .artGlow .glyph{width:41px;height:41px;border-radius:10px}
-#view [data-detail=learnList] .artResult>div:last-child{display:flex;align-items:center;gap:10px;min-width:0}
-#view [data-detail=learnList] .artResult small{font-size:17px;letter-spacing:0;white-space:nowrap}
-#view [data-detail=learnList] .artResult strong{font-size:21px;white-space:nowrap}
-#view [data-detail=learnList] .artResult>div:last-child>span{font-size:16px;line-height:1.2}
 .artResult.artUpgrade{border-color:#13474a;background:radial-gradient(ellipse at 21% 49%,#137969,transparent 51%),
   linear-gradient(115deg,#124840,#10213b 65%,#104443);box-shadow:inset 0 0 0 2px #85fad6,0 4px 10px #12343166;text-shadow:0 2px #09252b}
 .artUpgrade .artGlow:before{background:repeating-conic-gradient(#53fed477 0deg,transparent 8deg,transparent 21deg)}

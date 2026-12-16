@@ -63,7 +63,7 @@ export function playAscension(canvas,skin,sound,manual=false){
   frame(start);
 }
 
-// A short, non-interactive ribbon over the preview or the list header. It never
+// A short, non-interactive ribbon over the preview. It never
 // moves the buttons, captures a tap or changes the player's progress.
 export function playArtResult(dialog,markup,learning){
   const host=dialog.querySelector('.popupBody');

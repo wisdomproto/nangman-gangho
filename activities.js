@@ -1,5 +1,5 @@
 import {resetPeriods,mainJob,firstMission,drawCost,listJobs,readyXPQuest,claim,offers,available,rewardTicket,trials,dungeon,complete} from './economy.js';
-import {canCollect,levelXP,fee,forgeIndex,forgeFee,studyOrder,requirements,activeDeck,huntRoom,huntTarget,
+import {canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,activeDeck,huntRoom,huntTarget,
   forgeNames,forgeOdds,growthNames,growthRate,powerNames,summonPrice,slots} from './progress.js';
 import {books} from './codex.js';
 import {timeLimit} from './challenge.js';
@@ -48,7 +48,7 @@ function activities({p,show,save,refresh,launch,sound}){
       const job=mainJob(p);
       const label={shop:'소환하러 가기',dungeons:'던전 고르기',field:'전장으로',stage:'다음 관 도전',
         char:job.event==='level'?'레벨 올리기':'캐릭터 수련',points:'성장점 투자',arts:'무공 배우기',
-        book:'무공 배우기 · 강화',forge:'장비 강화'};
+        book:'무공 강화',forge:'장비 강화'};
       help=`<div class="jobScene"><span>강호 길잡이</span></div>`;
       if(job.count<job.goal)help+=btn('followGuide',label[job.route],true,'');
     }
@@ -173,7 +173,7 @@ export function firstStep(p,job,modal='',detail='',branch='0'){
   if(done){
     if(!modal)return '#taskPay';
     if(modal!==home&&!(trial&&modal==='dungeons'))return '';
-    if(detail)return ['forge','learnList','art','learnable'].includes(detail)?'.popupClose':'';
+    if(detail)return ['forge','art','learnable'].includes(detail)?'.popupClose':'';
     return '#close';
   }
   if(event==='level'&&p.xp<levelXP(p)&&!huntRoom(p)&&canCollect(p.huntLoot)&&p.huntLoot.xp){
@@ -196,13 +196,10 @@ export function firstStep(p,job,modal='',detail='',branch='0'){
   if(event==='forge'&&p.ore<forgeFee(p,forgeIndex(0,p.wear[0])))return '';
   // Guide the player to a free lesson, including newly unlocked starter arts.
   if(event==='arts'){
-    const id=studyOrder.find(i=>{
-      if(p.owned[i])return false;
-      const r=requirements(p,i);
-      return r.ready&&!r.advanced;
-    });
+    const id=nextLesson(p,true);
     if(id===undefined)return '';
-    if(detail==='learnList'||detail==='art')return command('learnNow:'+id);
+    if(modal===home&&!detail)return command('detail:'+id);
+    if(modal===home&&detail==='art')return command('learnNow:'+id);
   }
   if(!modal)return home?nav(home):'';
   if(modal!==home)return '';
@@ -216,7 +213,6 @@ export function firstStep(p,job,modal='',detail='',branch='0'){
     case 'attack':case 'health':return command(branch==='0'?'train:'+slot:'char:0');
     case 'points':return branch==='1'?'[data-menu^="point:"]':command('char:1');
     case 'forge':return command('forge:'+forgeIndex(0,p.wear[0]));
-    case 'arts':return command('learnList');
     default:return '';
   }
 }
@@ -263,8 +259,7 @@ export function guideCopy(p,job,key,shop=1){
     case 'strike':return [forgeNames[weapon]+' 강화   +'+p.forge[weapon]+' → +'+(p.forge[weapon]+1),
       '강화석 '+forgeFee(p,weapon)+'개를 써요.\n이번 강화 성공 확률은 '+forgeOdds(p,weapon)+'%예요.'];
     case 'book':return ['새 무공을 배워요','레벨과 장비 등 조건을 갖추면\n여기서 새 무공을 익힐 수 있어요.'];
-    case 'learnList':return ['무공 배우기','지금 배울 수 있는 무공을\n한눈에 볼 수 있어요.'];
-    case 'detail':return [books[i].name,'습득 조건을 모두 채웠어요.\n어떤 기술인지 먼저 살펴봐요.'];
+    case 'detail':return [books[i].name,'빨간 점이 뜨면 무공을 배우거나\n강화할 수 있어요.'];
     case 'learnNow':{
       const empty=activeDeck(p).indexOf(null);
       return [books[i].name+' 습득',empty<0?'편성이 가득 찼어요. 배운 뒤에\n다른 무공과 바꿔서 써요.'

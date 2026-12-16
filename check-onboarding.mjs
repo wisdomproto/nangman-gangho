@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {firstStep,guideCopy} from './activities.js';
 import {mainJob,record,claim,dungeon} from './economy.js';
-import {fresh,levelXP,levelUp,huntTarget,reward,learn,save,restore,resetProgress,gain,fee,summonPrice,forgeFee} from './progress.js';
+import {fresh,levelXP,levelUp,huntTarget,reward,learn,nextLesson,requirements,save,restore,resetProgress,gain,fee,summonPrice,forgeFee} from './progress.js';
 
 const tip=(p,...args)=>firstStep(p,mainJob(p),...args);
 function lesson(index){
@@ -96,7 +96,9 @@ test('intro follows character tabs, gear, learnable manuals and both dungeon key
   for(;book.step<5;book.step++)reward(book);
   assert.equal(mainJob(book).count,2);
   for(const id of [14,15,18]){
-    assert.equal(tip(book,'book','learnList'),'[data-menu="learnNow:'+id+'"]');
+    assert.equal(nextLesson(book),id);
+    assert.equal(tip(book),'#nav [data-pane="book"]');
+    assert.equal(tip(book,'book'),'[data-menu="detail:'+id+'"]');
     assert.equal(tip(book,'book','art'),'[data-menu="learnNow:'+id+'"]');
     assert.ok(learn(book,id));
   }
@@ -108,6 +110,19 @@ test('intro follows character tabs, gear, learnable manuals and both dungeon key
     p.activities.keys[kind]=0;
     assert.equal(tip(p),'');
   }
+});
+
+test('mission shortcuts can preview a paid lesson without spending or forcing a guided purchase',()=>{
+  const p=fresh(),id=42;
+  p.owned.fill(1);p.owned[id]=0;p.step=75;p.level=127;p.pages[id]=1;
+  const {slot,item}=requirements(p,id);
+  p.wear[slot]=item;p.bag[slot][item]=1;
+  assert.equal(nextLesson(p),undefined);
+  p.bag[slot][item]++;
+  const before=structuredClone(p);
+  assert.equal(nextLesson(p),id);
+  assert.equal(nextLesson(p,true),undefined);
+  assert.deepEqual(p,before);
 });
 
 test('first challenge is local, respects settings and never restarts on later missions',()=>{

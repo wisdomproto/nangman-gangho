@@ -338,7 +338,10 @@
 .manuals .spell .glyph{width:66px;height:66px}
 .manuals .deckGrid{row-gap:10px}
 .manuals .deckCell .glyph,.manuals .deckCell.empty i{height:62px;width:62px}
-#view.portrait.menuOpen #panel:is([data-page=library],[data-page=place],[data-page=choose]){--height:850px}
+#view.portrait.menuOpen #panel:is([data-page=place],[data-page=choose]){--height:850px}
+/* Fit four rows, including their progress labels, on tall phones. */
+#view.portrait.menuOpen #panel[data-page=library]{--height:824px;max-height:calc(100% - 205px)}
+#panel[data-page=library] .manuals .shelf{margin-bottom:13px}
 .manuals .shelf{scrollbar-gutter:stable}
 .slotWrap{position:relative}
 .slotWrap>.deckCell,.slotWrap>.spell{width:100%}

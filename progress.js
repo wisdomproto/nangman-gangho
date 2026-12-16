@@ -344,10 +344,17 @@ export function requirements(p,i){
   const reached=cleared(p)>=stage,trained=prior===undefined||!!p.owned[prior];
   const checks=prior===undefined?[reached]:[equipment,p.level>=lv,reached,trained];
   if(advanced)checks.push(have>=1);
-  // The detail view and the quick actions quote the same payment. Spend manuals first.
+  // The detail view quotes the payment used by learn(). Spend manuals first.
   const fund=level?(left?'insight':''):(advanced?'materials':'');
   return {...progress,lv,slot,grade,equipment,prior,reached,trained,stage,item,advanced,copies,fund,
     done:checks.filter(Boolean).length,total:checks.length,ready:level?left<=p.insight:checks.every(Boolean)};
+}
+export function nextLesson(p,freeOnly=false){
+  return studyOrder.find(id=>{
+    if(p.owned[id])return false;
+    const r=requirements(p,id);
+    return r.ready&&(!freeOnly||!r.advanced);
+  });
 }
 export function put(p,i,index){
   const count=openSlots(p);

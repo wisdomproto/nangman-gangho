@@ -1,5 +1,5 @@
 import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
-import {save,restore,resetProgress,stageOf,levelXP,deck,requirements,spare,growthState,reward,gearAlert,forgeFee,fee,trainingMax,forgeIndex,forgeState} from './progress.js';
+import {save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,spare,growthState,reward,gearAlert,forgeFee,fee,trainingMax,forgeIndex,forgeState} from './progress.js';
 import {createScreenWake} from './screen-wake.js';
 import {mainJob,resetPeriods,claim,listJobs,readyXPQuest} from './economy.js';
 import {activities,routes,createOnboarding} from './activities.js';
@@ -694,7 +694,7 @@ function suggestGrowth(hurt){
   if(readyXPQuest(p))return ['questXP','임무 경험치 받기'];
   if(growthState(p).ready)return ['points','성장 단계 승급하기'];
   if(spare(p)>0)return ['points','남은 성장점 '+spare(p)+'점 투자'];
-  if(books.some((_,id)=>!p.owned[id]&&requirements(p,id).ready))return ['arts','새 무공 배우기'];
+  if(nextLesson(p)!==undefined)return ['arts','새 무공 배우기'];
   const slot=Number(hurt);
   const target=forgeIndex(slot,p.wear[slot]),smith=forgeState(p);
   if(smith.ready)return ['forge','장비 강화 단계 돌파하기'];
@@ -833,8 +833,8 @@ function followGuide(route){
   if(route==='shop')return menus.home('shop');
   if(route==='char')return menus.home('character');
   if(route==='points'){menus.home('character');menus.command('char:1');return}
-  if(route==='arts'){menus.home('book');menus.command('learnList');return}
-  if(route==='book')return menus.home('book');
+  if(route==='arts')return menus.direct(nextLesson(p));
+  if(route==='book')return menus.direct(rankedArts(p).find(id=>requirements(p,id).ready));
   if(route==='forge'||route==='armor'){
     const index=route==='armor'?1:mission&&!job.lesson?job.slot:forgeIndex(0,p.wear[0]);
     menus.home('gear');menus.command('forge:'+index);return;

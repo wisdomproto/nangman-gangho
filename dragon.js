@@ -102,7 +102,7 @@ export function stepDragon(g,f,dt,strikeHeight){
     f.hit(other,direct?power:power*.61,{origin:center,dir:direct?f.dir:undefined,
       glance:!first&&!final,wing:f.wing,pass:f.pass});
   }
-  g.visual('dragonWave',center,first?.56:.39,{radius,under:true});
+  g.visual('dragonWave',center,first?.56:.39,{radius,lift:f.lift,under:true});
   if(!final){
     g.visual('dragonBurst',center,first?.47:.34,{lift:f.lift,size:first?342:204});
     f.pass++;

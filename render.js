@@ -8,7 +8,8 @@ import {electric} from './elements.js';
 import {sheets} from './technique-effects.js';
 import {atlas,cell,shadow,rider} from './actors.js';
 import {arenaView,court,treasure,arenaFlare} from './arena-art.js';
-import {recoilPose} from './reactions.js';
+import {recoilPose,strikeAge} from './reactions.js';
+import {refract,prepareRefraction} from './shockwave.js';
 import {lamps,illuminate,figure,lightPool} from './lighting.js';
 import {blinkId,seekerId,sunStats} from './codex.js';
 import {strikeHeight} from './combat.js';
@@ -99,6 +100,7 @@ function prepareSunBurst(source){
 }
 // Do the one-time pixel conversion during loading, before the first impact.
 export async function prepareEffects(onProgress){
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)prepareRefraction();
   const special={'gold-dragon':prepareDragon,prism:preparePrism};
   const release=['glacier','thunder','swords','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst',...sheets];
   if(atlas['arena-arts'])release.push('arena-arts');
@@ -211,6 +213,30 @@ function particle(c,name,size,u,alpha){
   // Four columns per sheet. Adjacent cells share sub-frame weights, even at row boundaries.
   decal(c,0,0,size,size,name,4,0,u*(lit[name].count-1),alpha);
 }
+// The short cutting flash points along the final blow. The heavier flecks
+// leave the flash at different speeds and fall back through the sparks.
+function finishingBlow(c,f,u){
+  c.save();c.translate(f.x,f.y);
+  if(u<.42){
+    c.save();c.rotate(f.dir);
+    const k=u/.42;
+    decal(c,0,0,174+204*ease(k),91-50*k,'sword-aura',4,3,3*k,1-k*k);
+    c.restore();
+  }
+  particle(c,'shards',470,unit(.055+u*1.22),1-u*u);
+  for(let i=0;i<28;i++){
+    const a=2.4*i+f.dir,speed=96+94*(.5+.5*Math.sin(7.91*i));
+    const k=unit((u-(i%4)*.022)*(1+(i%5)*.077));
+    if(!k||k>=1)continue;
+    const d=speed*(1-(1-k)**2),r=(2+i%3)*(1-k*k);
+    c.save();c.translate(d*Math.cos(a),d*Math.sin(a)*.75-52*k+93*k*k);
+    c.rotate(a+k*k*(i%2?-5:4));c.globalAlpha=1-k*k;
+    c.fillStyle=i%3?'#f37b13':'#b53d16';
+    c.beginPath();c.moveTo(3*r,0);c.lineTo(0,-r);c.lineTo(-r*(5-3*k),0);c.lineTo(-r,r);c.fill();
+    c.fillStyle='#fff6bc';c.fillRect(-r,-.52*r,3*r,.8*r);c.restore();
+  }
+  c.restore();
+}
 function lettering(c,msg,x,y,size,color,outline='#462013'){
   c.font=size+'px Jua, sans-serif';c.lineJoin='round';c.lineWidth=Math.max(2.3,size*.19);
   c.textAlign='center';c.strokeStyle=outline;c.strokeText(msg,x,y);
@@ -252,7 +278,7 @@ function hero(c,g,lights){
     m={frame:5,x:Math.cos(h.dash.a)*9,y:-Math.sin(u*Math.PI)*24,tilt:.35*Math.sin(u*Math.PI)};
   }else if(act?.hold)m=releasePose(act,t-act.at);
   else if(act){
-    const age=t-act.at,after=age-act.wind;
+    const age=t-act.at,after=act.strikeAt===undefined?age-act.wind:strikeAge(t-act.strikeAt);
     const k=ease(age/act.wind),force=ease((after+.056)/.102)*(1-ease((after-.032)/.21));
     const push=force*14-k*3*(1-unit(after/.2));
     m={frame:after<-.026?4:after<.122?5:0,x:Math.cos(act.a)*push,y:Math.sin(act.a)*push-3*k+3*force,tilt:(-.07*k+.17*force)};
@@ -306,6 +332,15 @@ function enemyWindup(c,e,t){
   }
 }
 function foe(c,e,t,lights){
+  const hit=e.recoil;
+  let x=e.x,base=e.y;
+  if(hit?.anchor&&t-hit.at<.1){
+    const age=strikeAge(t-hit.at);
+    t=hit.at+age;
+    // The collision body keeps moving. Catch up visually as the blade releases.
+    const blend=(1-age/.1)**2;
+    x+=(hit.anchor.x-x)*blend;base+=(hit.anchor.y-base)*blend;
+  }
   const a=e.cast,k=a?unit((t-a.at)/(a.impact-a.at)):0;
   const impact=a?unit((t-a.impact+.07)/.15):0;
   const action=a?(impact>.52?5:4):e.moving?[1,2,3,2][Math.floor(e.stride*4)%4]:0;
@@ -313,32 +348,33 @@ function foe(c,e,t,lights){
   const push=-6*k+20*impact,side=Math.cos(e.angle)<0?-1:1;
   const bob=e.frozen>t?0:(e.moving?Math.abs(Math.sin(e.stride*tau))*5:Math.sin(t*3+e.stride)*1.3)
     +(e.kind===1?8+3*Math.sin(t*4+e.stride):0);
-  const y=e.y-bob-pose.up;
+  const y=base-bob-pose.up;
   c.save();
   if(e.arrived)c.globalAlpha*=unit((t-e.arrived)*3.2);
-  figure(c,lights,e.x,e.y,e.size,e.size*.37,pose.up,unit((e.hurt-t)/.088),ctx=>{
+  figure(c,lights,x,base,e.size,e.size*.37,pose.up,unit((e.hurt-t)/.088),ctx=>{
     ctx.translate(Math.cos(e.angle)*push+pose.dx,Math.sin(e.angle)*push-6*k*(1-impact)-bob);
     ctx.rotate(pose.tilt);ctx.scale(1+pose.squeeze,1-pose.squeeze);
     cell(ctx,e.sheet,e.type,action,0,0,e.size,side,-.08*k+.26*impact+Math.sin(e.stride*tau)*.048);
   });
   c.restore();
-  if(e.hp<e.max&&e.hp>0)line(c,e.x,y-e.size-6,e.size*.68,3,e.hp/e.max,'#ff4d44');
+  if(e.hp<e.max&&e.hp>0)line(c,x,y-e.size-6,e.size*.68,3,e.hp/e.max,'#ff4d44');
   if(a&&!a.done){
     const top=y-e.size-(e.hp<e.max?15:7);
-    line(c,e.x,top,e.boss?72:38,e.boss?7:5,k,k>.82?'#ff4763':'#ffc331');
-    if(e.boss)lettering(c,'!',e.x,top-7,28,'#ffdf57');
+    line(c,x,top,e.boss?72:38,e.boss?7:5,k,k>.82?'#ff4763':'#ffc331');
+    if(e.boss)lettering(c,'!',x,top-7,28,'#ffdf57');
   }
 }
 // The bright crest occupies the right third of the four blue frames. Keep that
 // crest on the target's torso, including when the hero is riding above the ground.
-function swordArc(c,origin,ride,dir,tx,ty,age){
+function swordArc(c,origin,ride,dir,tx,ty,age,basic=false){
   const pre=age<0,reach=pre?unit(1+age/.11):1;
   if(reach<=0)return;
-  const u=unit(age/.285),fade=1-unit((u-.43)/.57);
-  const dy=ride===4?26:ride===0?60:49;
-  const x=origin.x+Math.cos(dir)*16,y=origin.y-dy+Math.sin(dir)*13;
+  const u=unit(age/(basic?.225:.285)),fade=1-unit((u-.43)/.57);
+  const dy=ride===4?(basic?20:26):ride===0?60:49;
+  // Basic contact starts on the extended blade, after the wind-up.
+  const x=origin.x+Math.cos(dir)*(basic?32:16),y=origin.y-dy+Math.sin(dir)*(basic?21:13);
   const len=Math.hypot(tx-x,ty-y),face=len>.01?Math.atan2(ty-y,tx-x):dir;
-  const span=clamp(len*.8+65,83,195);
+  const span=basic?clamp(len*.67+55,69,127):clamp(len*.8+65,83,195);
   const a=pre?reach*reach:1;
   const frame=pre?1.16*a:1.16+1.84*ease(u*.86);
   c.save();c.translate(x,y);c.rotate(face);
@@ -554,14 +590,14 @@ function status(c,e,t){
 }
 
 function drawFx(c,f,t,g){
-  const a=t-f.at,u=unit(a/f.duration),fade=1-unit((u-.58)/.42);
+  const a=f.tap?strikeAge(t-f.at):t-f.at,u=unit(a/f.duration),fade=1-unit((u-.58)/.42);
   if(f.type==='charge'&&f.action){
     const v=f.action.target;
     if(v)swordArc(c,g.hero,g.p.ride,f.action.a,v.x,v.y-strikeHeight(v),a-f.duration);
     return;
   }
-  if(f.type==='cut'&&f.power){
-    swordArc(c,f,f.ride,f.dir,f.endX,f.endY-f.lift,a);return;
+  if(f.type==='cut'&&f.endX!==undefined){
+    swordArc(c,f,f.ride,f.dir,f.endX,f.endY-f.lift,a,!f.power);return;
   }
   const stamp=(row,w,h,frame,x=0,y=0,alpha=fade)=>decal(c,x,y,w,h,'forces',4,row,frame,alpha);
   c.save();c.translate(f.x,f.y);
@@ -1003,6 +1039,12 @@ export function paint(canvas,map,g,w,h,view=null){
   else terrain(c,g.info.map,x,y,vw,vh);
   c.translate(-x,-y);
   const lights=lamps(g);illuminate(c,lights);
+  for(const f of g.fx){
+    if(f.under)drawFx(c,f,t,g);
+    if(f.type==='whirlwind')drawWind(c,f,t,false,g.reducedMotion,decal,lit.whirlwind.sheet);
+  }
+  refract(c,g,x,y,vw,vh);
+  // Attack indicators must stay aligned with collision geometry.
   if(g.lane)for(const z of g.lane.hazards)warning(c,z,t,g.reducedMotion);
   const canSee=e=>e.x>x-150&&e.y>y-105&&e.x<x+vw+150&&e.y<y+vh+160;
   const queue=g.mobs.filter(canSee);
@@ -1015,10 +1057,6 @@ export function paint(canvas,map,g,w,h,view=null){
       const size=a.radius*2.24;
       hostile(c,e.kind===2?2:3,0,a.x,a.y+3,size,size*(.15+.14*k),.24+.74*k);
     }
-  }
-  for(const f of g.fx){
-    if(f.under)drawFx(c,f,t,g);
-    if(f.type==='whirlwind')drawWind(c,f,t,false,g.reducedMotion,decal,lit.whirlwind.sheet);
   }
   const behindHero=f=>f.id===2||f.id===3||f.id===4||f.id!==48&&Math.sin(f.action.a)<-.48;
   for(const f of g.fx)if(f.type==='blink'||f.type==='gather'&&behindHero(f))drawFx(c,f,t,g);
@@ -1044,10 +1082,11 @@ export function paint(canvas,map,g,w,h,view=null){
   for(const f of g.fx)if(f.type==='fade'||f.type==='mist')drawFx(c,f,t,g);
   for(const f of g.fx){
     if(f.type==='whirlwind')drawWind(c,f,t,true,g.reducedMotion,decal,lit.whirlwind.sheet);
-    else if(f.type!=='dragon'&&!f.under&&!['name','text','danger','fade','contact','gather','blink','mist'].includes(f.type))drawFx(c,f,t,g);
+    else if(f.type!=='dragon'&&!f.under&&!['name','text','danger','fade','contact','gather','blink','mist','finisher'].includes(f.type))drawFx(c,f,t,g);
   }
   for(const f of g.fx)if(f.type==='gather'&&!behindHero(f))drawFx(c,f,t,g);
   for(const f of g.fx)if(f.type==='contact')drawFx(c,f,t,g);
+  for(const f of g.fx)if(f.type==='finisher')finishingBlow(c,f,unit((t-f.at)/f.duration));
   for(const e of queue)if(e!==g.hero&&(e.frozen>t||e.burn||e.shocked>t))status(c,e,t);
   // Keep incoming attacks readable even during the player's area attacks.
   for(const e of queue)if(e!==g.hero&&e.cast)enemyWindup(c,e,t);

@@ -18,10 +18,12 @@ small{font-size:15px;color:#abd3c5}
 button{font:inherit;cursor:pointer;border:1px solid #507068;border-radius:10px;color:inherit;background:#1d3b39;min-height:42px;padding:8px 14px;touch-action:manipulation}
 button:hover,button:focus-visible{border-color:#ffdc7b}
 button[aria-pressed=true],#pause{background:#ffdc86;color:#362314;border-color:#ffdd83}
-nav{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:15px 0}
+nav{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin:15px 0}
 nav button{display:grid;justify-items:center;font-size:16px;gap:6px;white-space:nowrap;padding:8px 0}
 nav i{display:block;width:42px;height:42px;border-radius:10px;box-shadow:0 1px 3px #040c0d;background:url(/murim/art/mastericons.webp) var(--x) 100%/600% 600%}
 [data-id="4"] i{background:url(/murim/art/dragon-icon.webp) center/cover}
+[data-id="3"] i,[data-id="-1"] i{background:url(/murim/art/badges.webp) 100% 0/400% 400%}
+[data-id="-1"] i{background-position:0 0}
 [data-id="53"] i,[data-id="50"] i{background:url(/murim/art/element-icons.webp) 50% 0/300% 200%}
 [data-id="50"] i{background-position:100% 0}
 [data-id="0"] i{background:url(/murim/art/ascension.webp) left top/200% 200%,#0e342f}
@@ -33,9 +35,12 @@ canvas{display:block;width:100%;height:100%;object-fit:contain}
 #boss{margin-left:auto}
 .line{justify-content:start;gap:12px}
 p{color:#c6dfd6;line-height:1.5;word-break:keep-all;margin-top:5px}
-@media(max-width:640px){
- nav{grid-template-columns:repeat(4,1fr);margin:10px 0}nav button{font-size:14px;gap:4px;padding:5px 0}
+@media(max-width:760px){
+ nav{grid-template-columns:repeat(3,1fr);margin:10px 0}nav button{display:flex;align-items:center;justify-content:center;font-size:14px;gap:4px;padding:5px 0}
  nav i{width:34px;height:34px}
+}
+@media(max-width:360px){nav i{width:26px;height:26px}nav button{font-size:13px}}
+@media(max-width:640px){
  .controls{gap:5px;flex-wrap:wrap}
  .controls button{padding:6px 10px;font-size:15px}
  .stage{aspect-ratio:1.29}
@@ -60,21 +65,42 @@ p{color:#c6dfd6;line-height:1.5;word-break:keep-all;margin-top:5px}
 <script type="module">
 import {practice,battleArt} from '../../practice.js';
 import {loadArt,loadForms} from '../../actors.js';
-import {prepareEffects} from '../../render.js';
+import {paint,prepareEffects} from '../../render.js';
+import {Battle} from '../../combat.js';
+import {laneClear} from '../../challenge.js';
 import {fresh,requirements} from '../../progress.js';
 import {books,techniques} from '../../codex.js';
 import {playAscension} from '../../menu-effects.js';
 import {silenceArts,sound,switchAudio} from '../../sound.js';
 const by=id=>document.getElementById(id),el=document.querySelector('canvas'),p=fresh();
 const stage={info:{map:0},reducedMotion:matchMedia('(prefers-reduced-motion:reduce)').matches};
-const ids=[4,48,53,49,50,51,0];
+const ids=[4,3,50,-1,48,53,49,51,0];
 const choice=Number(location.hash.slice(1));
 let id=location.hash&&ids.includes(choice)?choice:4,rate=1,boss=false,paused=stage.reducedMotion;
 let t=0,cycle=0,run,seeking=false;
 p.sound=false;p.music=false;p.effects=true;
 const cue=(...args)=>{if(!seeking&&p.sound)sound(...args)};
-const label=n=>n?books[n].name:'경지 돌파';
+const label=n=>n===-1?'평타와 막타':n?books[n].name:'경지 돌파';
 by('skills').innerHTML=ids.map(n=>`<button data-id="${n}" style="--x:${(n-48)*20}%"><i></i>${label(n)}</button>`).join('');
+// Jump to the final group of 1-5 in an isolated battle. The real attacks,
+// defeat check and post-clear clock run unchanged, including while scrubbing.
+function duel(){
+  const g=new Battle({...p,step:4,auto:false},undefined,cue,true);
+  g.preview=true;g.reducedMotion=stage.reducedMotion;g.status.crit=0;
+  g.time=g.lane.entry;g.mobs=[];g.lane.group=g.lane.groups.length-2;laneClear(g);
+  const b=g.boss;
+  b.next=Infinity;b.hp=b.max=3*Math.round(28*g.status.attack);
+  g.hero.x=b.x-90;g.camera.x=b.x-45;g.cooldown=g.time+.35;
+  const vw=505,vh=vw*el.height/el.width;
+  let elapsed=0,ticks=0;
+  return dt=>{
+    elapsed+=dt;
+    while(ticks<Math.floor(elapsed*120)){g.tick(1/120);ticks++}
+    const shake=g.reducedMotion?0:g.shake;
+    paint(el,null,g,el.width,el.height,{vw,vh,x:b.x-45-vw/2+shake*Math.sin(g.time*172),y:b.y-42-vh/2+shake*Math.cos(g.time*148)});
+    return elapsed;
+  };
+}
 function draw(dt){
   if(id)t=run(dt);
   else{t+=dt;run(t)}
@@ -83,7 +109,9 @@ function draw(dt){
 function reset(){
   silenceArts();
   t=0;
-  if(id){
+  if(id===-1){
+    run=duel();cycle=2.4;
+  }else if(id){
     run=practice(el,p,stage,id,0,cue,boss);cycle=run.cycle;
   }else{
     run=playAscension(el,p.skin,cue,true);cycle=3.2;
@@ -92,9 +120,9 @@ function reset(){
 }
 function select(){
   for(const b of by('skills').children)b.setAttribute('aria-pressed',Number(b.dataset.id)===id);
-  by('name').textContent=label(id);by('boss').hidden=!id;
-  by('sub').textContent=id?'Lv.'+requirements(p,id).lv+' · '+techniques[id].style:'강호 초출 › 삼류 무사';
-  by('note').textContent=id?techniques[id].note:'돌파에 성공하면 현재 의상의 주인공 뒤로 날개가 펼쳐져요. 실제 전투력과 능력치 변화는 캐릭터 메뉴에서 확인할 수 있어요.';
+  by('name').textContent=label(id);by('boss').hidden=id<=0;
+  by('sub').textContent=id===-1?'1-5 관문 · 세 번 베기':id?'Lv.'+requirements(p,id).lv+' · '+techniques[id].style:'강호 초출 › 삼류 무사';
+  by('note').textContent=id===-1?'첫 두 번은 검이 닿는 순간에 잠깐 멈춰요. 세 번째 공격으로 두목을 쓰러뜨리면 충격파와 파편이 천천히 퍼져요.':id?techniques[id].note:'돌파에 성공하면 현재 의상의 주인공 뒤로 날개가 펼쳐져요. 실제 전투력과 능력치 변화는 캐릭터 메뉴에서 확인할 수 있어요.';
   el.height=id?Math.round(1080/(innerWidth<=640?1.29:1.58)):581;
   el.className=id?'':'ascentStage';el.setAttribute('aria-label',label(id)+' 시연');
   reset();

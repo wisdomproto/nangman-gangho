@@ -41,7 +41,13 @@ function stop(g,duration,shake){
 }
 function contact(g,where,id,dir,lift,scale=1,index=0){
   const b=blows[id]??basic;
-  g.visual('contact',where,b.duration,{kind:id,size:b.size*scale,dir,lift,index});
+  return g.visual('contact',where,b.duration,{kind:id,size:b.size*scale,dir,lift,index});
+}
+// Hold only the connecting swing and its victim for four 120 Hz ticks.
+// Ease back onto the original animation clock before the follow-up can land.
+export function strikeAge(elapsed){
+  const hold=4/120,k=clamp((elapsed-hold)/.065,0,1);
+  return Math.max(0,elapsed-hold*(1-k*k*(3-2*k)));
 }
 function react(g,e,id,crit,impact,lift){
   const b=blows[id]??basic;
@@ -85,7 +91,11 @@ function react(g,e,id,crit,impact,lift){
   const end=finish&&(id===1||id===6||id===blinkId);
   if(impact?.glance)stop(g,0,1.3);
   else stop(g,end?.033:b.freeze,end?2.2:b.shake);
-  contact(g,e,id,dir,lift+(impact?.raise??0),(crit?1.17:1)*(e.boss?1.27:1),impact?.index);
+  const flash=contact(g,e,id,dir,lift+(impact?.raise??0),(crit?1.17:1)*(e.boss?1.27:1),impact?.index);
+  if(impact?.tap){
+    flash.tap=true;
+    e.recoil.anchor={x:e.x,y:e.y};
+  }
 }
 function displace(g,e){
   const a=e.slide;

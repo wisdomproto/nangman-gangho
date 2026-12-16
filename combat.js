@@ -239,11 +239,12 @@ export class Battle{
     this.hero.hp=Math.min(this.status.max,this.hero.hp+this.status.heal);
     if(!shatter(this,e,true)){
       const dir=e.recoil?.dir??angle(this.hero,e);
-      this.visual('fade',e,.39,{actor:e,dir:dir+(type===5?Math.PI:0),side:e.recoil?.sign||1,
+      this.visual('fade',e,.39,{actor:e,tap:impact?.tap,dir:dir+(type===5?Math.PI:0),side:e.recoil?.sign||1,
         travel:clamp(Math.hypot(e.slide?.x||0,e.slide?.y||0)*.83,24,98),lift:Math.max(28,e.recoil?.up||0)});
     }
     if(!this.trial)this.visual('coin',e,.60,{dir:random(-1,1)});
-    if(e.boss)this.sound('up');
+    // In timed battles finishLane owns the victory cue, including counters.
+    if(e.boss&&!this.lane)this.sound('up');
   }
   target(id,camp=null){
     const h=this.hero;
@@ -340,11 +341,14 @@ export class Battle{
         for(const e of this.mobs)if(dist(e,victim)<=art.radius+e.r)hit(e,e===victim?art.power:art.power*.72,{origin:victim});
       }else if(id===-1){
         const victim=target.hp>0?target:this.target(id);
-        this.visual('cut',origin,.32,{dir:a,power:false});
         if(victim&&dist(victim,origin)<125){
-          hit(victim,28,{dir:a});
+          const tap=!this.reducedMotion&&!(victim.seal>this.time);
+          if(tap)action.strikeAt=this.time;
+          this.visual('cut',h,.225,{dir:a,tap,ride:this.p.ride,
+            endX:victim.x,endY:victim.y,lift:strikeHeight(victim)});
+          hit(victim,28,{dir:a,tap});
           if(this.status.points[6])this.event(.10,()=>hit(victim,19*this.status.points[6]));
-        }
+        }else this.visual('cut',origin,.32,{dir:a});
       }else if(id===1){
         const point={x:target.x,y:target.y};
         const radius=Math.min(338,art.radius+9*add);
@@ -359,7 +363,7 @@ export class Battle{
       }else if(id===3){
         const {radius,blastRadius,heal}=sunStats(this.status.points[id]);
         action.releaseAt=this.time;
-        const sun=this.visual('sun',origin,.88,{radius,under:true,pulses:[]});
+        const sun=this.visual('sun',origin,.88,{radius,under:true,pulses:[],bursts:sunBursts(origin,radius)});
         const amount=Math.min(this.status.max-h.hp,heal);
         h.hp+=amount;if(amount)this.text(h,'+'+amount,'heal');
         this.event(sunHits[0],()=>{
@@ -372,7 +376,7 @@ export class Battle{
           sun.pulses.push(this.time);
           // Test the positions after heat knockback. Each sun gets its own
           // hit and crit roll. Displacement starts after all nine checks.
-          for(const burst of sunBursts(sun,radius)){
+          for(const burst of sun.bursts){
             for(const e of this.mobs){
               if(e.hp<=0||dist(e,burst)>blastRadius+e.r)continue;
               hit(e,art.power,{origin:burst,sunIndex:burst.index,last:true});
@@ -548,7 +552,18 @@ export class Battle{
     }
   }
   finishLane(){
+    if(this.state!=='fight')return;
     this.state='clear';this.lane.stop=this.time;this.finish=this.time+.75;this.sound('up');
+    if(this.boss?.hp<=0&&!this.reducedMotion){
+      const e=this.boss;
+      this.visual('finisher',e,.58,{y:e.y-strikeHeight(e),dir:e.recoil?.dir??angle(this.hero,e)});
+      this.hold=Math.max(this.hold,.042);
+      this.shake=Math.max(this.shake,5.6);
+      // No more flight simulation after victory. Let airborne dragons peel away.
+      for(const f of this.fx)if(f.type==='dragon'&&f.impactAt===undefined){
+        f.withdraw=true;f.impactAt=this.time;
+      }
+    }
   }
   tick(dt){
     if(this.state!=='fight'&&this.state!=='clear')return;
@@ -561,11 +576,18 @@ export class Battle{
       }
       return;
     }
+    // The winning tick has already locked the score and stopped the deadline.
+    // Slow only the first part of the boss defeat, then ease back to full speed.
+    if(this.state==='clear'&&this.boss?.hp<=0&&!this.reducedMotion){
+      const k=unit((this.time-this.lane.stop)/.18);
+      dt*=.24+.76*k*(2-k);
+    }
     this.time+=dt;this.ticks++;
     const t=this.time;
     this.shake=Math.max(0,this.shake-dt*33);
     this.fx=this.fx.filter(f=>f.at+f.duration>t&&!f.done);
     if(this.state==='clear'){
+      for(const f of this.fx)if(f.type==='dragon'&&f.impactAt!==undefined&&f.progress!==undefined)stepDragon(this,f,dt,strikeHeight);
       if(t>=this.finish)this.state='won';
       return;
     }

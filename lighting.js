@@ -38,6 +38,7 @@ function lamps(g){
         break;
       }
       case 'swordHit':add(f.x,f.y-18,'#ffcf43',f.size*(f.final?1.1:.77),.96*(1-k));break;
+      case 'finisher':add(f.x,f.y,'#ffbf43',231,1.12*(1-unit(k/.64))**2);break;
       case 'eruption':add(f.x,f.y,'#ff5e19',f.size*.67,.77*(1-k));break;
       case 'icePillar':add(f.x,f.y,'#60dfff',f.size*.8,.79*pulse);break;
       case 'bolt':add(f.x,f.y,'#abaaff',f.size*.56,.95*pulse);break;

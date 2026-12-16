@@ -13,7 +13,7 @@ import {save,stats,tier,deck,activeDeck,openSlots,slotLevels,assigned,put,learn,
  parts,gear,gearOrder,gearLine,gearGrade,gearBonus,canFuse,gearNames,gearPercent,setName,setSkill,sets,grades,slots,equip,best,recommended,combine,fusionPlan,salvage,salvageValue,
  forgeFee,forgeOdds,enhance,optionFee,optionTables,optionLevel,optionGrade,paths,ranks,titles,friends,cleared,fee,spare,train,roll,selectOptions,
  forgeIndex,forgeStep,forgeNames,forgeState,forgeDisplay,forgeValue,advanceForge,forgeAlerts,gearAlert,
- powerNames,trainingRate,trainingMax,canDraw,draw,drawLevel,summonPrice,bonusRank,drawOdds} from './progress.js';
+ powerNames,trainingRate,trainingMax,canDraw,draw,drawProgress,drawLevelCost,maxDrawLevel,summonPrice,drawOdds} from './progress.js';
 const fmt=n=>n.toLocaleString('ko-KR');
 const pct=n=>Number((n*100).toFixed(1))+'%';
 const glyph=i=>`<span class="glyph g${i}"></span>`;
@@ -923,7 +923,7 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
       note(advanced?'같은 장비의 여분 1개가 필요해요. 착용 중인 1개는 제외돼요.':'조건에 맞는 장비를 보유하면 돼요. 배우고 나서도 남아요.'));
   }
   function market(){
-    const lv=drawLevel(p,shop),partial=p.draws[shop]%10,price=summonPrice(shop);
+    const {level,have,need,untilBonus,guaranteed}=drawProgress(p,shop),price=summonPrice(shop);
     const stone=n=>`<span class="cash"><i class="crystal"></i>${fmt(n)}</span>`;
     const target=stack.findLast(entry=>entry.route.startsWith('source:'));
     const id=target?Number(target.route.split(':')[1]):-1;
@@ -936,8 +936,8 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
     const detail=goal?btn('returnArt:'+id,gearIcon(req.slot,req.item??req.grade)+(req.equipment?'조건 달성 · 무공으로':'습득 조건 보기')+' ›','goalLink'):
       items.length?btn('inventory:'+items[0].slot,'장비 보기 ›','goalLink'):'';
     const meter=`<div class="summonSummary"><div><strong>${slots[shop]} 소환</strong>${detail}</div>
-      <div class="summonMeter"><b>Lv.${lv}</b>${bar(partial,10,'ten')}<span>${partial} / 10</span></div>
-      <small>${10-partial}회 뒤 ${grades[bonusRank(lv)]} 이상 확정</small></div>`;
+      <div class="summonMeter"><b>Lv.${level}</b>${need?bar(have,need):bar(1,1)}<span>${need?fmt(have)+' / '+fmt(need):'최고 레벨'}</span></div>
+      <small>${untilBonus}회 뒤 ${grades[guaranteed]} 이상 확정</small></div>`;
     const buttons=row([1,10].map(n=>{
       const available=canDraw(p,shop,n);
       return go('draw:'+n,`<strong>${n}회 소환</strong>${stone(price*n)}`,available,(n===1?'green':'')+(available?' notify':''));
@@ -947,20 +947,21 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
     screen('shop','소환',top,(items.length?loot:scene)+meter,buttons+tabRow('store',categories,shop-1,'',alerts),'market');
   }
   function rates(level){
-    const current=drawLevel(p,shop);
+    const {level:current,untilBonus}=drawProgress(p,shop);
     if(!level)level=current;
     const rows=grades.map((name,i)=>{
       const chance=bonus=>(100*drawOdds(level,i,bonus)).toFixed(3)+'%';
       return `<div>${gearIcon(shop-1,i)}${name}</div><span>${chance(false)}</span><span>${chance(true)}</span>`;
     });
-    const turn=d=>btn('seeRate:'+(level+d),d<0?'‹':'›','rateStep',level+d>0&&level+d<=10);
+    const turn=d=>btn('seeRate:'+(level+d),d<0?'‹':'›','rateStep',level+d>0&&level+d<=maxDrawLevel);
+    const step=level===maxDrawLevel?'최고 레벨':`Lv.${level} → Lv.${level+1} · ${slots[shop]} 소환 ${fmt(drawLevelCost(level))}회`;
     const heading=`<div class="rateHeader">${turn(-1)}<div>${slots[shop]} 소환 Lv.${level}
       <small>${level===current?'현재 레벨':'미리보기 · 현재 Lv.'+current}</small></div>${turn(1)}</div>`;
     screen('shop','소환 확률',heading,
       `<div class="rates"><b>등급</b><b>일반 소환</b><b>매 10번째</b>${rows.join('')}</div>`+
-      note('종류별로 10회마다 레벨이 올라요. 최대 Lv.10까지, 한 번씩 소환해도 10번째는 표 오른쪽 확률이 적용돼요.')+
+      note(step+'<br>종류별로 매 10번째 소환에 오른쪽 확률을 적용해요.')+
       note((shop===3?'옥패와 반지가 각각 50%예요. ':'')+'같은 부위·등급 안에서 세 종류가 나올 확률은 각각 1/3이에요.'),
-      head('다음 확정까지 '+(10-p.draws[shop]%10)+'회','전체 소환 '+(10-p.draws[0]%10)+'회 뒤 수련점 +1'));
+      head('다음 확정까지 '+untilBonus+'회','전체 소환 '+(10-p.draws[0]%10)+'회 뒤 수련점 +1'));
   }
   function commit(text,rebuild=true){
     const ok=save(p);refresh();sound('up');
@@ -976,7 +977,7 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
         if(i===3)chooseExam();
         navigate('char:'+i,route.startsWith('char:'));return;
       case 'catalog':navigate('collection:'+i,true);return;
-      case 'seeRate':if(i>0&&i<=10)navigate('rates:'+i,true);return;
+      case 'seeRate':if(i>0&&i<=maxDrawLevel)navigate('rates:'+i,true);return;
       case 'legacy':
         if(stack.at(-1)?.route==='legacy'){previous();return}
         navigate('legacy');return;

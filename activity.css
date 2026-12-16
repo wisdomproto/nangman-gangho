@@ -624,8 +624,8 @@
 .goalLink{font-size:18px;color:#91ffcf;display:flex;gap:7px;align-items:center;min-height:40px}
 .goalLink .glyph{width:36px;height:36px;border:2px solid #ffc16c}
 .summonMeter{display:flex;align-items:center;gap:12px;margin:9px 16px 6px;white-space:nowrap;font-size:19px}
-.summonMeter .ten{flex:1;margin:0;height:19px;box-shadow:0 0 0 2px #181018;background:#633d33}
-.summonMeter .ten i{background:linear-gradient(#fff0a2,#ffbf36 65%,#f49433)}
+.summonMeter .progress{flex:1;margin:0;height:19px;box-shadow:0 0 0 2px #181018;background:#633d33}
+.summonMeter .progress i{background:linear-gradient(#fff0a2,#ffbf36 65%,#f49433)}
 .summonSummary small{color:#f6ca9d}
 #panel .market .rail{background:transparent;border-top:none;padding-block:1px 12px}
 #panel .market .rail .barActions{padding:0 26px 12px;gap:21px}

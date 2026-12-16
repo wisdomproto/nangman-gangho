@@ -49,7 +49,7 @@ const emptyHunt=()=>({kills:0,at:null,elapsed:0,carry:0,coins:0,xp:0,ore:0,stone
 export function fresh(){
   const player={step:0,round:1,level:1,xp:0,xpRemainder:0,coins:500,stones:1000,activities:ledger(),school:2,insight:0,skin:0,ride:4,auto:true,sound:true,music:true,effects:true,damageNumbers:true,screenShake:true,
     autoArts:techniques.map(()=>true),fieldKills:0,continuous:false,owned:books.map((_,i)=>Number(i===12||i===13)),pages:empty(books.length),bag:parts.map(bagRow),wear:empty(4),
-    draws:empty(4),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
+    draws:empty(slots.length),drawCredit:empty(slots.length),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
     optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
     huntLoot:emptyHunt(),preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,
     showHints:true,keepAwake:true,challengeTaught:false};
@@ -59,6 +59,11 @@ export function restore(){
   try{
     const prior=JSON.parse(localStorage.getItem(saveKey)||'{}');
     const p=Object.assign(fresh(),prior);
+    // Keep actual draws (and both ten-draw counters) separate from level credit.
+    const count=n=>Number.isSafeInteger(n)&&n>0?n:0;
+    p.draws=slots.map((_,i)=>count(prior.draws?.[i]));
+    p.drawCredit=slots.map((_,i)=>!i?0:Array.isArray(prior.drawCredit)
+      ?count(prior.drawCredit[i]):legacyDrawCredit(p.draws[i]));
     p.huntLoot={...emptyHunt(),...prior.huntLoot};
     if(prior.huntLoot&&prior.huntLoot.kills===undefined){
       // Old chests record ore at every 30th field kill. Exclude timed ore,
@@ -477,8 +482,28 @@ export function salvage(p,slot,id){
   p.bag[slot][id]++;p.ore-=ore;
   return 0;
 }
-export const drawLevel=(p,id)=>1+Math.min(9,Math.floor(p.draws[id]/10));
+// Cumulative progress per equipment category. One draw adds one point.
+const drawThresholds=[0,20,50,100,180,300,500,800,1200,1800];
+export const maxDrawLevel=drawThresholds.length;
+export const drawLevelCost=level=>level<maxDrawLevel?drawThresholds[level]-drawThresholds[level-1]:0;
+function legacyDrawCredit(draws){
+  // Old saves used ten draws per level. Preserve the level and fraction once.
+  const step=Math.min(9,Math.floor(draws/10));
+  const partial=Math.floor(drawLevelCost(step+1)*(draws%10)/10);
+  return Math.max(0,drawThresholds[step]+partial-draws);
+}
+const drawPoints=(p,id)=>p.draws[id]+(p.drawCredit?.[id]??0);
+const levelAt=points=>1+drawThresholds.findLastIndex(n=>points>=n);
+export const drawLevel=(p,id)=>levelAt(drawPoints(p,id));
 export const bonusRank=level=>Math.min(4,2+Math.floor(level/4));
+export function drawProgress(p,id){
+  const points=drawPoints(p,id),level=levelAt(points),need=drawLevelCost(level);
+  const have=need?points-drawThresholds[level-1]:0;
+  const untilBonus=10-p.draws[id]%10;
+  // A migrated account can level up between now and the next guaranteed draw.
+  const guaranteed=bonusRank(levelAt(points+untilBonus-1));
+  return {level,have,need,untilBonus,guaranteed};
+}
 export const rankChance=level=>.28+.028*level;
 // The same cumulative thresholds drive the sampler and its level preview.
 export function drawOdds(level,grade,bonus=false){

@@ -376,7 +376,7 @@ export function createOnboarding(view,p,state,stopInput){
     const job=mainJob(p),dialog=view.querySelector('.itemVeil');
     const waiting=job.event==='level'&&firstMission(p,job)&&job.count<job.goal&&p.xp<levelXP(p);
     hint.hidden=!waiting;
-    if(waiting)hint.textContent=!huntRoom(p)&&p.huntLoot.xp?'전리품 경험치 받기\n'+(canCollect(p.huntLoot)?'상자를 열어 보세요':(huntTarget-p.huntLoot.kills)+'명 더 처치'):
+    if(waiting)hint.textContent=!huntRoom(p)&&p.huntLoot.xp?'전리품 경험치 받기\n'+(canCollect(p.huntLoot)?'상자를 열어 보세요':fmt(huntTarget(p)-p.huntLoot.kills)+'명 더 처치'):
       '적을 잡으면 바로 획득\n경험치 '+fmt(p.xp)+' / '+fmt(levelXP(p));
     const selector=firstStep(p,job,modal,dialog?.dataset.detail,panel.dataset.branch);
     const fx=view.querySelector('.menuFx,.artResult');

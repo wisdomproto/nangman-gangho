@@ -43,8 +43,12 @@ const empty=n=>Array(n).fill(0);
 const bagRow=()=>[1,...empty(gear[0].length-1)];
 const initialDeck=()=>[12,13,null,null,null,null,null,null];
 export const huntLimit=12*60*60*1000;
-export const huntTarget=150;
-const emptyHunt=()=>({kills:0,at:null,elapsed:0,carry:0,coins:0,xp:0,ore:0,stones:0});
+// Match the faster clear rate of larger packs. Repeat runs retain the
+// final chapter's density. No timer contributes to this requirement.
+const huntTargets=[150,300,450,540,600,690,780,900,1200,1500];
+export const nextHuntTarget=p=>huntTargets[Math.min(huntTargets.length-1,Math.floor(cleared(p)/10))];
+export const huntTarget=p=>p.huntLoot.target??nextHuntTarget(p);
+const emptyHunt=()=>({kills:0,target:null,at:null,elapsed:0,carry:0,coins:0,xp:0,ore:0,stones:0});
 export function fresh(){
   const player={step:0,round:1,level:1,xp:0,xpRemainder:0,coins:500,stones:1000,activities:ledger(),school:2,insight:0,skin:0,ride:4,auto:true,sound:true,music:true,effects:true,damageNumbers:true,screenShake:true,
     autoArts:techniques.map(()=>true),fieldKills:0,continuous:false,owned:books.map((_,i)=>Number(i===12||i===13)),pages:empty(books.length),bag:parts.map(bagRow),wear:empty(4),
@@ -71,9 +75,13 @@ export function restore(){
       const fromOre=batches>0?(batches-1)*30+1+p.fieldKills%30:0;
       h.kills=Math.min(p.fieldKills||0,Math.max(0,fromCoins,fromOre));
     }
+    const h=p.huntLoot;
+    // Honour the old 150-kill requirement for a chest already in progress.
+    // An empty chest (including time-only bonuses) has no chapter locked in.
+    if(!h.kills)h.target=null;
+    else if(!Number.isSafeInteger(h.target)||h.target<=0)h.target=huntTargets[0];
     // Older chests pooled kill XP and timed XP. Move the mixed balance once,
     // keeping purely timed rewards in place. Only old chests had a remainder.
-    const h=p.huntLoot;
     if(h.xpRemainder!==undefined){
       if(h.kills>0){p.xp+=h.xp;h.xp=0}
       p.xpRemainder+=h.xpRemainder;
@@ -736,7 +744,7 @@ export function accrueHunt(p,now=Date.now()){
   }
   return h;
 }
-export const canCollect=h=>h.kills>=huntTarget&&!!(h.coins||h.xp||h.ore||h.stones);
+export const canCollect=h=>h.target>0&&h.kills>=h.target&&!!(h.coins||h.xp||h.ore||h.stones);
 export function collectHunt(p,now=Date.now()){
   const h=accrueHunt(p,now);
   if(!canCollect(h))return null;
@@ -752,6 +760,9 @@ export function gain(p,elite,field=false,now=Date.now()){
   p.kills++;record(p,'kill',1,now);
   const wallet=field?accrueHunt(p,now):p;
   if(field){
+    // The first field kill fixes the goal until collection, even across
+    // chapters. Keep adding every drop after the chest is ready.
+    wallet.target??=nextHuntTarget(p);
     p.fieldKills++;
     wallet.kills++;
     if(p.fieldKills%30===0){wallet.ore++;wallet.coins+=30}

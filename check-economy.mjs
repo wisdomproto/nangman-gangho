@@ -189,7 +189,7 @@ for(const kind of ['xp','gold']){
     assert.ok(last>500000);
   }
   x.training[0]=70;
-  for(let i=0;i<huntTarget;i++)gain(x,false,true,mon);
+  for(let i=0;i<huntTarget(x);i++)gain(x,false,true,mon);
   assert.ok(fee(x,0)>100*x.huntLoot.coins);
   assert.ok(!train(x,0));
   const a=resetPeriods(x,mon);

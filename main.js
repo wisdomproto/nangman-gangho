@@ -5,7 +5,7 @@ import {mainJob,resetPeriods,claim,listJobs,readyQuest,readyXPQuest} from './eco
 import {activities,createOnboarding} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards} from './menus.js';
-import {huntLimit,huntTarget,huntLevel,huntRoom,accrueHunt,collectHunt,canCollect,slotLevels,openSlots} from './progress.js';
+import {huntLimit,huntTarget,nextHuntTarget,huntLevel,huntRoom,accrueHunt,collectHunt,canCollect,slotLevels,openSlots} from './progress.js';
 
 import {atlas,loadArt,loadForms,avatar,cell} from './actors.js';
 import {formSheets} from './forms.js';
@@ -316,7 +316,7 @@ function updateChest(){
     lastChest=token;
   }
   write($('huntKills'),h.kills.toLocaleString('ko-KR')+'명 처치');
-  $('huntFill').style.width=Math.min(100,h.kills/huntTarget*100)+'%';
+  $('huntFill').style.width=Math.min(100,h.kills/huntTarget(p)*100)+'%';
   write($('huntStatus'),!huntRoom(p)?'사냥 한도 Lv.'+huntLevel(p)+'에 도달했어요. 관문을 돌파하면 한도가 올라요.':
     h.elapsed>=huntLimit?'12시간 보너스가 가득 찼어요. 금화와 강화석은 계속 쌓여요.':'접속하지 않아도 보너스 경험치는 최대 12시간 쌓여요.');
   $('takeHunt').disabled=!ready;
@@ -326,7 +326,7 @@ function openChest(){
   sound('ui');lastChest=null;
   show('hunt','전리품 보상',`<div class="huntScene"><div>기본 전장 · <strong id="huntKills"></strong></div>
     <span><i id="huntFill"></i></span></div><div id="huntItems"></div>
-    <p id="huntStatus"></p><p>받은 뒤 기본 전장에서 적 ${huntTarget}명을 처치하면 다시 열려요.</p>
+    <p id="huntStatus"></p><p>수령 후 적 ${nextHuntTarget(p).toLocaleString('ko-KR')}명을 처치하면 다음 상자가 열려요.</p>
     <button class="go green" data-do="takeHunt" id="takeHunt">모두 받기</button>
     <div id="huntError" role="alert" hidden>저장 공간을 확인해 주세요. 전리품은 상자에 남아 있어요.</div>`);
   $('battle').inert=$('system').inert=true;
@@ -390,11 +390,11 @@ function hud(){
   const left=g.total-g.kills;
   if(!lane)updateChest();
   onboarding.sync(job);
-  const held=p.huntLoot.kills;
-  $('progress').style.width=(vault?vault.hp/vault.max:danger?boss.hp/boss.max:lane?left/g.total:Math.min(1,held/huntTarget))*100+'%';
+  const held=p.huntLoot.kills,target=huntTarget(p);
+  $('progress').style.width=(vault?vault.hp/vault.max:danger?boss.hp/boss.max:lane?left/g.total:Math.min(1,held/target))*100+'%';
   write($('objective'),vault?'금고 '+Math.ceil(100*vault.hp/vault.max)+'% · 처치 '+g.kills+'/'+g.total:
     arena?'고수 체력 '+Math.max(0,Math.ceil(100*boss.hp/boss.max))+'%':danger?Math.ceil(100*boss.hp/boss.max)+'%':lane?'남은 적  '+left+' / '+g.total:
-    canCollect(p.huntLoot)?'전리품 수령 가능':'전리품까지 '+(huntTarget-held)+'명');
+    canCollect(p.huntLoot)?'전리품 수령 가능':'전리품까지 '+(target-held).toLocaleString('ko-KR')+'명');
   const combo=g.combo>1&&g.time-g.chain<=2.15?g.combo:0;
   const sweep=g.sweep?.count>=10&&g.time-g.sweep.at<.96?g.sweep.count:0;
   const counter=$('combo'),burst=counter.lastElementChild;
@@ -592,7 +592,7 @@ function pause(){
       action('audio:effects','효과음 '+(p.sound&&p.effects?'켬':'끔'),p.sound&&p.effects?'green':'secondary'))+
     hint('전장을 드래그해 이동해요. 자동 모드에선 손을 떼면 다시 적을 찾아가요.<br>수동 모드에서는 기본 공격만 자동으로 나가요.')+
     hint('현재 사냥 한도는 Lv.'+huntLevel(p)+'예요. 모아 둔 경험치와 전리품 경험치도 포함해요. 관문을 돌파하면 한도가 올라요.<br>임무와 연무탑에서는 한도를 넘어 경험치를 얻을 수 있어요.')+
-    hint('적을 잡으면 경험치가 바로 쌓여요. 캐릭터에서 직접 레벨업을 눌러요.<br>기본 전장에서 '+huntTarget+'명을 처치하면 전리품을 받을 수 있어요.')+
+    hint('적을 잡으면 경험치가 바로 쌓여요. 캐릭터에서 직접 레벨업을 눌러요.<br>기본 전장 전리품은 적 '+huntTarget(p).toLocaleString('ko-KR')+'명을 처치하면 열려요.')+
     hint('도전하기를 눌러 30초 안에 모든 적을 잡으면 다음 관이 열려요.')+
     hint('PC는 방향키 또는 WASD로 이동하고, 1~8로 무공, 스페이스로 경공을 써요.')+
     foot(action('journal','강호록')+action('title','첫 화면')+action('resume','계속하기','green')));

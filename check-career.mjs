@@ -29,12 +29,12 @@ function fight(p,run){
 {
   const legacy=fresh();
   legacy.path=2;legacy.level=8;delete legacy.career;legacy.pathSeen=6;
-  for(let i=0;i<huntTarget;i++)gain(legacy,false,true,30000);
+  for(let i=0;i<huntTarget(legacy);i++)gain(legacy,false,true,30000);
   delete legacy.huntLoot.kills;save(legacy);
   const p=restore();
   assert.equal(p.path,2);assert.ok(licensed(p,2));assert.ok(!licensed(p,1));
   assert.deepEqual(p.career.wins,[0,0,0]);assert.equal(pathTitle(p),'권사');
-  assert.equal(p.huntLoot.kills,huntTarget);assert.ok(canCollect(p.huntLoot));
+  assert.equal(p.huntLoot.kills,huntTarget(p));assert.ok(canCollect(p.huntLoot));
   const exam=prepareExam(p,2);
   assert.equal(exam.weapon,12);assert.equal(trialWeapon(p,2).label,'시험용 대여');
   assert.equal(p.wear[0],0);assert.equal(p.bag[0][12],0);

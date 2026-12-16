@@ -14,11 +14,11 @@ function lesson(index){
 test('field kills unlock the first two level-ups without opening a chest',()=>{
   const p=lesson(0),job=mainJob(p);
   for(let level=1;level<job.goal;level++){
-    while(p.xp<levelXP(p)&&p.fieldKills<huntTarget){
+    while(p.xp<levelXP(p)&&p.fieldKills<huntTarget(p)){
       assert.equal(tip(p),'');
       gain(p,false,true,1000);
     }
-    assert.ok(p.fieldKills<huntTarget);
+    assert.ok(p.fieldKills<huntTarget(p));
     assert.equal(p.huntLoot.xp,0);
     assert.equal(p.level,level);
     assert.equal(tip(p),'#nav [data-pane="character"]');
@@ -33,7 +33,7 @@ test('field kills unlock the first two level-ups without opening a chest',()=>{
 test('the chest detour still helps pay for training',()=>{
   const p=lesson(1);
   p.coins=0;
-  for(let n=0;n<huntTarget;n++)gain(p,false,true,1000);
+  for(let n=0;n<huntTarget(p);n++)gain(p,false,true,1000);
   assert.equal(tip(p),'#huntChest');
   assert.equal(tip(p,'hunt'),'#takeHunt');
   assert.match(guideCopy(p,mainJob(p),'takeHunt')[0],/금화/);
@@ -138,7 +138,7 @@ test('early play and already earned rewards survive the guide reorder',()=>{
 test('level guidance uses the actual wallet even with unclaimed hunt XP',()=>{
   const p=lesson(0);
   p.huntLoot.xp=levelXP(p);
-  p.huntLoot.kills=huntTarget;
+  p.huntLoot.target=p.huntLoot.kills=huntTarget(p);
   assert.equal(tip(p),'');
   assert.equal(tip(p,'hunt'),'');
   p.auto=false;

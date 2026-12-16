@@ -3,13 +3,73 @@ import assert from 'node:assert/strict';
 import {Battle} from './combat.js';
 import {claim,complete,mainJob} from './economy.js';
 import {firstStep,guideCopy} from './activities.js';
-import {fresh,gain,huntLevel,huntRoom,levelUp,levelXP,huntLimit,huntTarget,accrueHunt,collectHunt,
+import {fresh,gain,huntLevel,huntRoom,levelUp,levelXP,huntLimit,huntTarget,nextHuntTarget,canCollect,accrueHunt,collectHunt,
   save,restore,slotLevels,openSlots,deck,assigned,activeDeck,put,stats,reward,requirements,learn} from './progress.js';
 
 let saved;
 globalThis.localStorage={setItem:(_,data)=>{saved=data},getItem:()=>saved};
 const now=Date.now();
 const spend=p=>{while(levelUp(p)){}};
+
+test('each chapter requires field kills, with no time gate or change to the drop rate',()=>{
+  const targets=[150,300,450,540,600,690,780,900,1200,1500];
+  for(const [chapter,goal] of targets.entries()){
+    const p=fresh();p.step=chapter*10;
+    assert.equal(huntTarget(p),goal);
+    for(let i=0;i<goal-1;i++)gain(p,false,true,now);
+    gain(p,true,false,now);
+    assert.equal(collectHunt(p,now),null);
+    assert.equal(p.huntLoot.kills,goal-1);
+    gain(p,false,true,now);
+    assert.ok(canCollect(p.huntLoot));
+    gain(p,false,true,now);
+    const drop=collectHunt(p,now);
+    assert.equal(drop.coins,2*(goal+1)+30*Math.floor((goal+1)/30));
+    assert.equal(drop.ore,Math.floor((goal+1)/30));
+    assert.equal(collectHunt(p,now),null);
+  }
+});
+
+test('a partial or ready chest keeps its goal until claimed, including across saves',()=>{
+  const p=fresh();p.step=9;
+  for(let i=0;i<149;i++)gain(p,false,true,now);
+  p.step=10;save(p);
+  const q=restore();
+  assert.equal(huntTarget(q),150);assert.equal(nextHuntTarget(q),300);
+  assert.equal(collectHunt(q,now),null);
+  gain(q,false,true,now);
+  q.step=20;
+  assert.ok(canCollect(q.huntLoot));
+  assert.equal(collectHunt(q,now).coins,450);
+  assert.equal(huntTarget(q),450);
+  accrueHunt(q,now+huntLimit);
+  q.step=30;
+  assert.equal(huntTarget(q),540);
+  assert.equal(collectHunt(q,now+huntLimit),null);
+  gain(q,false,true,now+huntLimit);save(q);
+  const r=restore();r.step=90;
+  assert.equal(huntTarget(r),540);
+  assert.equal(nextHuntTarget(r),1500);
+});
+
+test('a legacy chest can finish at 150 once and repeat campaigns keep the final target',()=>{
+  for(const count of [0,149,150,243]){
+    const p=fresh();p.step=98;
+    for(let i=0;i<count;i++)gain(p,false,true,now);
+    delete p.huntLoot.target;
+    save(p);
+    const q=restore();
+    assert.equal(huntTarget(q),count?150:1500);
+    assert.equal(canCollect(q.huntLoot),count>=150);
+    if(count===149)gain(q,false,true,now);
+    if(count)assert.ok(collectHunt(q,now));
+    assert.equal(huntTarget(q),1500);
+    q.round=2;q.step=0;
+    assert.equal(huntTarget(q),1500);
+    for(let i=0;i<150;i++)gain(q,false,true,now);
+    assert.equal(collectHunt(q,now),null);
+  }
+});
 
 test('stored kills, time bonuses and repeated gate attempts share the stage allowance',()=>{
   for(const [step,cap] of [[0,3],[10,15],[20,27],[50,63],[70,95],[90,155]]){
@@ -18,7 +78,7 @@ test('stored kills, time bonuses and repeated gate attempts share the stage allo
     p.xp=levelXP(p)-5;
     assert.equal(gain(p,false,true,now),2);
     assert.equal(gain(p,true,false,now),3);
-    for(let n=0;n<300;n++)assert.equal(gain(p,false,true,now),0);
+    for(let n=0;n<Math.max(300,huntTarget(p));n++)assert.equal(gain(p,false,true,now),0);
     assert.equal(huntRoom(p),0);assert.equal(p.xpRemainder,0);
     assert.equal(accrueHunt(p,now+huntLimit).xp,0);
     const chest=collectHunt(p,now+huntLimit);
@@ -48,7 +108,7 @@ test('offline experience cannot be repeatedly collected past the cap',()=>{
   const room=huntRoom(p);
   assert.equal(accrueHunt(p,now+huntLimit).xp,room);
   assert.equal(firstStep(p,job),'');
-  for(let n=0;n<huntTarget;n++)assert.equal(gain(p,false,true,now+huntLimit),0);
+  for(let n=0;n<huntTarget(p);n++)assert.equal(gain(p,false,true,now+huntLimit),0);
   assert.equal(firstStep(p,job),'#huntChest');
   assert.equal(firstStep(p,job,'hunt'),'#takeHunt');
   assert.match(guideCopy(p,job,'takeHunt')[0],/경험치/);

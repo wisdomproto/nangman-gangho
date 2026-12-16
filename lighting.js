@@ -1,4 +1,5 @@
 import {swordColors} from './prism.js';
+import {chiefColors} from './chiefs.js';
 import {tint} from './technique-effects.js';
 import {clamp} from './terrain.js';
 import {blinkId,seekerId,techniques} from './codex.js';
@@ -90,8 +91,9 @@ function lamps(g){
   if(g.lane)for(const z of g.lane.hazards){
     if(g.time<z.at)continue;
     const s=z.hit?1-(g.time-z.impact)/z.duration:.34*(g.time-z.at)/(z.impact-z.at);
-    add(z.x,z.y,hostile[z.id],z.r*3.55,s);
-    if(z.ex!==z.x)add((z.x+z.ex)*.5,z.y,hostile[z.id],222,s);
+    const hue=z.duel?chiefColors[z.duel.map]??['','#79caff','#ff7730','#b367ff'][z.duel.path]:hostile[z.id];
+    add(z.x,z.y,hue,z.r*3.55,s);
+    if(z.ex!==z.x)add((z.x+z.ex)*.5,z.y,hue,222,s);
   }
   const top=lights.sort((a,b)=>b.force-a.force).slice(0,8);
   if(g.reducedMotion)for(const l of top)l.force*=.5;

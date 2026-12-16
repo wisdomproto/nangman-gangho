@@ -4,7 +4,7 @@ import {Battle} from './combat.js';
 import {remaining} from './challenge.js';
 import {fresh,stats,characterAlerts,prepareExam,trialWeapon,commitCareer,save,restore,resetProgress,
   studyOrder,syllabus,put,gearLine,gain,canCollect,huntTarget} from './progress.js';
-import {careerWin,claimSeal,hasSeal,licensed,currentRank,lastRank,stages,schools,exams,
+import {careerWin,claimSeal,hasSeal,licensed,currentRank,lastRank,schools,exams,
   examState,pathTitle,careerBonus} from './career.js';
 import {isSupport} from './codex.js';
 
@@ -16,9 +16,11 @@ const ids=[1,2,3];
 function fight(p,run){
   const before=structuredClone(p);
   const g=new Battle(p);g.begin(true,true,run);
-  assert.equal(g.lane.span,run.final?60:30);
-  assert.equal(!!g.boss,run.boss);
-  if(run.final)assert.equal(g.boss.type,schools[run.path].portrait);
+  assert.equal(g.lane.span,60);
+  assert.equal(g.total,1);
+  assert.equal(g.mobs[0],g.boss);
+  assert.equal(g.boss.type,schools[run.path].portrait);
+  assert.equal(run.arts.length,run.rank+1);
   for(let n=0;n<120*(run.span+5)&&['fight','clear'].includes(g.state);n++)g.tick(1/120);
   assert.ok(['won','lost'].includes(g.state));
   assert.deepEqual(p,before,'no inventory, collection, campaign, dungeon or job changes during combat');
@@ -54,10 +56,9 @@ function fight(p,run){
   p.level=2;
   assert.deepEqual(characterAlerts(p).newPaths,[false,true,false,false]);
   const first=prepareExam(p,1);
-  assert.equal(careerWin(p,{...first,part:2}),null);
-  assert.ok(commitCareer(p,careerWin(p,first)));
+  assert.equal(careerWin(p,{...first,rank:2}),null);
   assert.equal(p.path,0);assert.ok(!licensed(p,1));
-  assert.equal(prepareExam(restore(),1).part,2);
+  assert.equal(first.common,5);
   const run=prepareExam(p,1);
   const g=new Battle(p);g.begin(true,true,run);
   g.hero.hp=0;g.tick(2);assert.equal(g.state,'lost');
@@ -70,9 +71,23 @@ function fight(p,run){
   assert.ok(commitCareer(p,careerWin(p,run)));assert.equal(p.path,1);
   assert.ok(!characterAlerts(p).tabs[3]);assert.equal(prepareExam(p,1),null);
   assert.equal(claimSeal(p,1),null);
-  p.level=4;assert.equal(prepareExam(p,2).part,1);assert.equal(prepareExam(p,3),null);
+  p.level=4;assert.equal(prepareExam(p,2).rank,1);assert.equal(prepareExam(p,3),null);
 }
 
+// Old disciple and elite credits are retained. Only the missing bonus is paid.
+for(const [rank,credits,due] of [[1,1,0],[3,1,10],[3,2,0],[9,2,0]]){
+  const hero=fresh();
+  Object.assign(hero,{level:190,step:97,career:{rank:rank-1,wins:[credits,0,0],legacy:0}});
+  save(hero);const p=restore(),before=careerBonus(p,0);
+  assert.equal(p.career.wins[0],credits);
+  assert.equal(licensed(p,1),rank>1);
+  const run=prepareExam(p,1);
+  assert.equal(run.common,due);
+  const next=careerWin(p,run);
+  assert.equal(careerBonus(next,0).common-before.common,due);
+  assert.equal(careerBonus(next,0).weapon-before.weapon,10);
+  assert.equal(prepareExam(next,1),null);
+}
 // Balanced sample builds at each unlock, with a separately equipped weapon per school.
 // Carry every real victory and seal forward into the next fight.
 let cleared=0;
@@ -93,22 +108,20 @@ for(let rank=1;rank<=lastRank;rank++){
   known.slice(-8).reverse().forEach((id,j)=>{p.owned[id]=1;put(p,id,j)});
   for(const path of ids){
     p.level=Math.max(p.level,path*2);
-    for(let part=1;part<=stages(rank);part++){
-      assert.equal(claimSeal(p,rank),null);
-      const run=prepareExam(p,path);
-      assert.equal(run.part,part);assert.equal(run.rank,rank);
-      const family=schools[path].family;
-      assert.equal(gearLine(run.weapon),family);
-      const g=fight(p,run);
-      assert.equal(g.state,'won',run.name+' '+g.reason);
-      if(run.final)times.push(Math.round(g.lane.span-remaining(g)));
-      const before=careerBonus(p,family).total;
-      assert.ok(commitCareer(p,careerWin(p,run)));
-      assert.equal(careerBonus(p,family).total-before,run.bonus);
-      assert.equal(careerWin(p,run),null);
-      assert.deepEqual(restore().career,p.career);
-      cleared++;
-    }
+    assert.equal(claimSeal(p,rank),null);
+    const run=prepareExam(p,path);
+    assert.equal(run.rank,rank);
+    const family=schools[path].family;
+    assert.equal(gearLine(run.weapon),family);
+    const g=fight(p,run);
+    assert.equal(g.state,'won',run.name+' '+g.reason);
+    times.push(Math.round(g.lane.span-remaining(g)));
+    const before=careerBonus(p,family).total;
+    assert.ok(commitCareer(p,careerWin(p,run)));
+    assert.equal(careerBonus(p,family).total-before,run.bonus);
+    assert.equal(careerWin(p,run),null);
+    assert.deepEqual(restore().career,p.career);
+    cleared++;
     assert.equal(prepareExam(p,path),null);
     assert.equal(examState(p,path).open,false);
     assert.equal(pathTitle(p,path),schools[path].titles[i]);
@@ -122,6 +135,6 @@ for(let rank=1;rank<=lastRank;rank++){
   assert.deepEqual(restore().career,p.career);
   console.log('Tier',rank,'instructor times',times.join('/'),'s');
 }
-assert.equal(cleared,75);assert.equal(p.career.rank,lastRank);
+assert.equal(cleared,27);assert.equal(p.career.rank,lastRank);
 assert.ok(ids.every(id=>!prepareExam(p,id)));assert.ok(!characterAlerts(p).tabs[3]);
-console.log('75 live fights, nine seals, unlock order, retry, legacy saves, loan equipment and storage failures passed.');
+console.log('27 duels, nine seals, unlock order, retry, legacy credits, loan equipment and storage failures passed.');

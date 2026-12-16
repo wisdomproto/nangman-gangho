@@ -130,6 +130,9 @@ export const acts=[
     clue:'종루에 붉은 띠가 걸렸다. 사저가 무사히 도착했다! 교주의 기가 절반으로 떨어질 때가 기회다.',
     end:'열 번째 종소리가 거꾸로 울렸다. 열 줄기 빛이 산 아래로 달려갔다. 단천악의 손에는 텅 빈 종만 남았다.'}
 ];
+// Standing heights in world units. Keep human rivals close to the hero
+// regardless of their chapter, promotion level, or attack power.
+export const heroHeight=69,duelistHeight=Math.round(heroHeight*1.1);
 export const enemies=[
   {name:'너굴 도적',range:59,charge:.51,hp:42,speed:102,power:9,r:15,size:46},
   {name:'부엉 술사',range:186,charge:.86,hp:39,speed:78,power:13,r:15,size:48},

@@ -1,6 +1,6 @@
 import {drawForm,formSheets} from './forms.js';
 import {frames} from './frames.js';
-import {skins} from './codex.js';
+import {skins,heroHeight} from './codex.js';
 
 export const atlas={};
 export async function loadForms(skin){
@@ -65,10 +65,11 @@ export function rider(c,skin,ride,time,angle,stride=0,moving=false,motion=null){
   }else base-=Math.abs(bounce);
   let frame=ride===4&&moving?[1,2,3,2][Math.floor((stride%1)*4)]:0;
   const tilt=motion?.tilt??(moving ? .05*Math.sin(phase*2) : .018*Math.sin(time*4));
+  const size=ride===4?heroHeight:56;
   if(motion?.sheet){
-    if(drawForm(c,atlas,skin,x,base,ride===4?69:56,direction,sign,motion))return;
+    if(drawForm(c,atlas,skin,x,base,size,direction,sign,motion))return;
   }else if(motion)frame=motion.frame;
-  cell(c,skins[skin].id,row,frame,x+(motion?.x||0),base+(motion?.y||0)-bounce*.24,ride===4?69:56,sign,tilt);
+  cell(c,skins[skin].id,row,frame,x+(motion?.x||0),base+(motion?.y||0)-bounce*.24,size,sign,tilt);
 }
 export function avatar(canvas,skin,ride,time=0,kind='full',direction=Math.PI/4){
   const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;

@@ -210,7 +210,9 @@ export class Battle{
     this.text(e,String(raw),dot?'burn':shock?'shock':crit||type===4?'crit':'normal',undefined,impact?.sunIndex!==undefined);
     if(e.boss&&e.hp<=e.max*.54&&!this.second){
       this.second=true;e.next=this.time+.35;
-      if(this.trial?.kind==='career'&&this.trial.final&&e.hp>0){
+      if(e.chief)this.lane.turn=0;
+      if(e.master&&e.hp>0){
+        this.lane.reprise=true;
         this.lane.repel={at:this.time,sign:this.hero.x<e.x?-1:1,offset:0};
         this.lane.spell=this.trial.target+' · 반탄강기';this.lane.bannerUntil=this.time+.75;
         this.visual('sunder',e,.65);this.shake=5;
@@ -542,7 +544,7 @@ export class Battle{
         const d=Math.sqrt(dx*dx+dy*dy)||.1;
         if(d>=r)continue;
         const k=(r-d)/d;
-        const fixedA=a.frozen>this.time,fixedB=j<0||b.frozen>this.time;
+        const fixedA=a.frozen>this.time||!!((a.master||a.chief)&&a.cast),fixedB=j<0||b.frozen>this.time;
         if(fixedA&&fixedB)continue;
         const frac=fixedB?1:fixedA?0:a.boss?.1:b.boss?.9:.5;
         a.x+=dx*k*frac;a.y+=dy*k*frac;

@@ -1,12 +1,12 @@
 import {clamp} from './terrain.js';
+import {duelistHeight} from './codex.js';
 import {openArena,boundArena,arenaEntrance} from './arena.js';
+import {castDuel,advanceDuel} from './duel.js';
+import {chapterBoss} from './chiefs.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const passes=['혈풍참','파암지옥','자전낙뢰','화룡유성','적룡포효'];
-const patterns=[
-  [[0,1],[1,0,3]],[[1,2],[2,0,1]],[[0,3],[3,1,0]],[[2,0],[0,2,3]],[[1,0],[4,1,0]],
-  [[0,2],[2,3,0]],[[1,3],[3,2,1]],[[2,1],[0,1,2]],[[3,4],[2,4,3]],[[4,0],[4,3,2,1,0]]
-];
+const midBossPatterns=[[0,1],[1,2],[0,3],[2,0],[1,0],[0,2],[1,3],[2,1],[3,4],[4,0]];
 const midY=1000;
 const axisLimit=74;
 const entry=1.85;
@@ -38,7 +38,7 @@ function makeLane(g,intro=entry){
   const groups=g.trial?g.trial.groups:g.elite?[10,10,1]:stage%2?[15,15,15,15]:[20,20,20];
   const span=g.trial?.span??timeLimit;
   const lane=g.lane={groups,group:0,midY,frozen:0,opened:g.time,entry:g.time+intro,span,finish:g.time+intro+span,
-    end:0,left:90,patterns:g.trial?.patterns??patterns[map][stage===5?0:1],hazards:[],turn:0,spell:'',bannerUntil:0};
+    end:0,left:90,patterns:midBossPatterns[map],hazards:[],turn:0,spell:'',bannerUntil:0};
   if(!g.trial)lane.stats=challengeStats(g.p.step,g.p.round);
   g.total=groups.reduce((a,b)=>a+b);
   g.startCount=g.total;g.name=g.elite?(stage===5?g.info.act.mid:g.info.act.boss):'';
@@ -59,11 +59,15 @@ function release(g){
   const camp={awake:false},cols=n===10?4:6;
   if(boss){
     const e=g.spawn({x,y:midY},3,true);
-    e.size=g.info.stage===5?111:141;
-    e.r=g.info.stage===5?32:40;
     if(g.trial?.kind==='career'){
-      e.sheet='cast';e.type=g.trial.final?g.trial.portrait:0;
-      e.size=g.trial.final?121:93;e.r=g.trial.final?34:26;
+      e.sheet='cast';e.type=g.trial.portrait;e.master=g.trial.path;
+      e.size=duelistHeight;e.r=30;
+    }else if(!g.trial&&g.info.stage===10){
+      e.chief=chapterBoss(g.info.map);
+      e.size=g.info.map<5?114+g.info.map*3:duelistHeight;
+      e.r=34+g.info.map*.66;
+    }else{
+      e.size=e.sheet==='cast'?duelistHeight:111;e.r=32;
     }
     e.camp=camp;e.next=g.time+.65;
     g.second=false;g.boss=e;g.haveBoss=true;
@@ -97,6 +101,7 @@ function laneClear(g){
   return false;
 }
 function castBoss(g,e){
+  if(e.master||e.chief)return castDuel(g,e);
   const l=g.lane,h=g.hero;
   const id=l.patterns[l.turn++%l.patterns.length];
   const dir=h.x<e.x?-1:1;
@@ -107,7 +112,7 @@ function castBoss(g,e){
     l.hazards.push({boss:e,id,dir,focus:x,at:at+offset*.45,impact:impact+offset,x:clamp(tx,l.left,l.end),y:ty,r,ex:clamp(ex,l.left,l.end),hit:false,power,
       duration:[.48,.64,.53,.58,.78][id]});
   };
-  const count=g.trial?.kind==='career'?(g.trial.rank<3?1:2):g.info.stage===5?1:2;
+  const count=g.info.stage===5?1:2;
   if(id===0){
     const end=clamp(x+dir*105,l.left,l.end);
     add(e.x,y,36,0,1,end);
@@ -131,6 +136,7 @@ function bossStep(g,e,dt){
   const t=g.time,h=g.hero;
   e.moving=false;
   if(e.cast){
+    if(e.master||e.chief){advanceDuel(g,e);constrain(g,e);return}
     if(e.rush){
       const r=e.rush,u=clamp((t-r.start)/.24,0,1);
       e.x=r.from+(r.to-r.from)*u;
@@ -165,7 +171,13 @@ function resolve(g){
     if(z.boss.hp<=0||z.boss.seal>t)return false;
     if(t<z.impact)return true;
     z.hit=true;
-    g.shake=Math.max(g.shake,z.id===4?9:4);g.sound(z.id===0?'cut':'boom');
+    if(z.duel){
+      const final=z.duel.last===z.impact;
+      if(!g.reducedMotion)g.shake=Math.max(g.shake,final?(z.duel.grand?8:4):2);
+      g.sound('impact',z.duel.art.cue,z.focus-z.boss.x);
+    }else{
+      g.shake=Math.max(g.shake,z.id===4?9:4);g.sound(z.id===0?'cut':'boom');
+    }
     if(damageZone(z,h))g.hurtHero(28*z.power,z.boss);
     return true;
   });

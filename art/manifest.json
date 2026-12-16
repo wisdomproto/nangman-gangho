@@ -45,6 +45,26 @@
     "bytes": 695474,
     "sha256": "b3689ecbcb676149015a4f3109bb64eeb6eb49c334a3c622c0279ed6afd71936"
   },
+  "chief-a.webp": {
+    "bytes": 782742,
+    "sha256": "537e0837b54d70e5ed2f95793677e72ba53f9fc56aceab9e105458cdaade7631",
+    "versioned": true
+  },
+  "chief-b.webp": {
+    "bytes": 1004458,
+    "sha256": "61967a5c0caa8a68612336ebd8ff44d685d9b741723abd8c1255062a9b703fef",
+    "versioned": true
+  },
+  "chief-fx-a.webp": {
+    "bytes": 450126,
+    "sha256": "a691f53a96ac677889f525d8c50267e40d1ce349fa2743e3a5641de51695fa6d",
+    "versioned": true
+  },
+  "chief-fx-b.webp": {
+    "bytes": 444840,
+    "sha256": "db763c5162b4bb1864c5dd1da8a3e50b487a2e6001236fa49c8a36715b5619a4",
+    "versioned": true
+  },
   "courtyard.webp": {
     "bytes": 215258,
     "sha256": "788e2489966cc141b4f894e5143fd7f4355b936169987b9e3f95f6c6f556beb2"
@@ -68,6 +88,26 @@
   "dragon.webp": {
     "bytes": 225542,
     "sha256": "d1a658b00dbeede8a1e32f20a1a855796e2e37cbb09623617d0aa2cc00cacfdd"
+  },
+  "duel-1.webp": {
+    "bytes": 670296,
+    "sha256": "716152230fb4e8f0dad5204c69a13ba3d2b9792c2bec4c22433c85112565d4e7",
+    "versioned": true
+  },
+  "duel-2.webp": {
+    "bytes": 692632,
+    "sha256": "44203a1c62c8bbd99d264ad4e7e10622202329a066cd62b96068faadc7b9325e",
+    "versioned": true
+  },
+  "duel-3.webp": {
+    "bytes": 583076,
+    "sha256": "49b1338b405e8c17350cec2f95d1ff5aa5c3a0826ea4bdc61a268f84c5c6c7b2",
+    "versioned": true
+  },
+  "duel-spirits.webp": {
+    "bytes": 477948,
+    "sha256": "b1bcca616d8c97bb5ac0b0dab25b987beab677c692d88177b664a73629d9d45b",
+    "versioned": true
   },
   "element-icons.webp": {
     "bytes": 497162,

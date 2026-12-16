@@ -7,6 +7,7 @@ import {handForm} from './forms.js';
 import {electric} from './elements.js';
 import {sheets} from './technique-effects.js';
 import {atlas,cell,shadow,rider} from './actors.js';
+import {masterBody,masterPose,duelStrike,duelContact,windMaster,chiefSheets} from './duel-art.js';
 import {arenaView,court,treasure,arenaFlare} from './arena-art.js';
 import {recoilPose,strikeAge} from './reactions.js';
 import {refract,prepareRefraction} from './shockwave.js';
@@ -23,6 +24,7 @@ function prepareSheet(img,n){
   const count=n,rows=img==='dragon-hunt'?3:img==='swords'?2:img==='qi'||sheets.includes(img)?6:['ultimates','meridians','impacts','resonance'].includes(img)?5:4;
 
   const soften=rows>=5||['blink','seeker','glacier','thunder','swords','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst','arena-arts'].includes(img);
+  const emblem=img.startsWith('chief-fx-');
   const src=atlas[img],el=document.createElement('canvas');
   el.width=src.width;el.height=src.height;
   const dc=el.getContext('2d');dc.drawImage(src,0,0);
@@ -31,6 +33,10 @@ function prepareSheet(img,n){
   for(let i=0;i<p.length;i+=4){
     const max=Math.max(p[i],p[i+1],p[i+2]);
     if(max<11){p[i+3]=0;continue}
+    if(emblem){
+      // Uneven sprite bounds are applied by the emblem renderer.
+      p[i+3]=Math.min(255,(max-9)*3.15);continue;
+    }
     let feather=1;
     if(soften){
       const u=(i/4%src.width)*count/src.width%1,v=Math.floor(i/4/src.width)*rows/src.height%1;
@@ -135,6 +141,11 @@ export function decal(c,x,y,w,h,img,n,row,f,alpha=1,anchor=.5){
     c.drawImage(src,col*cw+2,r*ch+2,cw-4,ch-4,x-w*anchor,y-h/2,w,h);
   }
   c.restore();
+}
+export function prepareSpirits(){
+  for(const name of ['duel-spirits',...chiefSheets.map(s=>s[1])]){
+    if(!lit[name]&&atlas[name])prepareSheet(name,4);
+  }
 }
 // Bake small, independently timed particle flipbooks once, off the combat clock.
 // Every cell samples the same moving embers and curled strands at a different age.
@@ -284,7 +295,8 @@ function hero(c,g,lights){
     m={frame:after<-.026?4:after<.122?5:0,x:Math.cos(act.a)*push,y:Math.sin(act.a)*push-3*k+3*force,tilt:(-.07*k+.17*force)};
   }
   const pose=recoilPose(h,t);
-  figure(c,lights,h.x,h.y,112,32,pose.up,unit((h.hurt-t)/.12),ctx=>{
+  const flash=unit((h.hurt-t)/.12)*((g.boss?.chief||g.boss?.master)?.51:1);
+  figure(c,lights,h.x,h.y,112,32,pose.up,flash,ctx=>{
     ctx.translate(pose.dx,0);ctx.rotate(pose.tilt);ctx.scale(1+pose.squeeze,1-pose.squeeze);
     rider(ctx,g.p.skin,g.p.ride,t,face,h.stride,h.moving,m);
   });
@@ -334,7 +346,7 @@ function enemyWindup(c,e,t){
 function foe(c,e,t,lights){
   const hit=e.recoil;
   let x=e.x,base=e.y;
-  if(hit?.anchor&&t-hit.at<.1){
+  if(hit?.anchor&&t-hit.at<.1&&!((e.master||e.chief)&&e.cast)){
     const age=strikeAge(t-hit.at);
     t=hit.at+age;
     // The collision body keeps moving. Catch up visually as the blade releases.
@@ -348,10 +360,17 @@ function foe(c,e,t,lights){
   const push=-6*k+20*impact,side=Math.cos(e.angle)<0?-1:1;
   const bob=e.frozen>t?0:(e.moving?Math.abs(Math.sin(e.stride*tau))*5:Math.sin(t*3+e.stride)*1.3)
     +(e.kind===1?8+3*Math.sin(t*4+e.stride):0);
-  const y=base-bob-pose.up;
+  const special=(e.master||e.chief)&&a?masterPose(a,t):null;
+  const air=pose.up+(special?.air||0),y=base-bob-air;
   c.save();
   if(e.arrived)c.globalAlpha*=unit((t-e.arrived)*3.2);
-  figure(c,lights,x,base,e.size,e.size*.37,pose.up,unit((e.hurt-t)/.088),ctx=>{
+  figure(c,lights,x,base,e.size,e.size*.37,air,unit((e.hurt-t)/.088),ctx=>{
+    if(e.master||e.chief){
+      ctx.save();ctx.translate(pose.dx,-bob);ctx.rotate(pose.tilt);
+      const painted=masterBody(ctx,e,side,special);
+      ctx.restore();
+      if(painted)return;
+    }
     ctx.translate(Math.cos(e.angle)*push+pose.dx,Math.sin(e.angle)*push-6*k*(1-impact)-bob);
     ctx.rotate(pose.tilt);ctx.scale(1+pose.squeeze,1-pose.squeeze);
     cell(ctx,e.sheet,e.type,action,0,0,e.size,side,-.08*k+.26*impact+Math.sin(e.stride*tau)*.048);
@@ -814,7 +833,10 @@ function drawFx(c,f,t,g){
       c.globalAlpha=1-u*u;
       c.translate(Math.cos(f.dir)*travel,Math.sin(f.dir)*travel-4*f.lift*u*(1-u));
       c.rotate(f.side*(.16+1.23*u));c.scale(1+u*.12,1-u*.12);
-      cell(c,f.actor.sheet,f.actor.type,0,0,0,f.actor.size*(1-.59*u),-f.side);break;
+      const size=f.actor.size*(1-.59*u);
+      if(!f.actor.chief||!masterBody(c,f.actor,-f.side,null,size))
+        cell(c,f.actor.sheet,f.actor.type,0,0,0,size,-f.side);
+      break;
     }
     case 'coin':
       c.globalAlpha=fade;c.translate(f.dir*20*u,-12-35*Math.sin(Math.PI*u));c.scale(Math.abs(Math.cos(u*8))*.76+.24,1);
@@ -1045,7 +1067,19 @@ export function paint(canvas,map,g,w,h,view=null){
   }
   refract(c,g,x,y,vw,vh);
   // Attack indicators must stay aligned with collision geometry.
+  if((g.boss?.master||g.boss?.chief)&&g.boss.hp>0){
+    const a=g.boss.cast;
+    if(a?.grand&&!g.reducedMotion){
+      c.save();c.globalAlpha=.26*unit((t-a.at)*4)*unit((a.until-t)*3);
+      c.fillStyle='#1d1142';c.fillRect(x,y,vw,vh);c.restore();
+    }
+    windMaster(c,g.boss,t,g.reducedMotion,decal);
+  }
   if(g.lane)for(const z of g.lane.hazards)warning(c,z,t,g.reducedMotion);
+  if(g.lane)for(const z of g.lane.hazards)if(z.duel){
+    const sheet=z.duel.map==null?'duel-spirits':chiefSheets[z.duel.map<5?0:1][1];
+    duelStrike(c,z,t,g.reducedMotion,decal,lit[sheet]?.sheet);
+  }
   const canSee=e=>e.x>x-150&&e.y>y-105&&e.x<x+vw+150&&e.y<y+vh+160;
   const queue=g.mobs.filter(canSee);
   // Ranged casts can land inside the viewport even when their owner is outside.
@@ -1091,7 +1125,10 @@ export function paint(canvas,map,g,w,h,view=null){
   // Keep incoming attacks readable even during the player's area attacks.
   for(const e of queue)if(e!==g.hero&&e.cast)enemyWindup(c,e,t);
   for(const f of g.fx)if(f.type==='danger')drawFx(c,f,t,g);
-  if(g.lane)for(const z of g.lane.hazards)signature(c,z,t);
+  if(g.lane)for(const z of g.lane.hazards){
+    if(z.duel)duelContact(c,z,t,g.reducedMotion,decal);
+    else signature(c,z,t);
+  }
   if(g.arena)arenaFlare(c,g,decal,line,lettering);
   numbers(c,g,view,x-100,y-70,x+vw+100,y+vh+155);
   for(let i=0;i<19;i++){

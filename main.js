@@ -9,7 +9,8 @@ import {characterAlerts,huntLimit,huntTarget,huntLevel,huntRoom,accrueHunt,colle
 
 import {atlas,loadArt,loadForms,avatar,cell} from './actors.js';
 import {formSheets} from './forms.js';
-import {paint,paintMap,prepareEffects,laneScenery} from './render.js';
+import {paint,paintMap,prepareEffects,prepareSpirits,laneScenery} from './render.js';
+import {loadChief} from './duel-art.js';
 import {drawPassage} from './passage.js';
 import {remaining,timeLimit} from './challenge.js';
 import {arenaAction,arenaReady} from './arena.js';
@@ -271,7 +272,7 @@ function roadHud(g){
     const exam=g.trial?.kind==='career'?g.trial:null;
     write($('missionTitle'),exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관');
     write($('missionGoal'),g.arena?(g.arena.vault?'금고 방어 · 금종으로 도적 밀치기':'일대일 대련 · 빛날 때 받아치기'):
-      l.span+'초 안에 '+(exam?(exam.boss?exam.target+' 격파':'문하생 '+g.total+'명 처치'):g.elite?'부하 '+(g.total-1)+'명과 '+g.name+' 격파':'적 '+g.total+'명 처치'));
+      l.span+'초 안에 '+(exam?exam.target+' 격파':g.elite?'부하 '+(g.total-1)+'명과 '+g.name+' 격파':'적 '+g.total+'명 처치'));
     $('mission').style.opacity=clamp((l.entry-g.time)*3.8,0,1);
   }
   if(g.arena)return arenaHud(g,intro);
@@ -361,7 +362,7 @@ function hud(){
   const tag=lane?(danger?'두목전':(lane.group+1)+'/'+lane.groups.length+' 무리'):stage===5?'중간 보스':stage===10?'두목':'';
   const exam=g.trial?.kind==='career'?g.trial:null;
   const arena=g.arena,vault=arena?.vault;
-  write($('stage'),exam?(exam.boss?'대련 · '+exam.target:'문하생 '+(lane.group+1)+' / '+lane.groups.length):
+  write($('stage'),exam?'대련 · '+exam.target:
     arena?g.trial.name+' '+g.trial.level+'층 · '+(vault?'공세 '+arena.wave+'/'+lane.groups.length:'반격 '+arena.counters+'회'):
     p.round+'회차  ·  '+stageNum+(tag?'  ·  '+tag:''));
   write($('location'),arena?(vault?'금고 방어':g.name):g.trial?g.trial.name:danger?g.name:act.name);
@@ -646,6 +647,8 @@ function challenge(viaGate=false){
   if(!p.challengeTaught&&mainJob(p).event==='stage'){p.challengeTaught=true;save(p)}
   $('growthTip').hidden=true;
   announcement=0;
+  const {stage,map}=stageOf(p);
+  if(stage===10)loadChief(map).then(prepareSpirits).catch(()=>say('두목 그림을 불러오지 못해 기본 모습으로 진행해요.'));
   battle.begin(true,true,null,viaGate?.84:undefined);close();
 }
 function returnField(message){

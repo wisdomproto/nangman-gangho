@@ -28,3 +28,6 @@ Thumbs.db
 !/inspection/masters/
 /inspection/masters/*
 !/inspection/masters/index.html
+!/inspection/duels/
+/inspection/duels/*
+!/inspection/duels/index.html

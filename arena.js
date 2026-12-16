@@ -1,3 +1,5 @@
+import {duelistHeight} from './codex.js';
+
 // Supply trials share the combat clock, hero and skills with the campaign.
 // They occupy a fixed court. No wave can advance the story or pay kill XP.
 const tau=2*Math.PI;
@@ -20,7 +22,7 @@ export function openArena(g){
   }else{
     const [type,name]=styles[(d.level-1)%styles.length];
     const e=g.spawn({x:a.x+108,y:a.y-26},3,true);
-    e.sheet='cast';e.type=type;e.r=26;e.size=96;e.angle=Math.PI;e.next=l.entry+.08;
+    e.sheet='cast';e.type=type;e.r=26;e.size=duelistHeight;e.angle=Math.PI;e.next=l.entry+.08;
     e.max=e.hp=Math.round(e.max*3);
     g.name=name;g.boss=e;g.haveBoss=true;
   }

@@ -1,0 +1,160 @@
+import {chiefCombo} from './chiefs.js';
+
+// The order in each school is also its unlock order. Pose rows on the three
+// atlases are strike, leap, channel and lunge. Sounds use the combat cue bank.
+const books=[null,[
+  ['설월참','cut',0,24],['쇄빙낙검','drop',1,43],['유성섬','dash',3,52],
+  ['칠성검우','rain',2,35],['빙하개벽','ridge',1,43],['학익쌍섬','return',3,47],
+  ['청뢰삼절','storm',2,42],['빙봉출운','beast',2,49],['천봉검진','cage',2,48],
+  ['만리설천','winter',2,48]
+],[
+  ['화운권','punch',0,14],['진악추','drop',1,44],['비룡각','dash',3,40],
+  ['홍련장','blast',2,36],['산맥붕괴','ridge',1,50],['연환비각','return',3,34],
+  ['적룡관일','beam',2,4],['염왕포효','beast',2,37],['천화유성','meteor',1,44],
+  ['용호진천','inferno',2,51]
+],[
+  ['그믐베기','cut',0,0],['월영보','dash',3,52],['잔월낙하','drop',1,47],
+  ['단혼연무','shade',2,46],['쌍월회귀','return',3,24],['자전쇄혼','storm',2,42],
+  ['삼경분신','echo',2,46],['야오비상','beast',2,38],['혈월십자','cross',0,53],
+  ['무영야행','eclipse',3,46]
+]];
+export function masterArts(path,rank){
+  return books[path].slice(0,rank+1).map(([name,style,row,cue],index)=>({name,style,row,cue,index}));
+}
+const sat=x=>Math.max(0,Math.min(1,x));
+const ease=x=>sat(x)**2*(3-2*sat(x));
+const between=(a,b,t)=>a+(b-a)*t;
+const rushes=new Set(['return','dash','eclipse']);
+const longCasts=new Set(['cage','meteor','winter','inferno','eclipse']);
+
+// World-space contacts are committed at wind-up. Nothing follows the
+// player after that point, including the return strokes and the last blast.
+export function castDuel(g,e,chosen){
+  const {lane:l,hero:h,time:at}=g,book=e.chief??g.trial;
+  const {path,rank,map}=book,arts=e.chief&&g.second?book.awakened:book.arts;
+  // Open with the new move, then alternate late and early lessons. At half
+  // health bring the strongest attack forward without losing the rotation.
+  const turn=l.turn%arts.length;
+  const idx=turn%2?(turn-1)/2:arts.length-1-turn/2;
+  const art=chosen??arts[l.reprise?arts.length-1:idx];
+  if(!l.reprise||idx===arts.length-1)l.turn++;
+  l.reprise=false;
+  const {style,row,index}=art,dir=h.x<e.x?-1:1;
+  const limit=x=>Math.max(l.left,Math.min(l.end,x));
+  const aim=h.x,y=h.y,sx=e.x,sy=e.y;
+  const grand=longCasts.has(style)||style==='emblem'&&(map>=4||art.rage);
+  const rush=rushes.has(style),jump=row===1;
+  const wind=(grand?1.12:jump?.9:rush?.73:.81)+(rank<3?.15:0)-(g.second?.1:0);
+  const impact=at+wind;
+  const reach=e.chief?e.size*.78:61;
+  const land=limit(aim-dir*reach),through=limit(aim+dir*82);
+  const travel=rush?through:jump||row===0?land:sx;
+  const a=e.cast={art,at,impact,dir,rank,path,map,sx,sy,x:aim,y,travel,rush,jump,grand,
+    signature:'duel',done:false,beats:[],legs:[]};
+  function leg(when,from,to){
+    const span=rush?.246:jump?wind*.81:.23;
+    // Invert smoothstep to put the outstretched limb at the target on
+    // the contact tick, whatever distance remains on this side of the arena.
+    const k=sat((Math.abs(aim-from)-35)/Math.max(1,Math.abs(to-from)));
+    const fraction=rush?.5-Math.sin(Math.asin(1-2*k)/3):1;
+    const begin=when-span*fraction;
+    a.legs.push({begin,end:begin+span,when,from,to});
+  }
+  if(rush||travel!==sx)leg(impact,sx,travel);
+  const size=1+.023*(rank-1);
+  function beat(offset,type,x,r,ex=x,side=dir){
+    const across=x!==ex;
+    const id=type==='beam'?4:across?0:type==='thunder'?2:type==='stone'?3:1;
+    const when=impact+offset;
+    const z={id,duel:a,effect:type,boss:e,dir:side,at:offset?when-Math.min(.53,wind):at,
+      impact:when,x:limit(x),ex:limit(ex),y,r:r*size,focus:aim,hit:false,
+      duration:type==='emblem'?.59:type==='spirit'?.62:.49};
+    // Keep one source of truth for both wound timing and painted frames.
+    if(a.beats.at(-1)!==when)a.beats.push(when);
+    l.hazards.push(z);
+  }
+  const pass=(i,from,to)=>beat(i*.395,'dash',from,34,to,Math.sign(to-from)||dir);
+  const spirit=(delay,side=dir)=>beat(delay,'spirit',aim,61,aim,side);
+  switch(style){
+    case 'emblem':chiefCombo(a,beat);break;
+    case 'cut':case 'punch':beat(0,style,aim,53);break;
+    case 'drop':beat(0,'land',aim,72);break;
+    case 'dash':pass(0,sx,through);break;
+    case 'return':case 'eclipse':{
+      pass(0,sx,through);
+      const n=style==='eclipse'?4:2,back=limit(aim-dir*91);
+      for(let i=1;i<n;i++){
+        const [from,to]=i%2?[through,back]:[back,through];
+        leg(impact+.395*i,from,to);
+        pass(i,from,to);
+      }
+      if(n===4)spirit(1.63);
+      break;
+    }
+    case 'rain':case 'cage':case 'winter':{
+      const n=style==='rain'?3:style==='cage'?5:7;
+      for(let i=0;i<n;i++){
+        const sign=i%2?-1:1,d=Math.floor((n-i)/2)*34;
+        beat(i*.185,'blade',aim+sign*d,47);
+      }
+      if(style==='winter'){spirit(1.52,-dir);beat(1.94,'sunder',aim,90)}
+      break;
+    }
+    case 'ridge':
+      for(let i=0;i<5;i++)beat(i*.145,'pillar',aim+(i-2)*dir*46,46);
+      break;
+    case 'storm':case 'meteor':
+      for(let i=0;i<3;i++)beat(i*.395,style==='storm'?'thunder':'stone',aim+[0,-47,42][i],66);
+      break;
+    case 'shade':case 'blast':
+      beat(0,style,aim,67);beat(.425,style==='blast'?'land':'cut',aim,57);break;
+    case 'beam':
+      for(let i=0;i<2;i++)beat(i*.39,'beam',sx,36,sx+dir*390);break;
+    case 'beast':spirit(0);beat(.415,'land',aim,75);break;
+    case 'inferno':spirit(0);spirit(.42,-dir);beat(.87,'beam',sx,42,sx+dir*420);
+      beat(1.34,'stone',aim,88);break;
+    case 'echo':case 'cross':
+      for(let i=0;i<3;i++)beat(.385*i,style,aim,55,aim,i%2?-dir:dir);
+      if(style==='cross')beat(1.18,'thunder',aim,75);
+      break;
+    default:throw Error('Unknown duel attack '+style);
+  }
+  // Rapid contacts share a damage budget. Hero invulnerability after taking
+  // damage still applies to overlapping circles, exactly as in gate battles.
+  // Paired or overlapping strikes cannot bypass the hero's brief guard.
+  // Budget chief damage by separate windows, including a full escape route.
+  let power=(.76+.012*rank+.022*index)*(g.second?1.05:1)/a.beats.length**.8;
+  if(e.chief){
+    let windows=0,next=-Infinity;
+    for(const when of a.beats)if(when>=next){windows++;next=when+.31}
+    power=(.87+map*.029)*(style==='emblem'?1.1:1)*(g.second?1.17:1)/windows**.81;
+  }
+  for(const z of l.hazards)if(z.duel===a)z.power=power;
+  a.last=a.beats.at(-1);a.until=a.last+.36;
+  l.spell=art.name;l.bannerUntil=a.last+.22;
+  e.angle=dir<0?Math.PI:0;e.next=a.until+(g.second?.51:.87);
+  g.sound('windup',art.cue,wind);
+  return a;
+}
+
+export function duelPosition(a,t){
+  let x=a.sx,dir=a.dir;
+  for(const leg of a.legs){
+    if(t<leg.begin)break;
+    x=between(leg.from,leg.to,ease((t-leg.begin)/(leg.end-leg.begin)));
+    if(a.rush)dir=Math.sign(leg.to-leg.from)||a.dir;
+  }
+  const k=sat((t-a.at)/(a.impact-a.at));
+  const y=between(a.sy,a.y,ease((k-.28)/.72));
+  return {x,y,dir};
+}
+
+export function advanceDuel(g,e){
+  const a=e.cast,t=g.time,{x,y,dir}=duelPosition(a,t);
+  e.x=x;e.y=y;e.angle=dir<0?Math.PI:0;
+  if(t>=a.impact-.105&&!a.released){
+    a.released=true;g.sound('cast',a.art.cue,e.angle);
+  }
+  a.done=t>=a.impact;
+  if(t>=a.until)e.cast=null;
+}

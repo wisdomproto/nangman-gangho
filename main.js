@@ -659,7 +659,7 @@ function next(){
     const elapsed=(battle.lane.span-remaining(battle)).toFixed(1);
     returnField();
     if(run.kind==='career')menus.examResult(run,'',elapsed);
-    else events.result(run,arena);
+    else events.result(run,arena,elapsed);
     return;
   }
   const {map,act,stage}=battle.info;

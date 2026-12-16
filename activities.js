@@ -1,9 +1,10 @@
 import {resetPeriods,mainJob,firstMission,drawCost,listJobs,readyXPQuest,claim,offers,available,rewardTicket,trials,dungeon,complete} from './economy.js';
-import {canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,activeDeck,huntRoom,huntTarget,
+import {canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarget,
   forgeNames,forgeOdds,growthNames,growthRate,powerNames,summonPrice,slots} from './progress.js';
 import {books} from './codex.js';
 import {timeLimit} from './challenge.js';
 import {adSource,presentRewarded} from './rewarded.js';
+import {playReveal} from './menu-effects.js';
 
 const modes={main:'메인',daily:'일일',weekly:'주간',repeat:'반복'};
 const holidays={main:'보상을 받으면 다음 임무가 열려요. 회차가 바뀌어도 계속 이어져요.',daily:'매일 자정 초기화',weekly:'월요일 자정 초기화',repeat:'보상을 받을 때마다 다시 도전할 수 있어요.'};
@@ -147,11 +148,28 @@ function activities({p,show,save,refresh,launch,sound}){
       if(amount){commit();dungeons(`${trials[key].name} 소탕 · ${fmt(amount)}${trials[key].unit} 획득`)}
     }
   }
-  function result(d,arena){
+  function result(d,arena,elapsed){
     const amount=complete(p,d.kind,d.level);
-    commit();
-    const v=arena.vault,record=v?'금고 내구도 '+Math.ceil(v.hp/v.max*100)+'%':'받아치기 '+arena.counters+'회 성공';
-    dungeons(`<div class="trialRecord">${d.name} ${d.level}층 돌파<small>${record}</small></div><span>${icon(d.kind)}+${fmt(amount)}${d.unit}</span>`);
+    if(!amount)return;
+    const saved=save(p);
+    refresh();
+    const v=arena.vault,record=v?'금고 내구도 '+Math.ceil(v.hp/v.max*100)+'%':'받아치기 '+arena.counters+'회';
+    const left=p.activities.keys[d.kind],job=mainJob(p);
+    const claimNext=p.showHints&&job.event===d.kind&&job.count>=job.goal&&firstMission(p,job);
+    const next=left&&!claimNext?btn('trial:'+d.kind,(d.level+1)+'층 도전'):btn('resume','기본 전장');
+    const reward=v?'금화 +'+fmt(amount)+'냥':'경험치 +'+fmt(amount);
+    show('trialClear',d.name+' · '+d.level+'층',
+      `<div class="honorStage trialWon ${v?'goldWin':'towerWin'}">
+        <canvas aria-hidden="true"></canvas>
+        <div class="honorTitle">돌파 성공</div>
+        <div class="honorReward"><span>첫 돌파 보상 ×${d.first/d.amount}</span>
+          <strong>${icon(d.kind)}${reward}</strong></div>
+      </div>
+      <div class="trialRecord"><span>${elapsed}초</span><span>${record}</span><span>열쇠 ${left} / 10</span></div>
+      ${saved?'':'<div role="alert">기기에 저장하지 못했어요. 저장 공간을 확인해 주세요.</div>'}
+      <div class="foot">${btn('dungeons','던전 목록',true,'')}${next}</div>`);
+    sound(v?'goldClear':'towerClear');
+    playReveal(document.querySelector('#content .trialWon'),d.kind,p.skin);
   }
   return {jobs,result,command,dungeons};
 }
@@ -260,11 +278,7 @@ export function guideCopy(p,job,key,shop=1){
       '강화석 '+forgeFee(p,weapon)+'개를 써요.\n이번 강화 성공 확률은 '+forgeOdds(p,weapon)+'%예요.'];
     case 'book':return ['새 무공을 배워요','레벨과 장비 등 조건을 갖추면\n여기서 새 무공을 익힐 수 있어요.'];
     case 'detail':return [books[i].name,'빨간 점이 뜨면 무공을 배우거나\n강화할 수 있어요.'];
-    case 'learnNow':{
-      const empty=activeDeck(p).indexOf(null);
-      return [books[i].name+' 습득',empty<0?'편성이 가득 찼어요. 배운 뒤에\n다른 무공과 바꿔서 써요.'
-        :'배우면 '+(empty+1)+'번 칸에 바로 장착돼요.\n전투에서 쓸 수 있어요.'];
-    }
+    case 'learnNow':return [books[i].name+' 습득','먼저 무공을 익혀요.\n전투에 쓰려면 직접 장착해요.'];
     case 'world':return [trial+' 도전',event==='gold'?'수련에 쓸 금화가 필요하면\n강호에서 황금전을 찾아보세요.'
       :'강호에 있는 연무탑에서\n경험치를 많이 얻을 수 있어요.'];
     case 'dungeons':return [trial+' 입장','던전에서 '+trial+'을 찾아요.\n돌파에 성공할 때만 열쇠를 써요.'];
@@ -379,8 +393,9 @@ export function createOnboarding(view,p,state,stopInput){
       const weapon=root.querySelector(command('forgeSlot:'+forgeIndex(0,p.wear[0])));
       if(weapon?.getAttribute('aria-pressed')==='false')el=weapon;
     }
-    if(selector&&!el&&dialog?.dataset.detail==='art'&&job.event==='arts'&&dialog.querySelector('[data-menu^="upgrade:"]')){
-      el=dialog.querySelector('.popupClose');
+    // After a lesson the player may equip, replace another art or simply leave.
+    if(job.event==='arts'&&dialog?.dataset.detail==='art'&&dialog.querySelector('[data-menu^="equip:"]')){
+      stop();return;
     }
     const button=el&&el.closest('button');
     if(!button||button.disabled||button.closest('[hidden],[inert]')){stop();return}

@@ -9,7 +9,7 @@ import {remaining,damageZone} from './challenge.js';
 import {grow,trials} from './tools/route.mjs';
 import {resetPeriods} from './economy.js';
 import {growthState,investGrowth,advanceGrowth,refundGrowth,fusionPlan,growthBonus} from './progress.js';
-import {optionLevel,optionGrade,optionTables,fee,trainingMax} from './progress.js';
+import {optionLevel,optionGrade,optionTables,fee,trainingMax,setName,setSkill} from './progress.js';
 import {characterAlerts,accrueHunt,collectHunt,canCollect,huntLimit,huntTarget,huntRoom,slotLevels,drawOdds,rankChance,bonusRank} from './progress.js';
 import {acts,dashId,techniques,blinkId,seekerId,isSupport,steeds} from './codex.js';
 
@@ -318,6 +318,14 @@ for(const slot of [1,2,3]){
   assert.equal(p.wear[0],8);
   assert.equal(sets([12,8,4,15]).pair,3);
   assert.equal(sets([12,8,4,15]).full,0);
+  assert.equal(new Set(gearOrder.map(setName)).size,18);
+  for(const id of gearOrder){
+    const other=(id+6)%18;
+    assert.equal(gearGrade(id),gearGrade(other));
+    const pair=setSkill(id,[id,other,id,other]);
+    assert.equal(pair.name,setName(id));assert.notEqual(pair.name,setName(other));
+    assert.equal(pair.count,2);assert.equal(pair.value,pair.steps[1]);
+  }
   const base=stats(p);
   assert.ok(equip(p,0,2));assert.ok(stats(p).resist>base.resist);
   assert.ok(stats(p).critPower>base.critPower);
@@ -464,10 +472,12 @@ console.log('Sword retargeting, manual cast, four enemy impacts and evasion OK')
   x.bag[1][item]=1;
   assert.ok(!learn(x,4,'materials'));x.pages[4]=1;
   assert.ok(!learn(x,4));
+  const presets=structuredClone(x.decks);
   assert.ok(learn(x,4,'materials'));assert.equal(x.bag[1][3],1);assert.equal(x.pages[4],0);
   assert.equal(x.bag[1][item],0);
   assert.ok(!learn(x,4));x.pages[4]=2;assert.ok(learn(x,4));assert.equal(stats(x).points[4],2);
-  assert.ok(deck(x).includes(4));deck(x).fill(null);
+  assert.deepEqual(x.decks,presets);assert.ok(!deck(x).includes(4));
+  assert.ok(put(x,4,2));assert.equal(deck(x)[2],4);deck(x).fill(null);
   const fight=new Battle(x);
   fight.request(4);assert.equal(fight.pending,-1);
   x.coins=0;x.ore=0;assert.ok(!train(x,1));assert.ok(!enhance(x,0));

@@ -143,7 +143,13 @@ export function sound(name,id=-1,arg=0){
   if(name==='gate'){sample(48,true,.21,.92,0);chime(t,[880,1175,1760]);return}
   if(name==='bell'){sample(55,true,.25,.72,0);chime(t,[392,587,784,1175]);return}
   if(name==='counter'){sample(41,true,.46,1.07,0);chime(t,[784,1175,1568]);return}
-  if(name==='learn'){duck(t);chime(t,[587,740,880,1175,1480,1760]);return}
+  if(name==='learn'){duck(t);sample(48,true,.14,.85,0);chime(t+.08,[587,740,880,1175,1480,1760]);return}
+  if(name==='goldClear'||name==='towerClear'){
+    const gold=name==='goldClear';
+    duck(t);sample(gold?55:48,true,.23,gold?.79:1,0);
+    chime(t+.1,gold?[392,494,587,784,988,1175]:[440,659,880,988,1319,1760]);
+    chime(t+.63,gold?[784,1175,1568]:[988,1319,1976]);return;
+  }
   if(name==='equip'){chime(t,[784,1175]);return}
   if(name==='forge'){chime(t,[392,587]);return}
   if(name==='fail'){chime(t,[311,233,147]);return}

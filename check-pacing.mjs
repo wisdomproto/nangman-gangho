@@ -72,7 +72,7 @@ test('every clear raises the hunting limit, including at campaign boundaries',()
     p.won=false;
   }
 });
-test('all presets enforce the same level gates for manual and automatic placement',()=>{
+test('all presets enforce the same level gates for manual placement',()=>{
   const p=fresh();p.owned.fill(1);
   assert.deepEqual(slotLevels,[1,1,3,6,10,20,30,40]);
   for(const preset of p.decks.keys()){
@@ -91,7 +91,7 @@ test('all presets enforce the same level gates for manual and automatic placemen
   assert.ok(learn(starter,14));assert.ok(!assigned(starter,14));
   assert.equal(deck(starter)[2],null);
 });
-test('entry gates only unlock lessons, including after reload or a level up',()=>{
+test('entry gates only unlock lessons and learning preserves every preset across reloads',()=>{
   const p=fresh(),initial=structuredClone(p.decks);
   assert.equal(p.owned.filter(Boolean).length,2);
   for(const [stage,id] of [[2,14],[5,15],[10,16],[15,17]]){
@@ -118,10 +118,12 @@ test('entry gates only unlock lessons, including after reload or a level up',()=
   const before=[p.coins,p.insight,...p.pages];
   for(const id of [17,14,16,15])assert.ok(learn(p,id));
   assert.deepEqual([p.coins,p.insight,...p.pages],before);
-  assert.deepEqual(deck(p),[12,13,17,14,16,15,null,null]);
+  assert.deepEqual(p.decks,initial);
   save(p);
   assert.deepEqual(restore().owned,p.owned);
-  assert.deepEqual(restore().decks,p.decks);
+  assert.deepEqual(restore().decks,initial);
+  assert.ok(put(p,17,2));
+  assert.deepEqual(deck(p),[12,13,17,null,null,null,null,null]);
 });
 test('locked positions in old presets grant no active or support effects until unlocked',()=>{
   const p=fresh();p.owned.fill(1);p.decks[0]=[12,13,14,15,16,17,18,5];

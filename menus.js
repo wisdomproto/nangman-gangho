@@ -5,10 +5,10 @@ import {mainJob} from './economy.js';
 import {growthCap,growthRate,growthNames,growthBonus,growthState,investGrowth,advanceGrowth,refundGrowth,characterAlerts} from './progress.js';
 import {prepareExam,trialWeapon,commitCareer} from './progress.js';
 import {examState,currentRank,lastRank,hasSeal,licensed,pathTitle,careerWin,claimSeal,careerBonus} from './career.js';
-import {playMenuEffect,playAscension,playArtResult} from './menu-effects.js';
+import {playMenuEffect,playAscension,playUpgrade,playReveal} from './menu-effects.js';
 import {loadForms,avatar,cell} from './actors.js';
 import {save,stats,tier,deck,activeDeck,openSlots,slotLevels,assigned,put,learn,levelXP,levelUp,huntLevel,huntRoom,xpBonus,xpPerArt,studyOrder,syllabus,bookGroups,artGrade,rankedArts,requirements,
- parts,gear,gearOrder,gearLine,gearGrade,gearBonus,canFuse,gearNames,gearPercent,setSkill,sets,grades,slots,equip,best,recommended,combine,fusionPlan,salvage,salvageValue,
+ parts,gear,gearOrder,gearLine,gearGrade,gearBonus,canFuse,gearNames,gearPercent,setName,setSkill,sets,grades,slots,equip,best,recommended,combine,fusionPlan,salvage,salvageValue,
  forgeFee,forgeOdds,enhance,optionFee,optionTables,optionLevel,optionGrade,paths,ranks,titles,friends,cleared,fee,spare,train,roll,selectOptions,
  forgeIndex,forgeStep,forgeNames,forgeState,forgeDisplay,forgeValue,advanceForge,gearAlert,
  powerNames,trainingRate,trainingMax,draw,drawLevel,summonPrice,bonusRank,drawOdds} from './progress.js';
@@ -29,13 +29,25 @@ const gearIcon=(s,id)=>{
 };
 
 function artBanner(p,id,previous=null){
-  const available=previous===null,upgrade=previous>0;
-  const position=activeDeck(p).indexOf(id);
-  const detail=available?'무공 메뉴에서 보기 ›':upgrade?
-    `Lv.${previous} → <b>Lv.${tier(p,id)}</b>`:position<0?'편성 가득 참 · 무공에서 교체':(position+1)+'번 칸에 자동 장착';
+  const upgrade=previous!==null;
+  const detail=upgrade?`Lv.${previous} → <b>Lv.${tier(p,id)}</b>`:'무공 메뉴에서 보기 ›';
   const star=Array.from({length:11},(_,j)=>`<i style="--a:${j*137}deg;--dist:${46+j%3*14}px;--delay:${j*32}ms"></i>`).join('');
   return `<div class="artReveal${upgrade?' artUpgrade':''}" role="status"><div class="artGlow">${artIcon(id)}${star}</div>
-    <div><small>${available?'습득 가능':upgrade?'강화 성공':'새 무공 습득'}</small><strong>${books[id].name}</strong><span>${detail}</span></div></div>`;
+    <div><small>${upgrade?'강화 성공':'습득 가능'}</small><strong>${books[id].name}</strong><span>${detail}</span></div></div>`;
+}
+function revealLesson(dialog,id){
+  const shelf=dialog.querySelector('.singleArt .shelf');
+  shelf.scrollTop=0;
+  shelf.insertAdjacentHTML('beforeend',`<div class="honorStage artResult lessonWon" role="status">
+    <canvas aria-hidden="true"></canvas>
+    <div class="honorTitle">새 무공 습득</div>
+    <div class="honorIcon">${artIcon(id)}</div>
+    <div class="honorReward"><strong>${books[id].name}</strong><span>장착하면 전투에서 사용할 수 있어요</span></div>
+  </div>`);
+  const layer=shelf.lastElementChild;
+  dialog.querySelector('[data-menu^="equip:"]').classList.add('newEquip');
+  playReveal(layer,'lesson');
+  setTimeout(()=>layer.remove(),2850);
 }
 function artCost(r){
   if(!r.level)return '비급 1권 + 여분 '+gear[r.slot][r.item]+' 1개 소모';
@@ -564,16 +576,18 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
     const warn=i!==0&&gearAlert(p);
     return '<div class="switches">'+equips.map((n,j)=>pick('eqpage:'+j,n,i===j,!j&&warn?'notify':'')).join('')+'</div>';
   }
-  const equipBox=(s,g)=>`<span class="slotArt grade${gearGrade(g)}">${gearIcon(s,g)}<b>+${p.forge[forgeIndex(s,g)]}</b></span>`;
+  // The same two-character seal follows a set across every equipment slot.
+  const seal=id=>`<span class="setMark family${gearLine(id)}">${setName(id)}</span>`;
+  const equipBox=(s,g)=>`<span class="slotArt grade${gearGrade(g)}">${gearIcon(s,g)}${seal(g)}<b>+${p.forge[forgeIndex(s,g)]}</b></span>`;
   function armory(){
     const plan=fusionPlan(p),g=p.wear[slot],bag=p.bag[slot],suggested=recommended(p);
     const better=suggested.map((id,s)=>id!==p.wear[s]);
     const equipped=p.wear.map((id,s)=>`<button class="standItem pos${s}" data-menu="inspect:${s}:${id}"
-      aria-label="${parts[s]} · ${gear[s][id]} +${p.forge[forgeIndex(s,id)]}">${equipBox(s,id)}</button>`);
+      aria-label="${parts[s]} · ${gear[s][id]} +${p.forge[forgeIndex(s,id)]} · ${setName(id)} 세트">${equipBox(s,id)}</button>`);
     const badges=[...new Set(p.wear)].map(id=>{
       const a=setSkill(id,p.wear);
       return `<button class="setSeal grade${gearGrade(id)}" data-menu="sets:${id}"
-        aria-label="${a.name} ${a.count}세트 · ${powerNames[a.stat]} ${powerText(a.stat,a.value)}">${gearIcon(0,id)}<b>${a.count}</b></button>`;
+        aria-label="${a.name} 세트 ${a.count}부위 · ${powerNames[a.stat]} ${powerText(a.stat,a.value)}">${seal(id)}<b>${a.count}/4</b></button>`;
     }).join('');
     const rack=`<div class="rack">${equipped.join('')}${face('full','','animated')}
       <div class="seals" aria-label="세트 효과"><span>세트</span>${badges}</div>
@@ -584,8 +598,8 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
       const n=bag[id],worn=g===id,grade=gearGrade(id);
       const status=worn?'착용 중':!n?'미보유':grade>gearGrade(g)?'장착 추천':'보유';
       return `<button class="piece grade${grade}${!n?' missing':worn?' worn':''}" data-menu="inspect:${slot}:${id}"
-        aria-label="${grades[grade]} ${gear[slot][id]} ${status} ${n}개">
-        <span class="stockArt">${gearIcon(slot,id)}${n?`<em>${n}</em>`:''}${worn?'<i>장착</i>':''}</span></button>`;
+        aria-label="${grades[grade]} ${gear[slot][id]} · ${setName(id)} 세트 · ${status} ${n}개">
+        <span class="stockArt">${gearIcon(slot,id)}${seal(id)}${n?`<em>${n}</em>`:''}${worn?'<i>장착</i>':''}</span></button>`;
     }).join('')}</div>`;
     const actionBar=`<div class="armoryActions">${btn('forge:'+forgeIndex(slot,g),jewel(12)+'강화','smallAction'+(forgeState(p).ready?' notify':''))}
       ${go('merge','합성',!!plan.count,plan.count?'notify':'')}
@@ -594,16 +608,23 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
   }
   function setContents(id,selected=-1){
     const a=setSkill(id,p.wear);
-    const steps=a.steps.map((v,k)=>`<div class="${k+1===a.count?'applied':''}"><b>${k+1}세트</b>
-      <span>${powerNames[a.stat]} ${powerText(a.stat,v)}</span>${k+1===a.count?'<i>적용 중</i>':''}</div>`).join('');
+    const swap=selected>=0&&p.wear[selected]!==id&&p.bag[selected][id]>0;
+    const old=swap?setSkill(p.wear[selected],p.wear):null;
+    const steps=a.steps.map((v,k)=>{
+      const current=k+1===a.count,next=swap&&k===a.count;
+      return `<div class="${current?'applied':next?'predicted':''}"><b>${k+1}부위</b>
+        <span>${powerNames[a.stat]} ${powerText(a.stat,v)}</span>${current?'<i>적용 중</i>':next?'<i>장착 시</i>':''}</div>`;
+    }).join('');
     const list=p.bag.map((bag,s)=>{
       const worn=p.wear[s]===id;
       return `<button data-menu="inspect:${s}:${id}" class="setPart grade${gearGrade(id)}${worn?' on':!bag[id]?' locked':''}"
         aria-label="${gear[s][id]} ${worn?'장착 중':bag[id]?'보유':'미보유'}" ${selected===s?'disabled':''}>
         ${gearIcon(s,id)}${worn?'<i>장착</i>':''}</button>`;
     }).join('');
-    return `<div class="setTitle">${gearIcon(0,id)}<strong>${a.name} 세트</strong><span>${a.count} / 4</span></div>
-      <div class="setSteps">${steps}</div><div class="setParts">${list}</div>`;
+    const change=swap?`<div class="setChange">장착 시 ${seal(id)} ${a.count} → ${a.count+1}부위
+      ${seal(old.id)} ${old.count} → ${old.count-1}부위</div>`:'';
+    return `<div class="setTitle">${seal(id)}<strong>세트</strong><span>${a.count} / 4부위 장착</span></div>
+      ${change}<div class="setSteps">${steps}</div><div class="setParts">${list}</div>`;
   }
   function gearInfo(s,g){
     const current=p.wear[s],amount=p.bag[s][g],worn=current===g,index=forgeIndex(s,g);
@@ -617,7 +638,7 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
       go('forge:'+index,forgeNames[index]+' 강화')+go('wear:'+s+':'+g,worn?'장착 중':amount?'장착':'미보유',!!amount&&!worn,'')),'pieceDetail');
   }
   function setPanel(id){
-    screen('gear','세트 효과','',setContents(id),note('같은 문양의 장비를 모으면 해당 단계의 효과가 적용돼요.'),'pieceDetail');
+    screen('gear','세트 효과','',setContents(id),note('같은 이름표가 붙은 장비를 서로 다른 부위에 장착하면 세트 단계가 올라가요.'),'pieceDetail');
   }
   function collection(tab=0){
     const {pair,full}=sets(p.wear);
@@ -630,7 +651,7 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
         const a=setSkill(id,p.wear);
         const pieces=parts.map((_,s)=>`<span class="${p.wear[s]===id?'on':p.bag[s][id]?'':'missing'}">${gearIcon(s,id)}</span>`).join('');
         return `<button class="gearFamily grade${gearGrade(id)}" data-menu="sets:${id}" aria-label="${a.name} 세트 ${a.count}개 착용">
-          ${pieces}<b>${a.count} / 4</b><strong>›</strong></button>`;
+          ${seal(id)}${pieces}<b>${a.count} / 4</b><strong>›</strong></button>`;
       }).join('');
     }else{
       content='<div class="gradeList"><div><span>등급</span><span>착용</span><span>2부위 공격력</span><span>4부위 체력</span></div>'+
@@ -640,7 +661,7 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
             <b class="${k===pair&&k?'on':''}">${k?'+'+k*4+'%':'—'}</b><b class="${k===full&&k?'on':''}">${k?'+'+k*8+'%':'—'}</b></div>`;
         }).join('')+'</div>';
     }
-    const footer=tab?'한 줄이 한 세트예요. 눌러서 부위별 효과를 확인하세요.':'더 높은 등급도 포함해요. 각 열에서 달성한 최고 효과만 적용돼요.';
+    const footer=tab?'같은 이름표가 한 세트예요. 장착한 부위 수에 따라 효과가 달라져요.':'더 높은 등급도 포함해요. 각 열에서 달성한 최고 효과만 적용돼요.';
     screen('gear','장비 도감',summary,content,note(footer),'gearCatalog');
   }
   function merge(){
@@ -1117,7 +1138,8 @@ export function createMenus({p,show,refresh,sound,demo,exit,launchExam}){
         const saved=save(p);
         refresh();render();
         sound(learning?'learn':'up');
-        playArtResult(dialog,artBanner(p,i,level),learning);
+        if(learning)revealLesson(dialog,i);
+        else playUpgrade(dialog,artBanner(p,i,level));
         if(!saved)info('저장 공간을 확인해 주세요');
         return;
       }

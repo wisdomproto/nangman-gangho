@@ -63,14 +63,98 @@ export function playAscension(canvas,skin,sound,manual=false){
   frame(start);
 }
 
+// The award is already saved. The canvas only stages the reveal, never the payout.
+export function playReveal(stage,kind,skin){
+  const canvas=stage.querySelector('canvas'),c=canvas.getContext('2d');
+  const lesson=kind==='lesson',gold=kind==='gold',tower=kind==='xp';
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const start=performance.now(),duration=lesson?2.85:3.3;
+  const w=stage.clientWidth,h=stage.clientHeight,scale=Math.min(devicePixelRatio,1.75);
+  canvas.width=w*scale;canvas.height=h*scale;c.scale(scale,scale);
+  const x=w/2,y=h*.46,size=Math.min(w*.87,h*.85),tau=Math.PI*2;
+  layers??=ascentLayers();
+  function seal(index,width,height,opacity,rotation=0){
+    c.save();c.globalAlpha=clamp(opacity);c.rotate(rotation);
+    c.drawImage(layers[index],-width/2,-height/2,width,height);
+    c.restore();
+  }
+  function frame(now){
+    if(!stage.isConnected||stage.closest('[hidden]'))return;
+    const t=reduced?duration:Math.min(duration,Math.max(0,(now-start)/1000));
+    const hit=clamp((t-.14)/.55),wave=1-(1-hit)**4,flare=Math.sin(hit**.56*Math.PI);
+    c.clearRect(0,0,w,h);c.save();c.translate(x,y);
+    c.globalCompositeOperation='lighter';
+    const radius=size*(.4+.52*wave);
+    const shine=c.createRadialGradient(0,0,0,0,0,radius);
+    shine.addColorStop(0,tower?'#68fff9':'#ffdd7b');
+    shine.addColorStop(.38,tower?'#1d92da99':'#f892266b');
+    shine.addColorStop(1,'transparent');
+    c.fillStyle=shine;
+    c.save();c.rotate(.19*t);c.globalAlpha=.55+.4*flare;
+    for(let i=0;i<24;i++){
+      c.rotate(tau/24);c.beginPath();c.moveTo(0,0);
+      c.lineTo(radius,-radius*(i%2?.025:.07));c.lineTo(radius,radius*.04);c.fill();
+    }
+    c.restore();
+    const ring=size*(.48+.41*wave+.04*Math.sin(3*t));
+    seal(0,ring,ring,.21+.36*wave,-1.1+wave+.25*t);
+    if(flare>0){
+      seal(3,size*1.7,size*1.4,flare*.68);
+      decal(c,0,0,size*1.17,size*1.17,tower?'qi':'resonance',4,tower?0:4,hit*3,flare);
+    }
+    // A shower of spinning gold coins, or rising motes of inner energy.
+    if(gold){
+      const cell=atlas.badges.width/4;
+      c.globalCompositeOperation='source-over';
+      for(let i=0;i<26;i++){
+        const u=clamp((t-.22-(i%5)*.11)/1.45);
+        if(u<=0||u>=1)continue;
+        const dx=(i%2?1:-1)*w*(.21+((i*17)%23)/90)*u**.55;
+        const dy=h*(u*u*.96-(.53+i%6*.10)*Math.sin(u*Math.PI));
+        const d=17+i%5*4;
+        c.save();c.translate(dx,dy);c.rotate(i+t*3.5);c.scale(.23+.77*Math.abs(Math.cos(9*t+i)),1);
+        c.globalAlpha=clamp((1-u)*3);
+        c.drawImage(atlas.badges,cell+2,3*cell+2,cell-4,cell-4,-d/2,-d/2,d,d);c.restore();
+      }
+    }
+    if(!lesson){
+      const d=size*(.22+.24*wave+.045*flare);
+      c.save();c.globalCompositeOperation='source-over';
+      c.translate(0,18*(1-wave)-7*flare);c.globalAlpha=clamp(t*6);
+      if(gold){
+        const cell=atlas.objects.width/4;
+        c.drawImage(atlas.objects,2*cell+4,cell+4,cell-8,cell-8,-d*.61,-d*.57,d*1.22,d*1.22);
+      }else{
+        c.translate(0,d*.48);c.scale(d/69,d/69);rider(c,skin,4,t,Math.PI/2);
+      }
+      c.restore();
+    }
+    c.globalCompositeOperation='lighter';
+    for(let i=0;i<52;i++){
+      const a=i*2.4+t*.36,phase=(i*.618+t*.47)%1;
+      const r=size*(.13+.43*phase)*(.38+.62*wave);
+      const dx=r*Math.cos(a),dy=r*Math.sin(a)*.77-(tower?phase*size*.19:0);
+      const d=(i%4+2)*(1+flare);
+      c.save();c.translate(dx,dy);c.rotate(a);
+      c.globalAlpha=Math.sin(phase*Math.PI)*(.72+.26*flare);
+      c.fillStyle=i%3===0?'#fffbd4':tower?'#60faff':'#ffbd40';
+      c.beginPath();c.moveTo(-d,0);c.lineTo(-1,-1);c.lineTo(0,-d*1.6);c.lineTo(1,-1);
+      c.lineTo(d,0);c.lineTo(1,1);c.lineTo(0,d*1.6);c.lineTo(-1,1);c.fill();c.restore();
+    }
+    c.restore();
+    if(t<duration)requestAnimationFrame(frame);
+  }
+  frame(start);
+}
+
 // A short, non-interactive ribbon over the preview. It never
 // moves the buttons, captures a tap or changes the player's progress.
-export function playArtResult(dialog,markup,learning){
+export function playUpgrade(dialog,markup){
   const host=dialog.querySelector('.popupBody');
   host.insertAdjacentHTML('beforeend',markup);
   const banner=host.lastElementChild;
   banner.classList.add('artResult');
-  const duration=learning?2050:1550;
+  const duration=1550;
   const preview=host.querySelector('.spar');
   if(preview){
     const shelf=host.querySelector('.shelf');
@@ -95,22 +179,20 @@ export function playArtResult(dialog,markup,learning){
     banner.style.opacity=clamp((duration-elapsed)/230);
     c.clearRect(0,0,w,h);
     c.globalCompositeOperation='lighter';
-    // An opening burst for a new technique, rising jade sparks for a new level.
+    // Rising jade sparks for a new level.
     if(u<1){
-      const size=learning?110+180*ease:205-83*ease;
-      decal(c,x,y,size,size,learning?'resonance':'qi',4,learning?4:0,3*u,1-u*u);
+      const size=205-83*ease;
+      decal(c,x,y,size,size,'qi',4,0,3*u,1-u*u);
     }
     c.save();
     for(let i=0;i<34;i++){
       const a=i*2.4,phase=(t*.81+i*.618)%1;
-      const r=30+(58+i%8*8)*ease+24*phase;
-      const px=learning?x+Math.cos(a+t*.35)*r:(i*79)%w+6*Math.sin(a+t*6);
-      const py=learning?y+Math.sin(a+t*.35)*r*.68-t*12:h*(1-phase);
-      c.fillStyle=i%3===0?'#fff8bc':learning?'#ffba3e':'#4fffe3';
+      const px=(i*79)%w+6*Math.sin(a+t*6),py=h*(1-phase);
+      c.fillStyle=i%3===0?'#fff8bc':'#4fffe3';
       c.globalAlpha=Math.sin(phase*Math.PI)*(.33+.56*(1-u));
       const size=1+i%3;
       c.fillRect(px-size,py-1,size*2,2);
-      c.fillRect(px-1,py-size,2,size*(learning?2:4));
+      c.fillRect(px-1,py-size,2,size*4);
     }
     c.restore();
     requestAnimationFrame(frame);

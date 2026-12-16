@@ -284,6 +284,7 @@ const setData=[
   ['철혈',1],['청린',4],['빙혼',2],['귀영',3],['일륜',0],['홍련',2],
   ['나한',4],['죽림',5],['설화',3],['자련',1],['금룡',2],['천익',0]
 ];
+export const setName=id=>setData[id][0];
 export function setSkill(id,wear){
   const [name,stat]=setData[id],grade=gearGrade(id);
   const count=wear.filter(piece=>piece===id).length;
@@ -371,7 +372,6 @@ export function learn(p,i,fund=''){
     if(!r.ready||fund!==(r.advanced?'materials':''))return false;
     if(r.advanced){p.bag[r.slot][r.item]--;p.pages[i]--}
     p.owned[i]=1;
-    put(p,i,deck(p).indexOf(null));
     return true;
   }
   if(left){

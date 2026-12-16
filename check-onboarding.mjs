@@ -95,12 +95,15 @@ test('intro follows character tabs, gear, learnable manuals and both dungeon key
   book.level=8;
   for(;book.step<5;book.step++)reward(book);
   assert.equal(mainJob(book).count,2);
+  const presets=structuredClone(book.decks);
   for(const id of [14,15,18]){
     assert.equal(nextLesson(book),id);
     assert.equal(tip(book),'#nav [data-pane="book"]');
     assert.equal(tip(book,'book'),'[data-menu="detail:'+id+'"]');
     assert.equal(tip(book,'book','art'),'[data-menu="learnNow:'+id+'"]');
+    assert.match(guideCopy(book,mainJob(book),'learnNow:'+id)[1],/직접 장착/);
     assert.ok(learn(book,id));
+    assert.deepEqual(book.decks,presets);
   }
   assert.equal(mainJob(book).count,5);
   for(const [i,kind] of [[8,'gold'],[10,'xp']]){

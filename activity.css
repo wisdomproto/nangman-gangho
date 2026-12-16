@@ -873,3 +873,86 @@
  .realmName,.realm .paper,.realm .guide{animation:realmRise .36s .65s both}
  @keyframes realmRise{from{transform:translateY(15px);opacity:0}}
 }
+
+/* Shared equipment pool and the bottom-right in-combat draw control. */
+#nav [data-summon="pending"]{background:linear-gradient(#ffed87,#ffaf33 62%,#ec7232);font-size:18px}
+#nav [data-summon="running"]{background:linear-gradient(#88ebd2,#2ab095)}
+#nav [data-summon="running"]:after{display:none}
+#nav [data-summon="running"] .navIcon{animation:drawPulse .75s ease-in-out infinite alternate}
+#nav .runCount,#nav .drawDrop b{position:absolute;left:50%;translate:-50%;background:#7b2a10;color:#fff4ce;
+ padding:2px 8px 3px;border-radius:14px;font-size:16px;white-space:nowrap;line-height:1.1;border:2px solid #ffe9ae;
+ -webkit-text-stroke:0;text-shadow:0 1px #58230d}
+#nav .runCount{bottom:28px;background:#154c44}
+#nav .drawDrop{position:relative;display:block;animation:drawPulse .85s ease-in-out infinite alternate}
+#nav .drawDrop .glyph{height:55px;width:55px;border:4px solid var(--rim);border-radius:14px;box-shadow:0 0 0 2px #4f2822,0 2px 12px 5px #fff78d}
+#nav .drawDrop b{top:-15px;background:#116452;color:white}
+#nav .drawDrop .jewel{background-image:url('/murim/art/vault.webp');background-size:605% 605%;background-position:var(--x) var(--y);background-repeat:no-repeat}
+@keyframes drawPulse{to{transform:translateY(-4px);filter:brightness(1.18)}}
+#panel .market .drawCog{gap:5px;color:#fff1ba}
+#panel .market .shopTools button{min-height:48px}
+#panel .market .shopTools{height:50px}
+#panel .market .vaultScene .waitingDraw{position:absolute;left:50%;top:44%;translate:-50% -50%;display:flex;
+ flex-direction:column;align-items:center;gap:10px;z-index:1;background:radial-gradient(#ffd369,transparent 65%);padding:22px 60px}
+.waitingDraw>span:last-child{white-space:nowrap;color:#fff3ba;background:#382021ed;box-shadow:0 0 0 2px #ffc66d;
+ font-size:21px;padding:6px 16px;border-radius:14px}
+#panel .market .runReport{font-size:17px;color:#89efcb;margin:6px 0 0}
+#view #panel .market .rail .go.autoStart{background:linear-gradient(#6eacfc,#2c80d4 55%,#2453a7);
+ border-color:#171e43;color:#fff;text-shadow:0 2px #13284d;box-shadow:inset 0 -4px #283875,0 3px #161124}
+#panel .market .autoStart small{color:#e5f5ff}
+#panel .market .rail em{font-size:15px;font-style:normal;vertical-align:2px}
+#view:is(.compact,:not(.portrait)) #panel .market .rail em{display:block;line-height:1}
+#view .drawOptions .subhead{min-height:27px}
+#view .drawOptions .drawChoices button{min-height:44px;padding-block:5px}
+#view .drawOptions .drawChoices{padding-block:3px}
+#panel .market .rail .barActions:last-child{padding-bottom:3px}
+#panel .market .autoStart:disabled{opacity:.52}
+#view:is(.compact,:not(.portrait)) #panel .market .rail .go.autoStart{gap:14px}
+#view:is(.compact,:not(.portrait)) #panel .market .autoStart small{font-size:16px}
+#view .itemVeil .drawOptions .paper+.paper{margin-top:10px}
+.drawOptions .drawChoices{display:flex;gap:6px;align-items:stretch;padding:4px 0}
+.drawOptions .drawChoices button,.drawToggle{padding:6px 1px;border-radius:12px;min-height:47px;
+ color:#784322;background:#ffedc5;box-shadow:0 2px #cfa265;border:2px solid #dea365;flex:1;font-size:18px;line-height:1.15}
+.drawOptions .drawChoices button[aria-pressed=true]{color:#fff4c8;background:linear-gradient(#187c68,#095049);
+ border-color:#06433e;box-shadow:inset 0 1px #88e4c2,0 2px #532f1c}
+.drawChoices button small{display:block;font-size:14px}
+.drawChoices button:disabled{filter:grayscale(.74);opacity:.58}
+.drawChoices button span{display:inline-block;border-bottom:4px solid var(--rim);padding-bottom:2px}
+.drawChoices+.subhead{margin-top:7px}
+.drawToggle{display:flex;justify-content:space-between;align-items:center;width:100%;padding:4px 9px;margin-top:10px}
+.drawToggle b{color:#fff8d5;background:#8a6b57;padding:5px 12px;border-radius:18px}
+.drawToggle.on b{background:#096953}
+.drawOptions .cash{color:#613319}
+.drawCompare .wornStrip{display:flex;align-items:center;justify-content:space-evenly;gap:8px;
+ background:linear-gradient(#402220,#633425);border-radius:14px;padding:7px 12px;box-shadow:inset 0 2px 3px #290b0a66}
+.wornStrip>div{color:#ffe4bb;flex:1;font-size:16px;padding:8px 0 3px;border-radius:10px}
+.wornStrip .match{background:#955730;box-shadow:0 0 0 2px #ffdf75,inset 0 0 9px #ffbc35,0 0 10px #ffbe4399;color:white}
+.drawCompare .slotArt{width:max-content;margin:0 auto 5px}
+.drawCompare .wornStrip .glyph{width:58px;height:58px}
+.drawCompare .wornStrip .setMark{display:none}
+.drawPair{display:grid;grid-template-columns:1fr 1fr;gap:14px;position:relative;margin-bottom:12px}
+.drawPair:after{content:'›';position:absolute;top:30%;left:50%;translate:-50%;font:700 30px/32px Arial;
+ color:#fff0bf;width:34px;height:34px;background:#994d24;border:3px solid #fff3b3;border-radius:50%;box-shadow:0 2px 4px #8a432487}
+.drawCard{min-width:0;display:flex;align-items:center;flex-direction:column;gap:3px;
+ background:#fffae7;border:2px solid #be8753;box-shadow:0 3px #cb8a4c;border-radius:15px;overflow:hidden;padding-bottom:10px;font-size:18px;color:#64371f}
+.drawCard>b{background:#845038;color:#fff5d1;width:100%;font-size:19px;padding:5px;margin-bottom:10px}
+.drawCard.found{border-color:#267367;box-shadow:0 3px #266357;color:#116654;background:#f6ffed}
+.drawCard.found>b{background:#186958}
+.drawCard strong{font-size:23px}
+.drawCard small{color:#855334;font-size:16px}
+.drawCard .slotArt .glyph{width:87px;height:87px}
+.drawCard .slotArt .setMark{display:none}
+.drawCard.found .slotArt{animation:drawArrive .5s ease-out}
+@keyframes drawArrive{0%{opacity:0;transform:translateY(-14px) scale(.78)}70%{transform:scale(1.12);filter:brightness(1.35)}}
+.drawDelta{background:#127262;color:white;padding:2px 7px;border-radius:8px}
+.drawDelta.lower{background:#ae3f26}
+#view .itemVeil .drawCompare .rail .barActions{align-items:stretch}
+#view .itemVeil .drawCompare .rail .go:first-child{flex:1.45}
+.drawCompare .rail small{display:block;font-size:15px}
+#view:is(.compact,:not(.portrait)) .drawCompare .wornStrip .glyph{width:46px;height:46px}
+#view:is(.compact,:not(.portrait)) .drawCard .slotArt .glyph{width:62px;height:62px}
+#view:is(.short,:not(.portrait)) .drawCompare .wornStrip{padding-block:3px}
+#view:is(.short,:not(.portrait)) .drawCompare .wornStrip .glyph{width:37px;height:37px}
+#view:is(.short,:not(.portrait)) .drawOptions .drawChoices button{min-height:39px}
+@media(prefers-reduced-motion:reduce){
+ #nav [data-summon="running"] .navIcon,#nav .drawDrop,.drawCard.found .slotArt{animation:none}
+}

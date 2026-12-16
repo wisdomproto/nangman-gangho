@@ -11,7 +11,7 @@ import {resetPeriods} from './economy.js';
 import {growthState,investGrowth,advanceGrowth,refundGrowth,fusionPlan,growthBonus} from './progress.js';
 import {optionLevel,optionGrade,optionTables,fee,trainingMax,setName,setSkill} from './progress.js';
 import {characterAlerts,accrueHunt,collectHunt,canCollect,huntLimit,huntTarget,huntRoom,slotLevels,drawOdds,rankChance,bonusRank} from './progress.js';
-import {menuAlerts,forgeAlerts,canDraw,summonPrice,forgeFee} from './progress.js';
+import {menuAlerts,forgeAlerts,canDraw,drawCost,forgeFee} from './progress.js';
 import {acts,dashId,techniques,blinkId,seekerId,isSupport,steeds} from './codex.js';
 
 const seed=Number(process.argv[2]||81);
@@ -277,21 +277,20 @@ console.log('After 100 gates, Lv.',p.level,'known',p.owned.filter(Boolean).lengt
 console.table(spans);
 const second=fresh();second.round=2;
 assert.ok(new Battle(second).mobs[0].max>new Battle(fresh()).mobs[0].max);
-for(const slot of [1,2,3]){
+{
   const player=fresh();
-  if(slot===3){
-    assert.deepEqual(draw(player,slot,10),[]);
-    assert.equal(player.stones,1000);
-    player.stones=2000;
-  }
-  const awards=draw(player,slot,10);
+  player.stones=999;
+  assert.deepEqual(draw(player,10),[]);
+  assert.equal(player.stones,999);
+  player.stones=1000;
+  const awards=draw(player,10);
   assert.deepEqual(player.wear,[0,0,0,0]);
   assert.equal(awards.length,10);assert.ok(awards[9].bonus);
   assert.ok(awards[9].grade>=2);
   assert.equal(player.insight,1);assert.ok(awards[9].study);
-  for(const a of awards)assert.ok(slot===3?[2,3].includes(a.slot):a.slot===slot-1);
+  for(const a of awards)assert.equal(a.text,catalog[a.slot][a.id]);
   assert.equal(player.coins,500);assert.equal(player.stones,0);
-  assert.deepEqual(draw(player,slot,1),[]);
+  assert.deepEqual(draw(player,1),[]);
   save(player);assert.deepEqual(restore(),player);
 }
 // The original six IDs retain their meaning. Grade comparisons must never
@@ -345,9 +344,9 @@ for(const slot of [1,2,3]){
   try{
     for(const family of [0,1,2]){
       Math.random=()=>.1+family/3;
-      const [r]=draw(copy,1,1);
+      const [r]=draw(copy,1);
       assert.equal(gearLine(r.id),family);assert.equal(gearGrade(r.id),r.grade);
-      assert.equal(r.text,catalog[0][r.id]);assert.ok(copy.bag[0][r.id]);
+      assert.equal(r.text,catalog[r.slot][r.id]);assert.ok(copy.bag[r.slot][r.id]);
     }
   }finally{Math.random=random}
   memory.delete(saveKey);
@@ -422,7 +421,7 @@ console.log('Sword retargeting, manual cast, four enemy impacts and evasion OK')
   assert.equal(x.autoArts[0],false);assert.deepEqual(x.autoArts.slice(5),Array(techniques.length-5).fill(true));assert.equal(x.coins,6200);
   assert.ok(enhance(x,0));assert.equal(x.ore,166);
   assert.ok(equip(x,0,0));assert.equal(x.forge[0],1);
-  draw(x,1,10);
+  draw(x,10);
   assert.equal(x.wear[0],0);assert.equal(x.insight,1);
   assert.deepEqual(restore(),x);
   assert.ok(put(x,1,0));assert.deepEqual(deck(x).slice(0,2),[1,0]);
@@ -463,7 +462,7 @@ console.log('Sword retargeting, manual cast, four enemy impacts and evasion OK')
 }
 {
   const x=fresh();const old=stats(x);
-  assert.equal(draw(x,0,1).length,0);assert.equal(x.coins,500);
+  assert.equal(draw(x,0).length,0);assert.equal(x.coins,500);
   assert.ok(train(x,0));assert.equal(x.coins,465);assert.ok(stats(x).attack>old.attack);
   assert.equal(requirements(x,4).done,0);
   assert.ok(!learn(x,4));x.level=8;assert.ok(!learn(x,4));x.bag[1][3]=1;
@@ -792,16 +791,14 @@ console.log('New loadout, six blink contacts, manual override, live tracking, re
 {
   const x=Object.assign(fresh(),{coins:0,stones:0,ore:0});
   assert.deepEqual(menuAlerts(x),{character:false,book:false,gear:false,shop:false});
-  for(const id of [1,2,3])for(const n of [1,10]){
-    x.stones=summonPrice(id)*n-1;
-    assert.equal(canDraw(x,id,n),false);
-    assert.equal(menuAlerts(x).shop,x.stones>=summonPrice(1));
+  for(const n of [1,10]){
+    x.stones=drawCost*n-1;
+    assert.equal(canDraw(x,n),false);
+    assert.equal(menuAlerts(x).shop,x.stones>=drawCost);
     x.stones++;
-    assert.equal(canDraw(x,id,n),true);
+    assert.equal(canDraw(x,n),true);
     assert.equal(menuAlerts(x).shop,true);
   }
-  x.stones=summonPrice(3)-1;
-  assert.ok(canDraw(x,1,1)&&canDraw(x,2,1)&&!canDraw(x,3,1));
   for(const i of [0,1,2,3,4,5]){
     x.forge.fill(1);x.forge[i]=0;
     x.ore=forgeFee(x,i)-1;

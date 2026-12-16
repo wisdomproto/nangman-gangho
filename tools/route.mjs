@@ -4,7 +4,7 @@ import {careerWin} from '../career.js';
 import {prepareExam,openSlots} from '../progress.js';
 import {Battle} from '../combat.js';
 import {remaining} from '../challenge.js';
-import {levelUp,spare,train,learn,studyOrder,put,draw,enhance,combine,ranks,investGrowth,advanceGrowth,best,summonPrice,forgeIndex,advanceForge} from '../progress.js';
+import {levelUp,spare,train,learn,studyOrder,put,draw,enhance,combine,ranks,investGrowth,advanceGrowth,best,drawCost,forgeIndex,advanceForge} from '../progress.js';
 import {claim,listJobs,mainJob,dungeon,complete} from '../economy.js';
 import {isSupport} from '../codex.js';
 
@@ -61,11 +61,7 @@ export function grow(p,mode){
   if(mode!=='training')study(p);
   if(['summon','forge','gold','xp','trials'].includes(mode)){
     quests(p);
-    while(p.stones>=1000){
-      const shop=[1,2,3,3][Math.floor(p.draws[0]/10)%4];
-      if(p.stones<10*summonPrice(shop))break;
-      draw(p,shop,10);
-    }
+    while(p.stones>=10*drawCost)assert.equal(draw(p,10).length,10);
     combine(p);best(p);
   }
   if(['forge','gold','xp','trials'].includes(mode)){
@@ -80,7 +76,7 @@ export function grow(p,mode){
   for(let n=0;n<20;n++){
     if(claim(p,'main',0))continue;
     const job=mainJob(p);
-    if(job.event==='draw'&&p.stones>=100){draw(p,1,1);continue}
+    if(job.event==='draw'&&p.stones>=drawCost){draw(p,1);continue}
     break;
   }
 }
@@ -103,7 +99,7 @@ export function followLessons(p,runs){
     switch(job.event){
       case 'level':if(!levelUp(p))return;break;
       case 'points':if(!spendPoint(p))return;break;
-      case 'draw':if(!draw(p,1,1).length)return;break;
+      case 'draw':if(!draw(p,1).length)return;break;
       case 'attack':case 'health':if(!train(p,Number(job.event==='health')))return;break;
       case 'forge':if(!advanceForge(p)&&!enhance(p,job.lesson?forgeIndex(0,p.wear[0]):job.slot))return;break;
       case 'arts':{

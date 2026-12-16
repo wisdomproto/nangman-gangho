@@ -1,6 +1,6 @@
 import {resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claim,claimAll,offers,available,rewardTicket,trials,dungeon,complete} from './economy.js';
 import {canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarget,
-  forgeNames,forgeOdds,growthNames,growthRate,powerNames,summonPrice,slots} from './progress.js';
+  forgeNames,forgeOdds,growthNames,growthRate,powerNames} from './progress.js';
 import {books} from './codex.js';
 import {timeLimit} from './challenge.js';
 import {adSource,presentRewarded} from './rewarded.js';
@@ -235,7 +235,7 @@ export function firstStep(p,job,modal='',detail='',branch='0'){
 
 // Describe the control actually lit up, including detours to collect loot.
 // The menu and the guide use the same prices, skill names and unlock rules.
-export function guideCopy(p,job,key,shop=1){
+export function guideCopy(p,job,key){
   const {event,count,goal}=job;
   const [action,arg]=key.split(':'),i=Number(arg);
   const weapon=forgeIndex(0,p.wear[0]);
@@ -252,7 +252,7 @@ export function guideCopy(p,job,key,shop=1){
     case 'takeHunt':return event==='level'?['경험치 +'+fmt(p.huntLoot.xp),'보상을 받고 캐릭터에서\n레벨을 올려요.']:
       ['금화 +'+fmt(p.huntLoot.coins)+'냥','상자에서 금화를 꺼내면\n능력치 수련에 쓸 수 있어요.'];
     case 'shop':return ['장비 소환','임무로 받은 소환석으로\n장비를 뽑아 볼까요?'];
-    case 'draw':return [slots[shop]+' 소환','소환석 '+fmt(summonPrice(shop)*i)+'개를 쓰면\n'+slots[shop]+' '+i+'개를 얻어요.'];
+    case 'draw':return ['장비 소환','소환석 '+fmt(drawCost*i)+'개로 장비를 뽑아요.\n착용 장비와 비교해 보세요.'];
     case 'character':
       if(event==='level')return ['레벨을 올릴 시간이에요','적을 잡으면 경험치가 바로 쌓여요.\n캐릭터에서 직접 레벨을 올려요.'];
       if(event==='points')return ['성장점이 생겼어요','레벨을 올릴 때마다 성장점을 받아요.\n캐릭터에서 능력치를 키워 봐요.'];
@@ -292,7 +292,7 @@ export function guideCopy(p,job,key,shop=1){
         if(event==='level')return ['경험치가 도착했어요','창을 닫고 전리품 상자에서\n보너스 경험치를 받아요.'];
         return ['전리품이 왔어요','창을 닫고 전리품 상자에서\n수련에 쓸 금화를 꺼내요.'];
       }
-      if(event==='draw')return ['장비 소환 성공!','뽑은 장비는 장비 메뉴에 있어요.\n창을 닫고 임무 보상을 받아요.'];
+      if(event==='draw')return ['장비 소환 성공!',p.summon.pending?'하단에서 다시 비교할 수 있어요.\n창을 닫고 임무 보상을 받아요.':'창을 닫고 전장 오른쪽에서\n임무 보상을 받아요.'];
       if(action==='back'&&event==='forge')return [forgeNames[weapon]+' 강화 성공!','같은 종류의 새 무기를 장착해도\n강화 수치는 유지돼요.'];
       return [job.name+(event==='level'||job.slot!=null?' 달성!':' 완료!'),'창을 닫고 전장 오른쪽에서\n임무 보상을 받아요.'];
   }
@@ -351,8 +351,7 @@ export function createOnboarding(view,p,state,stopInput){
   }
   function explain(job,frame,scale,x,y,w,h,above,point){
     const key=target.id||target.dataset.menu||target.dataset.pane||target.dataset.do;
-    const tab=key.startsWith('draw:')&&view.querySelector('.market [data-menu^="store:"][aria-pressed="true"]');
-    const [heading,message]=guideCopy(p,job,key,tab?Number(tab.dataset.menu.split(':')[1])+1:1);
+    const [heading,message]=guideCopy(p,job,key);
     if(title.textContent!==heading)title.textContent=heading;
     if(copy.textContent!==message)copy.textContent=message;
     // Use the field's safe area, not the window. Reserve the moving glove's

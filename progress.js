@@ -5,7 +5,6 @@ import {studyPaths,pathRanks,tier,bookProgress} from './masters.js';
 import {acts,books,techniques,isSupport,parts,powerNames,trainingMax,forgeMax,forgeNames,forgeState,forgeStep,forgeStages} from './codex.js';
 export {parts,powerNames,trainingMax,forgeMax,forgeNames,forgeState,forgeStep,drawCost,forgeFee,tier};
 
-export const slots=['비급','무기','방어구','장신구'];
 export const grades=['일반','고급','희귀','영웅','전설','신화'];
 // IDs 0–5 are the original items. Each additional family occupies six IDs
 // in the same order, so saved equipment never changes its meaning.
@@ -49,7 +48,7 @@ const emptyHunt=()=>({kills:0,at:null,elapsed:0,carry:0,coins:0,xp:0,ore:0,stone
 export function fresh(){
   const player={step:0,round:1,level:1,xp:0,xpRemainder:0,coins:500,stones:1000,activities:ledger(),school:2,insight:0,skin:0,ride:4,auto:true,sound:true,music:true,effects:true,damageNumbers:true,screenShake:true,
     autoArts:techniques.map(()=>true),fieldKills:0,continuous:false,owned:books.map((_,i)=>Number(i===12||i===13)),pages:empty(books.length),bag:parts.map(bagRow),wear:empty(4),
-    draws:empty(slots.length),drawCredit:empty(slots.length),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
+    draws:0,summon:defaultSummon(),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
     optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
     huntLoot:emptyHunt(),preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,
     showHints:true,keepAwake:true,challengeTaught:false};
@@ -59,11 +58,7 @@ export function restore(){
   try{
     const prior=JSON.parse(localStorage.getItem(saveKey)||'{}');
     const p=Object.assign(fresh(),prior);
-    // Keep actual draws (and both ten-draw counters) separate from level credit.
-    const count=n=>Number.isSafeInteger(n)&&n>0?n:0;
-    p.draws=slots.map((_,i)=>count(prior.draws?.[i]));
-    p.drawCredit=slots.map((_,i)=>!i?0:Array.isArray(prior.drawCredit)
-      ?count(prior.drawCredit[i]):legacyDrawCredit(p.draws[i]));
+    restoreSummon(p,prior);
     p.huntLoot={...emptyHunt(),...prior.huntLoot};
     if(prior.huntLoot&&prior.huntLoot.kills===undefined){
       // Old chests record ore at every 30th field kill. Exclude timed ore,
@@ -482,58 +477,188 @@ export function salvage(p,slot,id){
   p.bag[slot][id]++;p.ore-=ore;
   return 0;
 }
-// Cumulative progress per equipment category. One draw adds one point.
-const drawThresholds=[0,20,50,100,180,300,500,800,1200,1800];
-export const maxDrawLevel=drawThresholds.length;
-export const drawLevelCost=level=>level<maxDrawLevel?drawThresholds[level]-drawThresholds[level-1]:0;
-function legacyDrawCredit(draws){
-  // Old saves used ten draws per level. Preserve the level and fraction once.
-  const step=Math.min(9,Math.floor(draws/10));
-  const partial=Math.floor(drawLevelCost(step+1)*(draws%10)/10);
-  return Math.max(0,drawThresholds[step]+partial-draws);
+// The equipment pool follows the hero. Only the highest *earned* old tier
+// survives the move from three independent counters to one shared pool.
+export const summonLevels=[1,10,20,35,50,70,95,125,160,200];
+export const maxDrawLevel=summonLevels.length;
+export const drawLevel=p=>Math.max(p.summon.floor,summonLevels.findLastIndex(lv=>lv<=p.level)+1);
+export const drawLimits=[10,30,100,0]; // zero means the stones on hand at start
+export const drawBatches=[1,2,4,6];
+export const batchUnlock=[1,3,5,8];
+const defaultSummon=()=>({floor:1,pending:null,grade:2,limit:10,batch:1,watch:-1,stat:-1,sets:true,sell:true});
+function restoreSummon(p,prior){
+  const count=n=>Number.isSafeInteger(n)&&n>0?n:0;
+  const s=p.summon=defaultSummon(),old=prior.summon;
+  if(Array.isArray(prior.draws)){
+    const milestones=[0,20,50,100,180,300,500,800,1200,1800];
+    p.draws=count(prior.draws[0]);
+    for(let i=1;i<=3;i++){
+      const n=count(prior.draws[i]);
+      const points=Array.isArray(prior.drawCredit)?n+count(prior.drawCredit[i]):0;
+      const lv=points?milestones.filter(t=>t<=points).length:Math.min(10,1+Math.floor(n/10));
+      s.floor=Math.max(s.floor,lv);
+    }
+    delete p.drawCredit;
+    return;
+  }
+  p.draws=count(prior.draws);
+  if(!old)return;
+  if(count(old.floor)<=maxDrawLevel)s.floor=count(old.floor)||1;
+  for(const key of ['grade','limit','batch','watch','stat','sets','sell']){
+    if(validPreference(p,key,old[key]))s[key]=old[key];
+  }
+  const r=old.pending;
+  if(r&&Number.isInteger(r.slot)&&Number.isInteger(r.id)&&gear[r.slot]?.[r.id])
+    s.pending={slot:r.slot,id:r.id,bonus:!!r.bonus};
 }
-const drawPoints=(p,id)=>p.draws[id]+(p.drawCredit?.[id]??0);
-const levelAt=points=>1+drawThresholds.findLastIndex(n=>points>=n);
-export const drawLevel=(p,id)=>levelAt(drawPoints(p,id));
+function validPreference(p,key,value){
+  switch(key){
+    case 'grade':return Number.isInteger(value)&&!!grades[value];
+    case 'limit':return drawLimits.includes(value);
+    case 'batch':return batchUnlock[drawBatches.indexOf(value)]<=drawLevel(p);
+    case 'watch':return value===-1||Number.isInteger(value)&&!!parts[value];
+    case 'stat':return [-1,2,4,5].includes(value);
+    case 'sets':case 'sell':return typeof value==='boolean';
+    default:return false;
+  }
+}
+export function setDrawPreference(p,key,value){
+  if(!validPreference(p,key,value))return false;
+  const summon={...p.summon,[key]:value};
+  if(!save({...p,summon}))return false;
+  p.summon=summon;
+  return true;
+}
 export const bonusRank=level=>Math.min(4,2+Math.floor(level/4));
-export function drawProgress(p,id){
-  const points=drawPoints(p,id),level=levelAt(points),need=drawLevelCost(level);
-  const have=need?points-drawThresholds[level-1]:0;
-  const untilBonus=10-p.draws[id]%10;
-  // A migrated account can level up between now and the next guaranteed draw.
-  const guaranteed=bonusRank(levelAt(points+untilBonus-1));
-  return {level,have,need,untilBonus,guaranteed};
+export function drawProgress(p){
+  const level=drawLevel(p);
+  return {level,next:summonLevels[level],untilBonus:10-p.draws%10,guaranteed:bonusRank(level)};
 }
 export const rankChance=level=>.28+.028*level;
-// The same cumulative thresholds drive the sampler and its level preview.
 export function drawOdds(level,grade,bonus=false){
   const r=rankChance(level),floor=bonus?bonusRank(level):0;
   if(grade<floor)return 0;
   return (grade===floor?1:r**grade)-(grade===grades.length-1?0:r**(grade+1));
 }
-export const summonPrice=shop=>shop===3?2*drawCost:drawCost;
-export const canDraw=(p,id,n)=>Number.isInteger(id)&&id>0&&id<slots.length&&
-  (n===1||n===10)&&p.stones>=summonPrice(id)*n;
+export const canDraw=(p,n=1)=>!p.summon.pending&&(n===1||n===10)&&p.stones>=drawCost*n;
 export function menuAlerts(p){
   return {character:characterAlerts(p).any,book:books.some((_,i)=>requirements(p,i).ready),
-    gear:gearAlert(p),shop:slots.some((_,id)=>canDraw(p,id,1))};
+    gear:gearAlert(p),shop:!!p.summon.pending||canDraw(p)};
 }
-export function draw(p,id,n){
-  if(!canDraw(p,id,n))return [];
-  p.stones-=summonPrice(id)*n;record(p,'draw',n);
-  const result=[];
-  for(let i=0;i<n;i++){
-    const lv=drawLevel(p,id);
-    const bonus=++p.draws[id]%10===0;
-    const study=++p.draws[0]%10===0;
-    if(study)p.insight++;
-    const slot=id===3?(Math.random()<.5?2:3):id-1;
-    const grade=Math.max(bonus?bonusRank(lv):0,Math.min(5,Math.floor(Math.log(1-Math.random())/Math.log(rankChance(lv)))));
-    const item=grade+Math.floor(Math.random()*3)*grades.length;
-    const first=p.bag[slot][item]++===0;
-    result.push({text:gear[slot][item],slot,id:item,grade,bonus,first,study});
+export function compareDraw(p,{slot,id}){
+  const worn=p.wear[slot],wear=p.wear.slice();
+  wear[slot]=id;
+  const before=stats(p).strength,after=stats({...p,wear}).strength;
+  return {wear,worn,before,after,difference:after-before};
+}
+export function saleValue(p,{id}){
+  const grade=gearGrade(id);
+  return {gold:[20,40,80,160,320,640][grade],xp:Math.min(grade+1,huntRoom(p))};
+}
+function sellDraw(p,r){
+  const value=saleValue(p,r);
+  p.coins+=value.gold;p.xp+=value.xp;
+  return value;
+}
+// Only the incoming copy can be sold. Neither pending comparisons nor
+// automatic sales ever expose an extra item to fusion, salvage or lessons.
+function autoChoice(p,r){
+  const {slot,id,grade,first}=r,s=p.summon;
+  if(grade>=s.grade||s.watch===slot||grade>0&&s.stat===gearBonus(id).stat)return 'compare';
+  if(p.wear[slot]!==id&&(grade>gearGrade(p.wear[slot])||
+    compareDraw(p,r).difference>0||first&&s.sets&&p.wear.includes(id)))return 'compare';
+  if(first||!s.sell)return 'keep';
+  const spare=p.bag[slot][id]-Number(p.wear[slot]===id);
+  if(!spare&&lessonGear.some((item,i)=>item===id&&!p.owned[i]&&syllabus[i][2]===slot))return 'keep';
+  return 'sell';
+}
+function rollEquipment(p,mode){
+  const lv=drawLevel(p),bonus=++p.draws%10===0;
+  if(bonus)p.insight++;
+  const slot=Math.floor(Math.random()*parts.length);
+  const grade=Math.max(bonus?bonusRank(lv):0,Math.min(grades.length-1,Math.floor(Math.log(1-Math.random())/Math.log(rankChance(lv)))));
+  const id=grade+Math.floor(Math.random()*3)*grades.length;
+  const r={text:gear[slot][id],slot,id,grade,bonus,first:!p.bag[slot][id],study:bonus};
+  r.action=mode==='auto'?autoChoice(p,r):mode;
+  if(r.action==='compare')p.summon.pending={slot,id,bonus};
+  else if(r.action==='sell')Object.assign(r,sellDraw(p,r));
+  else p.bag[slot][id]++;
+  return r;
+}
+function stagedDraw(p){
+  return {...p,bag:p.bag.map(row=>row.slice()),summon:{...p.summon},wear:p.wear.slice()};
+}
+export function draw(p,n,mode='keep'){
+  if(!canDraw(p,n)||!['keep','compare','auto'].includes(mode)||mode!=='keep'&&n!==1)return [];
+  return commitDraws(p,n,mode);
+}
+// Commit a batch as one save, stopping the random rolls at the first match.
+function commitDraws(p,n,mode){
+  const next=stagedDraw(p),results=[];
+  next.activities=structuredClone(p.activities);
+  for(let i=0;i<n&&!next.summon.pending;i++)results.push(rollEquipment(next,mode));
+  next.stones-=drawCost*results.length;
+  record(next,'draw',results.length);
+  if(!save(next))return [];
+  Object.assign(p,next);
+  return results;
+}
+export function resolveDraw(p,action){
+  const r=p.summon.pending;
+  if(!r||!['keep','sell','equip'].includes(action))return false;
+  const next=stagedDraw(p),{slot,id}=r;
+  if(action==='sell')sellDraw(next,r);
+  else{
+    next.bag[slot][id]++;
+    if(action==='equip')equip(next,slot,id);
   }
-  save(p);return result;
+  next.summon.pending=null;
+  if(!save(next))return false;
+  Object.assign(p,next);
+  return true;
+}
+export const drawBudget=p=>Math.min(p.summon.limit||Infinity,Math.floor(p.stones/drawCost));
+// A run lives only in this tab. A suspended run must be resumed explicitly.
+// Check each item before spending for the next one, even in a fast batch.
+export function createAutoSummon(p){
+  let run=null;
+  function stop(){if(run)run.active=false}
+  function start(){
+    if(run?.active||!canDraw(p))return false;
+    run={active:true,total:drawBudget(p),count:0,sold:0,kept:0,gold:0,xp:0};
+    return true;
+  }
+  function resume(){
+    if(!run||run.active||!canDraw(p)||run.count>=run.total)return false;
+    run.active=true;
+    return true;
+  }
+  function step(){
+    if(!run?.active)return;
+    const count=Math.min(p.summon.batch,run.total-run.count,Math.floor(p.stones/drawCost));
+    if(!canDraw(p)||count<=0){stop();return 'end'}
+    const results=commitDraws(p,count,'auto');
+    if(!results.length){stop();return 'error'}
+    run.count+=results.length;
+    for(const r of results){
+      if(r.action==='compare'){stop();return 'compare'}
+      tally(r.action,r);
+    }
+    if(run.count>=run.total||!canDraw(p)){stop();return 'end'}
+    return 'running';
+  }
+  function tally(action,reward){
+    if(action==='sell'){run.sold++;run.gold+=reward.gold;run.xp+=reward.xp}
+    else run.kept++;
+  }
+  function decide(action){
+    if(!p.summon.pending)return false;
+    const reward=saleValue(p,p.summon.pending);
+    if(!resolveDraw(p,action))return false;
+    if(run)tally(action,reward);
+    return true;
+  }
+  return {get run(){return run},start,resume,step,stop,decide,clear(){run=null}};
 }
 // Level reachable by hunting at the start of each chapter. Interpolate
 // within the chapter and continue the curve across repeat campaigns.

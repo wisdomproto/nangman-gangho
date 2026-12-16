@@ -1,81 +1,219 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {fresh,save,restore,resetProgress,draw,drawLevel,drawProgress,drawLevelCost,maxDrawLevel} from './progress.js';
+import {fresh,save,restore,resetProgress,draw,drawLevel,drawProgress,maxDrawLevel,levelXP,levelUp,stats,
+  menuAlerts,canDraw,studyOrder,requirements,rankChance,createAutoSummon,resolveDraw,compareDraw,setDrawPreference} from './progress.js';
 
 const memory=new Map();
 globalThis.localStorage={getItem:key=>memory.get(key),setItem:(key,value)=>memory.set(key,value)};
 
-test('each equipment category levels at its own cumulative thresholds',()=>{
-  const p=fresh(),thresholds=[0,20,50,100,180,300,500,800,1200,1800];
+test('equipment tier follows hero levels, including the last level, regardless of summon count',()=>{
+  const p=fresh(),thresholds=[1,10,20,35,50,70,95,125,160,200];
   assert.equal(maxDrawLevel,thresholds.length);
-  for(const id of [1,2,3]){
-    for(const [i,total] of thresholds.entries()){
-      p.draws[id]=total;
-      const {level,have,need}=drawProgress(p,id);
-      assert.equal(level,i+1);
-      assert.equal(have,0);
-      assert.equal(need,i+1===maxDrawLevel?0:thresholds[i+1]-total);
-      if(total){
-        p.draws[id]--;
-        assert.equal(drawLevel(p,id),i);
-        assert.equal(drawProgress(p,id).have,drawLevelCost(i)-1);
-      }
+  p.draws=99000;
+  for(const [i,lv] of thresholds.entries()){
+    if(i){
+      p.level=lv-1;p.xp=levelXP(p);
+      assert.equal(drawLevel(p),i);assert.ok(levelUp(p));
     }
+    assert.equal(drawLevel(p),i+1);
+    assert.equal(drawProgress(p).next,thresholds[i+1]);
+    assert.equal(drawProgress(p).guaranteed,i>=7?4:i>=3?3:2);
+  }
+  p.level=1000;
+  assert.equal(drawLevel(p),10);
+  assert.ok(save(p));assert.deepEqual(restore(),p);
+});
+
+test('one pool includes all four slots, charges 100, and counts the tenth across single and bulk pulls',t=>{
+  const p=fresh();
+  p.stones=1400;
+  let k=0;
+  t.mock.method(Math,'random',()=>k++%3===0?Math.floor(k/3)%4/4:0);
+  for(let slot=0;slot<4;slot++)assert.equal(draw(p,1)[0].slot,slot);
+  assert.equal(p.stones,1000);
+  const results=draw(p,10);
+  assert.equal(results.findIndex(r=>r.bonus),5);assert.equal(results[5].grade,2);
+  assert.equal(results[5].study,true);assert.equal(p.insight,1);
+  assert.equal(p.stones,0);assert.equal(p.draws,14);
+  assert.equal(p.activities.daily.counts.draw,14);
+  assert.equal(p.activities.weekly.counts.draw,14);
+  assert.equal(p.activities.repeat.counts.draw,14);
+  assert.deepEqual(drawProgress(restore()),{level:1,next:10,untilBonus:6,guaranteed:2});
+  assert.deepEqual(draw(p,1),[]);assert.deepEqual(p.wear,[0,0,0,0]);
+});
+
+test('both save formats preserve the highest unlocked tier and the real ten-draw counter once',t=>{
+  t.mock.method(Math,'random',()=>0);
+  for(const [credit,expected] of [[undefined,10],[[0,0,0,0],3],[[0,0,210,0],6]]){
+    const old=fresh();
+    delete old.summon;
+    old.draws=[159,34,90,35];old.drawCredit=credit;
+    assert.ok(save(old));
+    const p=restore();
+    assert.equal(drawLevel(p),expected);
+    assert.equal(p.draws,159);assert.equal(p.insight,0);
+    assert.equal(draw(p,1)[0].grade,expected===10?4:expected===6?3:2);
+    assert.equal(p.draws,160);assert.equal(p.insight,1);
+    assert.deepEqual(restore(),p);
+    assert.ok(resetProgress(p));
+    assert.equal(drawLevel(restore()),1);assert.equal(p.draws,0);
   }
 });
 
-test('level progress carries across ten-pulls, with separate guarantee and training counters',t=>{
-  t.mock.method(Math,'random',()=>0);
+test('auto draw stops inside a batch before charging for the next piece and never auto-equips',t=>{
   const p=fresh();
-  p.stones=3000;
-  const first=draw(p,1,10);
-  assert.equal(first[9].grade,2);
-  assert.deepEqual(drawProgress(p,1),{level:1,have:10,need:20,untilBonus:10,guaranteed:2});
-  draw(p,2,1);
-  draw(p,1,1);
-  const next=draw(p,1,10);
-  assert.equal(next.findIndex(item=>item.study),7);
-  assert.equal(next.findIndex(item=>item.bonus),8);
-  assert.equal(p.insight,2);
-  assert.equal(p.stones,800);
-  assert.deepEqual(p.draws,[22,21,1,0]);
-  assert.deepEqual(drawProgress(restore(),1),{level:2,have:1,need:30,untilBonus:9,guaranteed:2});
-  assert.equal(drawLevel(p,2),1);
-  assert.equal(drawProgress(p,3).have,0);
+  p.level=125;p.summon.batch=6;p.summon.grade=5;
+  // Two ordinary duplicates, then an upgrade above the worn item but below the filter.
+  let k=0;
+  t.mock.method(Math,'random',()=>k++===7?.8:0);
+  const auto=createAutoSummon(p);
+  assert.ok(auto.start());assert.equal(auto.start(),false);
+  assert.equal(auto.step(),'compare');
+  assert.equal(auto.run.active,false);assert.equal(auto.run.sold,2);
+  assert.equal(p.stones,700);assert.equal(p.coins,540);assert.equal(p.xp,0);
+  assert.equal(p.draws,3);assert.equal(p.bag[0][0],1);
+  const {id}=p.summon.pending;
+  assert.ok(id>0&&id<5);assert.equal(p.wear[0],0);
+  assert.equal(p.bag[0][id],0);
+  assert.equal(auto.resume(),false);assert.deepEqual(draw(p,10),[]);
+  const copy=restore();
+  assert.deepEqual(copy,p);assert.equal(createAutoSummon(copy).resume(),false);
+  const preview=compareDraw(p,p.summon.pending);
+  assert.ok(preview.difference>0);assert.ok(resolveDraw(p,'equip'));
+  assert.equal(stats(p).strength,preview.after);
+  assert.equal(p.bag[0][0],1);assert.equal(p.bag[0][id],1);
+  assert.equal(p.wear[0],id);assert.equal(resolveDraw(p,'sell'),false);
+  assert.equal(auto.step(),undefined);
+  assert.ok(auto.resume());auto.stop();assert.equal(auto.step(),undefined);
+  assert.equal(p.stones,700);
 });
 
-test('legacy saves retain level, fractional progress and real counts including max level',()=>{
-  const p=fresh();
-  delete p.drawCredit;
-  p.draws=[160,35,90,35];
-  save(p);
-  const migrated=restore();
-  assert.deepEqual(migrated.draws,p.draws);
-  assert.deepEqual(drawProgress(migrated,1),{level:4,have:40,need:80,untilBonus:5,guaranteed:3});
-  assert.deepEqual(drawProgress(migrated,2),{level:10,have:0,need:0,untilBonus:10,guaranteed:4});
-  draw(migrated,3,1);
-  const resumed=restore();
-  assert.deepEqual(resumed.drawCredit,migrated.drawCredit);
-  assert.equal(drawProgress(resumed,3).have,41);
-  assert.deepEqual(resumed.draws,[161,35,90,36]);
-  assert.equal(resumed.insight,0);
-  assert.ok(resetProgress(resumed));
-  assert.deepEqual(restore().drawCredit,[0,0,0,0]);
+test('a session snapshots its budget and does not spend currency earned later',t=>{
+  t.mock.method(Math,'random',()=>0);
+  const p=fresh();p.stones=349;p.summon.limit=0;
+  const auto=createAutoSummon(p);
+  assert.ok(auto.start());p.stones+=1200;
+  assert.equal(auto.step(),'running');assert.equal(auto.step(),'running');assert.equal(auto.step(),'end');
+  assert.equal(p.stones,1249);assert.equal(p.draws,3);
+  assert.equal(auto.run.gold,60);assert.equal(auto.run.xp,3);
+  assert.equal(auto.resume(),false);assert.deepEqual(restore(),p);
 });
 
-test('guarantee preview uses the level at the start of the guaranteed draw',t=>{
-  t.mock.method(Math,'random',()=>0);
+test('first copies, spare art materials, watched slots and sale opt-out survive filtering',t=>{
+  const p=fresh();p.level=1;
+  // A high-end loadout makes the low-grade test drops weaker.
+  p.wear=[5,5,5,5];p.bag.forEach(row=>row[5]=1);
+  p.summon.grade=5;
+  p.summon.sets=false;
+  let seq=[];
+  t.mock.method(Math,'random',()=>seq.shift()??0);
+  seq=[0,0,.4];
+  assert.equal(draw(p,1,'auto')[0].action,'keep');
+  assert.equal(p.bag[0][6],1);
+  seq=[0,0,.4];
+  assert.equal(draw(p,1,'auto')[0].action,'sell');
+  assert.equal(p.bag[0][6],1);
+  p.summon.watch=2;seq=[.5,0,0];
+  assert.equal(draw(p,1,'auto')[0].action,'compare');
+  assert.equal(p.summon.pending.slot,2);assert.ok(resolveDraw(p,'keep'));
+  assert.equal(p.bag[2][0],2);
+  p.summon.sell=false;
+  assert.equal(draw(p,1,'auto')[0].action,'keep');
+  assert.equal(p.bag[0][0],2);
+  const req=studyOrder.map(id=>requirements(p,id)).find(r=>r.advanced);
+  const {item,slot}=req;
+  p.summon.watch=-1;p.summon.sell=true;
+  p.wear[slot]=item;p.bag[slot][item]=1;
+  seq=[slot/4,1-rankChance(1)**(item%6+.1),Math.floor(item/6)/3];
+  const [drop]=draw(p,1,'auto');
+  assert.equal(drop.id,item);assert.equal(drop.action,'keep');assert.equal(p.bag[slot][item],2);
+});
+
+test('configured batch sizes unlock with hero progress and corrupt preferences cannot enable them',()=>{
   const p=fresh();
-  delete p.drawCredit;
-  p.draws=[29,29,0,0];
-  p.stones=1100;
-  save(p);
-  const player=restore();
-  assert.equal(drawProgress(player,1).guaranteed,2);
-  assert.equal(draw(player,1,1)[0].grade,2);
-  assert.equal(drawLevel(player,1),3);
-  assert.equal(drawProgress(player,1).guaranteed,3);
-  assert.equal(draw(player,1,10)[9].grade,3);
-  assert.equal(drawLevel(player,1),4);
-  assert.equal(player.insight,2);
+  for(const [level,size] of [[1,1],[20,2],[50,4],[125,6]]){
+    if(level!==1){
+      p.level=level-1;
+      assert.equal(setDrawPreference(p,'batch',size),false);
+    }
+    p.level=level;
+    assert.ok(setDrawPreference(p,'batch',size));
+    assert.equal(restore().summon.batch,size);
+  }
+  assert.equal(setDrawPreference(p,'floor',10),false);
+  assert.equal(setDrawPreference(p,'grade',99),false);
+  assert.equal(setDrawPreference(p,'limit',-1),false);
+  p.level=1;p.summon.batch=6;p.summon.pending={slot:7,id:77};
+  assert.ok(save(p));
+  assert.deepEqual(restore().summon,fresh().summon);
+});
+
+test('a matching set or bonus can pause a weaker drop, and disabled filters allow a sale',t=>{
+  const p=fresh();
+  p.wear=[5,1,5,5];p.wear.forEach((id,i)=>p.bag[i][id]=1);
+  const auto=createAutoSummon(p);
+  let i=0;
+  t.mock.method(Math,'random',()=>i++%3===1?.8:0);
+  assert.ok(auto.start());
+  assert.equal(auto.step(),'compare');
+  assert.ok(compareDraw(p,p.summon.pending).difference<0);
+  assert.ok(auto.decide('keep'));
+  assert.ok(setDrawPreference(p,'sets',false));
+  assert.ok(setDrawPreference(p,'stat',2));
+  assert.equal(restore().summon.stat,2);
+  assert.ok(auto.resume());assert.equal(auto.step(),'compare');
+  assert.ok(auto.decide('sell'));
+  assert.equal(p.coins,540);assert.equal(p.bag[0][1],1);
+  assert.ok(setDrawPreference(p,'stat',-1));
+  assert.ok(auto.resume());assert.equal(auto.step(),'running');
+  assert.equal(auto.run.sold,2);assert.equal(auto.run.kept,1);
+  assert.equal(p.coins,580);assert.equal(p.bag[0][1],1);
+});
+
+test('a six-item batch costs only the remaining budget and writes the stop and counters together',t=>{
+  const p=fresh();p.stones=450;p.level=125;p.draws=7;
+  assert.ok(setDrawPreference(p,'batch',6));
+  t.mock.method(Math,'random',()=>0);
+  const write=t.mock.method(localStorage,'setItem');
+  const auto=createAutoSummon(p);
+  assert.ok(auto.start());assert.equal(auto.step(),'compare');
+  assert.equal(write.mock.callCount(),1);
+  assert.equal(p.stones,150);assert.equal(p.draws,10);
+  assert.equal(p.insight,1);assert.equal(p.activities.daily.counts.draw,3);
+  assert.equal(p.summon.pending.bonus,true);assert.equal(p.summon.pending.id,4);
+  assert.deepEqual(restore(),p);
+  assert.ok(auto.decide('equip'));assert.equal(p.wear[0],4);
+  assert.ok(auto.resume());assert.equal(auto.step(),'end');
+  assert.equal(p.draws,11);assert.equal(p.stones,50);
+  assert.equal(auto.resume(),false);
+});
+
+test('closing a comparison with the last stone spent keeps the alert and sale is single-use',t=>{
+  t.mock.method(Math,'random',()=>0);
+  const p=fresh();p.stones=100;
+  const [r]=draw(p,1,'compare');
+  assert.equal(r.action,'compare');assert.equal(p.stones,0);
+  const saved=restore();
+  assert.ok(menuAlerts(saved).shop);assert.equal(canDraw(saved),false);
+  assert.ok(resolveDraw(saved,'sell'));assert.equal(saved.coins,520);
+  assert.equal(saved.bag[0][0],1);assert.equal(saved.wear[0],0);
+  assert.equal(menuAlerts(saved).shop,false);
+  assert.equal(resolveDraw(saved,'sell'),false);assert.deepEqual(saved,restore());
+});
+
+test('failed persistence cannot spend stones, duplicate a reward or discard a pending comparison',t=>{
+  t.mock.method(Math,'random',()=>0);
+  const p=fresh();p.draws=9;
+  const auto=createAutoSummon(p);
+  const old=structuredClone(p);
+  const fail=t.mock.method(localStorage,'setItem',()=>{throw Error('quota')});
+  assert.ok(auto.start());assert.equal(auto.step(),'error');assert.equal(auto.run.active,false);
+  assert.deepEqual(p,old);
+  fail.mock.restore();
+  assert.ok(draw(p,1,'compare')[0].bonus);
+  const pending=structuredClone(p);
+  t.mock.method(localStorage,'setItem',()=>{throw Error('quota')});
+  for(const command of ['equip','keep','sell']){
+    assert.equal(resolveDraw(p,command),false);assert.deepEqual(p,pending);
+  }
 });

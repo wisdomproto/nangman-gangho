@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {firstStep,guideCopy} from './activities.js';
 import {mainJob,record,claim,dungeon} from './economy.js';
-import {fresh,levelXP,levelUp,huntTarget,reward,learn,nextLesson,requirements,save,restore,resetProgress,gain,fee,summonPrice,forgeFee} from './progress.js';
+import {fresh,levelXP,levelUp,huntTarget,reward,learn,nextLesson,requirements,save,restore,resetProgress,gain,fee,drawCost,forgeFee} from './progress.js';
 
 const tip=(p,...args)=>firstStep(p,mainJob(p),...args);
 function lesson(index){
@@ -43,9 +43,9 @@ test('guide uses current costs, progress and trial payouts without spending',()=
   const p=lesson(1);
   p.training[0]=2;
   const before=JSON.stringify(p);
-  const describe=(key,shop)=>guideCopy(p,mainJob(p),key,shop).join(' ');
+  const describe=key=>guideCopy(p,mainJob(p),key).join(' ');
   assert.ok(describe('train:0').includes(fee(p,0)+'냥'));
-  assert.ok(describe('draw:1',3).includes(summonPrice(3)+'개'));
+  assert.ok(describe('draw:1').includes(drawCost+'개'));
   assert.ok(describe('strike').includes(forgeFee(p,0)+'개'));
   assert.ok(describe('trial:xp').includes(String(2*dungeon('xp',1).amount)));
   assert.equal(JSON.stringify(p),before);

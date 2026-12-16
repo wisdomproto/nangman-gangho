@@ -9,6 +9,7 @@ import {fight,grow,trials,followLessons} from './tools/route.mjs';
 import {books,isSupport,techniques} from './codex.js';
 import {pathRanks} from './masters.js';
 
+globalThis.localStorage={setItem(){}};
 let rng;
 Math.random=()=>((rng=Math.imul(rng,1664525)+1013904223>>>0)/4294967296);
 const seed=Number(process.env.SEED||81);

@@ -11,7 +11,7 @@ const take=p=>claim(p,'main',0);
 const x=fresh();
 record(x,'kill',20);
 assert.equal(take(x).n,1);
-draw(x,1,1);
+draw(x,1);
 assert.equal(take(x).n,2);
 // Prefund thousands of post-story levels to isolate quest rotation from pacing.
 Object.assign(x,{step:99,level:181,xp:1e13,coins:1e9,ore:1e6,insight:1e6});
@@ -50,7 +50,7 @@ for(let n=38;n<=10000;n++){
     case 'kill':record(p,'kill',goal-count);break;
     case 'draw':
       assert.ok(p.stones>=goal*100);
-      for(let i=0;i<goal;i++)assert.equal(draw(p,1,1).length,1);
+      for(let i=0;i<goal;i++)assert.equal(draw(p,1).length,1);
       break;
     case 'level':
       for(let i=count;i<goal;i++)assert.ok(levelUp(p));

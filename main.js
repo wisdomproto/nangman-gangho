@@ -24,7 +24,7 @@ const overlay=$('overlay'),content=$('content'),panel=$('panel');
 let battle=null,modal='',lastTime=0,accum=0,w,h,scale,portrait,ready=false,announcement=0;
 let draft,preview,pointer=null,afterScene=null,demoTick=null,repeatDemo=null,tipUntil=0;
 const onboarding=createOnboarding(view,p,()=>({active:!!battle&&!battle.lane,modal}),stopInput);
-const menus=createMenus({p,show,refresh,sound,exit:close,
+const menus=createMenus({p,show,refresh,sound,say,exit:close,
   launchExam(run){
     announcement=0;battle.begin(true,true,run);close();
   },
@@ -199,6 +199,7 @@ function markQuests(){
   jobsButton.classList.toggle('notify',ready);
 }
 function markGrowth(){
+  menus.summonBadge();
   const flags=menuAlerts(p);
   for(const btn of menuButtons)if(btn!==worldButton)btn.classList.toggle('notify',!!flags[btn.dataset.pane]);
   markQuests();
@@ -415,6 +416,7 @@ function stopInput(){
   if(battle)battle.input={x:0,y:0};
 }
 function show(mode,title,body,canClose=true){
+  menus.stopSummon();
   const list=mode===modal&&sectionOf[mode]==='world'&&content.querySelector('.activityList');
   const scroll=list?.scrollTop;
   $('growthTip').hidden=true;
@@ -733,7 +735,7 @@ function suggestGrowth(hurt){
   if(listJobs(p,'daily').some(j=>!j.paid&&j.count>=j.goal))return ['daily','일일 임무 보상 받기'];
   if(p.activities.keys.xp)return ['dungeons','연무탑에서 경험치 얻기'];
   if(p.activities.keys.gold)return ['dungeons','황금전에서 금화 얻기'];
-  if(canDraw(p,1,1))return ['shop','장비 소환하기'];
+  if(canDraw(p))return ['shop','장비 소환하기'];
   return ['jobs','강호 임무 확인하기'];
 }
 function lost(){
@@ -814,7 +816,8 @@ $('start').onclick=()=>enter();$('fitting').onclick=()=>enter(true);
 $('nav').onclick=e=>{
   const key=e.target.closest('button')?.dataset.pane;
   if(!key||!battle||(modal&&!sectionOf[modal]))return;
-  if(key===sectionOf[modal])close();
+  if(key==='shop'&&p.summon.pending)menus.home('shop');
+  else if(key===sectionOf[modal])close();
   else if(growthModes.includes(key)){sound('ui');menus.home(key)}
   else command(key);
 };
@@ -931,9 +934,9 @@ window.addEventListener('keyup',e=>{if(keys.delete(e.code))steer()});
 window.addEventListener('blur',stopInput);
 document.addEventListener('visibilitychange',()=>{
   syncScreenWake();
-  lastTime=performance.now();accum=0;stopInput();if(document.hidden)save(p);
+  lastTime=performance.now();accum=0;stopInput();if(document.hidden){menus.stopSummon();save(p)}
 });
-window.addEventListener('pagehide',()=>{screenWake.set(false);save(p)});
+window.addEventListener('pagehide',()=>{menus.stopSummon();screenWake.set(false);save(p)});
 window.addEventListener('pageshow',syncScreenWake);
 function loop(now){
   if(passage){advancePassage(now);requestAnimationFrame(loop);return}
@@ -943,6 +946,7 @@ function loop(now){
   if(demoTick&&!document.hidden)demoTick(dt);
   if(preview)avatar(preview,draft.skin,draft.ride,now/1000);
   if(battle&&!document.hidden){
+    menus.tickSummon(dt,!modal&&!battle.lane&&$('guideHand').hidden);
     if(modal==='hunt'&&now-hudAt>200){updateChest();hudAt=now}
     const live=combatLive(),browsing=live&&!!modal;
     let advanced=false;

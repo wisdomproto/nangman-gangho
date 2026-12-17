@@ -140,6 +140,7 @@ export function sound(name,id=-1,arg=0){
   if(!audio||!enabled||!withEffects||document.hidden)return;
   const t=audio.currentTime;
   if(name==='passage'){sample(54,false,.23,.8,-.3);chime(t,[440,659,880]);return}
+  if(name==='quest'){chime(t,[587,880,1175,1480]);chime(t+.32,[1175,1760]);return}
   if(name==='gate'){sample(48,true,.21,.92,0);chime(t,[880,1175,1760]);return}
   if(name==='bell'){sample(55,true,.25,.72,0);chime(t,[392,587,784,1175]);return}
   if(name==='counter'){sample(41,true,.46,1.07,0);chime(t,[784,1175,1568]);return}

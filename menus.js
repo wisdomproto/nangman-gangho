@@ -926,7 +926,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       note(advanced?'같은 장비의 여분 1개가 필요해요. 착용 중인 1개는 제외돼요.':'조건에 맞는 장비를 보유하면 돼요. 배우고 나서도 남아요.'));
   }
   const auto=createAutoSummon(p);
-  const shopButton=view.querySelector('#nav [data-pane="shop"]');
+  const shopButton=view.querySelector('#shop'),burst=view.querySelector('#drawBurst');
   const normalButton=shopButton.innerHTML;
   const stone=n=>`<span class="cash"><i class="crystal"></i>${fmt(n)}</span>`;
   const signed=n=>(n>0?'+':'')+fmt(n);
@@ -935,25 +935,44 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const r=p.summon.pending,run=auto.run;
     const state=r?'pending':run?.active?'running':'';
     const key=r?[state,r.slot,r.id,p.wear,p.forge,p.level,p.rank,p.training,p.growth,p.path,p.friend,p.options].join('/'):
-      state?state+run.count:'idle';
+      state?state+run.count+'/'+run.total:'idle'+Math.floor(p.stones/drawCost);
     if(navState===key)return;
     navState=key;shopButton.dataset.summon=state;
     if(r){
       const delta=compareDraw(p,r).difference;
-      shopButton.innerHTML=`<span class="drawDrop grade${gearGrade(r.id)}">${gearIcon(r.slot,r.id)}
-        <b>${delta>0?'▲ '+fmt(delta):p.bag[r.slot][r.id]?'획득':'신규'}</b></span>장비 비교`;
+      shopButton.innerHTML=`<span class="drawDrop grade${gearGrade(r.id)}">${gearIcon(r.slot,r.id)}</span>
+        <span class="summonText">장비 비교<small>${delta>0?'▲ '+fmt(delta):gear[r.slot][r.id]}</small></span>`;
       shopButton.setAttribute('aria-label','장비 비교 · '+gear[r.slot][r.id]);
     }else if(run?.active){
-      shopButton.innerHTML=`<span class="navIcon"></span><span class="runCount">${run.count}/${run.total}</span>중지`;
+      if(!shopButton.querySelector('.runCount'))shopButton.innerHTML=`<span class="summonOrb"><i class="crystal"></i></span>
+        <span class="summonText">소환 중지<small class="runCount"></small></span>`;
+      shopButton.querySelector('.runCount').textContent=fmt(run.count)+' / '+fmt(run.total);
       shopButton.setAttribute('aria-label','자동 소환 중지');
     }else{
       shopButton.innerHTML=normalButton;
-      shopButton.removeAttribute('aria-label');
+      shopButton.querySelector('small').textContent=p.stones<drawCost?'소환석 부족':fmt(Math.floor(p.stones/drawCost))+'회 가능';
+      shopButton.setAttribute('aria-label','장비 소환');
     }
   }
   function stopSummon(){
-    if(!auto.run?.active)return;
+    burst.replaceChildren();
+    if(!auto.run?.active)return false;
     auto.stop();summonBadge();
+    return true;
+  }
+  function showDraws(drops){
+    // These are the actual committed items, including the last comparison.
+    // Limit the effect to one batch even at the fastest six-item setting.
+    const cards=drops.map(({slot,id,grade,action},i)=>{
+      const card=document.createElement('span');
+      card.className='flyingGear grade'+grade;
+      card.style.setProperty('--delay',i*33+'ms');
+      card.style.setProperty('--order',i);
+      card.innerHTML=gearIcon(slot,id)+'<small>'+(action==='sell'?'판매':action==='keep'?'보관':'비교')+'</small>';
+      return card;
+    });
+    burst.replaceChildren(...cards);
+    setTimeout(()=>cards.forEach(card=>card.remove()),840);
   }
   function tickSummon(dt,field){
     if(!auto.run?.active)return;
@@ -963,6 +982,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     elapsed=0;
     const result=auto.step();
     summonBadge();
+    if(auto.run.drops.length)showDraws(auto.run.drops);
     if(result==='running')return;
     refresh();
     const run=auto.run,r=p.summon.pending;
@@ -994,10 +1014,12 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const resume=run&&run.count<run.total;
     const remaining=resume?auto.remaining:drawBudget(p);
     const autoLabel=remaining?(resume?'자동 소환 재개':'자동 소환')+' · 최대 '+fmt(remaining)+'회':'소환석 부족';
+    const limits=`<div class="drawChoices quickLimit" role="group" aria-label="자동 소환 횟수">
+      <span>자동 소환</span>${drawLimits.map(n=>`<button data-menu="drawPref:limit:${n}" aria-pressed="${p.summon.limit===n}">${n?n+'회':'보유분'}</button>`).join('')}</div>`;
     const buttons=r?row(go('compare','장비 비교  ›',true,'green notify')):
       row(go('draw:1','<strong>1회 소환</strong>'+stone(drawCost),canDraw(p),'green')+
         go('draw:10','<strong>10회 소환 <em>모두 보관</em></strong>'+stone(drawCost*10),canDraw(p,10),''))+
-      row(go(resume?'resumeDraw':'autoDraw',`<strong>▶ ${autoLabel}</strong>
+      limits+row(go(resume?'resumeDraw':'autoDraw',`<strong>▶ ${autoLabel}</strong>
         <small>${grades[p.summon.grade]} 이상 비교 · ${p.summon.sell?'조건 미달 자동 판매':'나머지 보관'}</small>`,canDraw(p),'autoStart'));
     screen('shop','소환',top,(items.length?loot:scene)+meter,buttons,'market');
   }
@@ -1269,7 +1291,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       }
       case 'drawOptions':navigate('drawOptions');return;
       case 'drawPref':{
-        if(route!=='drawOptions')return;
+        if(route!=='drawOptions'&&!(route==='market'&&a==='limit'&&!p.summon.pending))return;
+        if(p.summon[a]===j)return;
         const value=a==='sets'||a==='sell'?!!j:j;
         if(!setDrawPreference(p,a,value)){info('설정을 저장할 수 없어요');return}
         auto.clear();render();return;

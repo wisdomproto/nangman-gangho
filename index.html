@@ -104,7 +104,26 @@
           <button data-pane="book"><span class="navIcon"></span>무공</button>
           <button data-pane="gear"><span class="navIcon"></span>장비</button>
           <button data-pane="world"><span class="navIcon"></span>강호</button>
-          <button data-pane="shop"><span class="navIcon"></span>소환</button>
+          <button data-pane="jobs"><span class="navIcon">
+            <svg viewBox="0 0 66 66" aria-hidden="true">
+              <defs>
+                <linearGradient id="silk" x2=".23" y2="1"><stop stop-color="#ffdd87"/><stop offset=".3" stop-color="#fff8d4"/><stop offset=".74" stop-color="#ffe396"/><stop offset="1" stop-color="#da7927"/></linearGradient>
+                <linearGradient id="roller" x2="0" y2="1"><stop stop-color="#fff9a9"/><stop offset=".42" stop-color="#ffbf3c"/><stop offset=".65" stop-color="#ec8315"/><stop offset="1" stop-color="#ab3813"/></linearGradient>
+              </defs>
+              <g transform="rotate(-12 32 32)" stroke="#482017" stroke-width="2.6" stroke-linejoin="round">
+                <path fill="url(#silk)" d="M14 10H57Q50 26 52 52L6 54Q15 39 14 10Z"/>
+                <path fill="#d34a1d" d="M8 7h52v6H8zM3 50h53v6H3z"/>
+                <rect x="13" y="4" width="42" height="12" rx="5" fill="url(#roller)"/>
+                <rect x="8" y="46" width="43" height="12" rx="5" fill="url(#roller)"/>
+                <path stroke="#fffabd" stroke-width="2.3" stroke-linecap="round" d="M19 7h28M14 49h25"/>
+                <path stroke="#9a4c24" stroke-width="3.6" stroke-linecap="round" d="M22 24h21m-22 7h16m-17 7h10"/>
+                <path fill="#f33c2f" d="M41 43l-7 21 7-4 4 5 4-17 5 14 3-5 6 1-9-18z"/>
+                <circle cx="48" cy="41" r="14" fill="url(#roller)"/>
+                <circle cx="48" cy="41" r="10.5" fill="#17a783" stroke="#883717" stroke-width="1.5"/>
+                <path fill="none" stroke="#ffffc4" stroke-width="4.4" stroke-linecap="round" d="m42 40 4 5 8-9"/>
+              </g>
+            </svg>
+          </span>임무</button>
         </nav>
         <button id="challenge">
           <svg viewBox="0 0 60 60" aria-hidden="true">
@@ -117,6 +136,11 @@
           </svg>
           <span>도전하기<small id="targetStage"></small></span>
         </button>
+        <button id="shop" aria-label="장비 소환">
+          <span class="summonOrb" aria-hidden="true"><i class="crystal"></i></span>
+          <span class="summonText">장비 소환<small></small></span>
+        </button>
+        <div id="drawBurst" aria-hidden="true"></div>
         <div id="roadControls">
           <button id="leaveLane" aria-label="도전을 중단하고 기본 전장으로 복귀">‹  기본 전장</button>
           <button id="chain" aria-pressed="false">연속 도전</button>
@@ -148,7 +172,6 @@
           <button id="close" class="round" aria-label="닫기">×</button>
           <nav id="worldTabs" class="travel" aria-label="강호 활동" hidden>
             <button class="go" data-do="world">지도</button>
-            <button class="go" data-do="jobs">임무</button>
             <button class="go" data-do="dungeons">던전</button>
             <button class="go" data-do="supply">광고 보상</button>
           </nav>

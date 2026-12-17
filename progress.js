@@ -659,7 +659,7 @@ export function createAutoSummon(p){
   }
   function start(){
     if(run?.active||!canDraw(p))return false;
-    run={active:true,total:drawBudget(p),count:0,sold:0,kept:0,gold:0,xp:0};
+    run={active:true,total:drawBudget(p),count:0,sold:0,kept:0,gold:0,xp:0,drops:[]};
     return true;
   }
   function resume(){
@@ -669,10 +669,12 @@ export function createAutoSummon(p){
   }
   function step(){
     if(!run?.active)return;
+    run.drops=[];
     const count=Math.min(p.summon.batch,remaining());
     if(!canDraw(p)||count<=0){stop();return 'end'}
     const results=commitDraws(p,count,'auto');
     if(!results.length){stop();return 'error'}
+    run.drops=results;
     run.count+=results.length;
     for(const r of results){
       if(r.action==='compare'){
@@ -804,6 +806,6 @@ export function reward(p){
     p.pages[pick]++;
     loot.push({kind:'page',id:pick,qty:1});
   }
-  if(bonus)give('stones',200);
+  if(bonus)give('stones',stage===10?1000:500);
   return loot;
 }

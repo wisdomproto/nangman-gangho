@@ -197,7 +197,7 @@
   box-shadow:0 3px #402117;font-size:21px;line-height:1.25;white-space:nowrap;color:#ffea8a;text-shadow:0 2px #2e1a10}
 #growthTip small{display:block;color:#fff6e6;font-size:17px}
 #growthTip span:after{content:' ›';color:#82f1b4}
-.portrait #growthTip{bottom:271px}
+.portrait #growthTip{bottom:366px}
 .onRoad #growthTip,.menuOpen #growthTip{display:none}
 .travel{display:flex;gap:9px;margin:7px auto 11px;align-items:center}
 .travel .go{flex:1;padding-inline:7px;min-height:49px}
@@ -210,7 +210,8 @@
 #view:not(.portrait) #worldTabs{max-width:665px;margin-top:0}
 #view:not(.portrait) #panel:has(#worldTabs:not([hidden])) #heading{align-self:center;margin:0 0 12px}
 #view:not(.portrait) #worldTabs:not([hidden])~#content{grid-column:1/-1}
-#worldTabs:not([hidden])~#content{display:flex;flex:1;min-height:0;flex-direction:column}
+#worldTabs:not([hidden])~#content,#panel[data-pane=jobs] #content{display:flex;flex:1;min-height:0;flex-direction:column}
+#view:not(.portrait).menuOpen #panel[data-pane=jobs]{height:95%}
 #view #content>.activity:has(.activityList){display:flex;flex-direction:column;min-height:0;flex:1}
 .activityList{flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#a46747 transparent;padding:0 3px 5px}
 .activityList>:first-child{margin-top:2px}
@@ -337,6 +338,34 @@
 .income{flex-direction:column}
 .income>span .drop{width:25px;height:25px}
 .job strong{font-weight:400}
+/* Reward amounts and flights share the game's scaled coordinate system. */
+.questPrize{position:absolute;inset:0;z-index:49;pointer-events:none;display:grid;place-items:center}
+.prizeRibbon{position:relative;isolation:isolate;translate:0 -23%;min-width:266px;max-width:96%;
+ color:#fff6cb;text-align:center;padding:14px 26px 20px;border-block:2px solid #ffdd87;
+ background:radial-gradient(ellipse at top,#994721,#522130 54%,#291529);
+ box-shadow:0 5px 12px #260b2166,inset 0 3px #eb9431,inset 0 -3px #a36324;
+ border-radius:28px;outline:3px solid #662b1c}
+.prizeRibbon:before,.prizeRibbon:after{content:'';position:absolute;left:50%;top:0;width:104%;height:4px;translate:-50% -50%;
+ background:linear-gradient(90deg,transparent,#ffe95b 27%,#fffcd8 50%,#ffe95b 73%,transparent);box-shadow:0 0 14px #ffc854}
+.prizeRibbon:after{top:100%}
+.prizeRibbon strong{display:block;font-size:29px;font-weight:400;color:#ffe39a;text-shadow:0 3px #742318,0 0 13px #f9ab39}
+.prizeRibbon strong:before,.prizeRibbon strong:after{content:'✦';margin:0 14px;font-size:22px;color:#fff9c7}
+.prizeLine{display:flex;align-items:start;justify-content:center;gap:12px;margin-top:11px}
+.prizeLine>span{display:grid;justify-items:center;min-width:97px;text-shadow:0 2px #310e20}
+.prizeLine .drop{height:63px;width:63px;box-shadow:0 0 0 2px #fff4b2,0 0 0 5px #b0651d,0 0 20px 5px #ffc6459c}
+.prizeLine .experience{font-size:23px}
+.prizeLine small{font-size:17px;margin-top:11px;color:#ffe3b7}
+.prizeLine b{color:white;font-size:24px;font-weight:400}
+.questPrize .prizeMote{position:absolute;translate:-50% -50%;box-shadow:0 0 0 1px #ffeda6,0 0 9px #ffe679}
+@media(prefers-reduced-motion:no-preference){
+ .questPrize{animation:prizeFade 1.9s both}
+ .questPrize.pop .prizeRibbon{animation:prizeRise .33s cubic-bezier(.2,1.48,.43,1)}
+ .questPrize.pop .prizeLine>span{animation:prizeRise .35s cubic-bezier(.18,1.57,.49,1) var(--delay) backwards}
+ .prizeRibbon strong:before,.prizeRibbon strong:after{display:inline-block;animation:prizeShine .72s ease-in-out alternate 2}
+}
+@keyframes prizeRise{from{scale:.72;opacity:0}}
+@keyframes prizeShine{to{rotate:90deg;scale:1.3;filter:brightness(1.7)}}
+@keyframes prizeFade{0%,82%{opacity:1}100%{opacity:0}}
 /* Fixed four-piece rack and five-column inventory */
 #view.portrait.menuOpen #panel[data-page=armory]{--height:875px;max-height:calc(100% - 184px)}
 #view.portrait.compact.menuOpen #panel[data-page=armory]{max-height:calc(100% - 150px)}
@@ -876,18 +905,46 @@
 }
 
 /* Shared equipment pool and the bottom-right in-combat draw control. */
-#nav [data-summon="pending"]{background:linear-gradient(#ffed87,#ffaf33 62%,#ec7232);font-size:18px}
-#nav [data-summon="running"]{background:linear-gradient(#88ebd2,#2ab095)}
-#nav [data-summon="running"]:after{display:none}
-#nav [data-summon="running"] .navIcon{animation:drawPulse .75s ease-in-out infinite alternate}
-#nav .runCount,#nav .drawDrop b{position:absolute;left:50%;translate:-50%;background:#7b2a10;color:#fff4ce;
- padding:2px 8px 3px;border-radius:14px;font-size:16px;white-space:nowrap;line-height:1.1;border:2px solid #ffe9ae;
- -webkit-text-stroke:0;text-shadow:0 1px #58230d}
-#nav .runCount{bottom:28px;background:#154c44}
-#nav .drawDrop{position:relative;display:block;animation:drawPulse .85s ease-in-out infinite alternate}
-#nav .drawDrop .glyph{height:55px;width:55px;border:4px solid var(--rim);border-radius:14px;box-shadow:0 0 0 2px #4f2822,0 2px 12px 5px #fff78d}
-#nav .drawDrop b{top:-15px;background:#116452;color:white}
-#nav .drawDrop .jewel{background-image:url('/murim/art/vault.webp');background-size:605% 605%;background-position:var(--x) var(--y);background-repeat:no-repeat}
+#battle{--drawBottom:119px;--drawRight:var(--right)}
+.portrait #battle{--drawBottom:187px;--drawRight:21px}
+#shop{position:absolute;right:var(--drawRight);bottom:var(--drawBottom);width:168px;height:68px;
+ display:flex;align-items:center;gap:4px;padding:2px 7px 2px 1px;border-radius:39px 15px 15px 39px;
+ border:3px solid #43203c;background:linear-gradient(#83dbff,#2880d8 45%,#19448f);
+ box-shadow:inset 0 0 0 2px #ffdc81,inset 0 6px #fff6,0 4px #382039,0 6px 5px #36182a70}
+.summonText{flex:1;font-size:23px;line-height:1.13;white-space:nowrap;color:#fffce6;
+ text-shadow:0 2px #1c234d;paint-order:stroke;-webkit-text-stroke:3px #152a5a}
+.summonText small{display:block;font-size:17px;margin-top:3px;color:#c4fbff;font-variant-numeric:tabular-nums}
+.summonOrb{position:relative;display:grid;place-items:center;width:60px;height:60px;background:radial-gradient(#fffdd7,#32cdff 56%,#193162 65%);
+ border:3px solid #ffce54;border-radius:50%;box-shadow:0 1px 0 2px #482336,inset 0 0 0 2px #8a551d}
+.summonOrb .crystal{width:47px;height:47px}
+.summonOrb:after{content:'';position:absolute;inset:-4px;border-radius:50%;background:conic-gradient(#ffde77,transparent 20%,transparent 43%,white 50%,transparent 72%,transparent 93%,#fff9bd);
+ mask:radial-gradient(circle,transparent 56%,#000 59%,#000 68%,transparent 70%)}
+#shop.notify:after{top:-6px;right:-4px}
+#shop[data-summon=running]{background:linear-gradient(#69f6d2,#0ba89e 42%,#086062)}
+#shop[data-summon=running]:after{display:none}
+#shop[data-summon=running] .summonOrb:after{animation:summonSpin .9s linear infinite}
+#shop[data-summon=running] .crystal{animation:summonFlash .72s ease-in-out infinite}
+#shop[data-summon=pending]{background:linear-gradient(#ffa94f,#c25a14 52%,#943a14);box-shadow:inset 0 0 0 2px #ffda88,0 4px #70231b,0 0 16px #fff19d}
+#shop[data-summon=pending] .summonText{-webkit-text-stroke-color:#73240f;text-shadow:0 2px #581610}
+#shop .drawDrop{margin:0 2px;animation:drawPulse .85s ease-in-out infinite alternate}
+#shop .drawDrop .glyph,.flyingGear .glyph{height:56px;width:56px;border:4px solid var(--rim);border-radius:14px;box-shadow:0 0 0 2px #4f2822,0 2px 12px 3px #fff78d}
+#shop .drawDrop .jewel,.flyingGear .jewel{background-image:url('/murim/art/vault.webp');background-size:605% 605%;background-position:var(--x) var(--y);background-repeat:no-repeat}
+#drawBurst{position:absolute;right:calc(var(--drawRight) + 174px);bottom:calc(var(--drawBottom) + 11px);display:flex;
+ flex-direction:row-reverse;pointer-events:none;--step:52px}
+#drawBurst:has(:nth-child(5)){--step:36px}
+.portrait #drawBurst:has(:nth-child(4)){--lift:33px;bottom:calc(var(--drawBottom) + 44px)}
+.flyingGear{width:var(--step);display:grid;justify-items:center;animation:drawFly .64s var(--delay) ease-out both}
+.flyingGear .glyph{width:calc(var(--step) - 5px);height:calc(var(--step) - 5px);border-width:3px;border-radius:10px;
+ box-shadow:0 0 0 2px #4f2822,0 0 13px var(--rim)}
+.flyingGear small{margin-top:-5px;border-radius:6px;background:#43212bdd;color:#fff7cd;font-size:14px;line-height:1.2;padding:1px 4px;z-index:1}
+@keyframes summonSpin{to{rotate:1turn}}
+@keyframes summonFlash{0%,100%{scale:.92}22%{scale:1.12;filter:brightness(1.65) drop-shadow(0 0 9px #bbffff)}}
+@keyframes drawFly{
+ 0%{opacity:0;transform:translate(calc(68px + var(--order) * var(--step)),var(--lift,0px)) scale(.3) rotate(20deg)}
+ 27%{opacity:1;transform:translateY(-32px) scale(1.08);filter:brightness(1.36)}
+ 56%{opacity:1;transform:translateY(-39px)}
+ 100%{opacity:0;transform:translateY(-69px) scale(.86)}
+}
 @keyframes drawPulse{to{transform:translateY(-4px);filter:brightness(1.18)}}
 #panel .market .drawCog{gap:5px;color:#fff1ba}
 #panel .market .shopTools button{min-height:48px}
@@ -907,6 +964,11 @@
 #view .drawOptions .drawChoices{padding-block:3px}
 #panel .market .rail .barActions:last-child{padding-bottom:3px}
 #panel .market .autoStart:disabled{opacity:.52}
+.market .quickLimit{display:flex;align-items:center;gap:7px;margin:2px 26px 11px;font-size:18px;color:#f9d097}
+.market .quickLimit button{min-height:42px;flex:1;border:2px solid #a86d47;box-shadow:inset 0 2px #ffffff12;
+ border-radius:12px;background:#5c3430;color:#ffdeb0}
+.market .quickLimit button[aria-pressed=true]{background:linear-gradient(#fff1a5,#ffad32);color:#572a18;border-color:#ffda82}
+#view:is(.compact,:not(.portrait)) .market .quickLimit{margin:0 0 10px}
 #view:is(.compact,:not(.portrait)) #panel .market .rail .go.autoStart{gap:14px}
 #view:is(.compact,:not(.portrait)) #panel .market .autoStart small{font-size:16px}
 #view .itemVeil .drawOptions .paper+.paper{margin-top:10px}
@@ -956,5 +1018,6 @@
 #view:is(.short,:not(.portrait)) .drawCompare .wornStrip .glyph{width:37px;height:37px}
 #view:is(.short,:not(.portrait)) .drawOptions .drawChoices button{min-height:39px}
 @media(prefers-reduced-motion:reduce){
- #nav [data-summon="running"] .navIcon,#nav .drawDrop,.drawCard.found .slotArt{animation:none}
+ #shop .summonOrb:after,#shop .summonOrb .crystal,#shop .drawDrop,.flyingGear,.drawCard.found .slotArt{animation:none!important}
+ .flyingGear{translate:0 -43px}
 }

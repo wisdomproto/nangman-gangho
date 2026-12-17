@@ -258,6 +258,7 @@ for(let step=0;step<100;step++){
   const receipt=reward(p);
   assert.equal(receipt[0].kind,'gear');assert.equal(receipt[0].qty,1);
   assert.equal(receipt.find(r=>r.kind==='coins').qty,g.elite?150:38);
+  assert.equal(receipt.find(r=>r.kind==='stones')?.qty,stage===10?1000:stage===5?500:undefined);
   if(step===0)assert.deepEqual(receipt.map(r=>r.kind),['gear','ore','coins']);
   assert.ok(!receipt.some(r=>r.kind==='art'));
   assert.deepEqual(p.owned,known);

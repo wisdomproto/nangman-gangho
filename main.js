@@ -1,7 +1,7 @@
 import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
 import {save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,spare,growthState,reward,menuAlerts,canDraw,fee,trainingMax,forgeIndex,forgeAlerts} from './progress.js';
 import {createScreenWake} from './screen-wake.js';
-import {mainJob,resetPeriods,claim,listJobs,readyQuest,readyXPQuest} from './economy.js';
+import {mainJob,resetPeriods,listJobs,readyQuest,readyXPQuest} from './economy.js';
 import {activities,createOnboarding} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards} from './menus.js';
@@ -33,7 +33,7 @@ const menus=createMenus({p,show,refresh,sound,say,exit:close,
   }});
 // Let a running summon and its equipment decisions finish before a guide takes focus.
 const onboarding=createOnboarding(view,p,()=>({active:!!battle&&!battle.lane&&!menus.summoning,modal}),stopInput);
-const events=activities({p,show,save,refresh,sound,launch:d=>{
+const events=activities({p,show,save,refresh,sound,say,view,launch:d=>{
   announcement=0;battle.begin(true,true,d);close();
 }});
 const growthModes=['character','profile','book','gear','shop'];
@@ -167,9 +167,9 @@ const hint=str=>'<p class="hint">'+str+'</p>';
 const notice=str=>str?'<p class="notice">'+str+'</p>':'';
 const menuButtons=Array.from($('nav').querySelectorAll('button'));
 const worldTabs=$('worldTabs');
-const worldButton=$('nav').querySelector('[data-pane="world"]');
-const jobsButton=worldTabs.querySelector('[data-do="jobs"]');
+const jobsButton=$('nav').querySelector('[data-pane="jobs"]');
 const sectionOf=Object.fromEntries(growthModes.map(name=>[name,name]));
+sectionOf.jobs='jobs';
 for(const btn of worldTabs.children)sectionOf[btn.dataset.do]='world';
 function setSection(mode){
   layoutDirty=true;
@@ -196,13 +196,13 @@ let hasQuestXP=false;
 function markQuests(){
   hasQuestXP=!!readyXPQuest(p);
   const ready=hasQuestXP||!!readyQuest(p);
-  worldButton.classList.toggle('notify',ready);
   jobsButton.classList.toggle('notify',ready);
 }
 function markGrowth(){
   menus.summonBadge();
   const flags=menuAlerts(p);
-  for(const btn of menuButtons)if(btn!==worldButton)btn.classList.toggle('notify',!!flags[btn.dataset.pane]);
+  for(const btn of menuButtons)if(btn.dataset.pane in flags)btn.classList.toggle('notify',flags[btn.dataset.pane]);
+  $('shop').classList.toggle('notify',flags.shop);
   markQuests();
 }
 function refresh(){
@@ -370,7 +370,7 @@ function hud(){
     write($('taskGold').lastElementChild,(job.gold||0).toLocaleString('ko-KR'));
     $('taskXP').hidden=!job.xp;
     write($('taskXP').lastElementChild,(job.xp||0).toLocaleString('ko-KR'));
-    write($('taskStones'),String(job.stones));
+    write($('taskStones'),job.stones.toLocaleString('ko-KR'));
     $('guide').classList.toggle('pay',ready);
     $('guide').setAttribute('aria-label','임무 '+job.n+' · '+job.name+' '+job.count+'/'+job.goal+
       (job.gold?' 금화 '+job.gold:'')+(job.xp?' 경험치 '+job.xp:'')+' 소환석 '+job.stones+(ready?' 보상 받기':''));
@@ -419,7 +419,7 @@ function stopInput(){
 }
 function show(mode,title,body,canClose=true){
   menus.stopSummon();
-  const list=mode===modal&&sectionOf[mode]==='world'&&content.querySelector('.activityList');
+  const list=mode===modal&&content.querySelector('.activityList');
   const scroll=list?.scrollTop;
   $('growthTip').hidden=true;
   if(!growthModes.includes(mode)){menus.reset();$('settle').hidden=true}
@@ -772,7 +772,7 @@ function goHome(){
 function command(key){
   const [op,value]=key.split(':'),i=Number(value);
   if(op==='audio'){changeAudio(value);return}
-  sound('ui');
+  if(op!=='claim'&&op!=='claimAll')sound('ui');
   switch(op){
     case 'takeHunt':{
       if(modal!=='hunt')return;
@@ -815,11 +815,15 @@ function command(key){
   }
 }
 $('start').onclick=()=>enter();$('fitting').onclick=()=>enter(true);
+$('shop').onclick=()=>{
+  if(!battle||modal||battle.lane)return;
+  if(menus.stopSummon()){sound('ui');say('자동 소환 중지');return}
+  command('shop');
+};
 $('nav').onclick=e=>{
   const key=e.target.closest('button')?.dataset.pane;
   if(!key||!battle||(modal&&!sectionOf[modal]))return;
-  if(key==='shop'&&p.summon.pending)menus.home('shop');
-  else if(key===sectionOf[modal])close();
+  if(key===sectionOf[modal])close();
   else if(growthModes.includes(key)){sound('ui');menus.home(key)}
   else command(key);
 };
@@ -839,12 +843,8 @@ $('huntChest').onclick=openChest;
 let shownJob=0,shownCount=-1,guideLock=0,lastHunt=-1,lastDay=-1,lastLevel=-1;
 $('guide').onclick=()=>{
   if(!battle||modal||battle.lane||performance.now()<guideLock)return;
-  const job=claim(p,'main',0);
-  if(job){
+  if(events.claimMain()){
     guideLock=performance.now()+450;
-    const ok=save(p);
-    refresh();sound('up');
-    say(ok?(job.gold?'금화 +'+job.gold+' · ':'')+(job.xp?'경험치 +'+job.xp.toLocaleString('ko-KR')+' · ':'')+'소환석 +'+job.stones:'저장 공간을 확인해 주세요',2);
     return;
   }
   followGuide();

@@ -116,7 +116,8 @@ h1 img{display:block;width:100%}
 [data-pane=book]>.navIcon{background-position:50% 0}
 [data-pane=gear]>.navIcon{background-position:100% 0}
 [data-pane=world]>.navIcon{background-position:0 100%}
-[data-pane=shop]>.navIcon{background-position:50% 100%}
+[data-pane=jobs]>.navIcon{background:none}
+[data-pane=jobs][aria-current] svg{display:none}
 #actions,#skills{display:flex;align-items:center;gap:10px}
 #actions{position:absolute;bottom:19px;right:var(--right);align-items:flex-end}
 .action{display:flex;flex-direction:column;justify-content:flex-start;align-items:center;width:68px;height:87px;position:relative}

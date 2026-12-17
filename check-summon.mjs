@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {drawCost,claim,listJobs,record} from './economy.js';
 import {fresh,save,restore,resetProgress,draw,drawLevel,drawProgress,maxDrawLevel,levelXP,levelUp,stats,
   menuAlerts,canDraw,studyOrder,requirements,rollGrade,drawOdds,gradeOpensAt,bonusRank,createAutoSummon,resolveDraw,compareDraw,setDrawPreference} from './progress.js';
 
@@ -120,6 +121,37 @@ test('auto draw stops inside a batch before charging for the next piece and neve
   assert.equal(p.stones,700);
 });
 
+test('a full daily set funds 30 rolls and each tenth drop waits for a decision without ending the run',t=>{
+  const p=fresh();p.stones=0;
+  const daily=listJobs(p,'daily');
+  for(const [i,job] of daily.entries()){
+    if(job.event==='ad')continue;
+    record(p,job.event,job.goal);
+    assert.equal(claim(p,'daily',i).stones,job.stones);
+  }
+  assert.equal(p.stones,30*drawCost);
+  assert.equal(listJobs(p,'weekly').reduce((n,j)=>n+j.stones,0),100*drawCost);
+  assert.ok(setDrawPreference(p,'limit',30));
+  t.mock.method(Math,'random',()=>0);
+  const auto=createAutoSummon(p);
+  assert.ok(auto.start());
+  for(let n=1;n<=30;n++){
+    assert.equal(auto.step(),n%10?'running':'compare');
+    const [drop]=auto.run.drops;
+    assert.equal(drop.slot,0);assert.equal(drop.id,n%10?0:2);
+    if(n%10===0){
+      assert.equal(auto.afterComparison,30-n);
+      assert.ok(auto.decide('keep'));
+      assert.equal(auto.run.active,n<30);
+    }
+  }
+  assert.equal(p.stones,0);assert.equal(p.insight,3);
+  assert.equal(p.draws,30);assert.equal(auto.run.count,30);
+  const i=listJobs(p,'repeat').findIndex(j=>j.event==='draw');
+  for(let n=0;n<3;n++)assert.equal(claim(p,'repeat',i).stones,2*drawCost);
+  assert.equal(claim(p,'repeat',i),false);assert.equal(p.stones,6*drawCost);
+});
+
 test('a session snapshots its budget and does not spend currency earned later',t=>{
   t.mock.method(Math,'random',()=>0);
   const p=fresh();p.stones=349;p.summon.limit=0;
@@ -214,11 +246,13 @@ test('a six-item batch costs only the remaining budget and writes the stop and c
   assert.ok(auto.start());assert.equal(auto.step(),'compare');
   assert.equal(write.mock.callCount(),1);
   assert.equal(p.stones,150);assert.equal(p.draws,10);
+  assert.deepEqual(auto.run.drops.map(d=>d.action),['sell','sell','compare']);
   assert.equal(p.insight,1);assert.equal(p.activities.daily.counts.draw,3);
   assert.equal(p.summon.pending.bonus,true);assert.equal(p.summon.pending.id,4);
   assert.deepEqual(restore(),p);
   assert.ok(auto.decide('equip'));assert.equal(p.wear[0],4);
   assert.equal(auto.run.active,true);assert.equal(auto.step(),'end');
+  assert.equal(auto.run.drops.length,1);
   assert.equal(p.draws,11);assert.equal(p.stones,50);
   assert.equal(auto.resume(),false);
 });

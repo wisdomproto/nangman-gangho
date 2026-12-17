@@ -2,6 +2,7 @@ import {forgeNames,powerNames,trainingMax,forgeState} from './codex.js';
 import {tier,bookProgress} from './masters.js';
 
 export const drawCost=100;
+const adStones=10*drawCost;
 export const forgeFee=(p,i)=>4+2*p.forge[i];
 
 // Keep starter costs intact. The late curve flattens to its tangent at 240
@@ -28,39 +29,39 @@ const period=id=>({id,counts:{},claimed:{}});
 const regular=['daily','weekly','repeat'];
 const jobs={
   daily:[
-    ['kill','적 처치',100,120,0,180],['train','수련',1,100,500],['draw','장비 소환',3,150],
-    ['stage','관문 돌파',1,200],['gold','황금전 완료',1,150,1200],['xp','연무탑 완료',1,150,0,350],
-    ['ad','보상 광고 시청 · 선택',2,300]
+    ['kill','적 처치',100,500,0,180],['train','수련',1,500,500],['draw','장비 소환',3,500],
+    ['stage','관문 돌파',1,500],['gold','황금전 완료',1,500,1200],['xp','연무탑 완료',1,500,0,350],
+    ['ad','보상 광고 시청 · 선택',2,adStones]
   ],
   weekly:[
-    ['kill','적 처치',2500,600],['stage','관문 돌파',10,600],['draw','장비 소환',30,500],
-    ['gold','황금전 완료',7,500,5000],['xp','연무탑 완료',7,500,0,1500]
+    ['kill','적 처치',2500,2000],['stage','관문 돌파',10,2000],['draw','장비 소환',30,2000],
+    ['gold','황금전 완료',7,2000,5000],['xp','연무탑 완료',7,2000,0,1500]
   ],
   repeat:[
-    ['kill','적 처치',300,50],['level','캐릭터 레벨 1 상승',1,50],['stage','관문 돌파',5,50],
-    ['draw','장비 소환',10,50],['gold','황금전 완료',1,100],['xp','연무탑 완료',1,100]
+    ['kill','적 처치',300,100],['level','캐릭터 레벨 1 상승',1,100],['stage','관문 돌파',5,300],
+    ['draw','장비 소환',10,200],['gold','황금전 완료',1,200],['xp','연무탑 완료',1,200]
   ]
 };
 // The first two action counters retain their original save IDs. The last
 // three entries only finish a pending job in older saves.
 const guides=[
-  ['kill',20,100,450],
-  ['draw',1,200,0],
-  ['kill',45,100,280],
-  ['dungeon',1,250,0],
-  ['kill',65,150,520]
+  ['kill',20,500,450],
+  ['draw',1,1000,0],
+  ['kill',45,500,280],
+  ['dungeon',1,1000,0],
+  ['kill',65,500,520]
 ];
 // Count permanent progress even if the next lesson isn't on screen yet.
 const milestones=[
-  ['level',3,100,320],['attack',3,100,400],['points',2,100,0],['stage',5,150,360],
-  ['forge',1,150,0],['level',8,100,0],['arts',6,150,480],['stage',10,200,0],
-  ['gold',1,150,0],['health',5,150,640],['xp',1,150,0],['level',20,200,0],
-  ['arts',10,200,900],['stage',20,200,0],['forge',4,200,850],
-  ['attack',12,200,0],['stage',30,250,900],['arts',16,250,0],['stage',40,300,1200],
-  ['xp',2,300,0],['level',60,300,1200],['forge',8,300,0],['stage',50,300,1500],
-  ['gold',3,300,0],['arts',25,300,1500],['stage',60,350,0],['level',100,350,2000],
-  ['stage',70,350,0],['arts',36,350,2000],['stage',80,400,0],
-  ['level',150,400,2400],['stage',90,400,0],['arts',45,400,3000],['stage',100,500,0]
+  ['level',3,500,320],['attack',3,500,400],['points',2,500,0],['stage',5,1000,360],
+  ['forge',1,500,0],['level',8,500,0],['arts',6,500,480],['stage',10,1000,0],
+  ['gold',1,500,0],['health',5,500,640],['xp',1,500,0],['level',20,1000,0],
+  ['arts',10,1000,900],['stage',20,1000,0],['forge',4,1000,850],
+  ['attack',12,1000,0],['stage',30,1000,900],['arts',16,1000,0],['stage',40,1500,1200],
+  ['xp',2,1000,0],['level',60,1000,1200],['forge',8,1000,0],['stage',50,1500,1500],
+  ['gold',3,1000,0],['arts',25,1000,1500],['stage',60,1500,0],['level',100,1500,2000],
+  ['stage',70,1500,0],['arts',36,1500,2000],['stage',80,2000,0],
+  ['level',150,1500,2400],['stage',90,2000,0],['arts',45,1500,3000],['stage',100,3000,0]
 ];
 // Teach growth before sending a new player to the summon screen. Older
 // players who already claimed the draw keep their current milestone targets.
@@ -134,20 +135,20 @@ function continuingJob(p,n){
     event,goal,slot,n,name,route,stones,gold,xp:journey.xp||0,count:Math.min(goal,count)
   });
   switch(event){
-    case 'train':return job(powerNames[slot]+' 수련','char',100,p.training[slot]);
-    case 'level':return job('캐릭터 Lv.'+goal,'char',150,p.level);
-    case 'points':return job('성장점 투자','points',100,invested(p));
-    case 'draw':return job('장비 '+goal+'회 소환','shop',100);
-    case 'forge':return job(forgeNames[slot]+' 강화 +'+goal,'forge',200,p.forge[slot]);
-    case 'stage':return job('관문 1개 돌파','stage',200,progress,600+bonus*60);
-    case 'dungeon':return job('던전 1회 완료','dungeons',150);
-    case 'mastery':return job('무공 레벨 합계','book',150,totalArtLevel(p));
-    case 'kill':return job('적 '+goal+'명 처치','field',100,progress,500+bonus*80);
+    case 'train':return job(powerNames[slot]+' 수련','char',500,p.training[slot]);
+    case 'level':return job('캐릭터 Lv.'+goal,'char',700,p.level);
+    case 'points':return job('성장점 투자','points',500,invested(p));
+    case 'draw':return job('장비 '+goal+'회 소환','shop',500);
+    case 'forge':return job(forgeNames[slot]+' 강화 +'+goal,'forge',1000,p.forge[slot]);
+    case 'stage':return job('관문 1개 돌파','stage',1000,progress,600+bonus*60);
+    case 'dungeon':return job('던전 1회 완료','dungeons',700);
+    case 'mastery':return job('무공 레벨 합계','book',700,totalArtLevel(p));
+    case 'kill':return job('적 '+goal+'명 처치','field',500,progress,500+bonus*80);
   }
 }
 const trials={gold:{name:'황금전',groups:[9,9,9,9],unit:'냥'},xp:{name:'연무탑',groups:[1],unit:' 경험치'}};
 const offers={
-  stones:{label:'소환석 300개',limit:2},
+  stones:{label:'소환석 '+adStones.toLocaleString('ko-KR')+'개',limit:2,amount:adStones},
   gold:{label:'황금전 열쇠 1개',limit:1},
   xp:{label:'연무탑 열쇠 1개',limit:1}
 };
@@ -278,7 +279,7 @@ function rewardTicket(p,id,time=Date.now()){
       closed=true;
       if(!available(p,id,t)||day!==a.daily.id||(a.views[id]||0)!==sequence)return false;
       a.views[id]=sequence+1;
-      if(id==='stones')p.stones+=300;else a.keys[id]++;
+      if(id==='stones')p.stones+=offers.stones.amount;else a.keys[id]++;
       record(p,'ad',1,t);
       return true;
     }

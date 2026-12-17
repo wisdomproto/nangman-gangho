@@ -64,7 +64,7 @@ const mon=Date.parse('2030-01-07T00:00:00+09:00'),hour=3600e3,day=24*hour;
   record(x,'train',1,mon);
   assert.equal(readyQuest(x,mon),'daily');
   assert.equal(readyXPQuest(x,mon),undefined);
-  assert.deepEqual(claimAll(x,mon),{count:1,gold:500,xp:0,stones:100});
+  assert.deepEqual(claimAll(x,mon),{count:1,gold:500,xp:0,stones:500});
 }
 // A high-level player sees the same numbers in the mission list and the
 // receipt. Leveling remains manual and a paid daily keeps its original value.
@@ -115,7 +115,7 @@ assert.deepEqual(deck(p),[12,13,null,null,null,null,null,null]);
 assert.equal(a.keys.gold,10);
 a.keys.gold=1;
 record(p,'kill',605,mon-1);
-assert.equal(claim(p,'daily',0,mon-1).stones,120);
+assert.equal(claim(p,'daily',0,mon-1).stones,500);
 assert.equal(claim(p,'daily',0,mon-1),false);
 assert.ok(claim(p,'main',0,mon-1));
 assert.equal(claim(p,'main',0,mon-1),false);
@@ -133,14 +133,14 @@ dismiss.close();assert.equal(dismiss.grant(mon),false);
 const t=rewardTicket(p,'stones',mon),other=rewardTicket(p,'stones',mon);
 assert.equal(t.grant(mon),true);
 assert.equal(t.grant(mon),false);assert.equal(other.grant(mon),false);
-assert.equal(p.stones,start+300);
+assert.equal(p.stones,start+1000);
 assert.equal(rewardTicket(p,'stones',mon).grant(mon),true);
 assert.equal(available(p,'stones',mon),0);
 assert.equal(rewardTicket(p,'stones',mon),null);
 const daily=listJobs(p,'daily',mon),ad=daily.findIndex(j=>j.event==='ad');
-assert.equal(claim(p,'daily',ad,mon).stones,300);
+assert.equal(claim(p,'daily',ad,mon).stones,1000);
 assert.equal(claim(p,'daily',ad,mon),false);
-assert.equal(p.stones,start+900);
+assert.equal(p.stones,start+3000);
 assert.equal(available(p,'gold',mon+hour),1);
 assert.equal(rewardTicket(p,'gold',mon).grant(mon),true);
 assert.equal(a.keys.gold,4);

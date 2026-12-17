@@ -12,11 +12,62 @@ const fmt=n=>n.toLocaleString('ko-KR');
 const btn=(cmd,label,enabled=true,cls='green')=>`<button data-do="${cmd}" class="go ${cls}" ${enabled?'':'disabled'}>${label}</button>`;
 const icon=type=>`<i class="drop ${type==='xp'?'experience':type}"></i>`;
 const prize=j=>[j.gold?icon('gold')+fmt(j.gold)+'냥':'',j.xp?icon('xp')+fmt(j.xp):'',j.stones?icon('crystal')+fmt(j.stones):''].filter(Boolean).map(part=>'<span>'+part+'</span>').join('');
-function activities({p,show,save,refresh,launch,sound}){
+// Only animate a saved receipt. Fast consecutive taps share one total.
+function showPayout(view,reward,all){
+  const old=view.querySelector('.questPrize');
+  const total={count:all?reward.count:1,gold:reward.gold||0,xp:reward.xp||0,stones:reward.stones||0};
+  if(old){
+    if(performance.now()-old.start<900)for(const k of Object.keys(total))total[k]+=old.total[k];
+    old.remove();
+  }
+  const layer=document.createElement('div');
+  layer.total=total;layer.start=performance.now();
+  layer.className='questPrize';layer.setAttribute('role','status');
+  const items=[['gold','금화',total.gold,'#currency .g13'],['xp','경험치',total.xp,'#profile .xp'],
+    ['crystal','소환석',total.stones,'#currency .crystal']].filter(([,,value])=>value);
+  const title=total.count>1?'임무 '+fmt(total.count)+'건 보상':'임무 보상';
+  layer.innerHTML=`<div class="prizeRibbon"><strong>${title}</strong><div class="prizeLine">${items.map(([kind,label,qty],i)=>
+    `<span style="--delay:${i*65}ms">${icon(kind)}<small>${label}</small><b>+${fmt(qty)}</b></span>`).join('')}</div></div>`;
+  view.append(layer);
+  setTimeout(()=>layer.remove(),1950);
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const box=view.getBoundingClientRect(),scale=box.width/view.offsetWidth;
+  const center=el=>{
+    const r=el.getBoundingClientRect();
+    return [(r.left+r.width/2-box.left)/scale,(r.top+r.height/2-box.top)/scale];
+  };
+  const icons=layer.querySelectorAll('.prizeLine .drop');
+  const wallet=view.querySelector('#overlay:not([hidden]) #panel[data-pane=jobs] .wallet');
+  const flights=items.map(([kind,,,selector],i)=>{
+    const dest=wallet?.querySelector('.'+kind)||view.querySelector(selector);
+    return {dest,from:center(icons[i]),to:center(dest)};
+  });
+  layer.classList.add('pop');
+  flights.forEach(({dest,from:[x,y],to:[tx,ty]},i)=>{
+    const dx=tx-x,dy=ty-y;
+    for(let j=0;j<4;j++){
+      const mote=icons[i].cloneNode();
+      mote.classList.add('prizeMote');
+      mote.style.left=x+'px';mote.style.top=y+'px';
+      layer.append(mote);
+      mote.animate([
+        {transform:'scale(.5)',opacity:0},
+        {transform:`translate(${(j-1.5)*26}px,22px) scale(1.2)`,opacity:1,offset:.2},
+        {transform:`translate(${.5*dx+(j-1.5)*42}px,${dy*.38}px)`,opacity:1,offset:.52},
+        {transform:`translate(${dx}px,${dy}px) scale(.65)`,opacity:1,offset:.94},
+        {transform:`translate(${dx}px,${dy}px) scale(1.35)`,opacity:0}
+      ],{delay:550+55*j+i*70,duration:555,fill:'both'});
+    }
+    dest.animate({filter:['none','brightness(1.9) drop-shadow(0 0 7px #ffdc65)','none']},
+      {duration:350,delay:1050+i*70});
+  });
+}
+function activities({p,show,save,refresh,launch,sound,say,view}){
   let cancel=null;
   function book(mode,html,message='',{key=mode,tabs='',footer=''}={}){
-    show(mode,'강호',`<div class="activity">
-      <div class="wallet">${icon('gold')}${fmt(p.coins)}냥 ${icon('crystal')}소환석 ${fmt(p.stones)}${mode==='dungeons'?btn('toLevel','수련 ›',true,''):''}</div>
+    const link=mode==='jobs'?btn('shop','장비 소환 ›',true,''):mode==='dungeons'?btn('toLevel','수련 ›',true,''):'';
+    show(mode,mode==='jobs'?'임무':'강호',`<div class="activity">
+      <div class="wallet">${icon('gold')}${fmt(p.coins)}냥 ${icon('crystal')}${fmt(p.stones)}${link}</div>
       ${tabs}<div class="activityList" data-list="${key}">${html}</div>
       ${message?`<div class="payout" role="status">${message}</div>`:''}${footer}</div>`);
   }
@@ -86,7 +137,7 @@ function activities({p,show,save,refresh,launch,sound}){
     book('supply',`<div class="jobScene"><span>객잔의 선물</span></div>
       <p>${adSource('stones')==='test'?'로컬 테스트 · 실제 광고는 재생되지 않아요.':'원하는 보상을 골라 광고를 시청하세요.'}</p>
       ${rows}<p>매일 자정에 충전돼요. 광고를 건너뛰어도 전투와 기본 보상은 그대로예요.</p>`+
-      btn('jobs:daily','일일 임무 · 광고 2회 시청 시 소환석 300 '+(ad.paid?'✓':'›'),true,''),message);
+      btn('jobs:daily','일일 임무 · 광고 2회 시청 시 소환석 '+fmt(ad.stones)+' '+(ad.paid?'✓':'›'),true,''),message);
   }
   function offer(id){
     if(!available(p,id))return supply();
@@ -122,18 +173,32 @@ function activities({p,show,save,refresh,launch,sound}){
     });
     if(document.getElementById('adClock'))cancel=stop;
   }
+  function receive(key,index,field=false){
+    const all=index===undefined;
+    const next={...p,activities:structuredClone(p.activities)};
+    const receipt=all?claimAll(next):claim(next,key,index);
+    if(all?!receipt.count:!receipt){
+      if(!field)jobs(key);
+      return false;
+    }
+    if(!save(next)){
+      const warning='기기에 저장하지 못했어요. 저장 공간을 확인해 주세요.';
+      if(field)say(warning);else jobs(key,warning);
+      return true;
+    }
+    Object.assign(p,next);
+    refresh();
+    if(!field)jobs(key);
+    sound('quest');
+    showPayout(view,receipt,all);
+    return true;
+  }
   function command(cmd){
     const [op,key,index]=cmd.split(':');
     if(cancel){if(op==='skip')cancel();return}
     if(op==='jobs')jobs(key);
     if(op==='dungeons')dungeons();
-    if(op==='claim'||op==='claimAll'){
-      const all=op==='claimAll';
-      const j=all?claimAll(p):claim(p,key,Number(index));
-      if(all?!j.count:!j)return jobs(key);
-      const saved=commit();
-      jobs(key,saved?`${all?fmt(j.count)+'건 ':''}수령 ${prize(j)}`:'기기에 저장하지 못했어요. 저장 공간을 확인해 주세요.');
-    }
+    if(op==='claim'||op==='claimAll')return receive(key,op==='claim'?Number(index):undefined);
     if(op==='supply')supply();
     if(op==='offer')offer(key);
     if(op==='watch')watch(key);
@@ -169,7 +234,7 @@ function activities({p,show,save,refresh,launch,sound}){
     sound(v?'goldClear':'towerClear');
     playReveal(document.querySelector('#content .trialWon'),d.kind,p.skin);
   }
-  return {jobs,result,command,dungeons};
+  return {jobs,result,command,dungeons,claimMain:()=>receive('main',0,true)};
 }
 
 export {activities};
@@ -217,7 +282,7 @@ export function firstStep(p,job,modal='',detail='',branch='0'){
     if(modal===home&&!detail)return command('detail:'+id);
     if(modal===home&&detail==='art')return command('learnNow:'+id);
   }
-  if(!modal)return home?nav(home):'';
+  if(!modal)return event==='draw'?'#shop':home?nav(home):'';
   if(modal!==home)return '';
   if(detail){
     if(event==='forge'&&detail==='forge')return command('strike');
@@ -379,7 +444,7 @@ export function createOnboarding(view,p,state,stopInput){
     if(waiting)hint.textContent=!huntRoom(p)&&p.huntLoot.xp?'전리품 경험치 받기\n'+(canCollect(p.huntLoot)?'상자를 열어 보세요':fmt(huntTarget(p)-p.huntLoot.kills)+'명 더 처치'):
       '적을 잡으면 바로 획득\n경험치 '+fmt(p.xp)+' / '+fmt(levelXP(p));
     const selector=firstStep(p,job,modal,dialog?.dataset.detail,panel.dataset.branch);
-    const fx=view.querySelector('.menuFx,.artResult');
+    const fx=view.querySelector('.menuFx,.artResult,.questPrize');
     if(fx){
       observer.observe(fx.parentElement,{childList:true});
       stop();return;

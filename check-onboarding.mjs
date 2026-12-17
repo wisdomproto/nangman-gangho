@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {firstStep,guideCopy} from './activities.js';
+import {activities,firstStep,guideCopy} from './activities.js';
 import {mainJob,record,claim,claimAll,dungeon,guideKillGap} from './economy.js';
 import {fresh,levelXP,levelUp,huntTarget,reward,learn,nextLesson,requirements,save,restore,resetProgress,gain,fee,drawCost,forgeFee} from './progress.js';
 
@@ -89,7 +89,7 @@ test('opening missions leave real combat between prompts and introduce summoning
   }
   collect('stage');
   assert.equal(mainJob(p).n,6);
-  assert.equal(tip(p),'#nav [data-pane="shop"]');
+  assert.equal(tip(p),'#shop');
   assert.equal(tip(p,'shop'),'[data-menu="draw:1"]');
   p.stones=0;
   assert.equal(tip(p),'');
@@ -113,7 +113,7 @@ test('a player who summoned early can collect the first draw mission without spe
   assert.equal(claim(p,'main',0).event,'draw');
   assert.equal(claimAll(copy).count,2);
   for(const player of [p,copy]){
-    assert.equal(player.stones,350);
+    assert.equal(player.stones,2000);
     assert.equal(player.draws,1);
     assert.equal(mainJob(player).event,'forge');
   }
@@ -131,7 +131,7 @@ test('early play and already earned rewards survive the guide reorder',()=>{
   assert.equal(claim(old,'main',0).event,'draw');
   assert.equal(mainJob(old).event,'level');
   assert.equal(mainJob(old).n,3);
-  assert.equal(old.stones,1200);
+  assert.equal(old.stones,2000);
   assert.equal(claim(old,'main',0),false);
 });
 
@@ -194,6 +194,19 @@ test('mission shortcuts can preview a paid lesson without spending or forcing a 
   const before=structuredClone(p);
   assert.equal(nextLesson(p),id);
   assert.equal(nextLesson(p,true),undefined);
+  assert.deepEqual(p,before);
+});
+
+test('failed quest saves leave both claim paths available without a success cue',()=>{
+  const p=fresh();record(p,'kill',300);
+  const before=structuredClone(p),errors=[];
+  const ui=activities({p,save:()=>false,say:m=>errors.push(m),show:(_,title,html)=>errors.push(html),
+    sound:()=>assert.fail('success cue'),refresh:()=>assert.fail('balance changed')});
+  assert.ok(ui.claimMain());
+  ui.command('claim:daily:0');
+  ui.command('claimAll:daily');
+  assert.equal(errors.length,3);
+  assert.ok(errors.every(s=>s.includes('저장 공간')));
   assert.deepEqual(p,before);
 });
 

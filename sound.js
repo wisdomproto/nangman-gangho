@@ -18,13 +18,13 @@ export function preloadCues(){
 }
 // Keep the score on the music bus so a new phase never cuts off a skill sound.
 const tracks={
-  field:{file:'bamboo',level:1},pass:{file:'pass',level:.85},boss:{file:'summit',level:.87}
+  field:{file:'bamboo',level:1},pass:{file:'pass',level:1},boss:{file:'summit',level:1.14}
 };
 let theme='field',change=0;
 function loadScore(id){
   const track=tracks[id];
   if(!track.buffer){
-    track.buffer=fetch('/murim/'+track.file+'.mp3').then(r=>{
+    track.buffer=fetch('/murim/'+track.file+'.mp3?v=jianghu-1').then(r=>{
       if(!r.ok)throw Error('score '+r.status);
       return r.arrayBuffer();
     }).then(raw=>audio.decodeAudioData(raw)).catch(()=>{track.buffer=null;return null});

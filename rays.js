@@ -96,10 +96,31 @@ function drawRay(c,f,age,decal,reduced){
   c.rotate(f.view.a);
   if(f.id===2)return drawPrism(c,f,age,decal,reduced);
   const front=f.front*f.view.scale,k=age/f.duration;
-  const fade=1-Math.min(1,Math.max(0,(k-.43)/.57));
-  const phase=1.5+1.49*Math.sin(age*23);
-  decal(c,front*.5,-2.3,front*1.015,113*(.5+.5*fade),'meridian-rays',4,0,phase,fade);
-  decal(c,front,0,64,64,'meridian-rays',4,1,Math.min(3,.56+3.1*k),fade);
+  const fade=1-Math.min(1,Math.max(0,(k-.53)/.47));
+  const reach=Math.min(1,f.front/f.ray.length);
+  // The painted core takes up only ~2% of its tile. Keep a crisp white
+  // axis inside its corona, even on the zoomed-out road. The leading
+  // edge and the glints never travel beyond the simulated front.
+  const phase=3*(1-(1-k)**2),height=(reduced?188:222+52*Math.sin(Math.PI*reach))*(.5+.5*fade);
+  const core=(reduced?6:7.2+2*Math.sin(k*Math.PI))*(.58+.42*fade);
+  decal(c,0,-height*.02,front,height,'meridian-rays',4,0,phase,fade,0);
+  c.save();
+  c.globalAlpha=fade*.88;c.fillStyle='#fd178e';
+  c.fillRect(0,-core*.9,front,core*1.8);
+  c.globalAlpha=fade;c.fillStyle='#fff6ff';
+  c.fillRect(0,-core*.5,front,core);
+  if(!reduced){
+    // Short bright splinters travel along the beam and peel off near its tip.
+    for(let i=0;i<6;i++){
+      const s=(k*1.85+i*.317)%1,side=i%2?1:-1;
+      const x=front*s,y=side*(core+26*s*s),tail=Math.min(x,26+38*s);
+      c.globalAlpha=fade*reach*Math.sin(Math.PI*s);
+      c.beginPath();c.moveTo(x,y);c.lineTo(x-tail,y-side*11);c.lineTo(x-tail*.28,y+side*1.8);c.fill();
+    }
+  }
+  c.restore();
+  const tip=82+34*Math.sin(Math.PI*reach);
+  decal(c,front,0,tip,tip,'meridian-rays',4,1,Math.min(3,1.25+2*k),fade);
 }
 
 export {fingertip,linearTarget,castRays,stepRay,drawRay};

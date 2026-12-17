@@ -1,4 +1,5 @@
-import {advanced,artRate} from './masters.js';
+import {advanced,artRate,studyPaths,pathRanks,tier,bookProgress} from './masters.js';
+import {cleared} from './career.js';
 // Use the same names and limits in the menus, the upgrade actions and the guide.
 export const parts=['무기','방어구','옥패','반지'];
 export const powerNames=['공격력','체력','치명타 피해','치명타 확률','피해 감소','이동 속도'];
@@ -139,3 +140,91 @@ export const enemies=[
   {name:'멧돼지 권사',range:70,charge:.73,hp:82,speed:79,power:16,r:19,size:59},
   {name:'두목',range:107,charge:.84,hp:640,speed:115,power:28,r:31,size:109}
 ];
+
+// Shared advancement rules for the player, the menus and the next order.
+export const grades=['일반','고급','희귀','영웅','전설','신화'];
+
+export const gearGrade=id=>id%grades.length;
+export const gearLine=id=>Math.floor(id/grades.length);
+export const forgeIndex=(s,id)=>s||[0,4,5][gearLine(id)];
+
+// Keep all eight saved positions in every preset. A locked position in an
+// older save becomes active again at its unlock level without losing the art.
+export const slotLevels=[1,1,3,6,15,30,60,90];
+export function openSlots(p){
+  const locked=slotLevels.findIndex(level=>level>p.level);
+  return Math.max(p.legacySlots||0,locked===-1?slotLevels.length:locked);
+}
+export const deck=p=>p.decks[p.preset];
+export const activeDeck=p=>deck(p).slice(0,openSlots(p));
+export function assigned(p,id){
+  const index=deck(p).indexOf(id);
+  return index>=0&&index<openSlots(p);
+}
+export {bookProgress};
+export const bookGroups=pathRanks;
+// [rank, level, equipment slot, grade, clears, prerequisite]. Old saves retain
+// all learned arts, including late skills moved further up a path.
+export const syllabus=[];
+for(const [path,nodes] of studyPaths.entries()){
+  for(const [rank,[id,level,stage]] of nodes.entries()){
+    const slot=[0,2,0,0,3,1][path];
+    syllabus[id]=[rank,level,slot,[0,0,1,1,2,2,3,3,4][rank],stage,nodes[rank-1]?.[0]];
+  }
+}
+export const teachings=syllabus.map(row=>row[4]);
+// Advanced manuals use a named piece. The three weapon schools use different families.
+export const lessonGear=[];
+for(const [path,nodes] of studyPaths.entries()){
+  for(const [rank,[id]] of nodes.entries()){
+    if(rank>=6)lessonGear[id]=syllabus[id][3]+grades.length*(([0,1,2,1,2,0][path]+rank-6)%3);
+  }
+}
+export const studyOrder=syllabus.map((_,i)=>i).sort((a,b)=>syllabus[a][1]-syllabus[b][1]||teachings[a]-teachings[b]);
+// The six item grades follow each manual's base unlock level, independent
+// of the nine school steps, the equipment cost and the player's training.
+const artGradeStarts=[1,6,24,74,117,170];
+const artGrades=syllabus.map(([,lv])=>artGradeStarts.findLastIndex(start=>lv>=start));
+export const artGrade=id=>artGrades[id];
+export const rankedArts=p=>studyOrder.filter(id=>p.owned[id]).sort((a,b)=>
+  artGrade(b)-artGrade(a)||tier(p,b)-tier(p,a)||syllabus[b][1]-syllabus[a][1]);
+export function requirements(p,i){
+  const [,lv,slot,grade,stage,prior]=syllabus[i],progress=bookProgress(p,i);
+  const {level,have,left}=progress;
+  const item=lessonGear[i],advanced=item!==undefined;
+  const copies=advanced?p.bag[slot][item]-Number(p.wear[slot]===item):0;
+  const equipment=advanced?copies>0:p.bag[slot].some((n,id)=>n>0&&gearGrade(id)>=grade);
+  const reached=cleared(p)>=stage,trained=prior===undefined||!!p.owned[prior];
+  const checks=prior===undefined?[reached]:[equipment,p.level>=lv,reached,trained];
+  if(advanced)checks.push(have>=1);
+  // The detail view quotes the payment used by learn(). Spend manuals first.
+  const fund=level?(left?'insight':''):(advanced?'materials':'');
+  return {...progress,lv,slot,grade,equipment,prior,reached,trained,stage,item,advanced,copies,fund,
+    done:checks.filter(Boolean).length,total:checks.length,ready:level?left<=p.insight:checks.every(Boolean)};
+}
+export function nextLesson(p,freeOnly=false){
+  return studyOrder.find(id=>{
+    if(p.owned[id])return false;
+    const r=requirements(p,id);
+    return r.ready&&(!freeOnly||!r.advanced);
+  });
+}
+
+// Level reachable by hunting at the start of each chapter. Interpolate
+// within the chapter and continue the curve across repeat campaigns.
+const huntLevels=[3,9,14,21,39,46,50,63,100,144,185];
+function limitAfter(n){
+  const chapter=Math.floor(n/10);
+  if(chapter>=10)return huntLevels[10]+n-100;
+  return huntLevels[chapter]+Math.floor((huntLevels[chapter+1]-huntLevels[chapter])*(n%10)/10);
+}
+export const huntLevel=p=>limitAfter(cleared(p));
+// Some early gates share a hunting cap. Name the gate that will actually
+// raise it so the chest and character screens can give a precise hint.
+export function nextHuntGate(p){
+  const cap=huntLevel(p);
+  let n=cleared(p)+1;
+  while(limitAfter(n)<=cap)n++;
+  const step=(n-1)%100;
+  return Math.floor(step/10)+1+'-'+(step%10+1);
+}

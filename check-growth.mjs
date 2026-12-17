@@ -97,7 +97,7 @@ function run(label){
   assert.equal(clears,p.won?100:p.step);
   assert.ok(log.every(r=>r.seconds<=30&&r.slots.length===8));
   assert.ok(log.every(r=>r.slots.slice(r.openSlots).every(id=>id===null)));
-  assert.ok(runs.length<=(today+1)*4);
+  assert.ok(runs.filter(r=>r.sweep).length<=(today+1)*4);
   return {label,seed,clears,log,runs};
 }
 const results=(policies.length?policies:modes).map(run);

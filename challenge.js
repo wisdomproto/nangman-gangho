@@ -8,29 +8,35 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const passes=['혈풍참','파암지옥','자전낙뢰','화룡유성','적룡포효'];
 const midBossPatterns=[[0,1],[1,2],[0,3],[2,0],[1,0],[0,2],[1,3],[2,1],[3,4],[4,0]];
 const midY=1000;
-const axisLimit=74;
+// The wider gate road also leaves room to sidestep an incoming boss strike.
+// Supply arenas and one-on-one exams have their own framing and bounds.
+const gateDepth=112;
 const entry=1.85;
 export const timeLimit=30;
 // End-of-chapter targets. The field and supply dungeons keep independent stats.
 // Common HP (first enemy), gate 5 HP, gate 10 HP, incoming damage multiplier.
 const chapterTargets=[
-  [   67,   1550,   3450, 1.38],
-  [  158,   6200,  12900, 2.35],
-  [  420,  23100,  42500, 4.15],
-  [ 1080,  65000, 123000, 7.60],
-  [ 2350, 168000, 322000,13.50],
-  [ 5200, 450000, 710000,22.00],
-  [10600, 945000,1540000,35.00],
-  [19800,1900000,3100000,57.00],
+  [   80,   1550,   6200, 1.38],
+  [ 1000,  18500,  38500, 2.90],
+  [ 2300,  69200, 163000, 5.10],
+  [ 6500, 201000, 445000, 8.20],
+  [10300, 639000, 956000,12.30],
+  [15500,1150000,1575000,20.10],
+  [21500,1850000,2350000,32.00],
+  [27200,2800000,3950000,53.00],
   [33200,3900000,6050000,88.00],
   [56000,7800000,12100000,135.0]
 ];
+// One front-line guard per wave at a mountain pass. Keep the rest of the
+// crowd fragile enough for a well placed area attack.
+const guards={24:49400,26:46000,36:102000,49:234000,53:283000,56:495000,64:795000};
+export const hasGuard=step=>!!guards[step+1];
 export function challengeStats(step,round=1){
   const chapter=Math.floor(step/10),stage=step%10+1;
   const current=chapterTargets[chapter],prev=chapterTargets[chapter-1]||[25,0,0,.54];
   const blend=i=>prev[i]+(current[i]-prev[i])*stage/10;
   const hpFactor=1.56**(round-1);
-  return {common:blend(0)*hpFactor,boss:current[stage===5?1:2]*hpFactor,
+  return {common:blend(0)*hpFactor,boss:current[stage===5?1:2]*hpFactor,guard:(guards[step+1]||0)*hpFactor,
     attack:blend(3)*1.29**(round-1)};
 }
 // Keep the three/four encounters and the shared deadline. Wider late
@@ -45,13 +51,14 @@ function makeLane(g,intro=entry){
   const groups=g.trial?g.trial.groups:gateGroups(g.info.crowd,stage);
   const span=g.trial?.span??timeLimit;
   const lane=g.lane={groups,group:0,midY,frozen:0,opened:g.time,entry:g.time+intro,span,finish:g.time+intro+span,
+    halfDepth:g.trial?74:gateDepth,
     end:0,left:90,patterns:midBossPatterns[map],hazards:[],turn:0,spell:'',bannerUntil:0};
   if(!g.trial)lane.stats=challengeStats(g.p.step,g.p.round);
   g.total=groups.reduce((a,b)=>a+b);
   g.startCount=g.total;g.name=g.elite?(stage===5?g.info.act.mid:g.info.act.boss):'';
   if(g.trial)g.name=g.trial.name;
   g.cds.fill(0);g.nextEnemy=lane.entry+.25;
-  if(g.trial?.kind==='gold'||g.trial?.kind==='xp')return openArena(g);
+  if(g.trial&&g.trial.kind!=='career')return openArena(g);
   const h=g.hero;
   Object.assign(h,{x:110,y:midY,angle:0,hp:g.status.max,stride:0,guard:lane.entry+.5});
   g.camera={x:h.x+96,y:midY};g.cooldown=lane.entry+.05;
@@ -84,7 +91,7 @@ function release(g){
   }else{
     const regular=g.elite?10:l.groups.length===4?15:20;
     const cols=n===10?4:Math.max(6,Math.ceil(n/6)),rows=Math.ceil(n/cols);
-    const gap=Math.min(34,144/(rows-1));
+    const gap=Math.min(40,184/(rows-1));
     for(let j=0;j<n;j++){
       const rank=Math.floor(j/cols),col=j%cols;
       // Spread the original fighters through the ranks. Extra foot soldiers
@@ -95,6 +102,11 @@ function release(g){
       const pos={x:x+col*(cols>6?31:38)+(rank%2)*13,y:midY+gap*(rank-(rows-1)/2)};
       const delay=.15+rank*.09;
       const e=flank?g.footSoldier(pos,delay):g.spawn(pos,kind,false,delay);
+      if(l.stats?.guard&&index===5&&!flank){
+        e.guardCaptain=true;
+        e.hp=e.max=Math.round(l.stats.guard);
+        e.r=24;e.size=81;
+      }
       e.camp=camp;
     }
   }
@@ -103,13 +115,13 @@ function constrain(g,p){
   if(g.arena)return boundArena(g,p);
   const l=g.lane;
   p.x=clamp(p.x,l.left,l.end);
-  p.y=clamp(p.y,midY-axisLimit,midY+axisLimit);
+  p.y=clamp(p.y,midY-l.halfDepth,midY+l.halfDepth);
 }
 function entrance(g,dt){
   if(g.arena)return arenaEntrance(g,dt);
   const h=g.hero,l=g.lane,k=clamp((g.time-l.opened)/(l.entry-l.opened),0,1);
   h.x=110+185*k;h.moving=true;h.stride+=dt*2.7;
-  g.camera.x=h.x+(119+g.info.crowd*6)*k;
+  g.camera.x=h.x+(g.trial?119:262+g.info.crowd*3)*k;
 }
 function laneClear(g){
   const l=g.lane;

@@ -5,14 +5,14 @@ import {mainJob,resetPeriods,listJobs,readyQuest,readyXPQuest} from './economy.j
 import {activities,createOnboarding} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards} from './menus.js';
-import {huntLimit,huntTarget,nextHuntTarget,huntLevel,huntRoom,accrueHunt,collectHunt,canCollect,slotLevels,openSlots} from './progress.js';
+import {huntLimit,huntTarget,nextHuntTarget,huntLevel,nextHuntGate,huntRoom,accrueHunt,collectHunt,canCollect,slotLevels,openSlots} from './progress.js';
 
 import {atlas,loadArt,loadForms,avatar,cell} from './actors.js';
 import {formSheets} from './forms.js';
 import {paint,paintMap,prepareEffects,prepareSpirits,laneScenery} from './render.js';
 import {loadChief} from './duel-art.js';
 import {drawPassage} from './passage.js';
-import {remaining,timeLimit} from './challenge.js';
+import {remaining,timeLimit,hasGuard} from './challenge.js';
 import {arenaAction,arenaReady} from './arena.js';
 import {Battle} from './combat.js';
 import {switchAudio,sound,silenceArts,scoreFor} from './sound.js';
@@ -166,11 +166,10 @@ const foot=str=>'<div class="foot">'+str+'</div>';
 const hint=str=>'<p class="hint">'+str+'</p>';
 const notice=str=>str?'<p class="notice">'+str+'</p>':'';
 const menuButtons=Array.from($('nav').querySelectorAll('button'));
-const worldTabs=$('worldTabs');
 const jobsButton=$('nav').querySelector('[data-pane="jobs"]');
 const sectionOf=Object.fromEntries(growthModes.map(name=>[name,name]));
-sectionOf.jobs='jobs';
-for(const btn of worldTabs.children)sectionOf[btn.dataset.do]='world';
+sectionOf.jobs=sectionOf.supply='jobs';
+sectionOf.world=sectionOf.dungeons='world';
 function setSection(mode){
   layoutDirty=true;
   syncScreenWake();
@@ -178,13 +177,6 @@ function setSection(mode){
   const section=battle&&sectionOf[mode];
   view.classList.toggle('menuOpen',!!section);
   overlay.setAttribute('aria-modal',String(!section));
-  worldTabs.hidden=section!=='world';
-  if(!worldTabs.hidden)for(const btn of worldTabs.children){
-    const active=btn.dataset.do===mode;
-    btn.classList.toggle('green',active);
-    if(active)btn.setAttribute('aria-current','page');
-    else btn.removeAttribute('aria-current');
-  }
   for(const btn of menuButtons){
     if(btn.dataset.pane===section)btn.setAttribute('aria-current','page');
     else btn.removeAttribute('aria-current');
@@ -258,16 +250,32 @@ function orderSpells(){
 }
 function arenaHud(g,intro){
   const a=g.arena,b=$('arenaSkill'),gold=!!a.vault;
-  const can=arenaReady(g),casting=!gold&&g.boss.cast&&!g.boss.cast.done;
-  const seconds=gold?a.ready-g.time:casting?g.boss.cast.parry-g.time:g.boss.next-g.time;
-  const exposed=a.broken>g.time;
+  const can=arenaReady(g),bar=$('bossWarning'),t=g.time;
+  b.dataset.trial=g.trial.kind;
   b.disabled=!can;
   b.classList.toggle('bell',gold);
+  if(a.chase||a.mine){
+    const fast=a.target?.flight?.at<=t,bound=a.target?.bound>t;
+    const danger=a.rock&&!a.rock.done;
+    const timed=a.mine?can:fast&&can;
+    b.classList.toggle('timed',timed);
+    const until=a.chase?a.ready:(danger?a.rock.impact-.85:a.nextFall+.63);
+    write(b.querySelector('span'),a.chase?'포승줄':'낙석 격파');
+    write(b.querySelector('small'),intro?'준비':timed?'지금!':can?'포획':Math.max(.1,until-t).toFixed(1)+'초');
+    const warning=a.chase?bound?'포박 성공 · 피해 +45%':timed?'질주 중 · 지금 포획!':''
+      :danger?can?'지금 망치로 쳐내기!':'낙석 주의!':a.rock?.smashed&&t-a.rock.done<.8?'격파 성공 · 광맥 전체 타격':'';
+    bar.hidden=intro||g.state!=='fight'||!warning;
+    bar.classList.toggle('counter',!!(timed||bound||a.mine&&!danger));
+    if(!bar.hidden)write(bar,warning);
+    return;
+  }
+  const casting=!gold&&g.boss.cast&&!g.boss.cast.done;
+  const seconds=gold?a.ready-t:casting?g.boss.cast.parry-t:g.boss.next-t;
+  const exposed=a.broken>t;
   b.classList.toggle('timed',can&&!gold);
   write(b.querySelector('span'),gold?'금종 울리기':'받아치기');
   write(b.querySelector('small'),intro?'준비':can?(gold?'밀치기':'지금!'):exposed?'반격 성공':
     gold||casting?Math.max(.1,seconds).toFixed(1)+'초':'대기');
-  const bar=$('bossWarning');
   bar.hidden=intro||g.state!=='fight'||(gold?a.vault.hp>a.vault.max*.3:!casting&&!exposed);
   bar.classList.toggle('counter',!gold&&(can||exposed));
   if(!bar.hidden)write(bar,gold?'금고가 위험해요!':exposed?'반격 성공 · 피해 +65%':can?'지금 받아치기!':g.lane.spell+' 준비 중');
@@ -291,8 +299,10 @@ function roadHud(g){
   if(intro){
     const exam=g.trial?.kind==='career'?g.trial:null;
     write($('missionTitle'),exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관');
-    write($('missionGoal'),g.arena?(g.arena.vault?'금고 방어 · 금종으로 도적 밀치기':'일대일 대련 · 빛날 때 받아치기'):
-      l.span+'초 안에 '+(exam?exam.target+' 격파':g.elite?'부하 '+(g.total-1)+'명과 '+g.name+' 격파':'적 '+g.total+'명 처치'));
+    write($('missionGoal'),g.arena?(g.arena.chase?'도적 셋 추격 · 질주할 때 포박':g.arena.mine?'광맥 4개 채굴 · 낙석 쳐내기':
+      g.arena.vault?'금고 방어 · 금종으로 도적 밀치기':'일대일 대련 · 빛날 때 받아치기'):
+      l.span+'초 안에 '+(exam?exam.target+' 격파':g.elite?'부하 '+(g.total-1)+'명과 '+g.name+' 격파':
+        (l.stats?.guard?'정예 포함 ':'')+'적 '+g.total+'명 처치'));
     $('mission').style.opacity=clamp((l.entry-g.time)*3.8,0,1);
   }
   if(g.arena)return arenaHud(g,intro);
@@ -317,7 +327,7 @@ function updateChest(){
   }
   write($('huntKills'),h.kills.toLocaleString('ko-KR')+'명 처치');
   $('huntFill').style.width=Math.min(100,h.kills/huntTarget(p)*100)+'%';
-  write($('huntStatus'),!huntRoom(p)?'사냥 한도 Lv.'+huntLevel(p)+'에 도달했어요. 관문을 돌파하면 한도가 올라요.':
+  write($('huntStatus'),!huntRoom(p)?'사냥 한도 Lv.'+huntLevel(p)+' 도달 · '+nextHuntGate(p)+' 돌파 시 한도 증가':
     h.elapsed>=huntLimit?'12시간 보너스가 가득 찼어요. 금화와 강화석은 계속 쌓여요.':'접속하지 않아도 보너스 경험치는 최대 12시간 쌓여요.');
   $('takeHunt').disabled=!ready;
 }
@@ -362,6 +372,7 @@ function hud(){
   $('xpRoute').hidden=job.event!=='level'||ready||canLevel||!hasQuestXP;
   if(job.n!==shownJob||job.count!==shownCount){
     shownJob=job.n;shownCount=job.count;
+    write($('orderNumber'),'지령 '+job.n);
     write($('taskName'),job.name);
     write($('taskCount'),ready?'완료':job.count+'/'+job.goal);
     $('taskPay').hidden=!ready;
@@ -372,27 +383,30 @@ function hud(){
     write($('taskXP').lastElementChild,(job.xp||0).toLocaleString('ko-KR'));
     write($('taskStones'),job.stones.toLocaleString('ko-KR'));
     $('guide').classList.toggle('pay',ready);
-    $('guide').setAttribute('aria-label','임무 '+job.n+' · '+job.name+' '+job.count+'/'+job.goal+
+    $('guide').setAttribute('aria-label','지령 '+job.n+' · '+job.name+' '+job.count+'/'+job.goal+
       (job.gold?' 금화 '+job.gold:'')+(job.xp?' 경험치 '+job.xp:'')+' 소환석 '+job.stones+(ready?' 보상 받기':''));
   }
   const lane=g.lane,stageNum=(map+1)+'-'+stage;
   const danger=!!boss&&boss.hp>0;
   roadHud(g);
   write($('targetStage'),stageNum+'  ·  '+timeLimit+'초');
-  const tag=lane?(danger?'두목전':(lane.group+1)+'/'+lane.groups.length+' 무리'):stage===5?'중간 보스':stage===10?'두목':'';
+  const tag=lane?(danger?'두목전':(lane.group+1)+'/'+lane.groups.length+' 무리'):stage===5?'중간 보스':stage===10?'두목':hasGuard(p.step)?'정예':'';
   const exam=g.trial?.kind==='career'?g.trial:null;
   const arena=g.arena,vault=arena?.vault;
+  const task=arena?.mine?'광맥 채굴':arena?.chase?'도적 추격':'';
+  const score=arena?.mine?'격파':arena?.chase?'포박':'반격';
   write($('stage'),exam?'대련 · '+exam.target:
-    arena?g.trial.name+' '+g.trial.level+'층 · '+(vault?'공세 '+arena.wave+'/'+lane.groups.length:'반격 '+arena.counters+'회'):
+    arena?g.trial.name+' '+g.trial.level+'층 · '+(vault?'공세 '+arena.wave+'/'+lane.groups.length:score+' '+arena.counters+'회'):
     p.round+'회차  ·  '+stageNum+(tag?'  ·  '+tag:''));
-  write($('location'),arena?(vault?'금고 방어':g.name):g.trial?g.trial.name:danger?g.name:act.name);
+  write($('location'),arena?(vault?'금고 방어':task||g.name):g.trial?g.trial.name:danger?g.name:act.name);
   $('chapter').classList.toggle('danger',danger);
   const left=g.total-g.kills;
   if(!lane)updateChest();
   onboarding.sync(job);
   const held=p.huntLoot.kills,target=huntTarget(p);
-  $('progress').style.width=(vault?vault.hp/vault.max:danger?boss.hp/boss.max:lane?left/g.total:Math.min(1,held/target))*100+'%';
-  write($('objective'),vault?'금고 '+Math.ceil(100*vault.hp/vault.max)+'% · 처치 '+g.kills+'/'+g.total:
+  const done=task?g.kills+g.mobs.reduce((n,e)=>n+1-Math.max(0,e.hp/e.max),0):0;
+  $('progress').style.width=(task?done/g.total:vault?vault.hp/vault.max:danger?boss.hp/boss.max:lane?left/g.total:Math.min(1,held/target))*100+'%';
+  write($('objective'),task?(arena.mine?'채굴 ':'소탕 ')+g.kills+' / '+g.total:vault?'금고 '+Math.ceil(100*vault.hp/vault.max)+'% · 처치 '+g.kills+'/'+g.total:
     arena?'고수 체력 '+Math.max(0,Math.ceil(100*boss.hp/boss.max))+'%':danger?Math.ceil(100*boss.hp/boss.max)+'%':lane?'남은 적  '+left+' / '+g.total:
     canCollect(p.huntLoot)?'전리품 수령 가능':'전리품까지 '+(target-held).toLocaleString('ko-KR')+'명');
   const combo=g.combo>1&&g.time-g.chain<=2.15?g.combo:0;
@@ -418,7 +432,6 @@ function stopInput(){
   if(battle)battle.input={x:0,y:0};
 }
 function show(mode,title,body,canClose=true){
-  menus.stopSummon();
   const list=mode===modal&&content.querySelector('.activityList');
   const scroll=list?.scrollTop;
   $('growthTip').hidden=true;
@@ -433,6 +446,7 @@ function show(mode,title,body,canClose=true){
   }
 }
 function close(){
+  if(modal==='trialClear'&&!battle?.arena)events.stopClimb();
   const fromMenu=modal==='menu'||modal==='reset';
   if(modal==='hunt'){
     $('battle').inert=$('system').inert=false;
@@ -470,13 +484,13 @@ function world(){
     const cls=i+1===stage?'now':i+1<stage?'passed':'';
     return `<span class="${cls}">${i+1}</span>`;
   }).join('');
-  show('world','강호',`<div class="growthColumns"><div>
+  show('world','전장 지도',`<div class="growthColumns"><div>
     <button data-do="map" class="region" aria-label="전장 지도 확대"><canvas id="regionMap" width="480" height="576"></canvas></button>
     </div><div><div class="detailCard">
     <h3>${map+1}장 · ${act.name}</h3>${focusLine(p.round+'회차',stage+'관 진행 중')}
     <div class="milestones">${stages}</div>
     ${focusLine('5관 · 중간 보스',act.mid)}${focusLine('10관 · 보스',act.boss)}
-    </div>${foot(action('journal','강호록')+action('map','전체 지도','green'))}</div></div>`);
+    </div>${foot(action('dungeons','‹ 던전 목록')+action('journal','강호록')+action('map','전체 지도','green'))}</div></div>`);
   paintMap($('regionMap'),battle,w,h,true);
 }
 function practice(id,variant){
@@ -565,7 +579,7 @@ function gameMenu(){
 function askReset(){
   if(modal!=='menu')return;
   show('reset','진행을 초기화할까요?',menuProfile()+
-    '<p class="resetCopy">이 브라우저에 저장된 레벨과 전장 진행도, 무공, 장비, 재화, 임무 기록이 모두 사라져요.</p>'+
+    '<p class="resetCopy">이 브라우저에 저장된 레벨과 전장 진행도, 무공, 장비, 재화, 지령과 임무 기록이 모두 사라져요.</p>'+
     '<p class="resetCopy">소리와 화면 설정은 유지돼요.</p>'+
     '<p class="menuError" id="resetWarning" role="alert">초기화하면 이전 진행 기록을 되돌릴 수 없어요.</p>'+
     foot(action('cancelReset','취소','green')+action('confirmReset','초기화','confirmReset')));
@@ -583,6 +597,7 @@ function confirmReset(){
 }
 function dismiss(){
   if(modal==='reset')gameMenu();
+  else if(modal==='trialInfo'||modal==='offer')events.backToList();
   else if(modal==='book'&&['place','choose'].includes(panel.dataset.page))menus.previous();
   else close();
 }
@@ -591,7 +606,7 @@ function pause(){
     foot(action('audio:music','배경음악 '+(p.sound&&p.music?'켬':'끔'),p.sound&&p.music?'green':'secondary')+
       action('audio:effects','효과음 '+(p.sound&&p.effects?'켬':'끔'),p.sound&&p.effects?'green':'secondary'))+
     hint('전장을 드래그해 이동해요. 자동 모드에선 손을 떼면 다시 적을 찾아가요.<br>수동 모드에서는 기본 공격만 자동으로 나가요.')+
-    hint('현재 사냥 한도는 Lv.'+huntLevel(p)+'예요. 모아 둔 경험치와 전리품 경험치도 포함해요. 관문을 돌파하면 한도가 올라요.<br>임무와 연무탑에서는 한도를 넘어 경험치를 얻을 수 있어요.')+
+    hint('현재 사냥 한도는 Lv.'+huntLevel(p)+'예요. 모아 둔 경험치와 전리품 경험치도 포함해요. '+nextHuntGate(p)+' 돌파 시 한도가 올라요.<br>임무와 연무탑에서는 한도를 넘어 경험치를 얻을 수 있어요.')+
     hint('적을 잡으면 경험치가 바로 쌓여요. 캐릭터에서 직접 레벨업을 눌러요.<br>기본 전장 전리품은 적 '+huntTarget(p).toLocaleString('ko-KR')+'명을 처치하면 열려요.')+
     hint('도전하기를 눌러 30초 안에 모든 적을 잡으면 다음 관이 열려요.')+
     hint('PC는 방향키 또는 WASD로 이동하고, 1~8로 무공, 스페이스로 경공을 써요.')+
@@ -726,31 +741,32 @@ function suggestGrowth(hurt){
   if(growthState(p).ready)return ['points','성장 단계 승급하기'];
   if(spare(p)>0)return ['points','남은 성장점 '+spare(p)+'점 투자'];
   if(nextLesson(p)!==undefined)return ['arts','새 무공 배우기'];
+  const active=deck(p).slice(0,openSlots(p));
+  if(active.includes(null)&&p.owned.some((v,i)=>v&&!active.includes(i)))return ['loadout','빈 칸에 무공 편성하기'];
   const slot=Number(hurt);
   const target=forgeIndex(slot,p.wear[slot]),smith=forgeAlerts(p);
   if(smith.ready)return ['forge','장비 강화 단계 돌파하기'];
   if(smith.available[target])return [hurt?'armor':'forge',hurt?'방어구 강화하기':'무기 강화하기'];
   if(p.training[slot]<trainingMax[slot]){
     if(p.coins>=fee(p,slot))return ['char',hurt?'체력 수련하기':'공격력 수련하기'];
-    if(p.activities.keys.gold)return ['dungeons','황금전에서 수련비 모으기'];
+    return ['dungeons:gold','황금전에서 수련비 모으기'];
   }
   if(listJobs(p,'daily').some(j=>!j.paid&&j.count>=j.goal))return ['daily','일일 임무 보상 받기'];
-  if(p.activities.keys.xp)return ['dungeons','연무탑에서 경험치 얻기'];
-  if(p.activities.keys.gold)return ['dungeons','황금전에서 금화 얻기'];
+  if(p.activities.keys.xp)return ['dungeons:xp','연무탑에서 경험치 얻기'];
+  if(p.activities.keys.gold)return ['dungeons:gold','황금전에서 금화 얻기'];
   if(canDraw(p))return ['shop','장비 소환하기'];
-  return ['jobs','강호 임무 확인하기'];
+  return ['jobs','임무 확인하기'];
 }
 function lost(){
   const boss=battle.boss;
-  const message=battle.reason+' · '+(boss?.hp>0?(battle.arena?'고수':'두목')+' 체력 '+Math.ceil(boss.hp/boss.max*100)+'% 남음':'적 '+(battle.total-battle.kills)+'명 남음');
+  const message=battle.reason+' · '+(battle.arena?.mine?'광맥 '+(battle.total-battle.kills)+'개 남음':
+    boss?.hp>0?(battle.arena?'고수':'두목')+' 체력 '+Math.ceil(boss.hp/boss.max*100)+'% 남음':'적 '+(battle.total-battle.kills)+'명 남음');
   const trial=battle.trial;
   const hurt=battle.reason==='체력 소진';
   save(p);returnField();
   if(trial?.kind==='career'){menus.examResult(trial,message.replace('두목',trial.target));return}
   if(trial){
-    const retry=trial.kind==='gold'&&trial.level>1?
-      '<br>'+(trial.level-1)+'층을 소탕해 수련비를 모아 보세요.':'';
-    events.dungeons(message+' · 열쇠를 쓰지 않았어요.'+retry);return;
+    events.dungeons(message+' · 열쇠 소모 없음',trial.kind);return;
   }
   const [route,text]=suggestGrowth(hurt),tip=$('growthTip');
   write(tip.firstElementChild,message);write(tip.lastElementChild,text);
@@ -767,6 +783,7 @@ function start(){
   if(p.won)ending();else introduce();
 }
 function goHome(){
+  menus.stopSummon();
   save(p);switchAudio({...p,sound:false});battle=null;close();cover.hidden=false;$('battle').hidden=true;$('pause').hidden=true;updateExpand();
 }
 function command(key){
@@ -789,7 +806,6 @@ function command(key){
     case 'reset':askReset();break;
     case 'cancelReset':gameMenu();break;
     case 'confirmReset':confirmReset();break;
-    case 'followGuide':followGuide();break;
     case 'toLevel':menus.home('character');break;
     case 'advance':{const cb=afterScene;afterScene=null;cb?.();break}
     case 'resume':close();break;
@@ -800,7 +816,7 @@ function command(key){
     case 'world':world();break;
     case 'shop':menus.home('shop');break;
     case 'jobs':case 'dungeons':case 'supply':case 'claim':case 'claimAll':case 'trial':case 'sweep':
-    case 'offer':case 'watch':case 'skip':events.command(key);break;
+    case 'offer':case 'extraKey':case 'watch':case 'skip':case 'climb':case 'trialInfo':events.command(key);break;
     case 'map':openMap();break;
     case 'journal':journal();break;
     case 'read':read(i);break;
@@ -825,15 +841,15 @@ $('nav').onclick=e=>{
   if(!key||!battle||(modal&&!sectionOf[modal]))return;
   if(key===sectionOf[modal])close();
   else if(growthModes.includes(key)){sound('ui');menus.home(key)}
-  else command(key);
+  else command(key==='world'?'dungeons':key);
 };
-worldTabs.onclick=content.onclick=e=>{
+content.onclick=e=>{
   const el=e.target.closest('button');
   if(el?.dataset.menu)menus.command(el.dataset.menu);
   else if(el?.dataset.do)command(el.dataset.do);
 };
 $('close').onclick=dismiss;
-$('goldRoute').onclick=()=>command('dungeons');
+$('goldRoute').onclick=()=>command('dungeons:gold');
 $('settle').onclick=close;
 overlay.onclick=e=>{if(e.target===overlay&&!$('close').hidden)dismiss()};
 $('profile').onclick=()=>menus.home('profile');
@@ -859,15 +875,19 @@ function followGuide(route){
     if(!mission)return events.jobs('daily');
   }
   route??=job.route;
-  if(route==='dungeons')return events.dungeons();
-  if(route==='daily'||route==='jobs')return events.jobs(route==='daily'?'daily':'main');
+  if(route==='dungeons')return events.dungeons('',job.event);
+  if(route?.startsWith('dungeons:'))return events.command(route);
+  if(route==='daily')return events.jobs('daily');
+  if(route==='jobs')return events.jobs();
   if(route==='shop')return menus.home('shop');
   if(route==='char')return menus.home('character');
+  if(route==='gear')return menus.home('gear');
+  if(route==='loadout')return menus.home('book');
   if(route==='points'){menus.home('character');menus.command('char:1');return}
   if(route==='arts')return menus.direct(nextLesson(p));
   if(route==='book')return menus.direct(rankedArts(p).find(id=>requirements(p,id).ready));
   if(route==='forge'||route==='armor'){
-    const index=route==='armor'?1:mission&&!job.lesson?job.slot:forgeIndex(0,p.wear[0]);
+    const index=route==='armor'?1:mission&&!job.lesson&&job.slot!=null?job.slot:forgeIndex(0,p.wear[0]);
     menus.home('gear');menus.command('forge:'+index);return;
   }
   if(route==='stage')return challenge();
@@ -878,6 +898,7 @@ $('arenaSkill').onclick=()=>{if(!modal&&battle&&arenaAction(battle))hud()};
 $('leaveLane').onclick=()=>{
   if(modal)return;
   const run=battle.trial;save(p);
+  if(battle.arena)events.stopClimb();
   if(run?.kind==='career'){returnField();menus.examResult(run,'시험 중단')}
   else returnField('도전을 중단했어요');
 };
@@ -936,7 +957,7 @@ window.addEventListener('keyup',e=>{if(keys.delete(e.code))steer()});
 window.addEventListener('blur',stopInput);
 document.addEventListener('visibilitychange',()=>{
   syncScreenWake();
-  lastTime=performance.now();accum=0;stopInput();if(document.hidden){menus.stopSummon();save(p)}
+  lastTime=performance.now();accum=0;stopInput();if(document.hidden)save(p);
 });
 window.addEventListener('pagehide',()=>{menus.stopSummon();screenWake.set(false);save(p)});
 window.addEventListener('pageshow',syncScreenWake);
@@ -949,6 +970,7 @@ function loop(now){
   if(preview)avatar(preview,draft.skin,draft.ride,now/1000);
   if(battle&&!document.hidden){
     menus.tickSummon(dt,!modal&&!battle.lane&&$('guideHand').hidden);
+    if(modal==='trialClear')events.tickClear(dt);
     if(modal==='hunt'&&now-hudAt>200){updateChest();hudAt=now}
     const live=combatLive(),browsing=live&&!!modal;
     let advanced=false;
@@ -995,7 +1017,7 @@ async function enter(fitting=false){
     scoreFor(null);switchAudio(p);
   }
   const skin=skins[p.skin].id,forms=formSheets(p.skin);
-  const list=fitting?[...skins.map(s=>s.id),'mounts']:ready?forms:[skin,...battleArt,...forms,'passgate','arenas','arena-arts'];
+  const list=fitting?[...skins.map(s=>s.id),'mounts']:ready?forms:[skin,...battleArt,...forms,'passgate','arenas','arena-arts','expeditions','expedition-items'];
   if(!ready||list.some(key=>!atlas[key])){
     const label=fitting?'의상 준비 중':'전장 준비 중';
     loading.hidden=false;error.hidden=true;cover.classList.add('busy');

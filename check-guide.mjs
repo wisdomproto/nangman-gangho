@@ -1,6 +1,6 @@
 // Stress the guide state machine independently of combat difficulty and item drop rates.
 import assert from 'node:assert/strict';
-import {fresh,levelUp,learn,enhance,train,draw,save,restore,reward,trainingMax,forgeMax,spare,advanceGrowth,investGrowth,advanceForge} from './progress.js';
+import {fresh,levelUp,learn,enhance,train,draw,save,restore,reward,trainingMax,forgeMax,spare,advanceGrowth,investGrowth,advanceForge,best,put,openSlots} from './progress.js';
 import {mainJob,claim,record,complete,resetPeriods,listJobs} from './economy.js';
 
 const memory=new Map();
@@ -12,48 +12,51 @@ const x=fresh();
 record(x,'kill',20);
 assert.equal(take(x).n,1);
 assert.equal(mainJob(x).event,'level');
-// Prefund thousands of post-story levels to isolate quest rotation from pacing.
-Object.assign(x,{step:99,level:181,xp:1e13,coins:1e9,ore:1e6,insight:1e6});
-x.training=[34,27,18,29,10,9];x.forge=[13,11,7,4];x.owned.fill(1);x.growth.fill(30);x.growthBreaks=3;
-x.activities.best={gold:4,xp:3};
-for(let i=2;i<36;i++){
-  if(i===6){assert.equal(mainJob(x).event,'draw');draw(x,1)}
-  assert.equal(take(x).n,i);
-}
+// Start with a real pre-update end-of-story save. Every new goal must be
+// actionable, stable across saves and independent of the dungeon keys.
+Object.assign(x,{step:99,level:181,xp:1e15,coins:1e12,ore:1e6,insight:1e6});
+x.training=[34,27,18,29,10,9];x.forge=[13,11,7,4,0,0];x.owned.fill(1);x.growth.fill(30);x.growthBreaks=3;
+delete x.activities.journey;
+Object.assign(x.activities,{index:2,lesson:33,best:{gold:4,xp:3},keys:{gold:0,xp:0}});
 assert.equal(take(x),false);
 x.won=true;
 assert.equal(take(x).n,36);
-assert.equal(mainJob(x).name,'치명타 확률 수련');
-assert.equal(mainJob(x).goal,30);
 const first=mainJob(x);
 Object.assign(x,{won:false,step:0,round:2});
 assert.deepEqual(mainJob(x),first);
-assert.ok(train(x,1)); // other stats don't count
+assert.ok(train(x,1)); // unrelated actions don't move the goal
 assert.deepEqual(mainJob(x),first);
-assert.ok(train(x,3));
-assert.equal(take(x).n,37);
-record(x,'kill',33);
-const partial=mainJob(x);
-assert.equal(partial.count,33);
-resetPeriods(x,Date.now()+8*86400000);
-save(x);
-const p=restore();
-assert.deepEqual(mainJob(p),partial);
-assert.equal(take(p),false);
-const events=new Set(['train']),slots=new Set(),stats=new Set([3]);
-for(let n=38;n<=10000;n++){
+const events=new Set(),slots=new Set(),stats=new Set();
+let p=x,lastStage=36;
+for(let n=37;n<=10000;n++){
   advanceForge(p);
   const job=mainJob(p),{event,goal,count,slot}=job;
   assert.equal(job.n,n);assert.ok(goal>count,job.name);
   assert.deepEqual(listJobs(p,'main'),[job]);
   assert.equal(take(p),false);
   events.add(event);
+  assert.ok(n-lastStage<=4);
   switch(event){
-    case 'kill':record(p,'kill',goal-count);break;
+    case 'kill':{
+      record(p,'kill',5);
+      const partial=mainJob(p);
+      assert.equal(partial.count,5);
+      resetPeriods(p,Date.now()+8*86400000);
+      save(p);p=restore();
+      assert.deepEqual(mainJob(p),partial);
+      record(p,'kill',goal-5);
+      break;
+    }
     case 'draw':
       assert.ok(p.stones>=goal*100);
       for(let i=0;i<goal;i++)assert.equal(draw(p,1).length,1);
       break;
+    case 'wear':assert.ok(best(p));break;
+    case 'loadout':{
+      const deck=p.decks[p.preset].slice(0,openSlots(p));
+      assert.ok(put(p,p.owned.findIndex((v,i)=>v&&!deck.includes(i)),deck.indexOf(null)));
+      break;
+    }
     case 'level':
       for(let i=count;i<goal;i++)assert.ok(levelUp(p));
       break;
@@ -73,6 +76,8 @@ for(let n=38;n<=10000;n++){
       for(let i=0;i<4&&p.forge[slot]<goal;i++)assert.ok(enhance(p,slot));
       break;
     case 'stage':
+      assert.equal(goal,(p.round-1)*100+p.step+1);
+      lastStage=n;
       reward(p);
       if(++p.step===100){p.step=0;p.round++}
       break;
@@ -80,10 +85,6 @@ for(let n=38;n<=10000;n++){
       const id=n%p.owned.length;
       assert.ok(learn(p,id)||learn(p,id,'insight'));
       break;
-    }
-    case 'dungeon':{
-      const key=p.activities.keys.gold?'gold':'xp';
-      assert.ok(complete(p,key,p.activities.best[key],true));break;
     }
     default:assert.fail(event);
   }
@@ -99,8 +100,9 @@ for(let n=38;n<=10000;n++){
 assert.equal(mainJob(p).n,10001);
 assert.deepEqual(p.training,trainingMax);
 assert.ok(p.forge.every(v=>v===forgeMax));
-assert.equal(slots.size,6);assert.equal(stats.size,6);assert.equal(events.size,9);
-assert.deepEqual(p.activities.keys,{gold:0,xp:0});
+assert.equal(slots.size,6);assert.equal(stats.size,6);
+for(const kind of ['train','draw','wear','level','points','loadout','forge','stage','kill','mastery'])assert.ok(events.has(kind),kind);
+assert.ok(!events.has('dungeon'));
 // An older post-story save keeps the displayed task, its count and reward.
 const legacy=fresh();
 Object.assign(legacy.activities,{index:52,lesson:34,progress:121});
@@ -109,11 +111,15 @@ record(legacy,'kill',4);
 assert.equal(take(legacy).n,87);
 assert.equal(mainJob(legacy).n,88);
 assert.ok(legacy.activities.journey);
-// A player with no manuals or training points can't spend gold on mastery.
-for(const insight of [0,2]){
-  const guide=fresh();
-  guide.insight=insight;guide.coins=999999;
-  Object.assign(guide.activities,{index:10,lesson:34,journey:{event:'kill',goal:1},progress:1});
-  assert.ok(take(guide));assert.equal(mainJob(guide).event,insight?'mastery':'kill');
+// A remote milestone or unclaimed dungeon on an existing device is not a hard gate.
+for(const lesson of [8,10,16,22]){
+  const old=fresh();old.step=11;old.level=14;
+  Object.assign(old.activities,{index:2,lesson,guideAfterKills:100000});
+  const n=mainJob(old).n;
+  save(old);
+  const converted=restore(),job=mainJob(converted);
+  assert.equal(job.n,n);assert.ok(!('guideAfterKills' in converted.activities));
+  assert.notEqual(job.route,'dungeons');
+  if(job.event==='stage')assert.equal(job.goal,12);
 }
-console.log('Guide 1–10,000 paid once each, 10,001 active. Rollover, restored partial tasks, all caps and exhausted keys OK.');
+console.log('10,001st order active. Rollover, partial saves, all caps, gear upgrades and optional dungeons OK.');

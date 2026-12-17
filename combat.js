@@ -1,5 +1,5 @@
 import {makeLane,constrain,entrance,laneClear,bossStep,resolve,remaining} from './challenge.js';
-import {arenaFoe,guardVault} from './arena.js';
+import {arenaFoe,updateArena} from './arena.js';
 import {sunBursts} from './nine-suns.js';
 import {launchDragon,stepDragon} from './dragon.js';
 import {castRays,linearTarget,stepRay} from './rays.js';
@@ -205,6 +205,7 @@ export class Battle{
     if(!e||e.hp<=0||this.time<e.seal)return;
     const dot=impact?.periodic;
     if(e.boss&&this.arena?.broken>this.time)power*=1.65;
+    if(e.bound>this.time)power*=1.45;
     if(!dot&&this.trial?.kind==='career'&&this.trial.path===1&&techniques[type]?.category==='검법')power*=1.5;
     const crit=!dot&&Math.random()<this.status.crit;
     const shock=!dot&&e.shocked>this.time;
@@ -253,6 +254,10 @@ export class Battle{
       }
     }
     this.hero.hp=Math.min(this.status.max,this.hero.hp+this.status.heal);
+    if(e.ore){
+      (this.arena.shards??=[]).push({x:e.x,y:e.y,at:this.time});
+      this.sound('bell');return;
+    }
     if(!shatter(this,e,true)){
       const dir=e.recoil?.dir??angle(this.hero,e);
       // Spread defeated foot soldiers along the blow. Stagger the arcs
@@ -534,6 +539,7 @@ export class Battle{
     }
   }
   updateFoe(e,dt){
+    if(e.ore||e.bound>this.time){e.slide=null;return}
     const h=this.hero,d=dist(e,h),kind=enemies[e.kind],t=this.time;
     if(e.frozen>t||displace(this,e))return;
     if(this.arena){arenaFoe(this,e,dt);return}
@@ -641,7 +647,7 @@ export class Battle{
     }
     for(const f of this.fx){
       if(!this.reducedMotion&&t>=(f.nextSmoke??f.at+.04)&&
-        (f.type==='seeker'||f.type==='rite'&&f.aim&&(f.seek||f.id===44))){
+        (f.type==='seeker'||f.type==='rite'&&f.aim&&(f.id===30||f.id===51||f.id===44))){
         const warm=f.id===44||f.id===51;
         this.visual('mist',f,.38,{warm,dir:f.dir,lift:38,size:warm?142:81});
         f.nextSmoke=t+.05;
@@ -672,8 +678,8 @@ export class Battle{
     }
     if(this.lane)resolve(this);
     if(this.ticks%2===0)this.separate();
-    if(this.arena?.vault){
-      guardVault(this);
+    if(this.arena){
+      updateArena(this);
       if(this.state==='lost')return;
     }
     const follow=1-Math.exp(-dt*(this.hero.state?.id===blinkId&&!this.reducedMotion?14:8));
@@ -689,7 +695,10 @@ export class Battle{
       const boss=this.boss?.hp>0&&this.boss,lead=(boss||this.pursuit)?.x??this.hero.x+230;
       // Keep the front rank in view. A rushing boss can cross behind the hero.
       const margin=boss?0:this.info.crowd*3;
-      const offset=clamp((lead-this.hero.x)*.49+margin*2,boss?-172:65,172+margin);
+      // Lead into the next pack, then let the camera settle on the melee.
+      // Keep the duel framing when the target can rush behind the hero.
+      const offset=boss||this.trial?clamp((lead-this.hero.x)*.49,boss?-172:65,172):
+        clamp((lead-this.hero.x)*.82+margin*2,88+margin,262+margin);
       aim=Math.min(this.lane.end-130,this.hero.x+offset);
     }
     this.camera.x+=(aim-this.camera.x)*follow;

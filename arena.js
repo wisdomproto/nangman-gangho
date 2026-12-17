@@ -15,7 +15,17 @@ export function openArena(g){
   g.camera={x:a.x,y:a.y};
   Object.assign(h,{x:a.x-92,y:a.y+45,angle:-.3,stride:0,guard:l.entry+.45});
   g.cooldown=l.entry+.05;g.cds.fill(0);
-  if(gold){
+  if(d.kind==='chase'){
+    a.chase=true;
+    nextThief(g);
+  }else if(d.kind==='mine'){
+    a.mine=true;
+    a.nextFall=l.entry+1.3;
+    for(const [dx,dy] of [[-153,-58],[99,-111],[162,67],[-67,116]]){
+      const e=g.spawn({x:a.x+dx,y:a.y+dy},3,false);
+      e.ore=true;e.r=32;e.size=85;e.max=e.hp=Math.round(e.max*.35);
+    }
+  }else if(gold){
     const max=Math.round(g.status.max*1.85+64*d.attack);
     a.vault={x:a.x,y:a.y,hp:max,max,hurt:0};
     raid(g);
@@ -57,8 +67,59 @@ function raid(g){
   }
   if(a.wave>1)g.sound('dash');
 }
-export function guardVault(g){
+function nextThief(g){
+  const a=g.arena,i=a.wave++,dir=i*2.2-.5;
+  const e=g.spawn({x:a.x+175*Math.cos(dir),y:a.y+127*Math.sin(dir)},0,false);
+  e.sheet='foes';e.type=0;e.size=68+i*5;e.r=22;
+  e.max=e.hp=Math.round(e.max*(4.1+.8*i));
+  e.arrived=g.time;
+  e.next=Math.max(g.lane.entry,g.time)+.87;
+  a.target=e;
+  if(i)g.sound('dash');
+}
+function escape(g,e,dt){
+  const a=g.arena,t=g.time;
+  e.moving=false;
+  if(t<e.bound)return;
+  if(t>=e.next){
+    // Pick a point on the far side. A short tell lets the player time a snare.
+    const dir=Math.atan2(e.y-a.y,e.x-a.x)+Math.PI+(a.wave%2?.83:-.83);
+    e.flight={at:t+.58,x:a.x+205*Math.cos(dir),y:a.y+148*Math.sin(dir)};
+    e.next=t+2.75;
+  }
+  const f=e.flight;
+  if(!f)return;
+  e.angle=Math.atan2(f.y-e.y,f.x-e.x);
+  if(t<f.at)return;
+  const step=Math.min(distance(e,f),dt*(290+Math.min(170,g.trial.level*9)));
+  e.x+=Math.cos(e.angle)*step;e.y+=Math.sin(e.angle)*step;
+  e.moving=true;e.stride+=step/74;
+  if(distance(e,f)<1)e.flight=null;
+}
+function rockfall(g){
+  const a=g.arena,t=g.time,h=g.hero;
+  if(!g.mobs.length)return;
+  if(t>=a.nextFall){
+    a.rock={x:h.x,y:h.y,at:t,impact:t+1.48,r:73};
+    a.nextFall=t+Math.max(2.55,4.05-.12*g.trial.level);
+    g.sound('charge');
+  }
+  const z=a.rock;
+  if(z&&!z.done&&t>=z.impact){
+    z.done=t;
+    if(distance(h,z)<=z.r)g.hurtHero(51,z);
+    g.visual('danger',z,.44,{size:z.r,kind:2,dir:0});
+    g.shake=4;
+  }
+}
+export function updateArena(g){
   const a=g.arena;
+  if(a.chase){
+    if(!g.mobs.length&&a.wave<g.total)nextThief(g);
+    return;
+  }
+  if(a.mine)return rockfall(g);
+  if(!a.vault)return;
   if(a.vault.hp<=0){
     g.state='lost';g.reason='금고 파괴';g.lane.stop=g.time;return;
   }
@@ -118,12 +179,16 @@ function duelStep(g,e,dt){
   }
 }
 export function arenaFoe(g,e,dt){
-  if(g.arena.vault)raidStep(g,e,dt);else duelStep(g,e,dt);
+  if(g.arena.chase)escape(g,e,dt);
+  else if(g.arena.vault)raidStep(g,e,dt);
+  else duelStep(g,e,dt);
   g.contain(e);
 }
 export function arenaReady(g){
   const a=g.arena;
   if(!a||g.state!=='fight'||g.time<g.lane.entry)return false;
+  if(a.chase)return g.time>=a.ready&&a.target.hp>0;
+  if(a.mine)return !!a.rock&&!a.rock.done&&g.time>=a.rock.impact-.85&&g.time<a.rock.impact;
   if(a.vault)return a.vault.hp>0&&g.time>=a.ready;
   const c=g.boss.cast;
   return g.boss.hp>0&&!!c&&g.time>=c.parry&&g.time<c.impact;
@@ -131,7 +196,21 @@ export function arenaReady(g){
 export function arenaAction(g){
   if(!arenaReady(g))return false;
   const a=g.arena,t=g.time;
-  if(a.vault){
+  if(a.chase){
+    const e=a.target,fast=e.flight&&t>=e.flight.at;
+    a.ready=t+4.5;
+    a.counters++;
+    e.bound=t+(fast?3:1.65);e.boundAt=t;
+    e.flight=null;e.next=e.bound;e.slide=null;e.moving=false;
+    g.sound('bell');g.shake=2;
+  }else if(a.mine){
+    const z=a.rock;
+    z.done=t;z.smashed=true;a.counters++;
+    g.sound('counter');g.shake=5;
+    for(const e of g.mobs)g.damage(e,68,-1,{origin:z});
+    g.mobs=g.mobs.filter(e=>e.hp>0);
+    if(!g.mobs.length)g.finishLane();
+  }else if(a.vault){
     a.ready=t+bellCooldown;
     a.ring=t;
     for(const e of g.mobs){

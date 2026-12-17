@@ -1,16 +1,20 @@
 import {Battle} from './combat.js';
 import {paint} from './render.js';
-import {blinkId,seekerId,techniques,sunStats} from './codex.js';
+import {blinkId,seekerId,techniques,sunStats,isSupport} from './codex.js';
 import {artScale} from './masters.js';
-import {seeking,sheets} from './technique-effects.js';
+import {seeking,sheets,spiritSheet} from './technique-effects.js';
 
-export const battleArt=['young','jade','lord','mounts','foes','cast','objects','badges','vault','arsenal','navigation','courtyard','groundA','groundB','groundC','forces','gold-dragon','dragon-hunt','dragon-palm','dragon-burst','nine-suns','solar-burst','hostile','night','snowgate','summit','bamboo','tales','fort','horizons','highways','ultimates','omens','ascension','meridians','impacts','resonance','qi','blink','seeker','slam-peak','fissure','glacier','thunder','swords','sword-aura','whirlwind','wind-core','wind-kick','meridian-rays','prism',...sheets];
+export const battleArt=['young','jade','lord','mounts','foes','cast','objects','badges','vault','arsenal','navigation','courtyard','groundA','groundB','groundC','forces','gold-dragon','dragon-hunt','dragon-palm','dragon-burst','nine-suns','solar-burst','hostile','night','snowgate','summit','bamboo','tales','fort','horizons','highways','ultimates','omens','ascension','meridians','impacts','resonance','qi','blink','seeker','slam-peak','fissure','glacier','thunder','swords','sword-aura','whirlwind','wind-core','wind-kick','meridian-rays','prism',spiritSheet,...sheets];
 
 // Run actual attacks in a private sparring match. Its experience, loot, skill
 // timers and opponents never enter the saved campaign.
 export function practice(el,p,battle,id,variant,sound=()=>{},boss=false){
   const data={...p,step:battle.info.map*10,owned:p.owned.slice(),auto:false};
   data.owned[id]=Math.max(1,data.owned[id]);
+  if(isSupport(id)){
+    data.preset=0;
+    data.decks=[[id,...Array(7).fill(null)]];
+  }
   const g=new Battle(data,undefined,sound),h=g.hero;
   const ray=id===2||id===26,dragon=id===4,sun=id===3;
   const dir=[0,2,4,26,44,50].includes(id)?variant*Math.PI/4:0,distance=dragon?378:id===0?130:id>=12?Math.min(174,techniques[id].range-18):200;
@@ -61,7 +65,7 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false){
       id===3||id===8||id===9?center.x:center.x-136,
     y:offset?center.y-Math.sin(dir)*offset:id===0||id===44?center.y-dy/2:center.y
   };
-  const size=sun?984:dragon?(boss?956:1066):ray?(id===2?894:698):id===40?794:id===50?1210:id===48?900:id===44?822:id===53?991:id===51?976:id===49?977:id>=18?Math.max(homing?795:678,techniques[id].radius*2.67+102):id===0?574:[1,2,3,4].includes(id)?710:525;
+  const size=sun?984:dragon?(boss?956:1066):ray?(id===2?894:698):id===28?799:id===40?794:id===50?1210:id===48?900:id===44?822:id===53?991:id===51?976:id===49?977:id>=18?Math.max(homing?795:678,techniques[id].radius*2.67+102):id===0?574:[1,2,3,4].includes(id)?710:525;
   const vh=size*el.height/el.width;
   const lift=dragon?27:sun?35:ray?25:id===40?78:id===48?112:id===53?69:id===blinkId||id===seekerId?29:42;
   const box={x:center.x-size/2,y:center.y-vh*.5-lift,vw:size,vh};
@@ -81,7 +85,7 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false){
         e.hp=e.max=Math.ceil(defense*g.status.attack*artScale(id,g.status.points[id]));
       }
     }
-    if(id===43){
+    if(id===43&&!boss){
       // Show the frost shell first, then let the following column break it.
       g.mobs[1].hp=g.mobs[1].max=Math.ceil(1.8*techniques[id].power*g.status.attack*artScale(id,g.status.points[id]));
     }

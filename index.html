@@ -54,7 +54,8 @@
         </button>
         <div id="currency"><span title="금화"><b class="glyph g13"></b><span id="gold">0</span></span><span title="소환석"><b class="crystal"></b><span id="stones">0</span></span></div>
         <button id="guide">
-          <small id="taskName">강호 임무</small><span id="taskCount"></span>
+          <span id="orderNumber"></span>
+          <small id="taskName">강호 지령</small><span id="taskCount"></span>
           <span class="taskProgress" aria-hidden="true"><i id="taskFill"></i></span>
           <span class="taskLoot">
             <span id="taskGold"><i class="drop gold"></i><span></span></span>
@@ -170,11 +171,6 @@
           <h2 id="heading"></h2>
           <button id="goldRoute"><i class="drop gold"></i>황금전 ›</button>
           <button id="close" class="round" aria-label="닫기">×</button>
-          <nav id="worldTabs" class="travel" aria-label="강호 활동" hidden>
-            <button class="go" data-do="world">지도</button>
-            <button class="go" data-do="dungeons">던전</button>
-            <button class="go" data-do="supply">광고 보상</button>
-          </nav>
           <div id="content"></div>
           <div id="flash" role="status" hidden></div>
         </div>

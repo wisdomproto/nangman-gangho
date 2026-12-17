@@ -96,6 +96,8 @@
 #arenaSkill small{border-radius:20px;background:#230a2480;color:#fffbe3;padding:4px 7px;font-size:16px;min-width:52px}
 #view.inArena #arenaSkill.bell{background:linear-gradient(#ffd751,#f8851c 60%,#cf430d)}
 #arenaSkill.bell i{background-position:66.667% 0}
+#arenaSkill:is([data-trial=chase],[data-trial=mine]) i{background:#452144 url('/murim/art/expedition-items.webp') 0 100%/200% 200%}
+#arenaSkill[data-trial=mine]:not(.bell) i{background-position:100% 100%}
 #view.inArena #arenaSkill:disabled{background:linear-gradient(#684652,#432336);box-shadow:0 3px #37121c,inset 0 0 0 2px #ffc68a82}
 #view.inArena #arenaSkill:disabled i{filter:grayscale(.5);opacity:.78}
 #view.inArena #arenaSkill.timed{box-shadow:0 0 0 3px #fff796,0 0 28px 8px #66fff7,inset 0 0 0 2px #fff5a7;scale:1.065}

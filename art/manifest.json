@@ -113,6 +113,16 @@
     "bytes": 497162,
     "sha256": "bf94b849035925362788bc926abb333782d018625268272ffc3a703a7a5c3ff0"
   },
+  "expedition-items.webp": {
+    "bytes": 175802,
+    "sha256": "734f31ce6bb860ae53b4781ddac6a7463c67335b36578909c41e1ad91448d538",
+    "versioned": true
+  },
+  "expeditions.webp": {
+    "bytes": 521970,
+    "sha256": "6481f21cdba483215483d9e4f78fb18dc1735b2dfffc27a5ed62fbe629130baf",
+    "versioned": true
+  },
   "fissure.webp": {
     "bytes": 211392,
     "sha256": "bb774a21cf5f86bc49223d2e8aff15c6629d2e6e4ce0f2e0042dc2330e0a942e"
@@ -305,6 +315,11 @@
   "solar-burst.webp": {
     "bytes": 232076,
     "sha256": "c0f4fafc362df9d21e59b610e0ef5adc47ac65071fed989a351b53ae0509cb27"
+  },
+  "spirit-motion.webp": {
+    "bytes": 271042,
+    "sha256": "b27c0f11772ad7932abba6d60fedbe95ab1bb133ddc3baf238ba023e03866325",
+    "versioned": true
   },
   "stomp-jade.webp": {
     "bytes": 727336,

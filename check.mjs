@@ -7,11 +7,10 @@ import {lamps} from './lighting.js';
 import {fresh,draw,stats,levelXP,levelUp,gain,spare,combine,reward,restore,save,resetProgress,train,learn,cleared,equip,enhance,deck,put,requirements,roll,forgeOdds,optionFee,saveKey,selectOptions,gear as catalog,gearGrade,gearOrder,gearLine,gearPercent,sets,best,canFuse,studyOrder,advanceForge,forgeDisplay,forgeState,forgeValue} from './progress.js';
 import {remaining,damageZone} from './challenge.js';
 import {grow,trials} from './tools/route.mjs';
-import {resetPeriods} from './economy.js';
 import {growthState,investGrowth,advanceGrowth,refundGrowth,fusionPlan,growthBonus} from './progress.js';
 import {optionLevel,optionGrade,optionTables,fee,trainingMax,setName,setSkill} from './progress.js';
-import {characterAlerts,accrueHunt,collectHunt,canCollect,huntLimit,huntTarget,huntRoom,slotLevels,drawOdds,gradeOpensAt,bonusRank} from './progress.js';
-import {menuAlerts,forgeAlerts,canDraw,drawCost,forgeFee} from './progress.js';
+import {characterAlerts,accrueHunt,collectHunt,canCollect,huntLimit,huntTarget,huntRoom,slotLevels,drawOdds,gradeOpensAt} from './progress.js';
+import {menuAlerts,forgeAlerts,canDraw,drawCost,forgeFee,xpBonus} from './progress.js';
 import {acts,dashId,techniques,blinkId,seekerId,isSupport,steeds} from './codex.js';
 
 const seed=Number(process.argv[2]||81);
@@ -208,12 +207,25 @@ console.log('Growth caps, manual promotions, old allocations, reset and fusion p
 }
 console.log('Repeating field, 30 s deadline, defeat, eight slots, all 54 casts and dodge zones OK');
 
+const realTime=Date.now;
+let campaignTime=Date.parse('2031-01-06T10:00:00+09:00');
+Date.now=()=>campaignTime;
 const p=fresh(),spans=[],bossArts=new Set();
 let g,ally=0,elites=0,loX,loY,hiX,hiY,firstStall=null,days=1;
 const supplies=[];
+// The 100-gate regression models a short first hunt and 15 minutes of
+// hunting on return days. The full field simulation is in tools/play50.mjs.
+function fieldSession(seconds,killsPerSecond){
+  for(let i=0;i<seconds;i++){
+    campaignTime+=1000;
+    for(let j=0;j<killsPerSecond;j++)gain(p,false,true);
+    if(canCollect(p.huntLoot))assert.ok(collectHunt(p));
+  }
+}
 for(let step=0;step<100;step++){
   p.step=step;
-  grow(p,firstStall!==null?'trials':study?'study':'training');
+  if(firstStall===null)fieldSession(35,4);
+  grow(p,firstStall!==null?'trials':study?'study':'forge');
   if(step%10===0){loX=loY=Infinity;hiX=hiY=-Infinity}
   if(!step)g=new Battle(p,undefined,undefined,true);else g.begin(true,true);
   const startLevel=p.level;
@@ -221,7 +233,7 @@ for(let step=0;step<100;step++){
   assert.equal(act,acts[Math.floor(step/10)]);
   assert.equal(g.elite,stage===5||stage===10);
   assert.equal(g.boss,null);
-  const onPath=a=>a.x>=g.lane.left&&a.x<=g.lane.end&&Math.abs(a.y-g.lane.midY)<=74;
+  const onPath=a=>a.x>=g.lane.left&&a.x<=g.lane.end&&Math.abs(a.y-g.lane.midY)<=g.lane.halfDepth;
   const crowd=[60,72,84,96,108,120,132,144,156,180][map];
   assert.equal(g.total,g.elite?crowd/3+1:crowd);
   assert.equal(g.name,stage===10?act.boss:stage===5?act.mid:'');
@@ -240,11 +252,13 @@ for(let step=0;step<100;step++){
       firstStall=step;
     }else{
       if(!p.activities.keys.gold&&!p.activities.keys.xp){
-        assert.ok(++days<=9,'Campaign stalled at '+(step+1));
-        resetPeriods(p,Date.now()+(days-1)*86400000);
+        assert.ok(++days<=9,'Campaign stalled at '+(step+1)+' Lv.'+p.level+' power '+stats(p).strength);
+        campaignTime+=86400000;
+        fieldSession(900,8);
+        grow(p,'trials');
       }
       const before=supplies.length;
-      trials(p,supplies);
+      trials(p,supplies,['gold','xp','chase','mine']);
       assert.ok(supplies.length>before,'No dungeon payout at '+(step+1));
     }
     step--;continue;
@@ -271,10 +285,16 @@ for(let step=0;step<100;step++){
   if(stage===10)spans.push([act.name,Math.round(hiX-loX),Math.round(hiY-loY)]);
 }
 assert.equal(bossArts.size,5);assert.equal(ally,1);assert.equal(elites,20);
-assert.ok(firstStall>=19&&firstStall<65);
-assert.ok(supplies.length>0&&p.forge[0]>0&&p.owned.filter(Boolean).length>36);
+assert.ok(firstStall>=(study?10:19)&&firstStall<35,'First stall at '+(firstStall+1));
+const learned=p.owned.filter(Boolean).length,eligible=studyOrder.filter(id=>requirements(p,id).lv<=p.level);
+// A low-equipment start can finish below the 37th manual's Lv.121 gate.
+// In that case require every level-eligible lesson instead.
+assert.ok(supplies.length>0&&p.forge[0]>0&&p.level>=100);
+assert.ok(learned>=Math.min(37,eligible.length),'Final level '+p.level+', learned '+learned);
+assert.ok(studyOrder.filter(id=>p.owned[id]).every(id=>eligible.includes(id)));
 assert.deepEqual(restore(),p);
-console.log('100 stages cleared, 20 bosses, final ally OK. Seed',seed,study?'study':'training','first stall',firstStall+1,'days',days);
+Date.now=realTime;
+console.log('100 stages cleared, 20 bosses, final ally OK. Seed',seed,study?'study':'forge','first stall',firstStall+1,'days',days);
 console.log('After 100 gates, Lv.',p.level,'known',p.owned.filter(Boolean).length);
 console.table(spans);
 const second=fresh();second.round=2;
@@ -287,8 +307,7 @@ assert.ok(new Battle(second).mobs[0].max>new Battle(fresh()).mobs[0].max);
   player.stones=1000;
   const awards=draw(player,10);
   assert.deepEqual(player.wear,[0,0,0,0]);
-  assert.equal(awards.length,10);assert.ok(awards[9].bonus);
-  assert.ok(awards[9].grade>=2);
+  assert.equal(awards.length,10);assert.equal(awards.filter(a=>a.study).length,1);
   assert.equal(player.insight,1);assert.ok(awards[9].study);
   for(const a of awards)assert.equal(a.text,catalog[a.slot][a.id]);
   assert.equal(player.coins,500);assert.equal(player.stones,0);
@@ -492,8 +511,8 @@ console.log('Migration, economy, enchants, equipment, presets and learning OK');
   const x=fresh();x.step=3;
   x.xp=levelXP(x)-1;
   assert.equal(levelUp(x),false);assert.equal(x.level,1);
-  gain(x,true);for(let i=0;i<99;i++)gain(x,false);
-  assert.equal(x.xp,62+Math.floor((20+99*2)*1.04));
+  gain(x,true);for(let i=0;i<119;i++)gain(x,false);
+  assert.equal(x.xp,62+Math.floor((20+119*2)*1.04));
   assert.equal(x.level,1);assert.equal(spare(x),0);
   save(x);
   const y=restore(),cost=levelXP(y),before=stats(y);
@@ -528,7 +547,8 @@ console.log('Migration, economy, enchants, equipment, presets and learning OK');
   }
   assert.ok(clearedGroups>15&&maxX-minX>750&&maxY-minY>750);
   assert.ok(moved>90*120*.12&&moved<90*120*.75,'Alternate between travelling and fighting');
-  assert.equal(x.level,42);assert.ok(x.xp>=levelXP(x));assert.equal(g.kills,x.fieldKills);
+  assert.equal(x.level,42);assert.ok(x.xp<levelXP(x));assert.equal(g.kills,x.fieldKills);
+  assert.equal(x.xp,Math.floor(g.kills*8*(100+xpBonus(x))/100));
   assert.ok(x.fieldKills>g.startCount);assert.equal(x.step,65);
   g.input={x:hero.x>900?-1:1,y:0};step(g,30);assert.equal(hunt.focus,null);
   g.input.x=0;step(g,180);assert.ok(hunt.focus);
@@ -737,15 +757,15 @@ console.log('New loadout, six blink contacts, manual override, live tracking, re
   assert.equal(collectHunt(p,now),null);
   for(let i=0;i<30;i++){
     const before=p.xp,drop=gain(p,false,true,now);
-    assert.equal(p.xp-before,drop);assert.equal(p.xp,Math.floor((i+1)*208/100));
+    assert.equal(p.xp-before,drop);assert.equal(p.xp,Math.floor((i+1)*624/100));
   }
-  assert.equal(p.kills,30);assert.equal(p.coins,500);assert.equal(p.xp,62);assert.equal(p.ore,20);
-  assert.ok(!levelUp(p));assert.ok(!canCollect(p.huntLoot));
+  assert.equal(p.kills,30);assert.equal(p.coins,500);assert.equal(p.xp,187);assert.equal(p.ore,20);
+  assert.equal(p.level,1);assert.ok(!canCollect(p.huntLoot));
   assert.equal(p.huntLoot.coins,90);assert.equal(p.huntLoot.ore,1);assert.equal(p.huntLoot.xp,0);
   save(p);const q=restore();assert.deepEqual(q,p);
   const full=accrueHunt(q,now+huntLimit*3);
   assert.equal(full.elapsed,huntLimit);
-  assert.equal(full.xp,6*720);assert.equal(q.xp,62);
+  assert.equal(full.xp,6*720);assert.equal(q.xp,187);
   assert.equal(full.coins,90+14*720);assert.equal(full.stones,360);assert.equal(full.ore,73);
   // No elapsed duration can unlock the chest. Even a full offline wallet
   // must continue receiving normal field kills.
@@ -756,7 +776,7 @@ console.log('New loadout, six blink contacts, manual override, live tracking, re
   assert.equal(collectHunt(q,now+huntLimit*4),null);
   gain(q,false,true,now+huntLimit*4);
   const snap=structuredClone(q.huntLoot),balance=q.coins,experience=q.xp;
-  const units=(target*2+20)*104; // field kills and one gate boss, +4% from starter arts
+  const units=(target*6+60)*104; // field kills and one gate boss, +4% from starter arts
   assert.equal(snap.xp,6*720);assert.equal(experience,Math.floor(units/100));assert.equal(q.xpRemainder,units%100);
   const writer=localStorage.setItem;localStorage.setItem=()=>{throw Error('full')};
   assert.equal(collectHunt(q,now+huntLimit*4),false);
@@ -841,18 +861,18 @@ console.log('New loadout, six blink contacts, manual override, live tracking, re
   for(let i=30;i<huntTarget(p);i++)gain(p,false,true,now);
   accrueHunt(p,now+60000);save(p);
   const again=restore();assert.deepEqual(again,p);
-  assert.equal(collectHunt(again,now+60000).xp,2);
-  assert.equal(restore().xp,p.xp+2);
+  assert.equal(collectHunt(again,now+60000).xp,3);
+  assert.equal(restore().xp,p.xp+3);
   Object.assign(old.huntLoot,{kills:0,xp:2,xpRemainder:0});save(old);
   const timed=restore();assert.equal(timed.xp,20);assert.equal(timed.huntLoot.xp,2);
   memory.delete(saveKey);
 }
-for(let lv=1;lv<=10;lv++)for(const bonus of [false,true]){
-  const chances=Array.from({length:6},(_,i)=>drawOdds(lv,i,bonus));
+for(let lv=1;lv<=10;lv++){
+  const chances=Array.from({length:6},(_,i)=>drawOdds(lv,i));
   assert.ok(Math.abs(chances.reduce((a,b)=>a+b,0)-1)<1e-10);
   assert.ok(chances.every(x=>x>=0));
   for(let i=0;i<6;i++){
-    assert.equal(chances[i]>0,lv>=gradeOpensAt(i)&&(!bonus||i>=bonusRank(lv)));
+    assert.equal(chances[i]>0,lv>=gradeOpensAt(i));
   }
 }
 console.log('Claim safety, timed loot, notification paths and ten levels of summon odds OK');

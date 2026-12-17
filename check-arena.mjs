@@ -99,16 +99,70 @@ test('A finishing counter just before timeout locks in the clear immediately',()
   assert.equal(g.kills,1);
   assert.ok(remaining(g)>0);
 });
-test('Both first floors can be cleared on auto, with one payout and no campaign progression',()=>{
-  for(const kind of ['gold','xp']){
+test('A moving thief can be bound, taking more damage, before the next thief arrives',()=>{
+  for(const timed of [false,true]){
+    const g=enter('chase'),a=g.arena,e=a.target;
+    until(g,()=>arenaReady(g)&&(!timed||g.time>=e.flight?.at));
+    if(timed)assert.ok(e.moving);
+    assert.equal(arenaAction(g),true);
+    assert.equal(arenaAction(g),false);
+    const {x,y,hp}=e;
+    assert.ok(Math.abs(e.bound-g.time-(timed?3:1.65))<.01);
+    g.damage(e,20);
+    assert.equal(hp-e.hp,29);
+    until(g,()=>g.time>=e.boundAt+.3);
+    assert.deepEqual([e.x,e.y],[x,y]);
+    g.damage(e,5000);
+    until(g,()=>a.wave===2);
+    assert.equal(g.state,'fight');
+    assert.equal(g.mobs.length,1);
+    assert.notEqual(e,a.target);
+    assert.equal(g.kills,1);
+    assert.equal(a.wave,2);
+  }
+});
+test('A boulder targets the old position. Moving away, staying and smashing have distinct outcomes',()=>{
+  for(const action of ['move','stay','smash']){
+    const g=enter('mine'),a=g.arena,hp=g.hero.hp;
+    g.cooldown=100;
+    until(g,()=>!!a.rock);
+    const r=a.rock;
+    assert.equal(arenaAction(g),false);
+    if(action==='move')g.input.x=1;
+    until(g,()=>arenaReady(g));
+    if(action==='smash'){
+      assert.equal(arenaAction(g),true);
+      assert.equal(arenaAction(g),false);
+    }
+    until(g,()=>g.time>r.impact+.1);
+    assert.equal(g.hero.hp<hp,action==='stay');
+    assert.equal(a.counters,action==='smash'?1:0);
+    for(const e of g.mobs)assert.equal(e.max-e.hp,action==='smash'?68:0);
+  }
+});
+test('Smashing the last veins settles once. Failing to mine spends no keys',()=>{
+  const g=enter('mine'),before=structuredClone(g.p);
+  until(g,()=>arenaReady(g));
+  for(const e of g.mobs)e.hp=1;
+  assert.ok(arenaAction(g));
+  assert.equal(g.state,'clear');
+  assert.equal(g.kills,4);
+  assert.equal(arenaAction(g),false);
+  assert.deepEqual(g.p,before);
+  const loss=enter('mine',3);
+  until(loss,()=>loss.state==='lost');
+  assert.deepEqual(loss.p,before);
+});
+test('All first floors can be cleared on auto, with one payout and no campaign progression',()=>{
+  for(const kind of ['gold','xp','chase','mine']){
     const g=enter(kind,1,true),p=g.p,before=structuredClone(p);
     until(g,()=>g.state==='won');
-    assert.equal(g.kills,kind==='gold'?36:1);
+    assert.equal(g.kills,g.total);
     assert.ok(remaining(g)>0);
     assert.deepEqual(p,before);
     assert.equal(complete(p,kind,1),g.trial.first);
     assert.equal(complete(p,kind,1),0);
-    assert.equal(p.activities.keys[kind],before.activities.keys[kind]-1);
+    assert.equal(p.activities.keys[kind],before.activities.keys[kind]);
     assert.equal(p.step,before.step);
   }
 });

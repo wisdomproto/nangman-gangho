@@ -15,8 +15,13 @@ for(const hostname of ['127.0.0.1','[::1]','localhost','example.org','localhost.
   assert.equal(mainJob(x).route,'char');
   x.level=3;
   assert.ok(claim(x,'main',0));assert.equal(claim(x,'main',0),false);
-  x.training[0]=3;x.growth[0]=2;x.step=5;
-  for(const key of ['attack','points','stage'])assert.equal(claim(x,'main',0).event,key);
+  x.training[0]=3;x.growth[0]=2;
+  assert.equal(claim(x,'main',0).event,'attack');
+  x.step=1;
+  for(const key of ['stage','points'])assert.equal(claim(x,'main',0).event,key);
+  x.step=2;x.owned[14]=1;x.decks[0][2]=14;
+  for(const key of ['stage','level','arts','loadout'])assert.equal(claim(x,'main',0).event,key);
+  x.step=3;assert.equal(claim(x,'main',0).event,'stage');
   assert.equal(mainJob(x).route,'forge');
   x.forge[0]=4;
   assert.equal(claim(x,'main',0).goal,1);
@@ -30,23 +35,23 @@ for(const hostname of ['127.0.0.1','[::1]','localhost','example.org','localhost.
 
 const p=fresh();
 const mon=Date.parse('2030-01-07T00:00:00+09:00'),hour=3600e3,day=24*hour;
-// One receipt covers all tabs, including completed milestones and backlogged repeats.
+// One receipt covers all three mission tabs. Completed field orders stay available.
 {
   const x=fresh();
   x.level=155;x.activities.index=2;x.training[0]=3;
   for(const [event,n] of Object.entries({kill:2707,stage:11,draw:31,level:4,train:1,xp:2}))record(x,event,n,mon);
   assert.ok(claim(x,'daily',0,mon));
   assert.ok(claim(x,'repeat',0,mon));
-  const single=structuredClone(x);
+  const single=structuredClone(x),pending=mainJob(x);
   let count=0;
-  for(const key of ['main','daily','weekly','repeat']){
+  for(const key of ['daily','weekly','repeat']){
     for(const i of listJobs(single,key,mon).keys())while(claim(single,key,i,mon))count++;
   }
   const expected={count,gold:single.coins-x.coins,xp:single.xp-x.xp,stones:single.stones-x.stones};
-  assert.equal(readyQuest(x,mon),'main');
+  assert.equal(readyQuest(x,mon),'daily');
   assert.deepEqual(claimAll(x,mon),expected);
   assert.deepEqual(x,single);
-  assert.equal(mainJob(x).event,'points');
+  assert.deepEqual(mainJob(x),pending);
   assert.equal(x.level,155);
   assert.equal(x.activities.repeat.counts.kill,7);
   assert.equal(x.activities.repeat.claimed.kill,9);
@@ -54,11 +59,16 @@ const mon=Date.parse('2030-01-07T00:00:00+09:00'),hour=3600e3,day=24*hour;
   assert.equal(readyQuest(x,mon),undefined);
   assert.deepEqual(claimAll(x,mon),{count:0,gold:0,xp:0,stones:0});
   assert.deepEqual(x,single);
+  assert.deepEqual(claim(x,'main',0,mon),pending);
+  assert.equal(claim(x,'main',0,mon).event,'attack');
+  assert.equal(mainJob(x).event,'stage');
 }
 {
   const x=fresh();
   record(x,'kill',2501,mon-1);
-  assert.equal(claimAll(x,mon).count,9); // main and eight repeats, no expired daily or weekly
+  assert.equal(claimAll(x,mon).count,8); // eight repeats, no expired daily or weekly
+  assert.equal(readyQuest(x,mon),undefined);
+  assert.equal(claim(x,'main',0,mon).event,'kill');
   assert.equal(mainJob(x).event,'level');
   assert.equal(x.activities.repeat.counts.kill,101);
   record(x,'train',1,mon);
@@ -69,14 +79,17 @@ const mon=Date.parse('2030-01-07T00:00:00+09:00'),hour=3600e3,day=24*hour;
 // A high-level player sees the same numbers in the mission list and the
 // receipt. Leveling remains manual and a paid daily keeps its original value.
 {
-  for(let level=1;level<=40;level++)
-    assert.equal(levelXP({level}),48+Math.floor(Math.sqrt(level)*15));
+  for(const [level,cost] of [[1,63],[2,245],[12,3300],[20,14150],[40,111000],[49,261000],[50,470000]])
+    assert.equal(levelXP({level}),cost);
+  for(const level of [20,40,50])
+    assert.ok(levelXP({level})>1.7*levelXP({level:level-1}));
   for(let level=2;level<=500;level++)
     assert.ok(levelXP({level})>=levelXP({level:level-1}));
   const x=fresh();x.level=200;x.round=2;x.step=23;x.owned.fill(1);
   const need=levelXP(x);
   for(let i=0;i<300;i++)gain(x,false,true,mon);
-  assert.equal(x.xp,1248);assert.ok(x.xp<need/100);
+  const fieldXP=300*3*208/100;
+  assert.equal(x.xp,fieldXP);assert.ok(x.xp<need/100);
   assert.equal(x.huntLoot.xp,0);
   assert.equal(readyXPQuest(x,mon),'daily');
   const first=listJobs(x,'daily',mon)[0].xp;
@@ -85,14 +98,14 @@ const mon=Date.parse('2030-01-07T00:00:00+09:00'),hour=3600e3,day=24*hour;
   assert.equal(claim(x,'daily',0,mon),false);
   assert.equal(readyXPQuest(x,mon),'repeat');
   const extra=claim(x,'repeat',0,mon).xp;
-  assert.ok(extra>1248&&extra<first);
+  assert.ok(extra>fieldXP&&extra<first);
   assert.equal(readyXPQuest(x,mon),undefined);
   record(x,'stage',10,mon);
   const daily=claim(x,'daily',3,mon);
   assert.equal(readyXPQuest(x,mon),'weekly');
   const weekly=claim(x,'weekly',1,mon);
   assert.ok(weekly.xp>daily.xp&&daily.xp>first);
-  assert.equal(x.xp,1248+first+extra+daily.xp+weekly.xp);
+  assert.equal(x.xp,fieldXP+first+extra+daily.xp+weekly.xp);
   assert.equal(x.level,200);assert.ok(levelUp(x));
   assert.equal(listJobs(x,'daily',mon)[0].xp,first);
   assert.ok(listJobs(x,'daily',mon+day)[0].xp>first);
@@ -112,7 +125,7 @@ const mon=Date.parse('2030-01-07T00:00:00+09:00'),hour=3600e3,day=24*hour;
 }
 const a=resetPeriods(p,mon-1);
 assert.deepEqual(deck(p),[12,13,null,null,null,null,null,null]);
-assert.equal(a.keys.gold,10);
+assert.equal(a.keys.gold,2);
 a.keys.gold=1;
 record(p,'kill',605,mon-1);
 assert.equal(claim(p,'daily',0,mon-1).stones,500);
@@ -124,7 +137,7 @@ const past=rewardTicket(p,'stones',mon-1);
 assert.equal(past.grant(mon),false);
 assert.equal(listJobs(p,'daily',mon)[0].count,0);
 assert.equal(listJobs(p,'weekly',mon)[0].count,0);
-assert.equal(a.keys.gold,3);
+assert.equal(a.keys.gold,2);
 for(let i=0;i<2;i++)assert.ok(claim(p,'repeat',0,mon));
 assert.equal(claim(p,'repeat',0,mon),false);
 assert.equal(listJobs(p,'repeat',mon)[0].count,5);
@@ -143,18 +156,27 @@ assert.equal(claim(p,'daily',ad,mon),false);
 assert.equal(p.stones,start+3000);
 assert.equal(available(p,'gold',mon+hour),1);
 assert.equal(rewardTicket(p,'gold',mon).grant(mon),true);
-assert.equal(a.keys.gold,4);
+assert.equal(a.keys.gold,3);
+assert.equal(available(p,'gold',mon),0);
 assert.equal(available(p,'gold',mon),0);
 assert.equal(available(p,'stones',mon+day),2);
-assert.equal(a.keys.gold,6);
+assert.equal(a.keys.gold,2);
 assert.equal(listJobs(p,'daily',mon+day)[ad].count,0);
 record(p,'kill',2500,mon+day);
 assert.ok(claim(p,'weekly',0,mon+day*6));
 assert.equal(claim(p,'weekly',0,mon+day*6),false);
 assert.equal(listJobs(p,'weekly',mon+day*7)[0].paid,false);
 assert.equal(listJobs(p,'weekly',mon+day*7)[0].count,0);
-assert.equal(available(p,'gold',mon+day*7),0);
-for(const kind of ['xp','gold']){
+assert.equal(available(p,'gold',mon+day*7),1);
+assert.equal(a.keys.gold,2);
+{
+  const x=fresh(),a=x.activities;
+  a.keys={gold:0,xp:1};a.best={gold:4,xp:2};
+  resetPeriods(x);
+  assert.deepEqual(a.keys,{gold:0,xp:1,chase:2,mine:2});
+  assert.deepEqual(a.best,{gold:4,xp:2,chase:0,mine:0});
+}
+for(const kind of ['xp','gold','chase','mine']){
   const run=fresh(),g=new Battle(run);
   const d=dungeon(kind,1),before=structuredClone(run);
   assert.equal(complete(run,kind,1,true),0);
@@ -163,16 +185,30 @@ for(const kind of ['xp','gold']){
   assert.ok(['clear','won'].includes(g.state));
   assert.deepEqual(run,before);
   assert.equal(complete(run,kind,1),d.amount*2);
+  assert.equal(run.activities.keys[kind],2);
   assert.equal(complete(run,kind,1),0);
   assert.equal(complete(run,kind,1,true),d.amount);
+  assert.equal(complete(run,kind,1,true),d.amount);
   assert.equal(complete(run,kind,1,true),0);
-  assert.equal(complete(run,kind,2),0);
   assert.equal(run.level,1);assert.equal(run.step,0);
   assert.equal(run.activities.keys[kind],0);
   assert.equal(run.activities.best[kind],1);
-  assert.equal(run.xp,kind==='xp'?1425:0);
-  assert.equal(run.coins,kind==='gold'?5000:500);
-  assert.equal(run.activities.daily.counts[kind],2);
+  assert.equal(run.xp,kind==='xp'?1900:0);
+  assert.equal(run.coins,kind==='gold'?6500:500);
+  assert.equal(run.stones,before.stones+(kind==='chase'?4000:0));
+  assert.equal(run.ore,before.ore+(kind==='mine'?32:0));
+  assert.equal(run.activities.daily.counts[kind],3);
+  assert.equal(complete(run,kind,2),dungeon(kind,2).first);
+  assert.equal(complete(run,kind,3),dungeon(kind,3).first);
+  assert.equal(run.activities.keys[kind],0);
+  assert.equal(complete(run,kind,3,true),0);
+  const ad=rewardTicket(run,kind);
+  assert.ok(ad.grant());assert.equal(ad.grant(),false);
+  assert.equal(run.activities.keys[kind],1);
+  assert.equal(complete(run,kind,4,true),0);
+  assert.equal(complete(run,kind,1,true),d.amount);
+  assert.equal(run.activities.keys[kind],0);
+  assert.equal(run.activities.best[kind],3);
 }
 // Later training outgrows ordinary hunting, even on the shorter stat tracks.
 {
@@ -200,7 +236,7 @@ for(const kind of ['xp','gold']){
   assert.equal(complete(x,'gold',10,false,mon),floor.first);
   assert.equal(complete(x,'gold',10,false,mon),0);
   assert.equal(complete(x,'gold',10,true,mon),floor.amount);
-  assert.equal(a.keys.gold,0);
+  assert.equal(a.keys.gold,1);
   const price=fee(x,0);
   assert.ok(floor.first>=price&&floor.amount<price);
   assert.ok(train(x,0));

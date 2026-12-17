@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {activities,firstStep,guideCopy} from './activities.js';
-import {mainJob,record,claim,claimAll,dungeon,guideKillGap} from './economy.js';
-import {fresh,levelXP,levelUp,huntTarget,reward,learn,nextLesson,requirements,save,restore,resetProgress,gain,fee,drawCost,forgeFee} from './progress.js';
+import {mainJob,record,claim,claimAll,dungeon} from './economy.js';
+import {fresh,levelXP,levelUp,huntTarget,reward,learn,nextLesson,requirements,save,restore,resetProgress,gain,fee,drawCost,forgeFee,train,investGrowth,put,enhance,createAutoSummon} from './progress.js';
 
 const tip=(p,...args)=>firstStep(p,mainJob(p),...args);
 function lesson(index){
@@ -45,7 +45,7 @@ test('guide uses current costs, progress and trial payouts without spending',()=
   const before=JSON.stringify(p);
   const describe=key=>guideCopy(p,mainJob(p),key).join(' ');
   assert.ok(describe('train:0').includes(fee(p,0)+'냥'));
-  assert.ok(describe('draw:1').includes(drawCost+'개'));
+  assert.ok(describe('autoDraw').includes(drawCost+'개'));
   assert.ok(describe('strike').includes(forgeFee(p,0)+'개'));
   assert.ok(describe('trial:xp').includes(String(2*dungeon('xp',1).amount)));
   assert.equal(JSON.stringify(p),before);
@@ -53,51 +53,54 @@ test('guide uses current costs, progress and trial payouts without spending',()=
   assert.ok(describe('trial:gold').includes(dungeon('gold',5).first.toLocaleString('ko-KR')));
 });
 
-test('opening missions leave real combat between prompts and introduce summoning after 1-5',()=>{
+test('opening orders teach one action at a time, with no idle kill gap or forced dungeon',()=>{
   const p=fresh();
-  const hunt=n=>{for(let i=0;i<n;i++)gain(p,false,true,1000)};
-  const collect=event=>{
+  globalThis.localStorage={setItem(){}};
+  const take=event=>{
     assert.equal(mainJob(p).event,event);
-    assert.equal(tip(p),'#taskPay');
-    assert.ok(claim(p,'main',0));
-    assert.equal(tip(p),'');
-    hunt(guideKillGap-1);
-    assert.equal(tip(p),'');
-    hunt(1);
+    assert.ok(claim(p,'main',0),event);
+    assert.ok(!('guideAfterKills' in p.activities));
   };
-  assert.equal(tip(p),'');
-  hunt(20);
-  assert.equal(tip(p,'menu'),'');
-  collect('kill');
-  assert.equal(mainJob(p).event,'level');
+  const gate=step=>{
+    assert.equal(mainJob(p).goal,step);
+    reward(p);p.step++;take('stage');
+  };
+  for(let i=0;i<38;i++)gain(p,false,true);
+  assert.equal(tip(p),'#taskPay');
+  take('kill');
   assert.equal(tip(p),'#nav [data-pane="character"]');
-  assert.ok(levelUp(p));
-  hunt(30);
-  assert.ok(levelUp(p));
-  collect('level');
+  assert.ok(levelUp(p));take('level');
   assert.equal(tip(p,'character'),'[data-menu="train:0"]');
-  p.training[0]=1;
-  collect('attack');
-  assert.equal(tip(p,'character'),'[data-menu="char:1"]');
-  p.growth[0]=1;
-  collect('points');
+  assert.ok(train(p,0));take('attack');
   assert.equal(tip(p),'#challenge');
-  assert.equal(p.draws,0);
-  for(;p.step<5;p.step++){
-    assert.equal(mainJob(p).event,'stage');
-    reward(p);
-  }
-  collect('stage');
-  assert.equal(mainJob(p).n,6);
-  assert.equal(tip(p),'#shop');
-  assert.equal(tip(p,'shop'),'[data-menu="draw:1"]');
-  p.stones=0;
+  gate(1);
+  assert.equal(tip(p,'character'),'[data-menu="char:1"]');
+  assert.ok(investGrowth(p,0));take('points');
   assert.equal(tip(p),'');
-  record(p,'draw');
-  assert.equal(tip(p,'shop'),'#close');
-  collect('draw');
+  gate(2);
+  while(p.xp<levelXP(p))gain(p,false,true);
+  assert.ok(levelUp(p));take('level');
+  assert.equal(tip(p,'book','art'),'[data-menu="learnNow:14"]');
+  assert.ok(learn(p,14));take('arts');
+  assert.equal(tip(p,'book'),'[data-menu="equip:14"]');
+  assert.ok(put(p,14,2));take('loadout');
+  gate(3);
+  assert.equal(tip(p,'gear','forge'),'[data-menu="strike"]');
+  assert.ok(enhance(p,0));take('forge');
+  for(let i=0;i<2;i++)assert.ok(train(p,1));
+  take('health');gate(4);
+  while(p.level<5){
+    while(p.xp<levelXP(p))gain(p,false,true);
+    assert.ok(levelUp(p));
+  }
+  take('level');gate(5);
+  assert.equal(tip(p),'#shop');
+  assert.equal(tip(p,'shop'),'[data-menu="autoDraw"]');
+  const auto=createAutoSummon(p);
+  assert.ok(auto.start());auto.step();take('draw');
   assert.equal(mainJob(p).event,'forge');
-  assert.equal(tip(p),'#nav [data-pane="gear"]');
+  assert.equal(mainJob(p).slot,1);
+  assert.ok(p.stones>=10000);
 });
 
 test('a player who summoned early can collect the first draw mission without spending again',()=>{
@@ -105,18 +108,15 @@ test('a player who summoned early can collect the first draw mission without spe
   Object.assign(p.activities,{index:1,lesson:3});
   p.step=5;p.draws=1;p.stones=0;
   assert.equal(mainJob(p).event,'stage');
-  const copy=structuredClone(p);
+  assert.equal(claimAll(p).count,0);
   assert.equal(claim(p,'main',0).event,'stage');
-  p.kills+=guideKillGap;
   assert.equal(mainJob(p).event,'draw');
-  assert.equal(tip(p),'#taskPay');
+  assert.equal(tip(p),'');
+  assert.equal(claimAll(p).count,0);
   assert.equal(claim(p,'main',0).event,'draw');
-  assert.equal(claimAll(copy).count,2);
-  for(const player of [p,copy]){
-    assert.equal(player.stones,2000);
-    assert.equal(player.draws,1);
-    assert.equal(mainJob(player).event,'forge');
-  }
+  assert.equal(p.stones,2000);
+  assert.equal(p.draws,1);
+  assert.equal(mainJob(p).event,'forge');
 });
 
 test('early play and already earned rewards survive the guide reorder',()=>{
@@ -180,7 +180,7 @@ test('intro follows character tabs, gear, learnable manuals and both dungeon key
     assert.equal(tip(p,'world'),'[data-do="dungeons"]');
     assert.equal(tip(p,'dungeons'),'[data-do="trial:'+kind+'"]');
     p.activities.keys[kind]=0;
-    assert.equal(tip(p),'');
+    assert.equal(tip(p,'dungeons'),'[data-do="trial:'+kind+'"]');
   }
 });
 
@@ -195,6 +195,28 @@ test('mission shortcuts can preview a paid lesson without spending or forcing a 
   assert.equal(nextLesson(p),id);
   assert.equal(nextLesson(p,true),undefined);
   assert.deepEqual(p,before);
+});
+
+test('only daily, weekly and repeat rewards activate the mission menu',()=>{
+  const p=fresh();
+  let page;
+  const ui=activities({p,show:(mode,title,html)=>{page={mode,title,html}}});
+  ui.command('jobs');
+  assert.equal(page.title,'임무');
+  assert.deepEqual([...page.html.matchAll(/data-do="jobs:(\w+)"[^>]*>([^<]+)</g)].map(m=>m.slice(1)),
+    [['daily','일일'],['weekly','주간'],['repeat','반복']]);
+  assert.match(page.html,/data-list="daily"/);
+  record(p,'kill',mainJob(p).goal);
+  ui.command('jobs');
+  assert.doesNotMatch(page.html,/지령|notify|jobs:main/);
+  assert.match(page.html,/data-do="claimAll:daily"[^>]*disabled/);
+  ui.command('claim:main:0');
+  assert.equal(mainJob(p).n,1);
+  record(p,'level');
+  ui.command('jobs');
+  assert.match(page.html,/data-list="repeat"/);
+  assert.match(page.html,/data-do="jobs:repeat"[^>]*notify/);
+  assert.match(page.html,/data-do="claimAll:repeat" class="go green" >모두 받기/);
 });
 
 test('failed quest saves leave both claim paths available without a success cue',()=>{

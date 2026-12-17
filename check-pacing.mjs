@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {Battle} from './combat.js';
 import {claim,complete,mainJob} from './economy.js';
 import {firstStep,guideCopy} from './activities.js';
-import {fresh,gain,huntLevel,huntRoom,levelUp,levelXP,huntLimit,huntTarget,nextHuntTarget,canCollect,accrueHunt,collectHunt,
+import {fresh,gain,huntLevel,nextHuntGate,huntRoom,levelUp,levelXP,huntLimit,huntTarget,nextHuntTarget,canCollect,accrueHunt,collectHunt,
   save,restore,slotLevels,openSlots,deck,assigned,activeDeck,put,stats,reward,requirements,learn} from './progress.js';
 
 let saved;
@@ -72,11 +72,11 @@ test('a legacy chest can finish at 150 once and repeat campaigns keep the final 
 });
 
 test('stored kills, time bonuses and repeated gate attempts share the stage allowance',()=>{
-  for(const [step,cap] of [[0,3],[10,15],[20,27],[50,63],[70,95],[90,155]]){
+  for(const [step,cap,drop] of [[0,3,2],[10,9,2],[20,14,3],[50,46,7],[63,53,8],[70,63,8],[90,144,10]]){
     const p=fresh();p.step=step;p.level=cap-1;
     assert.equal(huntLevel(p),cap);
-    p.xp=levelXP(p)-5;
-    assert.equal(gain(p,false,true,now),2);
+    p.xp=levelXP(p)-drop-3;
+    assert.equal(gain(p,false,true,now),drop);
     assert.equal(gain(p,true,false,now),3);
     for(let n=0;n<Math.max(300,huntTarget(p));n++)assert.equal(gain(p,false,true,now),0);
     assert.equal(huntRoom(p),0);assert.equal(p.xpRemainder,0);
@@ -86,7 +86,7 @@ test('stored kills, time bonuses and repeated gate attempts share the stage allo
     const next=restore();spend(next);
     assert.equal(next.level,cap);assert.equal(next.xp,0);
     assert.equal(gain(next,false,true,now+huntLimit),0);
-    next.step++;assert.ok(gain(next,false,true,now+huntLimit)>0);
+    next.step+=3;assert.ok(gain(next,false,true,now+huntLimit)>0);
   }
 });
 test('2-1 cannot bank a path to level 49, and earned rewards remain usable',()=>{
@@ -94,9 +94,10 @@ test('2-1 cannot bank a path to level 49, and earned rewards remain usable',()=>
   const room=huntRoom(p);
   for(let i=0;i<5000;i++)gain(p,false,true,now);
   assert.equal(p.xp,room);assert.equal(p.level,1);
-  spend(p);assert.equal(p.level,15);assert.equal(p.xp,0);
+  spend(p);assert.equal(p.level,9);assert.equal(p.xp,0);
   assert.ok(claim(p,'daily',0,now).xp);assert.ok(complete(p,'xp',1,false,now));
-  spend(p);assert.ok(p.level>15);
+  assert.ok(complete(p,'xp',2,false,now));
+  spend(p);assert.ok(p.level>9);
   p.level=49;p.xp=100;save(p);
   const old=restore();assert.equal(gain(old,false,true,now),0);
   assert.equal(old.level,49);assert.equal(old.xp,100);
@@ -117,13 +118,17 @@ test('offline experience cannot be repeatedly collected past the cap',()=>{
   assert.equal(accrueHunt(p,now+2*huntLimit).xp,0);
   spend(p);assert.equal(p.level,3);assert.equal(p.xp,0);
 });
-test('every clear raises the hunting limit, including at campaign boundaries',()=>{
+test('hunting limits never decrease and the named gate is the next actual increase',()=>{
   const p=fresh();
   let last=0;
   for(p.round=1;p.round<=3;p.round++){
     for(p.step=0;p.step<100;p.step++){
       const limit=huntLevel(p);
-      assert.ok(limit>last);
+      assert.ok(limit>=last);
+      const next=[1,2,3].find(delta=>huntLevel({...p,step:p.step+delta})>limit);
+      assert.ok(next);
+      const gate=(p.step+next-1)%100;
+      assert.equal(nextHuntGate(p),Math.floor(gate/10)+1+'-'+(gate%10+1));
       last=limit;
     }
     p.step=99;p.won=true;
@@ -132,9 +137,33 @@ test('every clear raises the hunting limit, including at campaign boundaries',()
     p.won=false;
   }
 });
+test('old saves keep unlocked positions, banked levels and progress, including the unclaimed portion',()=>{
+  const p=fresh();
+  delete p.xpCurve;
+  p.level=40;p.step=50;
+  p.owned.fill(1);p.decks[2]=[12,13,14,15,16,17,18,5];p.preset=2;
+  p.xp=142+72;p.huntLoot.xp=72;
+  save(p);const x=restore();
+  assert.equal(x.xpCurve,2);assert.equal(x.level,40);
+  assert.equal(openSlots(x),8);assert.deepEqual(activeDeck(x),p.decks[2]);
+  assert.equal(x.xp,levelXP(x)+Math.floor(levelXP({level:41})/2));
+  assert.equal(x.xp+x.huntLoot.xp,levelXP(x)+levelXP({level:41}));
+  save(x);assert.deepEqual(restore(),x);
+  assert.ok(levelUp(x));assert.ok(!levelUp(x));
+  assert.equal(openSlots({...fresh(),level:40}),6);
+  for(const level of [8,9,12]){
+    const y=fresh();delete y.xpCurve;
+    y.level=level;y.step=10;
+    y.activities.journey={cursor:41,event:'level',goal:13,stones:500,gold:0,xp:0};
+    save(y);
+    const order=mainJob(restore());
+    assert.equal(order.event,level<9?'level':'stage');
+    assert.equal(order.goal,level<9?9:11);
+  }
+});
 test('all presets enforce the same level gates for manual placement',()=>{
   const p=fresh();p.owned.fill(1);
-  assert.deepEqual(slotLevels,[1,1,3,6,10,20,30,40]);
+  assert.deepEqual(slotLevels,[1,1,3,6,15,30,60,90]);
   for(const preset of p.decks.keys()){
     p.preset=preset;
     for(let i=2;i<8;i++){
@@ -189,11 +218,26 @@ test('locked positions in old presets grant no active or support effects until u
   const p=fresh();p.owned.fill(1);p.decks[0]=[12,13,14,15,16,17,18,5];
   save(p);
   const x=restore();assert.deepEqual(deck(x),deck(p));
-  assert.deepEqual(activeDeck(x),[12,13]);assert.equal(stats(x).points[5],1);
+  assert.deepEqual(activeDeck(x),[12,13]);assert.equal(stats(x).points[5],0);
   const g=new Battle(x);
   g.request(14);assert.equal(g.pending,-1);
   for(let n=0;n<1200;n++)g.tick(1/120);
   assert.equal(g.cds[14],0);assert.equal(g.cds[5],0);
-  x.level=40;assert.equal(stats(x).points[5],2);assert.ok(assigned(x,14));
+  x.level=slotLevels[7];assert.equal(stats(x).points[5],2);assert.ok(assigned(x,14));
   assert.deepEqual(deck(x),deck(p));
+});
+test('Support benefits follow the active preset and not the auto-cast switch',()=>{
+  const p=fresh();p.level=slotLevels[6];
+  const ids=[5,6,7,8,9];
+  for(const id of ids){p.owned[id]=3;p.autoArts[id]=false}
+  const base=stats(p);
+  assert.deepEqual(base.points.slice(5,10),[0,0,0,0,0]);
+  p.decks[1]=[12,13,...ids,null];p.preset=1;
+  const equipped=stats(p);
+  assert.deepEqual(equipped.points.slice(5,10),[3,3,3,3,3]);
+  assert.equal(equipped.heal,6);
+  assert.ok(equipped.resist<base.resist&&equipped.cooldown<base.cooldown);
+  assert.ok(equipped.speed>base.speed&&equipped.dash<base.dash);
+  p.preset=0;
+  assert.deepEqual(stats(p),base);
 });

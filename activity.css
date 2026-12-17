@@ -116,6 +116,9 @@
   color:white;padding:8px 10px;text-shadow:0 2px #351800;display:grid;grid-template-columns:1fr auto;gap:5px 9px;
   min-width:178px;align-items:center;text-align:left;font-size:18px;white-space:nowrap}
 #guide small{font-size:19px;color:#ffe8b5}
+#orderNumber{grid-column:1/-1;display:flex;align-items:center;gap:7px;font-size:15px;color:#ffdc89}
+#orderNumber:after{content:'';flex:1;height:2px;background:linear-gradient(90deg,#ffdf8c80,transparent)}
+#guide.pay #orderNumber{color:#fff4b2}
 #taskCount{text-align:right;font-variant-numeric:tabular-nums}
 .taskProgress{grid-column:1/-1;height:8px;border-radius:5px;background:#291518;box-shadow:0 1px #ffdf9b63;overflow:hidden}
 #taskFill{display:block;height:100%;border-radius:inherit;background:linear-gradient(#9ff8cc,#14c994);transition:width .18s}
@@ -201,17 +204,10 @@
 .onRoad #growthTip,.menuOpen #growthTip{display:none}
 .travel{display:flex;gap:9px;margin:7px auto 11px;align-items:center}
 .travel .go{flex:1;padding-inline:7px;min-height:49px}
-#worldTabs{flex:none;width:100%;margin:4px auto 12px}
-#worldTabs .go,.activity .tab{position:relative}
-#worldTabs .notify:after,.activity .tab.notify:after{right:-2px;top:-4px}
-#worldTabs [aria-current].notify:after{display:none}
-#view:not(.portrait).menuOpen #panel:has(#worldTabs:not([hidden])){
-  display:grid;grid-template-columns:120px 1fr 120px;grid-template-rows:auto minmax(0,1fr);height:min(790px,95%)}
-#view:not(.portrait) #worldTabs{max-width:665px;margin-top:0}
-#view:not(.portrait) #panel:has(#worldTabs:not([hidden])) #heading{align-self:center;margin:0 0 12px}
-#view:not(.portrait) #worldTabs:not([hidden])~#content{grid-column:1/-1}
-#worldTabs:not([hidden])~#content,#panel[data-pane=jobs] #content{display:flex;flex:1;min-height:0;flex-direction:column}
-#view:not(.portrait).menuOpen #panel[data-pane=jobs]{height:95%}
+.activity .tab{position:relative}
+.activity .tab.notify:after{right:-2px;top:-4px}
+#panel:is([data-pane=world],[data-pane=dungeons],[data-pane=supply],[data-pane=jobs]) #content{display:flex;flex:1;min-height:0;flex-direction:column}
+#view:not(.portrait).menuOpen #panel:is([data-pane=world],[data-pane=dungeons],[data-pane=supply],[data-pane=jobs]){height:95%}
 #view #content>.activity:has(.activityList){display:flex;flex-direction:column;min-height:0;flex:1}
 .activityList{flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#a46747 transparent;padding:0 3px 5px}
 .activityList>:first-child{margin-top:2px}
@@ -219,7 +215,7 @@
 .activity{padding:2px 1px;text-align:center}
 :is(.activity,.activityList)>p{font-size:18px;line-height:1.45;color:#814c31;margin:14px 4px}
 :is(.activity,.activityList)>.go{margin:16px auto 10px}
-.wallet,.payout,.income,.bounty strong{display:flex;align-items:center;justify-content:center;gap:5px}
+.wallet,.payout,.income{display:flex;align-items:center;justify-content:center;gap:5px}
 .wallet{background:#623622;color:#ffedb5;border:2px solid #552c1b;border-radius:18px;padding:4px 12px 4px 6px;width:fit-content;margin:5px auto 14px;font-size:19px}
 .wallet .crystal{margin-left:16px}
 #view .wallet .go{min-height:35px;padding:4px 12px 6px;font-size:17px;margin-left:8px;border-radius:18px;box-shadow:inset 0 -3px #ef711b}
@@ -240,7 +236,7 @@
 .drop.gold{background:url('/murim/art/badges.webp') 33.33% 100%/400% 400%}
 .activity .tabs{gap:8px;margin:0 3px 4px;display:flex}
 .activity .tab{flex:1;font-size:19px;padding:8px 0}
-.job,.chamber{background:#fffbec;box-shadow:0 3px #e8ac65,inset 0 2px #fff;border:2px solid #d49250;border-radius:17px;margin:8px 0;padding:11px 12px;text-align:left}
+.job{background:#fffbec;box-shadow:0 3px #e8ac65,inset 0 2px #fff;border:2px solid #d49250;border-radius:17px;margin:8px 0;padding:11px 12px;text-align:left}
 .job{display:grid;width:100%;grid-template-columns:1fr auto auto;align-items:center;gap:11px;min-height:84px}
 .job.supply{grid-template-columns:auto 1fr auto;gap:16px}
 .job.supply>.drop{height:55px;width:55px;border-radius:12px}
@@ -250,16 +246,8 @@
 .job.paid{background:#f6deba;box-shadow:none}
 .income{font-size:18px;max-width:145px;flex-wrap:wrap}
 .payout{flex:none;flex-wrap:wrap;gap:6px 12px;font-size:19px;color:#fff9cd;background:#17785e;border-radius:14px;padding:8px 6px;margin:6px 1px 0}
-#view:not(.portrait) .activityList:not([data-list=supply]){
+#view:not(.portrait) .activityList:not([data-list=supply],[data-list=dungeons]){
   display:grid;grid-template-columns:1fr 1fr;gap:9px;align-content:start}
-#view:not(.portrait) .activityList[data-list=main]{grid-template-columns:1.6fr 1fr;gap:5px 14px}
-#view:not(.portrait) .activityList[data-list=main] .jobScene{grid-area:1/2/4/3}
-#view:not(.portrait) .activityList[data-list=main]>p{grid-column:1;margin:6px 4px}
-#view:not(.portrait) .activityList[data-list=main]>.go{margin:2px auto 6px}
-#view:not(.portrait) .activityList .chamber{margin:2px 0 5px}
-#view:not(.portrait) .chamber .gate{min-height:68px;padding:10px}
-#view:not(.portrait) .chamber .bounty{margin:9px 4px}
-#view:not(.portrait) .chamber .travel{margin:5px 0}
 #view:not(.portrait) .activity:has(.activityList) .wallet{margin:0 auto 6px}
 #view:not(.portrait) #content>.activity:has(.questBar){
   display:grid;grid-template-columns:1fr auto;grid-template-rows:auto minmax(0,1fr) auto;column-gap:20px}
@@ -276,8 +264,8 @@
 #panel[data-pane=trialClear] #content{padding:0 1px}
 .trialRecord{display:flex;align-items:center;justify-content:space-evenly;color:#653420;font-size:19px;line-height:1.25;padding:16px 0 10px}
 .trialRecord span+span{border-left:2px solid #d9a068;padding-left:16px}
-#view .trialRecord~.foot{display:grid;grid-template-columns:1fr 1fr;gap:13px;padding-inline:6px}
-#view .trialRecord~.foot .go{min-height:55px;font-size:23px}
+#view .trialRecord~.foot{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;padding-inline:4px}
+#view .trialRecord~.foot .go{min-height:55px;font-size:22px;padding-inline:4px}
 #view:not(.portrait) #panel[data-pane=trialClear]{width:min(100%,605px);padding-block:8px 6px}
 #view:not(.portrait) #panel[data-pane=trialClear] h2{margin:0 10px 4px;font-size:24px}
 #view:not(.portrait) .trialRecord{padding:9px 0 3px}
@@ -285,32 +273,81 @@
 .taskBar{display:block;position:relative;background:#593420;border:2px solid #743a16;border-radius:10px;margin-top:6px;height:20px;overflow:hidden;color:white}
 .taskBar span{display:block;background:linear-gradient(#50e5c7,#109177);height:100%;width:0}
 .taskBar b{position:absolute;inset:0;text-align:center;font:16px/17px Jua,sans-serif;-webkit-text-stroke:3px #55291b;paint-order:stroke}
-.gate,.jobScene{background:linear-gradient(90deg,#311a18d9,#43152633,#311a18bc),url('/murim/art/vault.webp') center top/100% auto;
+.jobScene{background:linear-gradient(90deg,#311a18d9,#43152633,#311a18bc),url('/murim/art/vault.webp') center top/100% auto;
   min-height:93px;display:flex;align-items:center;justify-content:space-between;padding:16px;color:#fff3ca;font-size:21px;
   text-shadow:0 3px #49221a;-webkit-text-stroke:4px #49221a;paint-order:stroke;border-radius:12px}
 .jobScene{min-height:165px;background-image:linear-gradient(transparent 20%,#390a0bd6),url('/murim/art/vault.webp');align-items:flex-end;justify-content:center;font-size:29px}
 .jobScene.wait{min-height:192px}
-.gate b{font-size:27px}
-.gate em{display:inline-block;vertical-align:3px;font-size:17px;background:#ba3222;border:2px solid #ffc36f;
-  margin-left:9px;border-radius:8px;padding:2px 7px;font-style:normal;color:#fffbd8;-webkit-text-stroke:0;text-shadow:0 2px #862516}
-.dangerLine{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:18px;
-  margin:9px 0 0;padding:5px 11px;border-radius:8px;background:#ffead2;color:#a2361e}
-.dangerLine span{color:#804328}
-.activity .trialNote{margin:12px 0 4px;font-size:17px;line-height:1.34}
-#view .chamber .go:first-child{font-size:20px}
-#view.compact .chamber{margin-top:10px;padding:8px 11px}
-#view.compact .chamber .gate{min-height:69px}
-#view.compact .chamber .bounty{margin:9px 4px}
-#view.compact .chamber .travel{margin:6px 0}
 #view.compact .wallet{margin-bottom:8px}
-.chamber .gate{background:linear-gradient(90deg,#301624cf,transparent 57%,#361019cf),url('/murim/art/arenas.webp') 0 10%/201% auto}
+.drop.ore{background:#303165 url('/murim/art/expedition-items.webp') 0 0/200% 200%}
+
+/* One illustrated row per dungeon. Keep the result over its own banner. */
+.activityList[data-list=dungeons]{
+  display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(146px,1fr);gap:14px;padding:3px 3px 6px}
+.activityList .chamber{position:relative;display:flex;flex-direction:column;overflow:hidden;
+  border:3px solid #723b25;border-radius:19px;background:linear-gradient(#fffdf2,#ffedca);
+  box-shadow:0 3px #b87339,inset 0 -3px #ffd895;margin:0}
+.gate{display:flex;align-items:center;gap:10px;flex:1;padding:5px 12px 5px 16px;
+  background:linear-gradient(90deg,#27111dea,transparent 62%,#21172c69),url('/murim/art/arenas.webp') 0 10%/201% auto;
+  color:#fff7da;text-shadow:0 2px 3px #16071d;box-shadow:inset 0 -2px #55241069}
 .chamber-xp .gate{background-position:center,100% 4%}
-.chamber .trialHelp{font-size:17px;color:#83522b;line-height:1.3;margin:-5px 4px 9px;word-break:keep-all}
-.chamber{margin-top:16px}
-.chamber .travel{margin-bottom:5px}
-.chamber .go:first-child{flex:1.5}
-.bounty{display:flex;align-items:center;justify-content:space-between;font-size:18px;margin:13px 4px;color:#764029}
-.bounty strong{color:#096e56;font-weight:normal}
+:is(.chamber-chase,.chamber-mine) .gate{
+  background-image:linear-gradient(90deg,#24111aeb,transparent 62%,#24112775),url('/murim/art/expeditions.webp');
+  background-position:center,0 12%}
+.chamber-mine .gate{background-position:center,100% 13%}
+.trialTitle{flex:1;text-align:left;text-shadow:0 2px 3px #27091a;min-height:59px}
+.trialTitle strong{display:flex;align-items:center;gap:8px;font-size:30px;line-height:1.2;font-weight:400;
+  -webkit-text-stroke:4px #411b1c;paint-order:stroke}
+.trialTitle i{width:23px;height:23px;text-align:center;border-radius:50%;border:2px solid #ffe5b1;
+  background:#48232de0;color:#ffebba;font:normal 19px/21px Jua;-webkit-text-stroke:0}
+.trialTitle span{font-size:18px;line-height:1.35;color:#fff2c4;-webkit-text-stroke:3px #35151c;paint-order:stroke}
+.keyCount{display:flex;align-items:center;justify-content:center;gap:4px;min-width:67px;padding:4px 9px 4px 5px;
+  border-radius:30px;background:#28132ace;border:2px solid #ffe1a78c;font-size:24px}
+.trialKey{width:30px;height:30px;filter:drop-shadow(0 1px 1px #160824)}
+.adClip{width:37px;height:37px;filter:drop-shadow(0 2px 0 #144376)}
+.keyAd{display:flex;align-items:center;justify-content:center;gap:5px;min-height:57px;min-width:132px;padding:3px 9px 6px 6px;
+  border:2px solid #112f59;border-radius:16px;background:linear-gradient(#93f6fe,#43bffe 44%,#218eea 47%,#268bec 88%);
+  box-shadow:inset 0 0 0 2px #ffffff68,inset 0 -5px #1766b7,0 3px #1c233f;color:#fff;font-size:20px;
+  text-shadow:0 2px #123e78;-webkit-text-stroke:3px #123e78;paint-order:stroke;white-space:nowrap}
+#view .gate .keyAd:disabled{background:#435570;color:#fff;opacity:1;filter:grayscale(.5);box-shadow:inset 0 -4px #18263c}
+.trialBar{display:flex;align-items:center;gap:10px;padding:8px 11px 12px;min-height:77px}
+.trialPrize{display:flex;align-items:center;gap:7px;flex:1;text-align:left;font-size:22px;line-height:1.06;
+  font-variant-numeric:tabular-nums;color:#6a321d}
+.trialPrize small{display:block;color:#93552f;font-size:16px;line-height:1.35}
+.trialPrize .drop{width:36px;height:36px}
+.trialPrize .experience{font-size:12px}
+#view .trialBar .go{font-size:21px;min-width:139px;padding-inline:9px;min-height:54px}
+#view .trialBar .sweep{min-width:107px;flex-direction:column;gap:1px;font-size:19px;line-height:1.05;padding:3px 7px 6px}
+.trialBar .sweep small{font-size:16px;color:#733315}
+.trialToast{position:absolute;inset:0 0 77px;display:flex;align-items:center;justify-content:center;
+  background:#1b152bea;color:#ffedb3;font-size:21px;line-height:1.35;padding:6px 12px;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+  .trialToast{animation:chamberNotice 2.55s ease both}
+  @keyframes chamberNotice{0%,100%{opacity:0}7%,88%{opacity:1}}
+}
+.trialFoot{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#814c31;font-size:17px;
+  padding:6px 4px 0;flex:none}
+.trialFoot button{display:flex;align-items:center;gap:5px;color:#713417;font-size:19px;min-height:46px;
+  padding:0 10px 1px 5px;background:#ffe3a9;border-radius:14px;border:2px solid #c48a4b;white-space:nowrap}
+.trialFoot .navIcon{background-position:0 100%;width:34px;height:34px}
+#view #panel[data-pane=trialInfo]{width:min(100%,505px)}
+.trialGuide .gate{justify-content:center;font-size:24px;min-height:102px;border-radius:14px;
+  -webkit-text-stroke:4px #40161c;paint-order:stroke}
+.trialGuide p{font-size:19px;line-height:1.45;margin:13px 4px;color:#703b23}
+.trialGuide .focusLine{background:#ffdea3;padding:9px 14px;border-radius:12px}
+.trialGuide .foot .go{flex:1}
+#view:not(.portrait) .activityList[data-list=dungeons]{grid-template-columns:repeat(2,minmax(0,1fr))}
+#view:not(.portrait) .trialFoot{justify-content:center;gap:32px}
+#view:is(.short,:not(.portrait)) .activityList[data-list=dungeons]{gap:10px;grid-auto-rows:minmax(131px,1fr)}
+#view:is(.short,:not(.portrait)) .trialBar{min-height:65px;padding-block:5px 9px}
+#view:is(.short,:not(.portrait)) .trialBar .go{min-height:48px}
+#view:is(.short,:not(.portrait)) .trialToast{bottom:65px}
+#view:is(.short,:not(.portrait)) .trialTitle{min-height:50px}
+#view:is(.short,:not(.portrait)) .trialTitle strong{font-size:26px}
+#view:is(.short,:not(.portrait)) .gate{padding-block:2px}
+#view:is(.short,:not(.portrait)) .keyAd{min-height:49px}
+#view:not(.portrait) .trialGuide .gate{min-height:67px}
+#view:not(.portrait) .trialGuide p{margin:6px 3px;font-size:17px}
 #view .activity button:disabled{filter:saturate(.26);opacity:.65;cursor:default}
 #view:not(.portrait) .activity .jobScene{min-height:98px}
 #view:not(.portrait) .activity .jobScene.wait{min-height:150px}
@@ -663,11 +700,6 @@
  border-radius:18px;padding:1px 8px;background:#2f151583;text-shadow:0 1px #301811}
 #panel .market .rail .go .crystal{width:22px;height:22px}
 #panel .market .rail .switches{margin-top:0}
-.lootScene{margin:0 17px 19px;flex:none}
-#panel .lootScene .subhead{color:#ffedc0}
-#panel .lootScene .closeLoot{color:#fdcd81;font-size:18px}
-#panel .lootScene .prize{color:#542812;padding:6px 0 4px}
-#panel .lootScene .prize .glyph{margin:5px auto}
 #view:is(.compact,:not(.portrait)) #panel .market .vaultScene{flex-basis:170px;background-size:105% auto;max-height:266px}
 #view:is(.compact,:not(.portrait)) .summonSummary{padding-bottom:6px;margin-top:-12px}
 #view:is(.compact,:not(.portrait)) .summonMeter{margin-block:3px}
@@ -799,6 +831,9 @@
  --glow:#ffb6329c;box-shadow:inset 0 3px #ffd77a,inset 0 -3px #ffcf72}
 .trialWon{border:3px solid #6e361f;border-radius:18px;height:412px;box-shadow:0 3px #dc9754}
 .trialWon.towerWin{--artPos:100% 24%;--glow:#21e5ff80;--light:#a7ffff;--shadow:#133351}
+.trialWon:is(.win-chase,.win-mine){--art:url('/murim/art/expeditions.webp')}
+.trialWon.win-chase{--artPos:0% 20%;--glow:#ff9b37a6;--light:#fff3a3;--shadow:#4f2209}
+.trialWon.win-mine{--artPos:100% 20%;--glow:#a968ff83}
 .trialWon .honorTitle{font-size:clamp(32px,13cqh,57px)}
 .trialWon .honorReward span{padding:4px 19px 5px;background:linear-gradient(90deg,transparent,#321820cf 18% 82%,transparent);font-size:20px}
 .trialWon .honorReward strong{display:flex;align-items:center;gap:9px;font-size:clamp(26px,8.6cqh,36px);color:#fff1a6}
@@ -871,6 +906,7 @@
 .rateStep{height:50px;width:54px;font-size:34px;background:#ffe7a3;color:#6c3823;border:2px solid #8b4a23;border-radius:12px}
 .rateStep:disabled{opacity:.36}
 .itemVeil .rates{grid-template-columns:36% 1fr 1fr;gap:3px;font-size:19px;padding-inline:12px}
+.itemVeil .rates.finalRates{grid-template-columns:1fr 1fr}
 .itemVeil .rates .glyph{width:42px;height:42px}
 .itemVeil .rates>div{gap:7px}
 .itemVeil .rates .gradeLock{grid-column:2/-1;color:#815236;background:#f3dfb5;border-radius:9px;padding:5px 0}
@@ -957,18 +993,15 @@
 #view #panel .market .rail .go.autoStart{background:linear-gradient(#6eacfc,#2c80d4 55%,#2453a7);
  border-color:#171e43;color:#fff;text-shadow:0 2px #13284d;box-shadow:inset 0 -4px #283875,0 3px #161124}
 #panel .market .autoStart small{color:#e5f5ff}
-#panel .market .rail em{font-size:15px;font-style:normal;vertical-align:2px}
-#view:is(.compact,:not(.portrait)) #panel .market .rail em{display:block;line-height:1}
 #view .drawOptions .subhead{min-height:27px}
 #view .drawOptions .drawChoices button{min-height:44px;padding-block:5px}
 #view .drawOptions .drawChoices{padding-block:3px}
 #panel .market .rail .barActions:last-child{padding-bottom:3px}
 #panel .market .autoStart:disabled{opacity:.52}
-.market .quickLimit{display:flex;align-items:center;gap:7px;margin:2px 26px 11px;font-size:18px;color:#f9d097}
-.market .quickLimit button{min-height:42px;flex:1;border:2px solid #a86d47;box-shadow:inset 0 2px #ffffff12;
- border-radius:12px;background:#5c3430;color:#ffdeb0}
-.market .quickLimit button[aria-pressed=true]{background:linear-gradient(#fff1a5,#ffad32);color:#572a18;border-color:#ffda82}
-#view:is(.compact,:not(.portrait)) .market .quickLimit{margin:0 0 10px}
+.market .drawTerms{display:flex;align-items:center;justify-content:center;gap:7px;margin:0 0 11px;font-size:18px;color:#ffe7b6}
+.market .drawTerms .cash{color:white}
+.market .drawTerms>span:last-child{margin-left:7px;padding-left:14px;border-left:2px solid #af7753}
+.drawCompare .stopAfterCompare{font-size:17px;padding:9px 13px;color:#ffeed3;background:#804024;border-radius:12px}
 #view:is(.compact,:not(.portrait)) #panel .market .rail .go.autoStart{gap:14px}
 #view:is(.compact,:not(.portrait)) #panel .market .autoStart small{font-size:16px}
 #view .itemVeil .drawOptions .paper+.paper{margin-top:10px}

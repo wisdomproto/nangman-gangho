@@ -20,7 +20,9 @@ button:hover,button:focus-visible{border-color:#ffdc7b}
 button[aria-pressed=true],#pause{background:#ffdc86;color:#362314;border-color:#ffdd83}
 nav{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin:15px 0}
 nav button{display:grid;justify-items:center;font-size:16px;gap:6px;white-space:nowrap;padding:8px 0}
-nav i{display:block;width:42px;height:42px;border-radius:10px;box-shadow:0 1px 3px #040c0d;background:url(/murim/art/mastericons.webp) var(--x) 100%/600% 600%}
+nav i{display:block;width:42px;height:42px;border-radius:10px;box-shadow:0 1px 3px #040c0d;background:url(/murim/art/mastericons.webp) var(--x) var(--y)/600% 600%}
+[data-id="26"] i{background:url(/murim/art/wind-icons.webp) left top/300% 100%}
+[data-id="44"] i{background:url(/murim/art/element-icons.webp) 50% 100%/300% 200%}
 [data-id="4"] i{background:url(/murim/art/dragon-icon.webp) center/cover}
 [data-id="3"] i,[data-id="-1"] i{background:url(/murim/art/badges.webp) 100% 0/400% 400%}
 [data-id="-1"] i{background-position:0 0}
@@ -36,7 +38,7 @@ canvas{display:block;width:100%;height:100%;object-fit:contain}
 .line{justify-content:start;gap:12px}
 p{color:#c6dfd6;line-height:1.5;word-break:keep-all;margin-top:5px}
 @media(max-width:760px){
- nav{grid-template-columns:repeat(3,1fr);margin:10px 0}nav button{display:flex;align-items:center;justify-content:center;font-size:14px;gap:4px;padding:5px 0}
+ nav{grid-template-columns:repeat(3,1fr);margin:10px 0;max-height:159px;overflow-y:auto;scrollbar-width:thin}nav button{display:flex;align-items:center;justify-content:center;font-size:14px;gap:4px;padding:5px 0}
  nav i{width:34px;height:34px}
 }
 @media(max-width:360px){nav i{width:26px;height:26px}nav button{font-size:13px}}
@@ -74,14 +76,14 @@ import {playAscension} from '../../menu-effects.js';
 import {silenceArts,sound,switchAudio} from '../../sound.js';
 const by=id=>document.getElementById(id),el=document.querySelector('canvas'),p=fresh();
 const stage={info:{map:0},reducedMotion:matchMedia('(prefers-reduced-motion:reduce)').matches};
-const ids=[4,3,50,-1,48,53,49,51,0];
+const ids=[26,38,39,49,28,19,25,31,32,4,3,50,-1,48,53,44,51,0];
 const choice=Number(location.hash.slice(1));
 let id=location.hash&&ids.includes(choice)?choice:4,rate=1,boss=false,paused=stage.reducedMotion;
 let t=0,cycle=0,run,seeking=false;
 p.sound=false;p.music=false;p.effects=true;
 const cue=(...args)=>{if(!seeking&&p.sound)sound(...args)};
 const label=n=>n===-1?'평타와 막타':n?books[n].name:'경지 돌파';
-by('skills').innerHTML=ids.map(n=>`<button data-id="${n}" style="--x:${(n-48)*20}%"><i></i>${label(n)}</button>`).join('');
+by('skills').innerHTML=ids.map(n=>`<button data-id="${n}" style="--x:${(n-18)%6*20}%;--y:${Math.floor((n-18)/6)*20}%"><i></i>${label(n)}</button>`).join('');
 // Jump to the final group of 1-5 in an isolated battle. The real attacks,
 // defeat check and post-clear clock run unchanged, including while scrubbing.
 function duel(){
@@ -120,6 +122,7 @@ function reset(){
 }
 function select(){
   for(const b of by('skills').children)b.setAttribute('aria-pressed',Number(b.dataset.id)===id);
+  by('skills').querySelector('[aria-pressed="true"]').scrollIntoView({block:'nearest'});
   by('name').textContent=label(id);by('boss').hidden=id<=0;
   by('sub').textContent=id===-1?'1-5 관문 · 세 번 베기':id?'Lv.'+requirements(p,id).lv+' · '+techniques[id].style:'강호 초출 › 삼류 무사';
   by('note').textContent=id===-1?'첫 두 번은 검이 닿는 순간에 잠깐 멈춰요. 세 번째 공격으로 두목을 쓰러뜨리면 충격파와 파편이 천천히 퍼져요.':id?techniques[id].note:'돌파에 성공하면 현재 의상의 주인공 뒤로 날개가 펼쳐져요. 실제 전투력과 능력치 변화는 캐릭터 메뉴에서 확인할 수 있어요.';

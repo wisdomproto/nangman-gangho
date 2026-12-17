@@ -402,7 +402,7 @@
 .rates>div{display:flex;align-items:center;text-align:left;gap:10px;margin:5px}
 .rates .glyph{width:47px;height:47px}
 .rates b{color:#975e30}
-.rates span:nth-child(3n){color:#168161}
+.rates .nextRate{color:#168161}
 /* Short phone screens */
 .compact .vaultScene{aspect-ratio:2.59;background-position-y:4%}
 .compact .dojo.market .subhead{min-height:35px}

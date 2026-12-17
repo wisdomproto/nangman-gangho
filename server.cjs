@@ -29,16 +29,15 @@ for (const name of fs.readdirSync(__dirname)) {
     routes.set('/murim/' + name, name);
   }
 }
-for (const name of fs.readdirSync(path.join(__dirname, 'art'))) {
-  if (/^[\w-]+\.webp$/.test(name)) routes.set('/murim/art/' + name, 'art/' + name);
-}
 
 http.createServer((request, response) => {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     response.writeHead(405, {Allow: 'GET, HEAD'}).end();
     return;
   }
-  const file = routes.get(request.url.split('?')[0]);
+  const url = request.url.split('?')[0];
+  // Newly generated WebP sheets can appear while the local server is running.
+  const file = /^\/murim\/art\/[\w-]+\.webp$/.test(url) ? url.slice('/murim/'.length) : routes.get(url);
   if (!file) return response.writeHead(404).end();
   const full = path.join(__dirname, file);
   fs.stat(full, (error, info) => {

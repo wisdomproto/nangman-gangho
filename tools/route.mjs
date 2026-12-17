@@ -1,7 +1,7 @@
 // Play policies for node checks only. No currency grants, stat overrides or ad rewards.
 import assert from 'node:assert/strict';
 import {careerWin} from '../career.js';
-import {prepareExam,openSlots} from '../progress.js';
+import {prepareExam,openSlots,requirements} from '../progress.js';
 import {Battle} from '../combat.js';
 import {remaining} from '../challenge.js';
 import {levelUp,spare,train,learn,studyOrder,put,draw,enhance,combine,ranks,investGrowth,advanceGrowth,best,drawCost,forgeIndex,advanceForge} from '../progress.js';
@@ -28,7 +28,7 @@ function training(p){
   while(levelUp(p)){}
   while(spare(p)>0)assert.ok(spendPoint(p));
   advanceGrowth(p);
-  while(p.step>=ranks[p.rank+1]){p.rank++;if(p.rank===1)p.options.fill(1)}
+  while(p.step>=ranks[p.rank+1]){p.rank++;if(p.rank===1)p.options.fill(2)}
   // The training policy earns its first job by clearing both sword tests.
   while(!p.path){
     const exam=prepareExam(p,1);
@@ -41,7 +41,7 @@ function training(p){
 }
 function study(p){
   for(const id of studyOrder){
-    if(!p.owned[id])learn(p,id,'materials');
+    if(!p.owned[id])learn(p,id,requirements(p,id).fund);
     while(learn(p,id)){}
   }
   const known=studyOrder.filter(id=>p.owned[id]&&!isSupport(id));
@@ -82,7 +82,7 @@ export function grow(p,mode){
 }
 export function trials(p,record,keys=['gold','xp']){
   for(const key of keys){
-    while(p.activities.keys[key]){
+    while(true){
       const d=dungeon(key,p.activities.best[key]+1),result=fight(p,d);
       const amount=result.win?complete(p,key,d.level):complete(p,key,d.level-1,true);
       if(!amount)break;
@@ -100,8 +100,18 @@ export function followLessons(p,runs){
       case 'level':if(!levelUp(p))return;break;
       case 'points':if(!spendPoint(p))return;break;
       case 'draw':if(!draw(p,1).length)return;break;
-      case 'attack':case 'health':if(!train(p,Number(job.event==='health')))return;break;
-      case 'forge':if(!advanceForge(p)&&!enhance(p,job.lesson?forgeIndex(0,p.wear[0]):job.slot))return;break;
+      case 'train':case 'attack':case 'health':if(!train(p,job.slot))return;break;
+      case 'forge':if(!advanceForge(p)&&!enhance(p,job.lesson||job.slot==null?forgeIndex(0,p.wear[0]):job.slot))return;break;
+      case 'wear':if(!best(p))return;break;
+      case 'loadout':{
+        const index=p.decks[p.preset].slice(0,openSlots(p)).indexOf(null);
+        const id=studyOrder.find(i=>p.owned[i]&&!p.decks[p.preset].slice(0,openSlots(p)).includes(i));
+        if(!put(p,id,index))return;
+        break;
+      }
+      case 'mastery':
+        if(!studyOrder.some(id=>p.owned[id]&&(learn(p,id)||learn(p,id,'insight'))))return;
+        break;
       case 'arts':{
         const before=p.owned.filter(Boolean).length;
         for(const id of studyOrder)if(!p.owned[id]&&(learn(p,id)||learn(p,id,'materials')))break;
@@ -110,7 +120,7 @@ export function followLessons(p,runs){
       }
       case 'gold':case 'xp':{
         const kind=job.event,d=dungeon(kind,p.activities.best[kind]+1);
-        if(!p.activities.keys[kind]||!fight(p,d).win)return;
+        if(!fight(p,d).win)return;
         runs.push({key:kind,level:d.level,amount:complete(p,kind,d.level)});
         break;
       }

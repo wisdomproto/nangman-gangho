@@ -3,11 +3,58 @@ import test from 'node:test';
 import {Battle} from './combat.js';
 import {fresh} from './progress.js';
 import {bounds} from './terrain.js';
+import {viewRect} from './render.js';
+import {constrain,remaining} from './challenge.js';
 
 function seed(t){
   let state=179;
   t.mock.method(Math,'random',()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296));
 }
+
+test('an elite replaces one enemy at each pass without changing the wave or field population',t=>{
+  seed(t);
+  const passes=[24,26,36,49,53,56,64];
+  for(let step=0;step<100;step++){
+    const p=fresh();p.step=step;
+    const g=new Battle(p,undefined,undefined,true);
+    const group=g.mobs.filter(e=>e.guardCaptain);
+    assert.equal(group.length,Number(passes.includes(step+1)));
+    if(group.length){
+      assert.equal(g.mobs.length,g.lane.groups[0]);
+      assert.equal(group[0].max,g.lane.stats.guard);
+      assert.ok(group[0].max>g.lane.stats.common*10);
+      g.begin(true);
+      assert.ok(!g.mobs.some(e=>e.guardCaptain));
+    }
+  }
+});
+
+test('wide campaign gates show the back row, keep the hero in frame and allow sidesteps',t=>{
+  seed(t);
+  for(const step of [0,9,31,47,97,99]){
+    const p=fresh();p.step=step;
+    const g=new Battle(p,undefined,undefined,true);
+    while(g.time+1/120<g.lane.entry)g.tick(1/120);
+    assert.equal(remaining(g),30);
+    const {x,vw,y,vh}=viewRect(g,390,844);
+    assert.ok(vw>839&&vw<=912);
+    const start=(g.hero.x-x)/vw;
+    assert.ok(start>.15&&start<.22);
+    assert.ok(g.mobs.every(e=>e.x+e.r<x+vw&&e.x-e.r>x));
+    assert.ok(g.mobs.every(e=>e.y-e.size>y&&e.y<y+vh));
+    for(const sign of [-1,1]){
+      g.hero.y=g.lane.midY+sign*200;
+      constrain(g,g.hero);
+      assert.equal(g.hero.y,g.lane.midY+sign*112);
+      g.camera.x=g.hero.x+sign*1200;
+      for(const [w,h] of [[320,568],[390,844],[844,390]]){
+        const rect=viewRect(g,w,h);
+        assert.ok(g.hero.x-65>rect.x&&g.hero.x+65<rect.x+rect.vw);
+        assert.ok(g.hero.y-115>rect.y&&g.hero.y+20<rect.y+rect.vh);
+      }
+    }
+  }
+});
 
 test('the starter field stays small and later chapters send bigger real packs',t=>{
   seed(t);
@@ -64,7 +111,8 @@ test('late ranks fit the road and close in before automatic attacks without dela
   const g=new Battle(p,undefined,undefined,true);
   assert.deepEqual(g.lane.groups,[60,60,60]);
   assert.equal(g.mobs.filter(e=>e.footSoldier).length,40);
-  assert.ok(g.mobs.every(e=>Math.abs(e.y-g.lane.midY)<=74));
+  assert.ok(g.mobs.every(e=>Math.abs(e.y-g.lane.midY)<=g.lane.halfDepth));
+  assert.ok(g.mobs.some(e=>Math.abs(e.y-g.lane.midY)>74));
   g.time=g.lane.entry;g.cooldown=0;g.hero.x=192;
   g.tick(1/120);
   assert.equal(g.hero.state,null);

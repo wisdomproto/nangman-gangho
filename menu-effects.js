@@ -1,5 +1,6 @@
 import {decal} from './render.js';
 import {atlas,rider} from './actors.js';
+import {expeditionItem} from './arena-art.js';
 
 const clamp=n=>Math.min(1,Math.max(0,n));
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -66,7 +67,7 @@ export function playAscension(canvas,skin,sound,manual=false){
 // The award is already saved. The canvas only stages the reveal, never the payout.
 export function playReveal(stage,kind,skin){
   const canvas=stage.querySelector('canvas'),c=canvas.getContext('2d');
-  const lesson=kind==='lesson',gold=kind==='gold',tower=kind==='xp';
+  const lesson=kind==='lesson',gold=kind==='gold',tower=kind==='xp'||kind==='mine';
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const start=performance.now(),duration=lesson?2.85:3.3;
   const w=stage.clientWidth,h=stage.clientHeight,scale=Math.min(devicePixelRatio,1.75);
@@ -124,6 +125,8 @@ export function playReveal(stage,kind,skin){
       if(gold){
         const cell=atlas.objects.width/4;
         c.drawImage(atlas.objects,2*cell+4,cell+4,cell-8,cell-8,-d*.61,-d*.57,d*1.22,d*1.22);
+      }else if(kind==='chase'||kind==='mine'){
+        expeditionItem(c,kind==='mine'?0:2,0,0,d*1.07);
       }else{
         c.translate(0,d*.48);c.scale(d/69,d/69);rider(c,skin,4,t,Math.PI/2);
       }

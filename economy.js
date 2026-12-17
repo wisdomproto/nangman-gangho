@@ -1,29 +1,54 @@
-import {forgeNames,powerNames,trainingMax,forgeState} from './codex.js';
+import {parts,forgeNames,powerNames,trainingMax,forgeState,
+  activeDeck,openSlots,nextLesson,huntLevel,forgeIndex,gearGrade} from './codex.js';
 import {tier,bookProgress} from './masters.js';
+import {cleared} from './career.js';
 
 export const drawCost=100;
 const adStones=10*drawCost;
 export const forgeFee=(p,i)=>4+2*p.forge[i];
 
-// Keep starter costs intact. The late curve flattens to its tangent at 240
-// so the endless campaign does not extrapolate a fifth power indefinitely.
+// The starter lesson needs about thirty kills. Later costs follow the measured
+// changes of pace near levels 10, 20, 30, 40 and 50, in Gangho's reward units.
+const xpAnchors=[
+  [1,63],[2,245],[3,490],[5,730],[6,1100],[9,2050],[10,2900],[12,3300],
+  [15,3600],[17,4900],[18,6950],[19,7200],[20,14150],[24,17200],[29,22000],
+  [30,30800],[34,41800],[39,61500],[40,111000],[45,178000],[49,261000],[50,470000]
+];
+const entryCosts=xpAnchors.flatMap(([lv,cost],i)=>{
+  const [end,next]=xpAnchors[i+1]||[lv+1,cost];
+  return Array.from({length:end-lv},(_,j)=>Math.round(cost*(next/cost)**(j/(end-lv))));
+});
 function lateXP(level){
   const n=Math.max(0,level-40);
   return Math.floor(Math.min(n,200)**5/200000)+Math.max(0,n-200)*40000;
 }
-export const levelXP=p=>48+Math.floor(Math.sqrt(p.level)*15)+lateXP(p.level);
-
-// Rewards taper after the last level objective. They still grow, but a
-// single daily quest no longer buys an entire level in later campaigns.
-const missionXP=level=>lateXP(Math.min(level,160))+Math.max(0,level-160)*1600;
+export const levelXP=({level})=>entryCosts[level-1]??(470000+4000*(level-50)+50*lateXP(level));
+// Preserve both the number of earned manual levels and progress towards the
+// next one. Reprice the wallet and wallet + chest together to avoid rounding twice.
+export function convertLegacyXP(level,xp){
+  if(!Number.isSafeInteger(xp)||xp<=0)return 0;
+  let total=0;
+  while(xp>0){
+    const old=48+Math.floor(Math.sqrt(level)*15)+lateXP(level),cost=levelXP({level});
+    if(xp<old)return total+Math.floor(cost*(xp/old));
+    total+=cost;
+    xp-=old;
+    level++;
+  }
+  return total;
+}
+const missionXP=level=>Math.max(0,Math.min(level,50)-15)**2*4+
+  50*lateXP(Math.min(level,160))+Math.max(0,level-50)*7000;
 const missionRates={
   daily:{kill:1,stage:2,xp:4},
   weekly:{kill:4,stage:5,xp:7},
   repeat:{kill:.1,stage:1,xp:1}
 };
-const gateXP={60:6500,70:65000,80:420000,90:1500000,100:2500000};
+const gateXP={25:1800,30:4000,35:12000,40:28000,45:42000,50:54000,55:62000,
+  60:85000,70:220000,80:1500000,90:18500000,100:55000000};
 
-// Calendar periods use the Korean game day. Keys carry over to a cap, claims do not.
+// Each Korean game day has its own sweep allowance, even after several days away.
+export const dailyKeys=2;
 const dayAt=t=>Math.floor((t+9*3600000)/86400000);
 const period=id=>({id,counts:{},claimed:{}});
 const regular=['daily','weekly','repeat'];
@@ -67,18 +92,17 @@ const milestones=[
 // players who already claimed the draw keep their current milestone targets.
 const beforeFirstDraw=milestones.findIndex(([event])=>event==='forge');
 const firstTargets={attack:1,points:1};
-export const guideKillGap=30;
-export const guideReady=p=>p.kills>=(p.activities.guideAfterKills||0);
 const invested=p=>p.growth.reduce((s,n)=>s+n,0);
 // Claimed missions already live in the player's save. Repeated goals and
 // post-story assignments never restart the introductory hand.
 export function firstMission(p,job){
   const a=p.activities;
-  if(a.journey)return false;
+  if(a.journey)return !!job.tutorial;
   if(!job.lesson)return a.index<2;
   return (a.lesson||0)===milestones.findIndex(([event])=>event===job.event);
 }
 const totalArtLevel=p=>p.owned.reduce((sum,_,i)=>sum+tier(p,i),0);
+const upgrades=p=>totalArtLevel(p)-p.owned.filter(Boolean).length;
 const lessonTypes={
   level:['캐릭터 Lv.',p=>p.level,'char'],attack:['공격 수련 Lv.',p=>p.training[0],'char'],
   health:['체력 수련 Lv.',p=>p.training[1],'char'],points:['성장점 투자',invested,'points'],
@@ -86,51 +110,150 @@ const lessonTypes={
   stage:['관문 돌파',p=>(p.round-1)*100+p.step+Number(p.won),'stage'],
   gold:['황금전',p=>p.activities.best.gold,'dungeons'],xp:['연무탑',p=>p.activities.best.xp,'dungeons']
 };
-// Only the current assignment is persisted. Freeze its target at payout time so
-// saving, levelling up, midnight and the next campaign never move the goal.
-const rotation=['train','kill','level','points','draw','forge','stage','train','dungeon','mastery','kill'];
-const statOrder=[3,0,1,2,4,5];
-function nextGuide(p){
-  const a=p.activities,offset=a.index-2,lap=Math.floor(offset/rotation.length);
-  const i=offset%rotation.length,step=Math.min(4,1+Math.floor(lap/3));
-  const hunt=()=>({event:'kill',goal:80+Math.min(10,lap)*10+(i===1?0:30)});
-  // After the story, offer a level goal only if an upgrade is affordable now.
-  const study=()=>p.owned.some((n,id)=>n&&bookProgress(p,id).left<=p.insight)
-    ?{event:'mastery',goal:totalArtLevel(p)+1}:hunt();
-  const level=()=>({event:'level',goal:p.level+step});
-  switch(rotation[i]){
-    case 'train':{
-      const start=lap*2+Number(i!==0);
-      for(let j=0;j<statOrder.length;j++){
-        const slot=statOrder[(start+j)%statOrder.length];
-        if(p.training[slot]<trainingMax[slot])
-          return {event:'train',slot,goal:Math.min(trainingMax[slot],p.training[slot]+Math.min(2,step))};
+// A new mechanic follows a useful reward or a gate that unlocked it.
+// Goals here count permanent progress, including actions taken before assignment.
+const opening=[
+  ['level',2],['attack',1],['stage',1],['points',1],['stage',2],
+  ['level',3],['arts',3],['loadout',3],['stage',3],['forge',1],['health',2],
+  ['stage',4],['level',5],['stage',5],['draw',1],['armor',1],['stage',6],
+  ['level',6],['arts',4],['loadout',4],['stage',7],['train',1,3],['draw',5],
+  ['mastery'],['stage',8],['points',3],['forge',2],['stage',9],
+  ['attack',5],['health',4],['stage',10]
+];
+const rotation=[
+  'level','points','study','stage',
+  'train','draw','gear','stage',
+  'level','train','forge','stage',
+  'study','kill','points','stage',
+  'train','draw','mastery','stage'
+];
+const statOrder=[0,1,3,0,2,1,4,0,5];
+const equipped=p=>activeDeck(p).filter(id=>id!=null).length;
+const weapon=p=>Math.max(p.forge[0],p.forge[4],p.forge[5]);
+const firstLesson=event=>opening.findIndex(row=>row[0]===event);
+function nextOrder(p,cursor,previous){
+  const clear=cleared(p),weaponSlot=forgeIndex(0,p.wear[0]);
+  const capacity=Math.min(p.owned.filter(Boolean).length,openSlots(p));
+  const mastery=()=>p.owned.some((n,i)=>n&&bookProgress(p,i).left<=p.insight)
+    ?{event:'mastery',goal:upgrades(p)+1}:null;
+  // Every rotation includes a gate. Skip objectives that cannot be started,
+  // e.g. spending points already invested, a locked slot or a maxed stat.
+  for(;;cursor++){
+    const intro=cursor<opening.length;
+    const pos=cursor-opening.length,lap=Math.floor(pos/rotation.length);
+    const [kind,target,slot]=intro?opening[cursor]:[rotation[pos%rotation.length]];
+    const chapter=Math.min(10,1+Math.floor(clear/10));
+    let task;
+    if(intro){
+      if(kind==='mastery')task=mastery();
+      else if(kind==='armor')task={event:'forge',slot:1,goal:target};
+      else if(kind==='draw')task={event:'draw',goal:target,lifetime:true};
+      else task={event:kind,goal:target};
+      if(kind==='train')task.slot=slot;
+      if(kind==='attack')task.slot=0;
+      if(kind==='health')task.slot=1;
+      if(kind==='stage'&&clear>=target)continue;
+      if(kind==='loadout'&&capacity<target)continue;
+      if(kind==='arts'&&p.owned.filter(Boolean).length<target&&nextLesson(p,true)===undefined)continue;
+      if(task&&firstLesson(kind)===cursor&&['level','attack','points','stage','forge','arts','loadout','draw'].includes(kind))
+        task.tutorial=true;
+    }else{
+      switch(kind){
+        case 'stage':task={event:kind,goal:clear+1};break;
+        case 'kill':task={event:kind,goal:30+10*chapter};break;
+        case 'level':{
+          const goal=Math.min(p.level+1+Math.floor(chapter/4),huntLevel(p));
+          if(goal>p.level)task={event:kind,goal};
+          break;
+        }
+        case 'points':{
+          const goal=Math.min(invested(p)+Math.min(chapter,4),p.level-1);
+          if(goal>invested(p))task={event:kind,goal};
+          break;
+        }
+        case 'train':{
+          const start=lap*3+rotation.slice(0,pos%rotation.length).filter(k=>k==='train').length;
+          for(let i=0;i<statOrder.length;i++){
+            const s=statOrder[(start+i)%statOrder.length];
+            if(p.training[s]>=trainingMax[s])continue;
+            task={event:kind,slot:s,goal:Math.min(trainingMax[s],p.training[s]+(s<2?2:1))};
+            break;
+          }
+          break;
+        }
+        case 'draw':{
+          const count=Math.min(5*chapter,Math.floor(p.stones/drawCost));
+          if(count)task={event:kind,goal:count};
+          break;
+        }
+        case 'gear':{
+          const s=p.wear.findIndex((id,j)=>p.bag[j].some((q,k)=>q&&gearGrade(k)>gearGrade(id)));
+          if(s>=0){task={event:'wear',slot:s,goal:gearGrade(p.wear[s])+1};break}
+        }
+        // With no upgrades in the bag, improve an equipped slot instead.
+        case 'forge':{
+          const {cap}=forgeState(p),slots=[weaponSlot,1,2,3];
+          // The fourth forge breakthrough needs more than four capped slots.
+          if(slots.every(i=>p.forge[i]>=cap))slots.push(...[0,4,5].filter(i=>i!==weaponSlot));
+          const start=lap*2+Number(kind==='forge');
+          for(let i=0;i<slots.length;i++){
+            const s=slots[(start+i)%slots.length];
+            if(p.forge[s]>=cap||p.ore<forgeFee(p,s))continue;
+            task={event:'forge',slot:s,goal:p.forge[s]+1};break;
+          }
+          break;
+        }
+        case 'study':
+          if(equipped(p)<capacity){task={event:'loadout',goal:equipped(p)+1};break}
+          if(nextLesson(p,true)!==undefined){task={event:'arts',goal:p.owned.filter(Boolean).length+1};break}
+        case 'mastery':task=mastery();break;
       }
-      return level();
     }
-    case 'level':return level();
-    case 'points':return invested(p)<p.level-1?{event:'points',goal:Math.min(p.level-1,invested(p)+step)}:study();
-    case 'draw':{
-      const goal=Math.min(1+step,Math.floor(p.stones/drawCost));
-      return goal?{event:'draw',goal}:hunt();
-    }
-    case 'forge':{
-      const {cap}=forgeState(p);
-      for(let j=0;j<forgeNames.length;j++){
-        const slot=(lap+j)%forgeNames.length;
-        if(p.forge[slot]<cap&&p.ore>=forgeFee(p,slot))return {event:'forge',slot,goal:p.forge[slot]+1};
-      }
-      return study();
-    }
-    case 'stage':return {event:'stage',goal:1};
-    case 'dungeon':return a.keys.gold||a.keys.xp?{event:'dungeon',goal:1}:hunt();
-    case 'mastery':return study();
-    case 'kill':return hunt();
+    if(!task)continue;
+    if(task.event==='stage'&&previous==='stage')task={event:'kill',goal:30+10*chapter};
+    const stage=task.event==='stage',boss=stage&&task.goal%5===0;
+    const stones=boss?1500:stage?1000:task.event==='draw'?1000:500;
+    const gold=stage?300+chapter*60:task.event==='kill'?500+chapter*80:
+      intro&&['level','points','forge'].includes(task.event)?240:0;
+    const xp=stage?(gateXP[task.goal]||0):task.event==='kill'?Math.floor(missionXP(p.level)/4):0;
+    return {...task,cursor,stones,gold,xp};
   }
 }
+function orderJob(p,n){
+  const {journey:j,progress}=p.activities,{event,goal,slot}=j;
+  const job=(name,route,value=progress)=>({...j,n,name,route,count:Math.min(goal,value)});
+  if(event==='forge'&&slot==null)return job('무기 강화 +'+goal,'forge',weapon(p));
+  if(event==='draw')return job('장비 '+goal+'회 소환','shop',j.lifetime?p.draws:progress);
+  if(event==='stage'){
+    const stage=(goal-1)%100+1;
+    return job(Math.ceil(stage/10)+'-'+(stage%10||10)+' 돌파','stage',cleared(p));
+  }
+  if(event==='wear')return job(parts[slot]+' 등급 올리기','gear',gearGrade(p.wear[slot]));
+  if(event==='loadout')return job('무공 '+goal+'개 편성','loadout',equipped(p));
+  if(event==='arts')return job('무공 '+goal+'종 습득','arts',p.owned.filter(Boolean).length);
+  if(event==='attack'||event==='health')return job(lessonTypes[event][0]+goal,'char',p.training[slot]);
+  if(event==='mastery')return job('무공 강화','book',upgrades(p));
+  if(event==='train')return job(powerNames[slot]+' 수련','char',p.training[slot]);
+  if(event==='level')return job('캐릭터 Lv.'+goal,'char',p.level);
+  if(event==='points')return job('성장점 투자','points',invested(p));
+  if(event==='forge')return job(forgeNames[slot]+' 강화 +'+goal,'forge',p.forge[slot]);
+  if(event==='kill')return job('적 '+goal+'명 처치','field');
+}
+// Keep the current task and receipt of an old save. Enter the new sequence
+// at the next relevant lesson, without replaying early rewards.
+function orderCursor(p,job){
+  if(job.cursor!=null)return job.cursor+1;
+  if(job.n===1)return 0;
+  if(p.activities.journey||cleared(p)>=10)return opening.length;
+  const gate=opening.findIndex(([event,goal])=>event==='stage'&&goal>cleared(p));
+  const after=firstLesson(job.event)+1;
+  if(job.event==='draw'&&cleared(p)<5)return 0;
+  return Math.min(gate,Math.max(after,opening.findLastIndex(([event,goal])=>event==='stage'&&goal<=cleared(p))+1));
+}
+// Read the already assigned endless job on devices using the old save format.
 function continuingJob(p,n){
   const {journey,progress,index}=p.activities,{event,goal,slot}=journey;
-  const bonus=Math.min(10,Math.floor((index-2)/rotation.length));
+  const bonus=Math.min(10,Math.floor((index-2)/11));
   const job=(name,route,stones,count=progress,gold=0)=>({
     event,goal,slot,n,name,route,stones,gold,xp:journey.xp||0,count:Math.min(goal,count)
   });
@@ -146,20 +269,50 @@ function continuingJob(p,n){
     case 'kill':return job('적 '+goal+'명 처치','field',500,progress,500+bonus*80);
   }
 }
-const trials={gold:{name:'황금전',groups:[9,9,9,9],unit:'냥'},xp:{name:'연무탑',groups:[1],unit:' 경험치'}};
+const trials={
+  gold:{name:'황금전',groups:[9,9,9,9],currency:'coins',icon:'gold',reward:'금화',
+    goal:'금고 방어 · 4차 공세',help:'금종을 울려 몰려든 도적을 밀쳐내요.'},
+  xp:{name:'연무탑',groups:[1],currency:'xp',icon:'xp',reward:'경험치',
+    goal:'고수와 일대일 대련',help:'버튼이 빛날 때 받아치면 고수가 무방비가 돼요.'},
+  chase:{name:'흑풍채',groups:[1,1,1],currency:'stones',icon:'crystal',reward:'소환석',
+    goal:'도적 셋 추격',help:'포승줄로 도적을 묶으세요. 질주 중에 잡으면 더 오래 묶여요.'},
+  mine:{name:'천철광산',groups:[4],currency:'ore',icon:'ore',reward:'강화석',
+    goal:'광맥 4개 채굴',help:'낙석을 피하거나 망치로 쳐내세요. 파편이 광맥을 깨뜨려요.'}
+};
+const trialFields=fn=>Object.fromEntries(Object.keys(trials).map(k=>[k,fn(trials[k])]));
 const offers={
   stones:{label:'소환석 '+adStones.toLocaleString('ko-KR')+'개',limit:2,amount:adStones},
-  gold:{label:'황금전 열쇠 1개',limit:1},
-  xp:{label:'연무탑 열쇠 1개',limit:1}
+  ...trialFields(t=>({label:t.name+' 열쇠 1개',limit:1}))
 };
 function ledger(){
-  return {keys:{gold:2,xp:2},best:{gold:0,xp:0},index:0,progress:0,repeat:period(0)};
+  return {keys:trialFields(()=>dailyKeys),best:trialFields(()=>0),index:0,progress:0,repeat:period(0)};
+}
+export function migrateOrders(p){
+  const a=p.activities;
+  delete a.guideAfterKills;
+  if(!a.index||a.journey?.cursor!=null)return;
+  const old=mainJob(p);
+  // Honour earned rewards and partial action counters. Do not keep an
+  // unfinished dungeon requirement or a distant late-game milestone.
+  if(old.count>=old.goal||a.progress)return;
+  if(old.route!=='dungeons'&&!(
+    old.lesson&&(old.event==='stage'&&old.goal>cleared(p)+1||
+    old.event==='level'&&old.goal>huntLevel(p)||
+    old.event==='arts'&&old.goal>old.count+1)))return;
+  const gate=opening.findIndex(([event,goal])=>event==='stage'&&goal>cleared(p));
+  a.journey=nextOrder(p,gate<0?opening.length:gate);
+  a.index=old.n-1;
+  delete a.lesson;
 }
 function resetPeriods(p,time=Date.now()){
   const a=p.activities,day=dayAt(time),week=Math.floor((day+3)/7);
+  // Add newly opened dungeons without refilling a spent allowance on older saves.
+  for(const key in trials){
+    a.best[key]??=0;
+    a.keys[key]??=dailyKeys;
+  }
   if(!a.daily||day>a.daily.id){
-    const n=a.daily?day-a.daily.id:0;
-    for(const key of Object.keys(trials))a.keys[key]=Math.min(10,a.keys[key]+2*n);
+    for(const key of Object.keys(trials))a.keys[key]=dailyKeys;
     a.daily=period(day);a.views={};
   }
   if(!a.weekly||week>a.weekly.id)a.weekly=period(week);
@@ -167,7 +320,7 @@ function resetPeriods(p,time=Date.now()){
 }
 function mainJob(p){
   const a=p.activities,lesson=a.lesson||0,n=a.index+lesson+1;
-  if(a.journey)return continuingJob(p,n);
+  if(a.journey)return a.journey.cursor!=null?orderJob(p,n):continuingJob(p,n);
   // Let a partially completed old guide pay out before switching to milestones.
   const introduction=a.index===1&&lesson<beforeFirstDraw;
   if((introduction||a.index>=2)&&!a.progress&&lesson<milestones.length){
@@ -213,7 +366,7 @@ function listJobs(p,key,time=Date.now()){
 }
 export const claimable=job=>!job.paid&&job.count>=job.goal;
 export function readyQuest(p,time=Date.now()){
-  return claimable(mainJob(p))?'main':regular.find(key=>listJobs(p,key,time).some(claimable));
+  return regular.find(key=>listJobs(p,key,time).some(claimable));
 }
 export function readyXPQuest(p,time=Date.now()){
   return regular.find(key=>listJobs(p,key,time).some(j=>j.xp&&claimable(j)));
@@ -225,33 +378,27 @@ function claim(p,key,i,time=Date.now()){
   return job;
 }
 function payJob(p,key,job,times){
-  // Only the spotlight waits for more combat. The actual mission remains
-  // playable and claimable immediately, including via "claim all".
-  if(key==='main'&&firstMission(p,job))p.activities.guideAfterKills=p.kills+guideKillGap;
-  if(job.lesson)p.activities.lesson=(p.activities.lesson||0)+1;
-  else if(key==='main'){p.activities.index++;p.activities.progress=0}
-  else{
+  if(key==='main'){
+    const a=p.activities,cursor=orderCursor(p,job);
+    a.index=job.n;
+    a.progress=0;
+    delete a.lesson;
+    delete a.guideAfterKills;
+    p.coins+=job.gold||0;p.xp+=job.xp||0;p.stones+=job.stones;
+    a.journey=nextOrder(p,cursor,job.event);
+    return;
+  }else{
     const b=p.activities[key];
     b.claimed[job.event]=(b.claimed[job.event]||0)+times;
     if(key==='repeat')b.counts[job.event]-=job.goal*times;
     else (b.paidXP??={})[job.event]=job.xp;
   }
   p.coins+=(job.gold||0)*times;p.xp+=(job.xp||0)*times;p.stones+=job.stones*times;
-  if(key==='main'&&p.activities.lesson===milestones.length){
-    const next=nextGuide(p);
-    if(['mastery','forge','train','dungeon','points','draw'].includes(next.event))
-      next.xp=Math.floor(missionXP(p.level)/2);
-    p.activities.journey=next;
-  }
 }
 export function claimAll(p,time=Date.now()){
   const {coins,xp,stones}=p;
   let count=0;
-  // Include previously completed milestones and the first summon, even if it was done early.
-  if(claim(p,'main',0,time)){
-    count++;
-    while((p.activities.index===1||mainJob(p).lesson)&&claim(p,'main',0,time))count++;
-  }
+  // Field orders advance only when the player collects them on the battlefield.
   for(const key of regular){
     for(const job of listJobs(p,key,time)){
       if(!claimable(job))continue;
@@ -264,7 +411,7 @@ export function claimAll(p,time=Date.now()){
 }
 function available(p,id,time=Date.now()){
   const a=resetPeriods(p,time);
-  if(!Object.hasOwn(offers,id)||a.keys[id]>=10)return 0;
+  if(!Object.hasOwn(offers,id))return 0;
   return Math.max(0,offers[id].limit-(a.views[id]||0));
 }
 // Each ticket is bound to this day and offer. Duplicate grant callbacks cannot pay twice.
@@ -287,6 +434,13 @@ function rewardTicket(p,id,time=Date.now()){
 }
 function dungeon(kind,level){
   const t=trials[kind],n=level-1;
+  if(kind==='chase'||kind==='mine'){
+    const hunt=kind==='chase',hard=level%5===0;
+    const amount=hunt?1000+200*n:8+3*n;
+    const depth=n+Math.floor(level/5);
+    return {...t,kind,level,hard,amount,first:amount*(hard?3:2),
+      hp:(hunt?1.65:1.85)*(1+depth*.57)**3.65,attack:(hunt?.55:.8)*(1+.45*depth)**2.26};
+  }
   if(kind==='gold'){
     // Preserve the first two guide objectives (floors 1 and 3). After that,
     // raise the pressure every floor, with an extra step on every fifth.
@@ -295,16 +449,22 @@ function dungeon(kind,level){
     return {...t,kind,level,amount,hard,first:amount*(hard?3:2),
       hp:.86*(1+depth*.44)**3.7,attack:.62*(1+.45*depth)**2.26};
   }
-  const amount=475+130*n+Math.floor(missionXP(40+10*level)/5);
+  // Around the 12th floor, field kills have become a small share of a
+  // level. Keep the higher floors worth revisiting as costs rise again.
+  const late=Math.max(0,level-11);
+  const amount=[475,1050,2200,4700,10500,22000,43000,72000,106000][n]??
+    106000+36500*(level-9)+1200*(level-10)**3+14000*late**2+5000*late**3;
   return {...t,kind,level,amount,first:amount*2,hp:.54*(1+n*.72)**3.6,attack:.62*(1+.45*n)**2.26};
 }
-// Spending and payout are one transaction. Leaving early costs no key.
+// Only repeating a cleared floor spends a key. First clears must be in order.
 function complete(p,kind,level,sweep=false,time=Date.now()){
   const a=resetPeriods(p,time);
-  if(!a.keys[kind]||level<1||level!==a.best[kind]+Number(!sweep))return 0;
+  if(!Object.hasOwn(trials,kind)||!Number.isSafeInteger(level)||level<1)return 0;
+  if(sweep?level>a.best[kind]||!(a.keys[kind]>0):level!==a.best[kind]+1)return 0;
   const floor=dungeon(kind,level),amount=sweep?floor.amount:floor.first;
-  a.keys[kind]--;a.best[kind]=level;
-  if(kind==='gold')p.coins+=amount;else p.xp+=amount;
+  if(sweep)a.keys[kind]--;
+  else a.best[kind]=level;
+  p[floor.currency]+=amount;
   record(p,kind,1,time);record(p,'dungeon',1,time);
   return amount;
 }

@@ -9,13 +9,14 @@ import {playMenuEffect,playAscension,playUpgrade,playReveal} from './menu-effect
 import {loadForms,avatar,cell} from './actors.js';
 import {loadDuel} from './duel-art.js';
 import {prepareSpirits} from './render.js';
-import {save,stats,tier,deck,activeDeck,openSlots,slotLevels,assigned,put,learn,levelXP,levelUp,huntLevel,huntRoom,xpBonus,xpPerArt,studyOrder,syllabus,bookGroups,artGrade,rankedArts,requirements,nextLesson,
+import {save,stats,tier,deck,activeDeck,openSlots,slotLevels,assigned,put,learn,levelXP,levelUp,huntLevel,nextHuntGate,huntRoom,xpBonus,xpPerArt,studyOrder,syllabus,bookGroups,artGrade,rankedArts,requirements,nextLesson,
  parts,gear,gearOrder,gearLine,gearGrade,gearBonus,canFuse,gearNames,gearPercent,setName,setSkill,sets,grades,equip,best,recommended,combine,fusionPlan,salvage,salvageValue,
  forgeFee,forgeOdds,enhance,optionFee,optionTables,optionLevel,optionGrade,paths,ranks,titles,friends,cleared,fee,spare,train,roll,selectOptions,
  forgeIndex,forgeStep,forgeNames,forgeState,forgeDisplay,forgeValue,advanceForge,forgeAlerts,gearAlert,
- powerNames,trainingRate,trainingMax,canDraw,draw,drawProgress,drawLevel,summonLevels,maxDrawLevel,drawCost,drawOdds,gradeOpensAt,
- drawLimits,drawBudget,drawBatches,batchUnlock,createAutoSummon,compareDraw,setDrawPreference,saleValue} from './progress.js';
+ powerNames,trainingRate,trainingMax,canDraw,drawProgress,drawLevel,summonLevels,maxDrawLevel,drawCost,drawOdds,gradeOpensAt,
+ drawBatches,batchUnlock,createAutoSummon,compareDraw,setDrawPreference,saleValue} from './progress.js';
 const fmt=n=>n.toLocaleString('ko-KR');
+const opensSlot=p=>openSlots(p)>openSlots({...p,level:p.level-1});
 const pct=n=>Number((n*100).toFixed(1))+'%';
 const glyph=i=>`<span class="glyph g${i}"></span>`;
 const rankLabel=id=>grades[artGrade(id)];
@@ -100,7 +101,7 @@ const pursuitScenes=['분산 추적','표적 전환','집중 공격'];
 export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   const body=document.getElementById('content'),panel=document.getElementById('panel');
   const back=document.getElementById('back'),pop=document.getElementById('flash');
-  let route='',stack=[],timer,slot=0,dir=0,scene=0,items=[],animated=null,stamp='';
+  let route='',stack=[],timer,slot=0,dir=0,scene=0,animated=null,stamp='';
   let jobPath=1,jobTier=1,report=null;
   let fused=null,attribute=-1,beforeAscent=null;
   let branch=0,bookView=0,portraitAt=-1,mount=p.ride,skin=p.skin,ally=p.friend,viewing=false;
@@ -262,8 +263,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   }
   function navigate(next,replace=false,change={}){
     stopDrill();
-    if(route&&!replace)stack.push({route,y:scroller()?.scrollTop||0,slot,items});
-    slot=change.slot??slot;items=change.items??items;
+    if(route&&!replace)stack.push({route,y:scroller()?.scrollTop||0,slot});
+    slot=change.slot??slot;
     route=next;render(0);
   }
   function home(section){
@@ -271,14 +272,13 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     if(section==='character')attribute=-1;
     if(section==='book'&&mainJob(p).event==='arts')bookView=0;
     if(section==='gear'){slot=0;ally=p.friend;mount=p.ride}
-    if(section==='shop'){stopSummon();items=[]}
     navigate(({character:'char:0',gear:'armory',book:'library',shop:'market',profile:'profile'})[section]);
     if(section==='shop'&&p.summon.pending)navigate('compare');
   }
   function previous(){
     const last=stack.pop();
     if(!last){exit();return}
-    ({route,slot,items}=last);
+    ({route,slot}=last);
     render(last.y);
   }
   function returnToBook(){
@@ -309,10 +309,10 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       // Rebuild the live page behind the dialog after an equip or purchase.
       const parent=stack.findLast(entry=>!isDialog(entry.route));
       if(parent){
-        const current={route,slot,items};
-        ({route,slot,items}=parent);
+        const current={route,slot};
+        ({route,slot}=parent);
         render(parent.y);
-        ({route,slot,items}=current);
+        ({route,slot}=current);
       }
     }
     const [page,which,value]=route.split(':'),i=Number(which),j=Number(value);
@@ -343,7 +343,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       case 'library':library();break;
       case 'learnable':{
         const ids=studyOrder.filter(id=>syllabus[id][1]===p.level&&!p.owned[id]&&requirements(p,id).ready);
-        screen('character','새 무공 습득 가능',head('연우 Lv.'+p.level+' 달성',slotLevels.includes(p.level)?openSlots(p)+'번 무공 칸 열림':'성장점 +1'),
+        screen('character','새 무공 습득 가능',head('연우 Lv.'+p.level+' 달성',opensSlot(p)?openSlots(p)+'번 무공 칸 열림':'성장점 +1'),
           ids.map(id=>btn('detail:'+id,artBanner(p,id),'artLink')).join(''),row(go('back','나중에 배우기',true,'secondary')));
         break;
       }
@@ -365,7 +365,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   function profile(){
     const s=stats(p);
     const headshot=`<div class="landscape">${face('full','','animated')}<div><small>${titles[p.rank]} · ${pathTitle(p)}</small><h3>Lv.${p.level} 연우</h3>${skins[p.skin].name} · ${steeds[p.ride]}</div></div>`;
-    const fields=[['전투력',fmt(s.strength)],['사냥 경험치 한도','Lv.'+huntLevel(p)+' · 관문 돌파 시 증가'],['최대 체력',fmt(s.max)],['기본 공격',fmt(Math.round(s.attack*28))],
+    const fields=[['전투력',fmt(s.strength)],['사냥 경험치 한도','Lv.'+huntLevel(p)+' · '+nextHuntGate(p)+' 돌파 시 증가'],['최대 체력',fmt(s.max)],['기본 공격',fmt(Math.round(s.attack*28))],
       ['치명타 확률',pct(s.crit)],['치명타 피해',pct(s.critPower)],['피해 감소',pct(1-s.resist)],
       ['이동 속도',Math.round(s.speed)],['경공 재사용',Number(s.dash.toFixed(2))+'초'],
       ['전직 효과','공격력 · 체력 +'+careerBonus(p,gearLine(p.wear[0])).total+'%']];
@@ -714,8 +714,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   }
   function prizes(list){
     return '<div class="prizes">'+list.map(r=>
-      btn('inspect:'+r.slot+':'+r.id,`<span>${r.equipped?'장착':r.bonus?'확정':r.first?'신규':grades[r.grade]}</span>${gearIcon(r.slot,r.id)}${gear[r.slot][r.id]}${r.qty>1?'<b>×'+r.qty+'</b>':''}`,
-        'prize grade'+r.grade+(r.bonus?' bonus':'')+(r.equipped||r.first?' won':''))).join('')+'</div>';
+      btn('inspect:'+r.slot+':'+r.id,`<span>${r.equipped?'장착':r.first?'신규':grades[r.grade]}</span>${gearIcon(r.slot,r.id)}${gear[r.slot][r.id]}${r.qty>1?'<b>×'+r.qty+'</b>':''}`,
+        'prize grade'+r.grade+(r.equipped||r.first?' won':''))).join('')+'</div>';
   }
   function mergeResult(){
     screen('gear','합성 결과',head('일괄 합성 '+fused.count+'회 완료','획득 '+fused.list.reduce((n,r)=>n+r.qty,0)+'개'),
@@ -836,7 +836,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       head(schoolNames[branch]+' 계보 · '+known+' / '+track.length+' 습득','강화하면 무공 레벨만 올라요'),
       paths+note('강화할 때 비급이 부족하면 1권당 수련점 1점을 써요. 두목을 처치하거나 장비를 10회 소환하면 수련점 1점을 얻어요.'),
       head('보유 효과','적 처치 경험치 +'+xpBonus(p)+'%')+
-      note('배운 무공 한 종류당 +'+xpPerArt+'%예요. 편성하지 않아도 적용돼요. 강화해도 이 보너스는 그대로예요.'),'curriculum');
+      note('배운 무공 한 종류당 경험치 +'+xpPerArt+'%예요. 보조 무공의 지속 효과는 현재 편성에 넣어야 적용돼요.'),'curriculum');
   }
 
   function library(){
@@ -874,7 +874,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const sun=i===3?sunStats(level):null;
     const metric=i===4?'첫 반경 '+a.radius:sun?'열기 반경 '+sun.radius+' · 폭발 반경 '+sun.blastRadius:i===26?'관통 '+fingerRay.reach:i>=18?(i===32?'연쇄 거리 ':i===18||i===19||i===33?'폭 ':i===30?'추적 거리 ':'반경 ')+
       (i===30?a.range:[18,19,33].includes(i)?Math.round((i===33?1.68:2)*a.radius):a.radius):a.radius?'반경 '+a.radius:i===2?'관통 '+sixSwords.reach:'사거리 '+a.range;
-    const plus=Number(isSupport(i)&&is);
+    const plus=Number(isSupport(i));
     let actions,lesson,cost='';
     if(level){
       lesson=line('강화 비급 '+have+' / '+need+'권',left?'수련점 '+p.insight+' / '+left+'점':'강화 가능')+bar(have,need)+
@@ -902,12 +902,12 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         !trained?go('detail:'+prior,books[prior].name+' 먼저 보기'):
         p.level<lv?go('char:0','캐릭터 레벨 올리기'):!equipment?go('source:'+i,'장비 획득처 보기'):go('exitBook','비급 얻으러 가기');
     }
-    const manual=loop+block(line(art(i,Math.max(1,level)+plus),metric)+
+    const manual=loop+block(line((isSupport(i)&&!is?'편성 시 ':'')+art(i,Math.max(1,level)+plus),metric)+
       (!isSupport(i)?line('강화당 기본 위력 +'+Math.round(100*artRate(i))+'%',level?'다음 '+art(i,level+1):'습득 Lv.'+lv):'')+
       (i>=18||i===4?line('준비 '+a.wind+'초 · 연출 약 '+a.span+'초',i===30?'최대 '+a.hits+'발':'사거리 '+a.range):'')+
       `<p>${a.style?`<b class="artStyle">${a.style}</b> · `:''}${a.note}${sun?' (최대 '+sun.heal+' 회복)':''}</p>`+
       (statusText(i)?`<div class="condition">${statusText(i)}</div>`:'')+
-      (isSupport(i)?note('지속 효과 · '+passives[i-5]+(is?' 편성 보너스 +1 적용 중':'')):'')+lesson);
+      (isSupport(i)?note((is?'지속 효과 적용 중':'편성 시 지속 효과')+' · '+passives[i-5]+' 자동 사용을 꺼도 편성 중에는 유지돼요.'):'')+lesson);
     const payment=cost?`<div class="artCost${ready?'':' lack'}">${cost}</div>`:'';
     screen('book',level?'무공 관리':'무공 습득',top,manual,payment+row(actions),'singleArt');
     demo(i,turns?dir:tracks?scene:0);
@@ -935,7 +935,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const r=p.summon.pending,run=auto.run;
     const state=r?'pending':run?.active?'running':'';
     const key=r?[state,r.slot,r.id,p.wear,p.forge,p.level,p.rank,p.training,p.growth,p.path,p.friend,p.options].join('/'):
-      state?state+run.count+'/'+run.total:'idle'+Math.floor(p.stones/drawCost);
+      state?state+run.count:'idle'+Math.floor(p.stones/drawCost);
     if(navState===key)return;
     navState=key;shopButton.dataset.summon=state;
     if(r){
@@ -946,7 +946,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     }else if(run?.active){
       if(!shopButton.querySelector('.runCount'))shopButton.innerHTML=`<span class="summonOrb"><i class="crystal"></i></span>
         <span class="summonText">소환 중지<small class="runCount"></small></span>`;
-      shopButton.querySelector('.runCount').textContent=fmt(run.count)+' / '+fmt(run.total);
+      shopButton.querySelector('.runCount').textContent=fmt(run.count)+'회 소환';
       shopButton.setAttribute('aria-label','자동 소환 중지');
     }else{
       shopButton.innerHTML=normalButton;
@@ -976,7 +976,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   }
   function tickSummon(dt,field){
     if(!auto.run?.active)return;
-    if(!field){stopSummon();return}
+    if(!field){elapsed=0;return}
     elapsed+=dt;
     if(elapsed<.72)return;
     elapsed=0;
@@ -992,7 +992,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       '소환 '+run.count+'회 · 보관 '+run.kept+'개 · 판매 '+fmt(run.gold)+'냥',2.4);
   }
   function market(){
-    const {level,next,untilBonus,guaranteed}=drawProgress(p);
+    const {level,next,untilStudy}=drawProgress(p);
     const target=stack.findLast(entry=>entry.route.startsWith('source:'));
     const id=target?Number(target.route.split(':')[1]):-1;
     const req=target?requirements(p,id):null;
@@ -1004,30 +1004,22 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       ${btn('drawOptions',settings+'설정','drawCog')}</div>`;
     const scene=`<div class="vaultScene"><div class="radiance"></div>${
       r?btn('compare',equipBox(r.slot,r.id)+'<span>'+gear[r.slot][r.id]+' 비교 ›</span>','waitingDraw'):''}</div>`;
-    const loot=`<div class="lootScene">${head('10개 보관 · 수련점 +1',btn('clearLoot','닫기 ×','closeLoot'))}${prizes(items)}</div>`;
-    const detail=target?btn('returnArt:'+id,gearIcon(req.slot,req.item??req.grade)+(req.equipment?'조건 달성 · 무공으로':'습득 조건 보기')+' ›','goalLink'):
-      items.length?btn('inventory:'+items[0].slot,'장비 보기 ›','goalLink'):'';
-    const status=run?`<div class="runReport">${run.count}/${run.total}회 · 보관 ${run.kept} · 판매 ${run.sold}　+${fmt(run.gold)}냥 · 경험치 +${run.xp}</div>`:'';
+    const detail=target?btn('returnArt:'+id,gearIcon(req.slot,req.item??req.grade)+(req.equipment?'조건 달성 · 무공으로':'습득 조건 보기')+' ›','goalLink'):'';
+    const status=run?`<div class="runReport">${fmt(run.count)}회 · 보관 ${fmt(run.kept)} · 판매 ${fmt(run.sold)}　+${fmt(run.gold)}냥 · 경험치 +${fmt(run.xp)}</div>`:'';
     const meter=`<div class="summonSummary"><div><strong>장비 소환</strong>${detail}</div>
       <div class="summonMeter"><b>연우 Lv.${p.level}</b>${next?bar(p.level,next):bar(1,1)}<span>${next?'Lv.'+next+'에 소환 Lv.'+(level+1):'최고 레벨'}</span></div>
-      <small>${untilBonus}회 뒤 ${grades[guaranteed]} 이상 확정 · 수련점 +1</small>${status}</div>`;
-    const resume=run&&run.count<run.total;
-    const remaining=resume?auto.remaining:drawBudget(p);
-    const autoLabel=remaining?(resume?'자동 소환 재개':'자동 소환')+' · 최대 '+fmt(remaining)+'회':'소환석 부족';
-    const limits=`<div class="drawChoices quickLimit" role="group" aria-label="자동 소환 횟수">
-      <span>자동 소환</span>${drawLimits.map(n=>`<button data-menu="drawPref:limit:${n}" aria-pressed="${p.summon.limit===n}">${n?n+'회':'보유분'}</button>`).join('')}</div>`;
+      <small>${untilStudy}회 뒤 수련점 +1</small>${status}</div>`;
+    const autoLabel=run?.active?'자동 소환 중지':canDraw(p)?'자동 소환 시작':'소환석 부족';
     const buttons=r?row(go('compare','장비 비교  ›',true,'green notify')):
-      row(go('draw:1','<strong>1회 소환</strong>'+stone(drawCost),canDraw(p),'green')+
-        go('draw:10','<strong>10회 소환 <em>모두 보관</em></strong>'+stone(drawCost*10),canDraw(p,10),''))+
-      limits+row(go(resume?'resumeDraw':'autoDraw',`<strong>▶ ${autoLabel}</strong>
-        <small>${grades[p.summon.grade]} 이상 비교 · ${p.summon.sell?'조건 미달 자동 판매':'나머지 보관'}</small>`,canDraw(p),'autoStart'));
-    screen('shop','소환',top,(items.length?loot:scene)+meter,buttons,'market');
+      `<div class="drawTerms">장비 1개당 ${stone(drawCost)}<span>소환석이 떨어질 때까지 계속 소환</span></div>`+
+      row(go(run?.active?'stopDraw':'autoDraw',`<strong>${autoLabel}</strong>
+        <small>한 번에 ${p.summon.batch}개 · ${grades[p.summon.grade]} 이상 비교 · ${p.summon.sell?'자동 판매 켬':'자동 판매 끔'}</small>`,run?.active||canDraw(p),'autoStart'));
+    screen('shop','장비 소환',top,scene+meter,buttons,'market');
   }
   function drawOptions(){
     const s=p.summon,level=drawLevel(p);
     const choices=(op,choices,current)=>`<div class="drawChoices">${choices.map(([id,label,locked])=>
       `<button data-menu="drawPref:${op}:${id}" aria-pressed="${current===id}" ${locked?'disabled':''}>${label}</button>`).join('')}</div>`;
-    const limits=choices('limit',drawLimits.map(n=>[n,n?n+'회':'보유분']),s.limit);
     const batches=choices('batch',drawBatches.map((n,i)=>{
       const locked=level<batchUnlock[i];
       return [n,n+'개'+(locked?'<small>Lv.'+batchUnlock[i]+'</small>':''),locked];
@@ -1040,20 +1032,18 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const statsList=choices('stat',[-1,2,4,5].map(i=>[i,powerNames[i]||'없음']),s.stat);
     const toggle=(op,text)=>btn('drawPref:'+op+':'+Number(!s[op]),text+'<b>'+(s[op]?'켬':'끔')+'</b>','drawToggle '+(s[op]?'on':''));
     screen('shop','자동 소환 설정',head('자동 소환 설정',stone(p.stones)),
-      block(head('최대 소환 횟수',stone(drawBudget(p)*drawCost))+limits+
-        head('한 번에 소환','소환 레벨에 따라 개방')+batches)+
+      block(head('한 번에 소환','장비 1개당 '+stone(drawCost))+batches)+
       block(head('멈춰서 비교할 등급',grades[s.grade]+' 이상')+grade+
         head('따로 확인할 부위','등급 무관')+partsList+
         head('따로 확인할 추가 능력','고급 이상')+statsList+
         toggle('sets','착용 세트의 새 부위')+toggle('sell','조건 미달 장비 자동 판매'))+
       note('조건 하나만 맞아도 멈춰요. 전투력이나 등급이 오르면 꼭 확인해요. 처음 얻는 장비와 무공 재료는 자동 판매에서 제외해요.'),
-      row(go('back','설정 완료',true,'secondary')+go('autoDraw','자동 소환 시작',canDraw(p))),'drawOptions');
+      row(go('back','설정 완료',true,'secondary')+(auto.run?.active?go('stopDraw','자동 소환 중지'):go('autoDraw','자동 소환 시작',canDraw(p)))),'drawOptions');
   }
   function compare(){
     const r=p.summon.pending;
     const {id,slot:s}=r,{wear,worn,before,after,difference}=compareDraw(p,r);
-    const left=auto.afterComparison;
-    const status=left?'선택 후 자동 소환 · 최대 '+fmt(left)+'회':parts[s]+' · '+(r.bonus?'확정 소환':'착용 장비');
+    const status=auto.afterComparison?btn('stopDraw','선택 후 계속 소환 · 중지','stopAfterCompare'):parts[s]+' · 착용 장비';
     const top=head('장비 비교',status)+
       `<div class="wornStrip">${parts.map((part,i)=>`<div class="${s===i?'match':''}">${equipBox(i,p.wear[i])}${part}</div>`).join('')}</div>`;
     const card=(item,newItem)=>{
@@ -1075,23 +1065,25 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     screen('shop','장비 비교',top,change+detail,row(buttons),'drawCompare');
   }
   function rates(level){
-    const {level:current,untilBonus}=drawProgress(p);
+    const {level:current,untilStudy}=drawProgress(p);
     if(!level)level=current;
+    const next=level<maxDrawLevel?level+1:null;
     const rows=grades.map((name,i)=>{
       const unlock=gradeOpensAt(i);
-      if(unlock>level)return `<div>${gearIcon(0,i)}${name}</div><small class="gradeLock">연우 Lv.${summonLevels[unlock-1]}부터</small>`;
-      const chance=bonus=>(100*drawOdds(level,i,bonus)).toFixed(2)+'%';
-      return `<div>${gearIcon(0,i)}${name}</div><span>${chance(false)}</span><span>${chance(true)}</span>`;
+      const label=`<div>${gearIcon(0,i)}${name}</div>`;
+      if(unlock>(next??level))return label+`<small class="gradeLock">연우 Lv.${summonLevels[unlock-1]}부터</small>`;
+      const chance=lv=>(100*drawOdds(lv,i)).toFixed(3)+'%';
+      return label+`<span>${chance(level)}</span>`+(next?`<span class="nextRate">${chance(next)}</span>`:'');
     });
     const turn=d=>btn('seeRate:'+(level+d),d<0?'‹':'›','rateStep',level+d>0&&level+d<=maxDrawLevel);
     const heading=`<div class="rateHeader">${turn(-1)}<div>장비 소환 Lv.${level}
       <small>${level===current?'현재 레벨':'미리보기 · 현재 Lv.'+current}</small></div>${turn(1)}</div>`;
     const step=level===maxDrawLevel?'최고 레벨':'연우 Lv.'+summonLevels[level]+'에 소환 Lv.'+(level+1)+' 자동 달성';
     screen('shop','소환 확률',heading,
-      `<div class="rates"><b>등급</b><b>일반 소환</b><b>매 10번째</b>${rows.join('')}</div>`+
+      `<div class="rates${next?'':' finalRates'}"><b>등급</b><b>Lv.${level}</b>${next?'<b>다음 Lv.'+next+'</b>':''}${rows.join('')}</div>`+
       note('연우 Lv.'+summonLevels[level-1]+'부터 · '+step)+
       note('무기 · 방어구 · 옥패 · 반지 각 25%<br>같은 부위와 등급 안에서 세 종류가 나올 확률은 각각 1/3이에요.'),
-      head('누적 소환 '+fmt(p.draws)+'회',untilBonus+'회 뒤 확정 소환 · 수련점 +1'));
+      head('누적 소환 '+fmt(p.draws)+'회',untilStudy+'회 뒤 수련점 +1'));
   }
   function commit(text,rebuild=true){
     const ok=save(p);refresh();sound('up');
@@ -1121,7 +1113,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         const oldLevel=drawLevel(p);
         if(levelUp(p)){
           const unlocked=studyOrder.some(id=>syllabus[id][1]===p.level&&!p.owned[id]&&requirements(p,id).ready);
-          const slot=slotLevels.includes(p.level)?' · '+openSlots(p)+'번 무공 칸 열림':'';
+          const slot=opensSlot(p)?' · '+openSlots(p)+'번 무공 칸 열림':'';
           commit(unlocked?'':'연우 Lv.'+p.level+' 달성! · 성장점 +1'+slot);
           if(unlocked)navigate('learnable');
           if(drawLevel(p)>oldLevel)info('장비 소환 Lv.'+drawLevel(p)+' 달성!'+(slot||' · 상위 등급 확률 상승'));
@@ -1202,7 +1194,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       case 'part':case 'forgeSlot':slot=i;render(0);return;
       case 'inspect':navigate('gear:'+i+':'+j,route.startsWith('gear:'));return;
       case 'inventory':navigate('armory',false,{slot:i});return;
-      case 'seek':navigate('market',false,{items:[]});return;
+      case 'seek':navigate('market');return;
       case 'returnArt':{
         const index=stack.findLastIndex(entry=>entry.route==='art:'+i);
         if(index>=0){stack.length=index+1;previous()}
@@ -1291,16 +1283,17 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       }
       case 'drawOptions':navigate('drawOptions');return;
       case 'drawPref':{
-        if(route!=='drawOptions'&&!(route==='market'&&a==='limit'&&!p.summon.pending))return;
+        if(route!=='drawOptions')return;
         if(p.summon[a]===j)return;
         const value=a==='sets'||a==='sell'?!!j:j;
         if(!setDrawPreference(p,a,value)){info('설정을 저장할 수 없어요');return}
-        auto.clear();render();return;
+        render();return;
       }
-      case 'autoDraw':case 'resumeDraw':{
-        const started=op==='autoDraw'?auto.start():auto.resume();
-        if(!started)return;
-        elapsed=0;exit();summonBadge();say('자동 소환 시작 · 아래 버튼으로 중지');
+      case 'stopDraw':
+        auto.stop();summonBadge();render();info('자동 소환 중지');return;
+      case 'autoDraw':{
+        if(!auto.start())return;
+        elapsed=0;exit();summonBadge();say('자동 소환 시작 · 소환 중지를 누르면 멈춰요');
         return;
       }
       case 'compare':if(p.summon.pending)navigate('compare');return;
@@ -1317,18 +1310,6 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         }else{
           refresh();previous();info(message);
         }
-        return;
-      }
-      case 'clearLoot':items=[];render(0);return;
-      case 'draw':{
-        if(!canDraw(p,i))return;
-        const result=draw(p,i,i===1?'compare':'keep');
-        if(!result.length){info('저장 공간을 확인해 주세요');return}
-        auto.clear();refresh();
-        items=i===10?result:[];
-        if(i===1)navigate('compare');
-        else render(0);
-        playMenuEffect(active(),'summon',sound);
         return;
       }
     }

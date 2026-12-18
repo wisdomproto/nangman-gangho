@@ -121,6 +121,31 @@ test('Outgoing labels scale only at display time and carry at Korean unit bounda
   }
 });
 
+test('Equal hits get stable individual digits without changing HP or consuming extra rolls',t=>{
+  const {g,e}=field(-1,75);
+  const rolls=[.123,.789,.456];
+  const rng=t.mock.method(Math,'random',()=>rolls.shift());
+  const display=f=>damageText(Number(f.txt),f.roll);
+  const hit=at=>{g.time=at;g.damage(e,73,3,{periodic:true});return e.label};
+  const first=hit(0),next=hit(.25);
+  assert.equal(display(first),'73,123');
+  assert.equal(display(next),'73,789');
+  assert.equal(display(first),'73,123');
+  assert.equal(hit(.35),next);
+  assert.equal(display(next),'146,456');
+  assert.equal(next.txt,'146');
+  assert.equal(e.max-e.hp,219);
+  assert.equal(rng.mock.callCount(),3);
+  assert.equal(damageText(1,.9999),'1,040');
+  assert.equal(damageText(9999,.9999),'9,999,999');
+  assert.equal(damageText(10000,.9999),'1,009만');
+  assert.equal(damageText(10320,.25),'1,034만');
+  assert.equal(damageText(10320,.75),'1,039만');
+  assert.equal(damageText(99999,.9999),'9,999만');
+  assert.equal(damageText(115000,.9999),'1.16억');
+  assert.equal(damageText(999999999,.9999),'9,999억');
+});
+
 test('A flurry counts once, pops again on defeat, and keeps the unscaled total',()=>{
   const {g,e}=field(-1,75);
   e.hp=e.max=73;

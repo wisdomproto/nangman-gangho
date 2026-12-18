@@ -193,12 +193,13 @@ export class Battle{
     // Keep incoming damage beside the rider, clear of the face and the skill banner.
     const player=p===this.hero,side=from?(from.x>p.x?-1:1):(p.x>this.camera.x?-1:1);
     const lift=player?(this.p.ride===4?60:91):p.size*.76+13;
-    const drift=random(-17,17);
+    // Share the drift roll so the displayed digits never advance combat RNG.
+    const roll=Math.random(),drift=roll*34-17;
     if(!player){
       // Combine rapid multi-hit numbers per victim. Distinct casts still get their own totals.
       const f=p.label;
       if(f&&!!f.suns===burst&&(style==='burn')===(f.style==='burn')&&this.time-f.recent<.19&&this.time-f.at<.5){
-        f.txt=String(Number(f.txt)+Number(txt));f.duration=this.time-f.at+.47;f.recent=this.time;
+        f.txt=String(Number(f.txt)+Number(txt));f.duration=this.time-f.at+.47;f.recent=this.time;f.roll=roll;
         if(burst)f.suns++;
         if(style==='crit')f.style=style;
         return f;
@@ -206,7 +207,7 @@ export class Battle{
       let y=p.y-lift;
       if(this.info.crowd&&!this.preview&&Math.abs(p.x-this.hero.x)<70&&Math.abs(y-this.hero.y)<110)
         y=Math.min(y,this.hero.y-(this.p.ride===4?86:112));
-      p.label=this.visual('text',p,.54,{txt,style,dx:drift*.34,y,recent:this.time,suns:burst?1:0,boss:p.boss});
+      p.label=this.visual('text',p,.54,{txt,style,roll,dx:drift*.34,y,recent:this.time,suns:burst?1:0,boss:p.boss});
       return p.label;
     }else this.visual('text',p,.59,{txt,style,dx:drift,x:p.x+(player?side*51:0),y:p.y-lift});
   }

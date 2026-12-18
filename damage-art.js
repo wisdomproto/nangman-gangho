@@ -3,16 +3,25 @@ import {burstArt,frames} from './impact-art.js';
 // Only outgoing floating text uses this scale. Totals are added in combat units.
 export const damageScale=1000;
 const grouped=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:2});
-export function damageText(raw){
+export function damageText(raw,roll=0){
   const n=raw*damageScale;
-  if(n<1e7)return grouped.format(n);
+  if(n<1e7){
+    // Vary only the three trailing digits, capped at 4% for tiny hits.
+    // A hit keeps its roll for every frame, even if the font reloads.
+    const tail=Math.ceil(roll*Math.min(damageScale-1,n*.04));
+    return grouped.format(n+tail);
+  }
   // Keep a long late-game hit legible on a phone. Truncate at the unit
   // boundary so the last hit before 1억 never reads 10,000만.
   let divisor=1e4,i=0;
   const units='만억조경해';
   while(n>=divisor*1e4&&i<units.length-1){divisor*=1e4;i++}
   const precision=n<divisor*10?100:n<divisor*100?10:1;
-  return grouped.format(Math.floor(n/(divisor/precision))/precision)+units[i];
+  // The thousands disappear in compact notation. Vary the last visible
+  // digit instead, within 1% of the hit and below the next unit.
+  const digits=Math.floor(n/(divisor/precision));
+  const spread=Math.min(9,Math.floor(digits*.01),10000*precision-1-digits);
+  return grouped.format((digits+Math.round(roll*spread))/precision)+units[i];
 }
 
 const unit=t=>Math.max(0,Math.min(1,t));
@@ -62,7 +71,7 @@ function typeset(f){
   const sheet=digits(tint),prev=runs.get(f);
   if(prev?.sheet===sheet&&prev.txt===f.txt)return prev;
   const large=finish||f.critical||tint==='crit';
-  const main=damageText(Number(f.txt))+(f.critical?'!':'');
+  const main=damageText(Number(f.txt),f.roll)+(f.critical?'!':'');
   const text=main+(f.suns>1?f.suns+'타':'');
   const chars=[];
   let width=0;

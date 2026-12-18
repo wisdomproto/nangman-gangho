@@ -1,0 +1,51 @@
+// One transparent sheet per chapter. Rows are melee, ranged, heavy, gate 5.
+// The art is aligned at the feet, with eight transparent pixels below them.
+const heights=[
+  [199,186,187,184],[186,181,176,177],[183,176,193,189],[182,200,191,187],[190,180,179,192],
+  [178,188,149,176],[187,184,169,188],[194,179,192,196],[186,175,179,193],[191,195,185,193]
+];
+export const foeSheet=region=>'foes-'+String(region+1).padStart(2,'0');
+export const foeNames=[
+  ['매화 토끼','부채 까치','철권 불독'],['청죽 사마귀','죽림 학사','대나무 권사'],
+  ['생쥐 요리사','참새 점소이','멧돼지 숙수'],['장터 잔나비','여우 술사','사자 무희'],
+  ['흑풍 늑대','밤박쥐','산채 곰장수'],['수달 해적','백로 술사','철갑 꽃게'],
+  ['산삼 동자','독버섯 요괴','독두꺼비'],['설원 여우','눈올빼미','빙갑 야크'],
+  ['마교 소귀','흑묘 술사','철갑 무소'],['적룡 소귀','불꽃 가면','마화 우귀']
+];
+// Ranged enemies release the missile at 30% of the cast (see enemyWindup).
+// A dash strikes during travel, other swings just before contact.
+function release(e){
+  const a=e.cast;
+  return e.kind===1?a.at+(a.impact-a.at)*.30:a.impact-(a.signature===0?.11:.065);
+}
+export function foeFrame(e,t){
+  if(e.frozen>t)return 0;
+  if(!e.cast)return e.moving?1+Math.floor(e.stride*4)%4:0;
+  const dt=t-release(e);
+  if(dt<0)return 5;
+  if(dt<(e.kind===1?.18:e.boss?.25:.15))return 6;
+  return e.kind===1&&dt>.47?0:7;
+}
+export function drawFoe(c,img,e,t){
+  const frame=foeFrame(e,t),row=e.boss?3:e.kind;
+  const w=img.width/8,h=img.height/4,s=e.size/heights[e.region][row];
+  const side=Math.cos(e.angle)<0?-1:1;
+  let shift=0,lift=0,lean=0;
+  if(frame>=5){
+    const at=release(e),u=Math.min(1,(t-e.cast.at)/(at-e.cast.at)),dt=t-at;
+    const reach=e.kind===1?.085:e.cast.signature===0?.05:.15;
+    const recoil=Math.max(0,1-Math.max(0,dt-.045)/(e.boss?.37:.24));
+    shift=dt<0?-.057*u:reach*recoil;
+    lift=dt<0?.024*Math.sin(u*Math.PI):.034*recoil;
+    lean=dt<0?-.063*u:.052*recoil;
+  }else if(frame){
+    const a=e.stride*Math.PI*2;
+    lift=.062*Math.sin(a)**2;
+    lean=.03*Math.cos(a);
+  }else if(!(e.frozen>t))lift=.012*Math.sin(3.4*t+e.stride);
+  c.save();
+  c.translate(e.size*shift*Math.cos(e.angle),e.size*(shift*Math.sin(e.angle)-lift));
+  c.scale(side,1);c.rotate(lean);
+  c.drawImage(img,frame*w,row*h,w,h,-w*.5*s,(8-h)*s,w*s,h*s);
+  c.restore();
+}

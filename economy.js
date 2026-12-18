@@ -97,7 +97,7 @@ const invested=p=>p.growth.reduce((s,n)=>s+n,0);
 // post-story assignments never restart the introductory hand.
 export function firstMission(p,job){
   const a=p.activities;
-  if(a.journey)return !!job.tutorial;
+  if(a.journey)return !!job.tutorial&&(!job.attempted||job.count>=job.goal);
   if(!job.lesson)return a.index<2;
   return (a.lesson||0)===milestones.findIndex(([event])=>event===job.event);
 }
@@ -131,8 +131,23 @@ const statOrder=[0,1,3,0,2,1,4,0,5];
 const equipped=p=>activeDeck(p).filter(id=>id!=null).length;
 const weapon=p=>Math.max(p.forge[0],p.forge[4],p.forge[5]);
 const firstLesson=event=>opening.findIndex(row=>row[0]===event);
+// Interleave new floors without renumbering the saved opening/rotation cursor.
+// Each chapter asks for at most one floor per dungeon. Never require a sweep.
+const dungeonOrders={4:'gold',6:'xp',8:'chase',10:'mine'};
 function nextOrder(p,cursor,previous){
   const clear=cleared(p),weaponSlot=forgeIndex(0,p.wear[0]);
+  if(previous?.event==='stage'&&previous.cursor!=null){
+    // Auto-challenge can cross several gates before the displayed order is collected.
+    // Leave the first unclaimed reward on a legacy save in its original place.
+    const event=dungeonOrders[(previous.goal-1)%10+1]??dungeonOrders[(clear-1)%10+1]??
+      Object.entries(dungeonOrders).find(([goal,key])=>clear>=goal&&!p.activities.best[key])?.[1];
+    if(event){
+      const best=p.activities.best[event]??0;
+      if(best<Math.min(10,Math.ceil(clear/10))){
+        return {cursor:cursor-1,event,goal:best+1,tutorial:best===0,stones:500,gold:0,xp:0};
+      }
+    }
+  }
   const capacity=Math.min(p.owned.filter(Boolean).length,openSlots(p));
   const mastery=()=>p.owned.some((n,i)=>n&&bookProgress(p,i).left<=p.insight)
     ?{event:'mastery',goal:upgrades(p)+1}:null;
@@ -210,7 +225,7 @@ function nextOrder(p,cursor,previous){
       }
     }
     if(!task)continue;
-    if(task.event==='stage'&&previous==='stage')task={event:'kill',goal:30+10*chapter};
+    if(task.event==='stage'&&previous?.event==='stage')task={event:'kill',goal:30+10*chapter};
     const stage=task.event==='stage',boss=stage&&task.goal%5===0;
     const stones=boss?1500:stage?1000:task.event==='draw'?1000:500;
     const gold=stage?300+chapter*60:task.event==='kill'?500+chapter*80:
@@ -222,6 +237,7 @@ function nextOrder(p,cursor,previous){
 function orderJob(p,n){
   const {journey:j,progress}=p.activities,{event,goal,slot}=j;
   const job=(name,route,value=progress)=>({...j,n,name,route,count:Math.min(goal,value)});
+  if(Object.hasOwn(trials,event))return job(trials[event].name+' '+goal+'층','dungeons',p.activities.best[event]??0);
   if(event==='forge'&&slot==null)return job('무기 강화 +'+goal,'forge',weapon(p));
   if(event==='draw')return job('장비 '+goal+'회 소환','shop',j.lifetime?p.draws:progress);
   if(event==='stage'){
@@ -385,7 +401,7 @@ function payJob(p,key,job,times){
     delete a.lesson;
     delete a.guideAfterKills;
     p.coins+=job.gold||0;p.xp+=job.xp||0;p.stones+=job.stones;
-    a.journey=nextOrder(p,cursor,job.event);
+    a.journey=nextOrder(p,cursor,job);
     return;
   }else{
     const b=p.activities[key];

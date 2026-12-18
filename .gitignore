@@ -31,3 +31,6 @@ Thumbs.db
 !/inspection/duels/
 /inspection/duels/*
 !/inspection/duels/index.html
+!/inspection/foes/
+/inspection/foes/*
+!/inspection/foes/index.html

@@ -18,11 +18,9 @@ const routes = new Map();
 for (const url of ['/', '/murim', '/murim/', '/murim/index.html']) {
   routes.set(url, 'index.html');
 }
-for (const url of ['/murim/inspection/masters/', '/murim/inspection/masters/index.html']) {
-  routes.set(url, 'inspection/masters/index.html');
-}
-for (const url of ['/murim/inspection/duels/', '/murim/inspection/duels/index.html']) {
-  routes.set(url, 'inspection/duels/index.html');
+for (const name of ['masters','duels','foes']) {
+  const page = 'inspection/' + name + '/';
+  for (const url of [page,page+'index.html']) routes.set('/murim/'+url,page+'index.html');
 }
 for (const name of fs.readdirSync(__dirname)) {
   if (/^[\w-]+\.(js|css|mp3|ttf)$/.test(name) || name === 'OFL.txt' || name === 'game.webmanifest') {

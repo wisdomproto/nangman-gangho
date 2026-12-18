@@ -68,12 +68,10 @@ export class Battle{
       hp:max,max,hurt:0,next:this.time+delay+random(.42,1.25),wake:this.time+delay,moving:false,
       speed:base.speed*random(.90,1.09)*(1+map*.018),type:boss?(stage===5?2:3):kind,
       sheet:'foes',stun:0,recoil:null,slide:null};
-    if(boss){
-      if(stage===5){e.size=85;e.r=26}
-      if(map>=3){
-        e.sheet='cast';e.type=stage===5?1:map===9?3:map>=7?2:1;
-      }
-    }else if(map>=4&&kind===0&&Math.random()<.55){e.sheet='cast';e.type=1}
+    // Keep the previous fallback (and spawn RNG) while the next atlas is in flight.
+    if(!boss&&map>=4&&kind===0&&Math.random()<.55){e.sheet='cast';e.type=1}
+    if(!this.trial&&(!boss||stage===5))e.region=map;
+    if(boss&&stage===10&&map>=3){e.sheet='cast';e.type=map===9?3:map>=7?2:1}
     this.contain(e);this.mobs.push(e);
     return e;
   }

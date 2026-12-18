@@ -118,7 +118,7 @@ export function followLessons(p,runs){
         if(p.owned.filter(Boolean).length===before&&!levelUp(p))return;
         break;
       }
-      case 'gold':case 'xp':{
+      case 'gold':case 'xp':case 'chase':case 'mine':{
         const kind=job.event,d=dungeon(kind,p.activities.best[kind]+1);
         if(!fight(p,d).win)return;
         runs.push({key:kind,level:d.level,amount:complete(p,kind,d.level)});

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {activities,firstStep,guideCopy} from './activities.js';
-import {mainJob,record,claim,claimAll,dungeon} from './economy.js';
+import {mainJob,record,claim,claimAll,dungeon,complete} from './economy.js';
 import {fresh,levelXP,levelUp,huntTarget,reward,learn,nextLesson,requirements,save,restore,resetProgress,gain,fee,drawCost,forgeFee,train,investGrowth,put,enhance,createAutoSummon} from './progress.js';
 
 const tip=(p,...args)=>firstStep(p,mainJob(p),...args);
@@ -53,7 +53,7 @@ test('guide uses current costs, progress and trial payouts without spending',()=
   assert.ok(describe('trial:gold').includes(dungeon('gold',5).first.toLocaleString('ko-KR')));
 });
 
-test('opening orders teach one action at a time, with no idle kill gap or forced dungeon',()=>{
+test('opening orders teach one action at a time, including the gold vault after gate 4',()=>{
   const p=fresh();
   globalThis.localStorage={setItem(){}};
   const take=event=>{
@@ -89,6 +89,8 @@ test('opening orders teach one action at a time, with no idle kill gap or forced
   assert.ok(enhance(p,0));take('forge');
   for(let i=0;i<2;i++)assert.ok(train(p,1));
   take('health');gate(4);
+  assert.equal(tip(p,'dungeons'),'[data-do="trial:gold"]');
+  assert.ok(complete(p,'gold',1));take('gold');
   while(p.level<5){
     while(p.xp<levelXP(p))gain(p,false,true);
     assert.ok(levelUp(p));
@@ -101,6 +103,40 @@ test('opening orders teach one action at a time, with no idle kill gap or forced
   assert.equal(mainJob(p).event,'forge');
   assert.equal(mainJob(p).slot,1);
   assert.ok(p.stones>=10000);
+});
+
+test('all four dungeon orders point to the right free floor and skip prior clears',()=>{
+  for(const [step,kind] of [[4,'gold'],[6,'xp'],[8,'chase'],[10,'mine']]){
+    const p=fresh();p.step=step;
+    p.activities.journey={event:'stage',goal:step,cursor:30,stones:100};
+    p.activities.keys[kind]=0;
+    const ahead=structuredClone(p);
+    assert.ok(complete(ahead,kind,1));claim(ahead,'main',0);
+    assert.notEqual(mainJob(ahead).event,kind);
+    assert.ok(claim(p,'main',0));
+    const job=mainJob(p),d=dungeon(kind,1);
+    assert.equal(job.name,d.name+' 1층');assert.equal(job.goal,1);
+    assert.equal(tip(p),'#nav [data-pane="world"]');
+    assert.equal(tip(p,'dungeons'),'[data-do="trial:'+kind+'"]');
+    assert.ok(guideCopy(p,job,'trial:'+kind)[1].includes(d.reward));
+    p.activities.journey.attempted=true;
+    assert.equal(tip(p),'');
+    assert.equal(claim(p,'main',0),false);
+    assert.ok(complete(p,kind,1));
+    assert.equal(claim(p,'main',0).event,kind);
+    assert.deepEqual(mainJob(p).event,mainJob(ahead).event);
+    assert.equal(p.activities.keys[kind],0);
+  }
+});
+
+test('continuing past a gate before collecting its order does not skip the first dungeon visit',()=>{
+  const p=fresh();p.step=7;
+  p.activities.journey={event:'stage',goal:4,cursor:12,stones:100};
+  assert.ok(claim(p,'main',0));
+  assert.equal(mainJob(p).event,'gold');
+  assert.ok(complete(p,'gold',1));
+  assert.ok(claim(p,'main',0));
+  assert.notEqual(mainJob(p).route,'dungeons');
 });
 
 test('a player who summoned early can collect the first draw mission without spending again',()=>{

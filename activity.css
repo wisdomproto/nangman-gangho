@@ -200,13 +200,79 @@
 @keyframes handIn{from{opacity:0}to{opacity:1}}
 @keyframes guideTap{0%,60%,100%{transform:translateY(10px)}24%,46%{transform:translateY(0)}35%{transform:translateY(6px)}}
 @keyframes tapRing{0%,20%{opacity:0;transform:scale(.5)}25%{opacity:1}58%,100%{opacity:0;transform:scale(1.75)}}
-#growthTip{position:absolute;bottom:129px;left:50%;transform:translateX(-50%);padding:8px 19px 9px;
-  background:linear-gradient(#613b2bf5,#382020f5);border:2px solid #ffda8b;border-radius:16px;
-  box-shadow:0 3px #402117;font-size:21px;line-height:1.25;white-space:nowrap;color:#ffea8a;text-shadow:0 2px #2e1a10}
-#growthTip small{display:block;color:#fff6e6;font-size:17px}
-#growthTip span:after{content:' ›';color:#82f1b4}
-.portrait #growthTip{bottom:366px}
-.onRoad #growthTip,.menuOpen #growthTip{display:none}
+/* Dim the hunt, let the swordsman kneel, then reveal the next actions in order. */
+#overlay:has([data-pane=defeat]){background:linear-gradient(#0d0713c9,#10091ae6 60%,#0c0612d9);backdrop-filter:blur(1px)}
+#view #panel[data-pane=defeat]{width:min(100%,462px);background:none;box-shadow:none;border:0;
+ color:#fff5de;padding:12px 4px 6px;max-height:100%}
+#panel[data-pane=defeat] h2{font-size:25px;margin:1px 32px 0;color:#ffd891;text-shadow:0 2px 4px #130a0d}
+#panel[data-pane=defeat] #content{padding:0 10px;scrollbar-width:none}
+#panel[data-pane=defeat] #close{top:0;right:0;z-index:2}
+.lossScene{position:relative;isolation:isolate;height:267px;container-type:size}
+.lossScene:before{content:"";position:absolute;inset:-7% 0 20%;z-index:-1;background:
+ radial-gradient(ellipse 39% 15% at 50% 71%,#e3c1ff70,#ad56e532 50%,transparent 72%),
+ radial-gradient(ellipse 43% 62% at 50% 48%,#da9cfdcc,#a551d354 46%,transparent 78%)}
+.lossHero{position:absolute;left:50%;bottom:37%;height:63%;translate:-50% 0;aspect-ratio:1;
+ background:url('/murim/art/defeat.webp') 100% var(--costume)/600% 300% no-repeat;filter:drop-shadow(0 5px 3px #160622ad)}
+.lossScene strong{position:absolute;top:64%;left:0;width:100%;display:flex;align-items:center;justify-content:center;gap:14px;
+ font-size:min(18cqh,11cqw);color:#ffdc7a;font-weight:400;line-height:1.1;paint-order:stroke;-webkit-text-stroke:6px #3d1222;
+ text-shadow:0 3px #8c3622,0 5px 10px #110814;transform-origin:center bottom}
+.lossScene strong:before,.lossScene strong:after{content:"";width:12%;height:12px;background:linear-gradient(90deg,#f5553911,#ffd273);
+ clip-path:polygon(0 43%,72% 43%,86% 0,100% 50%,86% 100%,72% 57%,0 57%)}
+.lossScene strong:after{scale:-1 1}
+.lossCause{position:absolute;bottom:2%;display:flex;align-items:center;justify-content:center;gap:15px;width:100%;
+ font-size:min(9.3cqh,23px);text-shadow:0 2px #180f25}
+.lossCause span{color:#ffac99;padding-right:15px;border-right:1px solid #ffeece78}
+.lossReport{margin:11px 0 7px;border-radius:16px;padding:12px 18px;background:#0e0916bd;border:2px solid #f1c6935c;font-size:21px}
+.lossReport>div:not(.lossBar){display:flex;align-items:baseline;justify-content:space-between}
+.lossReport b{font-weight:400;color:#ffe18e}
+.lossBar{height:13px;border-radius:12px;overflow:hidden;margin:6px auto 8px;background:#ffffff21}
+.lossBar i{height:100%;display:block;transform-origin:left;background:linear-gradient(#ffeb8b,#f59021)}
+.lossBar.hp i{background:linear-gradient(#ffa571,#ee5131)}
+.lossRecord{font-size:18px;color:#e0cedb}
+.lossRecord span{color:#91efd7}
+.lossHelp{margin:11px 0;font-size:19px;line-height:1.25;color:#ffebba}
+.lossChoices{display:grid;gap:9px;margin:15px auto 12px}
+.lossChoices button{display:grid;grid-template-columns:44px 1fr 34px;gap:13px;align-items:center;
+ min-height:63px;text-align:left;font-size:21px;padding:7px 14px;border:2px solid #a9673e;border-radius:16px;
+ background:linear-gradient(#fff5d6,#ffe3aa);box-shadow:inset 0 2px #fff9e6,0 3px #50251a;color:#59301e}
+.lossChoices button span{border-radius:11px;text-align:center;font:30px/34px Jua;color:white;text-shadow:0 2px #13523e;
+ background:linear-gradient(#65d499,#119272);box-shadow:inset 0 1px #9ef3c7,0 3px #17654e}
+.lossChoices i{width:44px;height:44px}
+.lossIcon-book{background-position:50% 0}
+.lossIcon-gear{background-position:100% 0}
+.lossIcon-world{background-position:0 100%}
+#view .lossActions{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:7px 0 11px}
+#view .lossActions button{font-size:24px;min-height:58px}
+#view.compact .lossScene{height:235px}
+#view:not(.portrait) #panel[data-pane=defeat]{width:min(100%,800px)}
+#view:not(.portrait) #panel[data-pane=defeat] #content{display:grid;grid-template-columns:44% 1fr;column-gap:24px;align-items:center}
+#view:not(.portrait) .lossScene{height:227px;grid-column:1;grid-row:1/3}
+#view:not(.portrait) .lossReport{grid-column:1;grid-row:3;margin:8px 0 12px}
+#view:not(.portrait) .lossHelp{grid-column:2;grid-row:1;margin:12px 0 0}
+#view:not(.portrait) .lossChoices{grid-column:2;grid-row:2;width:100%;margin:8px auto 0}
+#view:not(.portrait) .lossActions{grid-column:2;grid-row:3}
+.lossLeaves{position:absolute;overflow:hidden;inset:0 3% 31%}
+.lossLeaves i{position:absolute;background:#f3bcff;border-radius:100% 0 95% 18%;width:9px;height:6px;opacity:.7;
+ transform:rotate(calc(29deg * var(--i)));box-shadow:0 0 6px #df6dff}
+@media(prefers-reduced-motion:no-preference){
+ #overlay:has([data-pane=defeat]){animation:lossDusk .833s ease-out}
+ .lossScene:before{animation:lossAura .55s ease-out backwards}
+ .lossHero{animation:lossKneel .67s .04s steps(5,end) both}
+ .lossScene strong{animation:lossStamp .5s .15s ease-out backwards}
+ .lossCause,.lossReport,.lossHelp{animation:lossIn .28s .45s ease-out backwards}
+ .lossBar i{animation:lossMeter .5s .45s ease-out backwards}
+ .lossChoices button{animation:lossSlide .5s calc(.63s + var(--row) * .16667s) ease-out backwards}
+ .lossActions{animation:lossIn .28s .94s ease-out backwards}
+ .lossLeaves i{animation:lossLeaves calc(3s + .21s * var(--i)) calc(-.23s * var(--i)) ease-in-out infinite alternate}
+}
+@keyframes lossKneel{from{background-position-x:0%}to{background-position-x:100%}}
+@keyframes lossDusk{0%,42%{background-color:#080510}100%{background-color:transparent}}
+@keyframes lossAura{0%{opacity:0;scale:.38}42%{opacity:1;scale:1.13}}
+@keyframes lossStamp{0%{transform:scaleY(0)}40%{transform:scaleY(1.08)}58%{transform:scaleY(.84)}74%{transform:scaleY(1.03)}}
+@keyframes lossIn{from{opacity:0;transform:translateY(10px)}}
+@keyframes lossMeter{from{transform:scaleX(0)}}
+@keyframes lossSlide{0%{opacity:0;transform:translateX(-110%)}33%{opacity:1;transform:translateX(-5%)}100%{transform:translateX(0)}}
+@keyframes lossLeaves{from{translate:12px -64px;rotate:-40deg}to{translate:-44px 74px;rotate:210deg}}
 .travel{display:flex;gap:9px;margin:7px auto 11px;align-items:center}
 .travel .go{flex:1;padding-inline:7px;min-height:49px}
 .activity .tab{position:relative}

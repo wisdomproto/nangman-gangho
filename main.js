@@ -1,7 +1,7 @@
 import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
-import {save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,spare,growthState,reward,menuAlerts,canDraw,fee,trainingMax,forgeIndex,forgeAlerts} from './progress.js';
+import {save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,reward,menuAlerts,fee} from './progress.js';
 import {createScreenWake} from './screen-wake.js';
-import {mainJob,resetPeriods,listJobs,readyQuest,readyXPQuest} from './economy.js';
+import {mainJob,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
 import {activities,createOnboarding,forgeTarget} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards} from './menus.js';
@@ -11,6 +11,8 @@ import {atlas,loadArt,loadForms,avatar,cell} from './actors.js';
 import {formSheets} from './forms.js';
 import {paint,paintMap,prepareEffects,prepareSpirits,laneScenery} from './render.js';
 import {loadChief} from './duel-art.js';
+import {foeSheet} from './foes.js';
+import {lossReport,lossChoices,defeatBody} from './defeat.js';
 import {drawPassage} from './passage.js';
 import {remaining,timeLimit,hasGuard} from './challenge.js';
 import {arenaAction,arenaReady} from './arena.js';
@@ -22,7 +24,7 @@ const $=id=>document.getElementById(id);
 const p=restore(),screenEl=$('screen'),view=$('view'),cover=$('cover'),canvas=$('field');
 const overlay=$('overlay'),content=$('content'),panel=$('panel');
 let battle=null,modal='',lastTime=0,accum=0,w,h,scale,portrait,ready=false,announcement=0;
-let draft,preview,pointer=null,afterScene=null,demoTick=null,repeatDemo=null,tipUntil=0;
+let draft,preview,pointer=null,afterScene=null,demoTick=null,repeatDemo=null;
 const menus=createMenus({p,show,refresh,sound,say,exit:close,
   launchExam(run){
     announcement=0;battle.begin(true,true,run);close();
@@ -415,7 +417,6 @@ function hud(){
   if(combo)write(counter.firstElementChild,String(combo));
   if(sweep)write(burst,sweep+'명 격파!');
   if(g.time>=announcement)write($('callout'),'');
-  if(g.time>=tipUntil)$('growthTip').hidden=true;
   orderSpells();
   controls.forEach(({el,shade,number,id:i})=>{
     if(i===-2)return;
@@ -433,7 +434,6 @@ function stopInput(){
 function show(mode,title,body,canClose=true){
   const list=mode===modal&&content.querySelector('.activityList');
   const scroll=list?.scrollTop;
-  $('growthTip').hidden=true;
   if(!growthModes.includes(mode)){menus.reset();$('settle').hidden=true}
   if(demoTick)silenceArts();
   stopInput();modal=mode;preview=null;demoTick=null;repeatDemo=null;overlay.hidden=false;panel.dataset.pane=mode;
@@ -445,6 +445,7 @@ function show(mode,title,body,canClose=true){
   }
 }
 function close(){
+  if(modal==='defeat')$('battle').inert=$('system').inert=false;
   if(modal==='trialClear'&&!battle?.arena)events.stopClimb();
   const fromMenu=modal==='menu'||modal==='reset';
   if(modal==='hunt'){
@@ -655,6 +656,11 @@ let passage=null;
 function crossGate(arrive,fast=false){
   if(passage)return;
   const info=stageOf(p),reduced=motionPreference.matches;
+  const sheet=foeSheet(info.map);
+  if(info.stage===1||!atlas[sheet])loadArt([sheet]).then(()=>{
+    // Only keep the current battlefield decoded on memory-constrained phones.
+    for(let i=0;i<acts.length;i++)if(i!==stageOf(p).map)delete atlas[foeSheet(i)];
+  }).catch(()=>say('전장 그림을 불러오지 못해 기본 모습으로 진행해요.'));
   close();
   passage={info,arrive,reduced,start:performance.now(),duration:reduced?490:info.stage===1?1900:fast?1020:1480};
   $('battle').inert=$('system').inert=true;
@@ -687,9 +693,9 @@ gateButton.onclick=()=>{if(passage)advancePassage(performance.now(),true)};
 function challenge(viaGate=false){
   if(!battle||p.won)return;
   if(!p.challengeTaught&&mainJob(p).event==='stage'){p.challengeTaught=true;save(p)}
-  $('growthTip').hidden=true;
   announcement=0;
   const {stage,map}=stageOf(p);
+  if(stage===10)loadArt([foeSheet((map+1)%acts.length)]).catch(()=>{});
   if(stage===10)loadChief(map).then(prepareSpirits).catch(()=>say('두목 그림을 불러오지 못해 기본 모습으로 진행해요.'));
   battle.begin(true,true,null,viaGate?.84:undefined);close();
 }
@@ -734,42 +740,18 @@ function next(){
       foot(action('field','기본 전장')+action('challenge','다음 관 도전','green')),false);
   }
 }
-function suggestGrowth(hurt){
-  if(p.xp>=levelXP(p))return ['char','캐릭터 레벨 올리기'];
-  if(readyXPQuest(p))return ['questXP','임무 경험치 받기'];
-  if(growthState(p).ready)return ['points','성장 단계 승급하기'];
-  if(spare(p)>0)return ['points','남은 성장점 '+spare(p)+'점 투자'];
-  if(nextLesson(p)!==undefined)return ['arts','새 무공 배우기'];
-  const active=deck(p).slice(0,openSlots(p));
-  if(active.includes(null)&&p.owned.some((v,i)=>v&&!active.includes(i)))return ['loadout','빈 칸에 무공 편성하기'];
-  const slot=Number(hurt);
-  const target=forgeIndex(slot,p.wear[slot]),smith=forgeAlerts(p);
-  if(smith.ready)return ['forge','장비 강화 단계 돌파하기'];
-  if(smith.available[target])return [hurt?'armor':'forge',hurt?'방어구 강화하기':'무기 강화하기'];
-  if(p.training[slot]<trainingMax[slot]){
-    if(p.coins>=fee(p,slot))return ['char',hurt?'체력 수련하기':'공격력 수련하기'];
-    return ['dungeons:gold','황금전에서 수련비 모으기'];
-  }
-  if(listJobs(p,'daily').some(j=>!j.paid&&j.count>=j.goal))return ['daily','일일 임무 보상 받기'];
-  if(p.activities.keys.xp)return ['dungeons:xp','연무탑에서 경험치 얻기'];
-  if(p.activities.keys.gold)return ['dungeons:gold','황금전에서 금화 얻기'];
-  if(canDraw(p))return ['shop','장비 소환하기'];
-  return ['jobs','임무 확인하기'];
-}
 function lost(){
-  const boss=battle.boss;
-  const message=battle.reason+' · '+(battle.arena?.mine?'광맥 '+(battle.total-battle.kills)+'개 남음':
-    boss?.hp>0?(battle.arena?'고수':'두목')+' 체력 '+Math.ceil(boss.hp/boss.max*100)+'% 남음':'적 '+(battle.total-battle.kills)+'명 남음');
-  const trial=battle.trial;
-  const hurt=battle.reason==='체력 소진';
-  save(p);returnField();
-  if(trial?.kind==='career'){menus.examResult(trial,message.replace('두목',trial.target));return}
-  if(trial){
-    events.dungeons(message+' · 열쇠 소모 없음',trial.kind);return;
+  const {trial,boss,reason}=battle;
+  save(p);
+  if(trial?.kind==='career'){
+    const message=reason+' · '+trial.target+' 체력 '+Math.ceil(boss.hp/boss.max*100)+'% 남음';
+    returnField();menus.examResult(trial,message);return;
   }
-  const [route,text]=suggestGrowth(hurt),tip=$('growthTip');
-  write(tip.firstElementChild,message);write(tip.lastElementChild,text);
-  tip.dataset.route=route;tip.hidden=false;tipUntil=battle.time+12;
+  const report=lossReport(battle);
+  events.stopClimb();silenceArts();returnField();sound('defeat');
+  show('defeat',report.heading,defeatBody(report,p.skin,lossChoices(p,report)));
+  $('battle').inert=$('system').inert=true;
+  $('close').focus({preventScroll:true});
 }
 function start(){
   accrueHunt(p);
@@ -808,13 +790,25 @@ function command(key){
     case 'toLevel':menus.home('character');break;
     case 'advance':{const cb=afterScene;afterScene=null;cb?.();break}
     case 'resume':close();break;
-    case 'field':if(modal==='victory')crossGate(()=>returnField());else returnField();break;
+    case 'prepare':{
+      if(modal!=='defeat')return;
+      const route=key.slice('prepare:'.length);
+      close();
+      if(route.startsWith('manual:'))menus.direct(Number(route.split(':')[1]));
+      else if(route==='rank'){menus.home('character');menus.command('char:2')}
+      else followGuide(route);
+      break;
+    }
+    case 'field':if(modal==='victory')crossGate(()=>returnField());else if(modal==='defeat')close();else returnField();break;
     case 'challenge':if(modal==='victory')crossGate(()=>challenge(true));else challenge();break;
     case 'title':goHome();break;
     case 'pause':pause();break;
     case 'world':world();break;
     case 'shop':menus.home('shop');break;
-    case 'jobs':case 'dungeons':case 'supply':case 'claim':case 'claimAll':case 'trial':case 'sweep':
+    case 'dungeons':
+      if(modal==='defeat')close();
+      events.command(key);break;
+    case 'jobs':case 'supply':case 'claim':case 'claimAll':case 'trial':case 'sweep':
     case 'offer':case 'extraKey':case 'watch':case 'skip':case 'climb':case 'trialInfo':events.command(key);break;
     case 'map':openMap();break;
     case 'journal':journal();break;
@@ -871,7 +865,6 @@ $('guide').onclick=()=>{
   onboarding.request(mainJob(p));
   followGuide();
 };
-$('growthTip').onclick=()=>{if(battle&&!modal)followGuide($('growthTip').dataset.route)};
 function followGuide(route){
   const job=mainJob(p),mission=!route;
   if(route==='questXP'||(mission&&job.event==='level'&&p.xp<levelXP(p))){
@@ -1027,6 +1020,7 @@ async function enter(fitting=false){
   }
   const skin=skins[p.skin].id,forms=formSheets(p.skin);
   const list=fitting?[...skins.map(s=>s.id),'mounts']:ready?forms:[skin,...battleArt,...forms,'passgate','arenas','arena-arts','expeditions','expedition-items'];
+  if(!fitting)list.push(foeSheet(stageOf(p).map),'defeat');
   if(!ready||list.some(key=>!atlas[key])){
     const label=fitting?'의상 준비 중':'전장 준비 중';
     loading.hidden=false;error.hidden=true;cover.classList.add('busy');

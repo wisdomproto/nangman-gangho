@@ -1046,11 +1046,11 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const toggle=(op,text)=>btn('drawPref:'+op+':'+Number(!s[op]),text+'<b>'+(s[op]?'켬':'끔')+'</b>','drawToggle '+(s[op]?'on':''));
     screen('shop','자동 소환 설정',head('자동 소환 설정',stone(p.stones)),
       block(head('한 번에 소환','장비 1개당 '+stone(drawCost))+batches)+
-      block(head('멈춰서 비교할 등급',grades[s.grade]+' 이상')+grade+
+      block(head('같은 등급끼리 비교',grades[s.grade]+' 이상')+grade+
         head('따로 확인할 부위','등급 무관')+partsList+
         head('따로 확인할 추가 능력','고급 이상')+statsList+
         toggle('sets','착용 세트의 새 부위')+toggle('sell','조건 미달 장비 자동 판매'))+
-      note('조건 하나만 맞아도 멈춰요. 전투력이나 등급이 오르면 꼭 확인해요. 처음 얻는 장비와 무공 재료는 자동 판매에서 제외해요.'),
+      note('착용 중인 장비와 똑같으면 건너뛰어요. 등급이나 전투력이 오르면 항상 비교해요. 낮은 등급도 관심 조건에 맞으면 비교해요. 첫 장비와 무공 재료는 자동 판매하지 않아요.'),
       row(go('back','설정 완료',true,'secondary')+(s.pending?go('compare','장비 비교',true,'green notify'):
         auto.run?.active?go('stopDraw','자동 소환 중지'):go('autoDraw','자동 소환 시작',canDraw(p)))),'drawOptions');
   }

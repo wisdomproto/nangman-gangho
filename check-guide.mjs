@@ -35,7 +35,7 @@ for(let n=37;n<=10000;n++){
   assert.deepEqual(listJobs(p,'main'),[job]);
   assert.equal(take(p),false);
   events.add(event);
-  assert.ok(n-lastStage<=4);
+  assert.ok(n-lastStage<=5);
   switch(event){
     case 'kill':{
       record(p,'kill',5);
@@ -51,6 +51,14 @@ for(let n=37;n<=10000;n++){
       assert.ok(p.stones>=goal*100);
       for(let i=0;i<goal;i++)assert.equal(draw(p,1).length,1);
       break;
+    case 'gold':case 'xp':case 'chase':case 'mine':{
+      const keys=p.activities.keys[event];
+      assert.equal(job.route,'dungeons');
+      assert.equal(goal,count+1);
+      assert.ok(complete(p,event,goal));
+      assert.equal(p.activities.keys[event],keys);
+      break;
+    }
     case 'wear':assert.ok(best(p));break;
     case 'loadout':{
       const deck=p.decks[p.preset].slice(0,openSlots(p));
@@ -103,6 +111,7 @@ assert.ok(p.forge.every(v=>v===forgeMax));
 assert.equal(slots.size,6);assert.equal(stats.size,6);
 for(const kind of ['train','draw','wear','level','points','loadout','forge','stage','kill','mastery'])assert.ok(events.has(kind),kind);
 assert.ok(!events.has('dungeon'));
+for(const kind of ['gold','xp','chase','mine'])assert.ok(events.has(kind),kind);
 // An older post-story save keeps the displayed task, its count and reward.
 const legacy=fresh();
 Object.assign(legacy.activities,{index:52,lesson:34,progress:121});
@@ -122,4 +131,4 @@ for(const lesson of [8,10,16,22]){
   assert.notEqual(job.route,'dungeons');
   if(job.event==='stage')assert.equal(job.goal,12);
 }
-console.log('10,001st order active. Rollover, partial saves, all caps, gear upgrades and optional dungeons OK.');
+console.log('10,001st order active. Rollover, partial saves, all caps, gear upgrades and free first-clear orders OK.');

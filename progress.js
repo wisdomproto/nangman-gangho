@@ -145,6 +145,7 @@ export function restore(){
     }
     resetPeriods(p);
     migrateOrders(p);
+    storeObsoleteDrop(p);
     return p;
   }catch{return fresh()}
 }
@@ -397,12 +398,12 @@ export const gearAlert=p=>forgeAlerts(p).any||p.bag.some(a=>a.some((n,i)=>canFus
   recommended(p).some((id,s)=>id!==p.wear[s]);
 export function best(p){
   const next=recommended(p),changed=next.filter((id,i)=>p.wear[i]!==id).length;
-  if(changed)p.wear=next;
+  if(changed){p.wear=next;storeObsoleteDrop(p)}
   return changed;
 }
 export function equip(p,i,id){
   if(!p.bag[i]?.[id])return false;
-  p.wear[i]=id;return true;
+  p.wear[i]=id;storeObsoleteDrop(p);return true;
 }
 export function fusionPlan(p){
   const bag=p.bag.map(items=>items.slice());
@@ -427,7 +428,7 @@ export function fusionPlan(p){
   return {bag,count,wear,steps,list};
 }
 export function combine(p,{bag,wear,count}=fusionPlan(p)){
-  if(count){p.bag=bag;p.wear=wear;save(p)}
+  if(count){p.bag=bag;p.wear=wear;storeObsoleteDrop(p);save(p)}
   return count;
 }
 // Break down a single spare. Counts include the equipped copy.
@@ -537,13 +538,31 @@ function sellDraw(p,r){
   p.coins+=value.gold;p.xp+=value.xp;
   return value;
 }
+function shouldCompare(p,{slot,id,first}){
+  const worn=p.wear[slot],s=p.summon;
+  // Forge levels belong to slots. Equal IDs have identical stats and set effects.
+  if(worn===id)return false;
+  const grade=gearGrade(id),current=gearGrade(worn);
+  if(grade>current||grade===current&&grade>=s.grade)return true;
+  if(s.watch===slot||grade>0&&s.stat===gearBonus(id).stat)return true;
+  if(first&&s.sets&&p.wear.includes(id))return true;
+  return compareDraw(p,{slot,id}).difference>0;
+}
+// A pre-update comparison, or a change of outfit while the panel is closed.
+// Keep that already paid-for drop rather than selling it behind the player's back.
+function storeObsoleteDrop(p){
+  const r=p.summon.pending;
+  if(!r)return;
+  const {slot,id}=r,worn=p.wear[slot];
+  if(id!==worn&&(gearGrade(id)>=gearGrade(worn)||shouldCompare(p,{...r,first:!p.bag[slot][id]})))return;
+  p.bag[slot][id]++;
+  p.summon.pending=null;
+}
 // Only the incoming copy can be sold. Neither pending comparisons nor
 // automatic sales ever expose an extra item to fusion, salvage or lessons.
 function autoChoice(p,r){
-  const {slot,id,grade,first}=r,s=p.summon;
-  if(grade>=s.grade||s.watch===slot||grade>0&&s.stat===gearBonus(id).stat)return 'compare';
-  if(p.wear[slot]!==id&&(grade>gearGrade(p.wear[slot])||
-    compareDraw(p,r).difference>0||first&&s.sets&&p.wear.includes(id)))return 'compare';
+  const {slot,id,first}=r,s=p.summon;
+  if(shouldCompare(p,r))return 'compare';
   if(first||!s.sell)return 'keep';
   const spare=p.bag[slot][id]-Number(p.wear[slot]===id);
   if(!spare&&lessonGear.some((item,i)=>item===id&&!p.owned[i]&&syllabus[i][2]===slot))return 'keep';
@@ -556,7 +575,7 @@ function rollEquipment(p,mode){
   const grade=rollGrade(lv);
   const id=grade+Math.floor(Math.random()*3)*grades.length;
   const r={text:gear[slot][id],slot,id,grade,first:!p.bag[slot][id],study};
-  r.action=mode==='auto'?autoChoice(p,r):mode;
+  r.action=mode==='auto'?autoChoice(p,r):mode==='compare'&&id===p.wear[slot]?'keep':mode;
   if(r.action==='compare')p.summon.pending={slot,id};
   else if(r.action==='sell')Object.assign(r,sellDraw(p,r));
   else p.bag[slot][id]++;
@@ -584,12 +603,12 @@ export function resolveDraw(p,action){
   const r=p.summon.pending;
   if(!r||!['keep','sell','equip'].includes(action))return false;
   const next=stagedDraw(p),{slot,id}=r;
+  next.summon.pending=null;
   if(action==='sell')sellDraw(next,r);
   else{
     next.bag[slot][id]++;
     if(action==='equip')equip(next,slot,id);
   }
-  next.summon.pending=null;
   if(!save(next))return false;
   Object.assign(p,next);
   return true;

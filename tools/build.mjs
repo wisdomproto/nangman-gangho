@@ -27,15 +27,15 @@ while (queue.length) {
   for (const dep of source.matchAll(/\b(?:from|import)\s*['"]\.\/([\w-]+\.js)['"]/g)) queue.push(dep[1]);
   files.set(name, source);
 }
-for (const name of ['index.html','inspection/masters/index.html','inspection/duels/index.html','game.webmanifest','style.css','menus.css','activity.css','challenge.css']) {
+const previews=['masters','duels','foes'].map(name=>'inspection/'+name+'/');
+for (const name of ['index.html',...previews.map(path=>path+'index.html'),'game.webmanifest','style.css','menus.css','activity.css','challenge.css']) {
   files.set(name, await readFile(new URL(name, root), 'utf8'));
 }
 const versions = Object.fromEntries(Object.entries(art).map(([name,x])=>[name.slice(0,-5), x.sha256.slice(0,12)]));
 const artPath = /\/murim\/art\/([\w-]+)\.webp(?:\?v=[\w-]+)?/g;
 // Do not carry over old files or locally copied art into a direct upload.
 await rm(dist, {force:true, recursive:true});
-await mkdir(new URL('murim/inspection/masters/', dist), {recursive:true});
-await mkdir(new URL('murim/inspection/duels/', dist), {recursive:true});
+for (const page of previews) await mkdir(new URL('murim/'+page,dist), {recursive:true});
 for (const [name,text] of files) {
   let out = text.replace(artPath, (_, key) => {
     if (!Object.hasOwn(versions, key)) throw new Error('Unknown image: ' + key);

@@ -247,6 +247,10 @@ function activities({p,show,save,refresh,launch,sound,say,view}){
     if(op==='watch')watch(key);
     if((op==='trial'||op==='climb')&&Object.hasOwn(trials,key)){
       const a=resetPeriods(p);
+      // After the first attempt let the player grow or retry freely.
+      if(a.journey?.event===key&&a.journey.tutorial&&!a.journey.attempted){
+        a.journey.attempted=true;save(p);
+      }
       // Start a streak only from this dungeon's own victory screen.
       climbKind=op==='climb'&&a.best[key]?key:'';
       countdown=null;
@@ -311,7 +315,7 @@ export {activities};
 const nav=name=>'#nav [data-pane="'+name+'"]';
 const command=name=>'[data-menu="'+name+'"]';
 const section={draw:'shop',level:'character',attack:'character',health:'character',train:'character',points:'character',
-  stage:'',forge:'gear',wear:'gear',arts:'book',loadout:'book',mastery:'book',gold:'world',xp:'world'};
+  stage:'',forge:'gear',wear:'gear',arts:'book',loadout:'book',mastery:'book',gold:'world',xp:'world',chase:'world',mine:'world'};
 export const forgeTarget=(p,job)=>!job?.lesson&&job?.slot!=null?job.slot:forgeIndex(0,p.wear[0]);
 
 // Only point at actions the player can take. All taps still go through the
@@ -321,7 +325,7 @@ export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,w
   // Keep the stop button usable and let an unattended run keep drawing.
   if(!modal&&summoning)return '';
   const {event,goal,count,slot}=job,home=section[event];
-  const done=count>=goal,trial=event==='gold'||event==='xp';
+  const done=count>=goal,trial=Object.hasOwn(trials,event);
   if(done){
     if(!modal)return !job.tutorial||walked?'#taskPay':'';
     if(modal!==home&&!(trial&&modal==='dungeons'))return '';
@@ -385,7 +389,7 @@ export function guideCopy(p,job,key){
   const [action,arg]=key.split(':'),i=Number(arg);
   const part=forgeTarget(p,job);
   const stat=powerNames[job.slot??0];
-  const trial=event==='gold'?'황금전':'연무탑';
+  const trial=trials[event];
   switch(action){
     case 'guide':
       return event==='kill'
@@ -436,14 +440,14 @@ export function guideCopy(p,job,key){
       const cost=[need>left?'비급 '+(need-left)+'권':'',left?'수련점 '+left+'점':''].filter(Boolean).join(' · ');
       return [books[i].name+' 강화',cost+' 소모\n무공을 한 단계 강화해요.'];
     }
-    case 'world':return [trial+' 도전',event==='gold'?'수련에 쓸 금화가 필요하면\n강호에서 황금전을 찾아보세요.'
-      :'강호에 있는 연무탑에서\n경험치를 많이 얻을 수 있어요.'];
-    case 'dungeons':return [trial+' 입장','던전에서 '+trial+'을 찾아요.\n소탕할 때만 열쇠를 써요.'];
+    case 'world':return [trial.name+' 도전','강호에서 '+trial.name+'에 도전해요.\n'+trial.goal+' · 보상은 '+trial.reward+'예요.'];
+    case 'dungeons':return [trial.name+' 입장','새 층은 무료로 도전해요.\n소탕할 때만 열쇠를 써요.'];
     case 'trial':{
       const run=dungeon(arg,p.activities.best[arg]+1);
-      const prize=arg==='gold'?'금화 '+fmt(run.first)+'냥':'경험치 '+fmt(run.first);
-      const goal=arg==='gold'?'금종으로 도적을 밀쳐 금고를 지켜요.':'빛날 때 받아쳐서 고수를 꺾어요.';
-      return [run.name+' '+run.level+'층',goal+'\n'+timeLimit+'초 안에 성공하면 '+prize+' 획득!'];
+      const prize=arg==='gold'?'금화 '+fmt(run.first)+'냥':trialLoot(run,run.first);
+      const tactic={gold:'금종으로 도적을 밀쳐 금고를 지켜요.',xp:'빛날 때 받아쳐서 고수를 꺾어요.',
+        chase:'포승줄로 도적 세 명을 붙잡아 쓰러뜨려요.',mine:'낙석을 쳐내고 광맥 네 개를 깨요.'};
+      return [run.name+' '+run.level+'층',tactic[arg]+'\n'+timeLimit+'초 안에 성공하면 '+prize+' 획득!'];
     }
     case 'close':case 'back':
       if(count<goal){

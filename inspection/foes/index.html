@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전장 도감 · 낭만강호</title>
+<link rel="icon" href="/murim/art/dragon-icon.webp">
+<link rel="stylesheet" href="/murim/style.css">
+<link rel="stylesheet" href="/murim/activity.css">
+<style>
+html,body{height:auto;overflow:auto;min-height:100svh;background:radial-gradient(ellipse at 50% 0,#462c37,#191624 65%);color:#fff0d2}
+*{touch-action:manipulation}
+main{max-width:1000px;margin:auto;padding:clamp(14px,3vw,32px)}
+header,nav,.playback,.frames,.chaps,.modes,.stage h3,.pref{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{justify-content:space-between;margin:0 0 24px;gap:16px}
+header h1{position:static;font-size:32px;margin:0;letter-spacing:.025em;font-weight:400}
+header small,.modes small{color:#ffd67f;display:block;letter-spacing:.2em;font-size:14px}
+nav, .modes{gap:4px;padding:4px;border-radius:15px;background:#130e1aa1}
+main button,.pref select{border-radius:11px;padding:10px 16px;color:#f6dab6;background:#492f37;font:inherit;border:1px solid #794945}
+nav button,.modes button{border-color:transparent;background:transparent}
+main [aria-pressed=true],.stage h3 em{background:linear-gradient(#fff0ba,#ffbb55);color:#4c211d;box-shadow:0 2px 0 #b66031}
+.chaps{margin:0 0 18px;gap:6px}
+.chaps button{flex:1 1 auto;padding:9px 6px;white-space:nowrap;font-size:16px}
+.stage{border:2px solid #b98551;background:#2b1726;border-radius:21px;box-shadow:0 5px 0 #110c18,0 16px 35px #110c1866;overflow:hidden}
+.stage h3{padding:15px 22px;justify-content:space-between;font-size:24px;background:linear-gradient(100deg,#512934,#291826)}
+.stage h3 span{font-size:16px;color:#eccf9b}
+.stage h3 em{font-style:normal;display:inline-block;font-size:.84em;border-radius:9px;padding:4px 8px 2px;margin-right:10px}
+.cast{display:grid;grid-template-columns:repeat(4,1fr);position:relative;isolation:isolate;text-align:center;
+ background:linear-gradient(#33172815,#160d24b5),url('/murim/art/horizons.webp') var(--pos)/200% 500%}
+.unit{min-width:0;padding:16px 0 19px;color:white;text-shadow:0 2px 5px #1b0710;font-size:22px}
+.unit+.unit{border-left:1px solid #ffe4bb40}
+.unit:last-child{background:linear-gradient(#ffbd4e33,#5a1e1700);color:#ffdf92}
+.unit canvas{display:block;margin:0 auto 10px;width:100%;aspect-ratio:1}
+.unit small{display:block;color:#fff9da;font-size:15px;margin-bottom:5px}
+.unit b{font-weight:400}
+.playback{margin:18px 0 10px;gap:10px}
+.playback input{flex:1;min-width:80px;accent-color:#ffca73;touch-action:pan-y}
+.playback button,.pref button{min-width:85px;background:#12655a;color:#dffff4;border:1px solid #48ae99}
+.frames{gap:6px}
+.frames button{flex:auto;font-size:16px;padding:8px}
+.isAll #chapters{display:none}
+.isAll #stages{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.isAll .stage{border-radius:13px;border-width:1px;cursor:pointer}
+.isAll .stage h3{font-size:17px;padding:5px 9px;justify-content:start}
+.isAll .stage h3 span,.isAll .unit small{display:none}
+.isAll .unit{font-size:14px;padding:0 0 8px}
+.isAll .unit canvas{max-width:92px;margin:0 auto}
+.pref{margin-bottom:14px}
+#sample{position:relative;margin:auto;overflow:hidden;border-radius:20px;background:url('/murim/art/courtyard.webp') center/cover}
+#sample #view{width:540px;height:828px;transform-origin:0 0}
+#sample #overlay{margin:0;box-shadow:none}
+#sample #panel{pointer-events:none}
+#sample #content{overflow:visible}
+#sample #close{display:none}
+#sample+#caption{display:block;color:#dcc8b6;text-align:center;margin-top:12px}
+#warning{color:#ffbd8d}
+@media(max-width:710px){
+ header{gap:10px;margin-bottom:14px}
+ header h1{font-size:27px}
+ nav button{font-size:16px;padding:9px}
+ .chaps{display:grid;grid-template-columns:repeat(5,1fr)}
+ .chaps button{font-size:14px;padding:8px 1px}
+ .stage h3{font-size:19px;padding:10px}
+ .stage h3 span{font-size:14px}
+ .cast{grid-template-columns:repeat(2,1fr)}
+ .unit{font-size:18px;padding:5px 0 12px;background:linear-gradient(transparent 55%,#1b13267a)}
+ .unit canvas{max-width:162px;margin:0 auto}
+ .unit small{font-size:13px}
+ .frames{display:grid;grid-template-columns:repeat(4,1fr)}
+ .isAll #stages{grid-template-columns:1fr}
+ .isAll .cast{grid-template-columns:repeat(4,1fr)}
+ .isAll .unit{font-size:12px}
+ .pref{font-size:16px}
+ .pref select,.pref button{padding:8px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><div><small>낭만강호</small><h1>전장 도감</h1></div>
+<nav><button data-mode="one">전장별</button><button data-mode="all">전체 40종</button><button data-mode="loss">패배 연출</button></nav></header>
+<section id="foes">
+<div class="chaps" id="chapters"></div>
+<div id="stages"></div>
+<div class="playback"><button id="play">일시 정지</button><button id="speed">1배속</button>
+<input type="range" aria-label="동작 위치" id="scrub" min="0" max="2999" value="0"></div>
+<div class="frames" id="frames"></div>
+</section>
+<section id="loss" hidden>
+<div class="pref"><select aria-label="실패 전투 선택" id="trial"></select><select aria-label="의상 선택" id="skin"></select><button id="replay">다시 보기</button></div>
+<div id="sample"><div class="portrait" id="view"><div id="overlay"><div id="panel" data-pane="defeat">
+<h2 id="heading"></h2><div id="content" inert></div></div></div></div></div>
+<small id="caption">예시 기록으로 재생해요. 게임 진행과 보유 재화에는 영향이 없어요.</small>
+</section>
+<p id="warning" role="status"></p>
+</main>
+<script type="module">
+import {acts,skins,enemies} from '../../codex.js';
+import {fresh} from '../../progress.js';
+import {atlas,loadArt,shadow} from '../../actors.js';
+import {drawFoe,foeFrame,foeSheet,foeNames} from '../../foes.js';
+import {lossReport,lossChoices,defeatBody} from '../../defeat.js';
+import {trials,dungeon} from '../../economy.js';
+const $=id=>document.getElementById(id);
+const roles=['근접','원거리','중장','5관 중간 보스'];
+const poses=['대기','이동 1','이동 2','이동 3','이동 4','준비','공격','회수'];
+let mode='one',region=0,actors=[],clock=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,speed=1;
+let before=performance.now(),forced=-1;
+function addButton(root,text,fn){
+  const button=document.createElement('button');button.textContent=text;button.onclick=fn;
+  $(root).append(button);return button;
+}
+const select=(node,yes)=>node.setAttribute('aria-pressed',String(yes));
+const choose=i=>{location.hash='map-'+(i+1)};
+const chapters=acts.map((act,i)=>addButton('chapters',act.name,()=>choose(i)));
+const frames=poses.map((pose,i)=>addButton('frames',pose,()=>{playing=false;forced=i;clock=[0,.38,.49,.61,.75,.96,1.68,1.9][i];redraw()}));
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{location.hash=b.dataset.mode==='one'?'map-'+(region+1):b.dataset.mode});
+function stage(i){
+  const el=document.createElement('article');el.className='stage';
+  const a=acts[i],names=[...foeNames[i],a.mid];
+  el.innerHTML='<h3><div><em>'+(i+1)+'</em>'+a.name+'</div><span>일반 3종 · 중간 보스 1종</span></h3><div class="cast"></div>';
+  const cast=el.lastChild;
+  cast.style.setProperty('--pos',i%2*100+'% '+Math.floor(i/2)*25+'%');
+  if(mode==='all'){
+    el.onclick=()=>choose(i);el.tabIndex=0;el.role='button';el.setAttribute('aria-label',a.name+' 확대');
+    el.onkeydown=e=>{if(e.key==='Enter')choose(i)};
+  }
+  names.forEach((name,row)=>{
+    const box=document.createElement('div');box.className='unit';
+    box.innerHTML='<canvas width="420" height="420"></canvas><small>'+roles[row]+'</small><b>'+name+'</b>';
+    cast.append(box);
+    // Keep the full reach of the crab's claw and the river captain's anchor in frame.
+    const size=(i===5?[244,244,213,218]:[244,244,245,253])[row];
+    actors.push({ctx:box.firstChild.getContext('2d'),e:{region:i,kind:row,boss:row===3,angle:0,size}});
+  });
+  $('stages').append(el);
+}
+function redraw(){
+  $('play').textContent=playing?'일시 정지':'재생';
+  $('scrub').value=clock*1000;
+  for(const {ctx:c,e} of actors){
+    const img=atlas[foeSheet(e.region)];if(!img)continue;
+    const duration=enemies[e.kind].charge;
+    e.moving=clock>=.22&&clock<1.39;e.stride=(clock-.22)*1.72;
+    e.cast=clock>=1.39&&clock<1.39+duration+(e.boss?.36:.24)?{at:1.39,impact:1.39+duration}:null;
+    if(forced>=0){
+      e.moving=forced>=1&&forced<=4;e.stride=e.moving?(forced-.5)*.25:0;
+      const at=clock-(forced===5?.11:(e.kind===1?duration*.3:duration-.065)+(forced===6?.05:.29));
+      e.cast=forced>=5?{at,impact:at+duration}:null;
+    }
+    c.clearRect(0,0,420,420);c.save();
+    c.translate(174+20*Math.min(1.17,Math.max(0,clock-.22))*Math.min(1,(3-clock)/.4),360);
+    shadow(c,0,0,e.size*.44);
+    drawFoe(c,img,e,clock);
+    c.restore();
+  }
+  const active=forced<0&&actors.length?foeFrame(actors[0].e,clock):forced;
+  frames.forEach((node,i)=>select(node,i===active));
+}
+$('play').onclick=()=>{playing=!playing;forced=-1;redraw()};
+$('speed').onclick=()=>{speed=speed===1?.5:speed===.5?.25:1;$('speed').textContent=speed+'배속'};
+$('scrub').oninput=e=>{playing=false;forced=-1;clock=e.target.value/1000;redraw()};
+function tick(t){
+  if(!document.hidden&&mode!=='loss'&&playing){
+    clock=(clock+Math.min(.12,(t-before)/1000)*speed)%3;redraw();
+  }
+  before=t;requestAnimationFrame(tick);
+}
+const examples={gate:'일반 관문',mid:'중간 보스',boss:'전장 보스',...Object.fromEntries(Object.entries(trials).map(([key,d])=>[key,d.name]))};
+for(const [k,v] of Object.entries(examples))$('trial').add(new Option(v,k));
+skins.forEach(({name},i)=>$('skin').add(new Option(name,String(i))));
+function fit(){
+  const box=$('sample'),s=Math.min(1,box.parentElement.clientWidth/540,Math.max(470,innerHeight-206)/828);
+  box.style.width=s*540+'px';box.style.height=s*828+'px';$('view').style.transform='scale('+s+')';
+}
+function replay(){
+  const kind=$('trial').value,p=fresh(),stage=kind==='mid'?5:kind==='boss'?10:4,act=acts[region];
+  const trial=trials[kind]?dungeon(kind,3):null,isBoss=kind==='xp'||stage%5===0;
+  const arena=trial?{counters:2,vault:{hp:0,max:430}}:null;
+  const reason=kind==='gold'?'금고 파괴':kind==='xp'||kind==='boss'?'체력 소진':'시간 초과';
+  const total=trial?trial.groups.reduce((x,y)=>x+y):60;
+  const g={info:{map:region,act,stage},trial,arena,elite:isBoss,reason,total,time:reason==='시간 초과'?30:23.2,
+    kills:kind==='gold'?27:trial||isBoss?total-1:46,lane:{span:30,finish:30,frozen:0,groups:[1,1,1],group:2},
+    name:kind==='xp'?'흑의 고수':stage===5?act.mid:act.boss,boss:isBoss?{hp:27,max:100}:null};
+  const result=lossReport(g);
+  p.level=6;p.owned[14]=1;
+  $('heading').textContent=result.heading;
+  $('content').innerHTML=defeatBody(result,Number($('skin').value),lossChoices(p,result));
+  fit();
+}
+$('trial').onchange=$('skin').onchange=$('replay').onclick=replay;
+addEventListener('resize',fit);
+async function display(){
+  const hash=location.hash.slice(1);
+  mode=['loss','all'].includes(hash)?hash:'one';
+  if(mode==='one')region=Math.min(9,Math.max(0,(parseInt(hash.slice(4))||1)-1));
+  document.querySelectorAll('nav button').forEach(b=>select(b,b.dataset.mode===mode));
+  document.body.classList.toggle('isAll',mode==='all');
+  $('warning').textContent='';$('loss').hidden=mode!=='loss';$('foes').hidden=mode==='loss';
+  if(mode==='loss'){await loadArt(['defeat']);replay();return}
+  $('stages').replaceChildren();actors=[];
+  chapters.forEach((b,i)=>select(b,i===region));
+  const maps=mode==='one'?[region]:acts.map((_,i)=>i);
+  maps.forEach(stage);forced=-1;clock=0;
+  await loadArt(maps.map(foeSheet));redraw();
+}
+function update(){display().catch(()=>{$('warning').textContent='그림을 불러올 수 없어요. 연결을 확인한 뒤 다시 열어 주세요.'})}
+addEventListener('hashchange',update);update();requestAnimationFrame(tick);
+</script>
+</body>
+</html>

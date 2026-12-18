@@ -262,8 +262,37 @@ test('a six-item batch charges only real drops and stops on a natural legendary 
   assert.equal(auto.resume(),false);
 });
 
+test('same jade and weaker armor skip the comparison, stale saves keep the paid item once',t=>{
+  const p=fresh();p.level=51;p.wear=[14,3,2,3];p.wear.forEach((id,s)=>p.bag[s][id]=1);
+  const auto=createAutoSummon(p);
+  const seq=[.25,.975,.4, .5,.975,0, .5,.975,0, .25,.975,.4];
+  t.mock.method(Math,'random',()=>seq.shift());
+  assert.ok(compareDraw(p,{slot:1,id:8}).difference<0);
+  assert.ok(auto.start());
+  assert.equal(auto.step(),'running');
+  assert.equal(auto.run.drops[0].text,'은하갑');
+  assert.equal(p.bag[1][8],1);
+  p.summon.watch=2;p.summon.stat=2;
+  assert.equal(auto.step(),'running');
+  assert.equal(auto.run.drops[0].text,'비취환');
+  p.summon.sell=false;
+  const old=p.bag[2][2];
+  assert.equal(auto.step(),'running');assert.equal(p.bag[2][2],old+1);
+  assert.equal(p.summon.pending,null);
+  p.summon.watch=1;
+  assert.equal(auto.step(),'compare');assert.equal(p.summon.pending.id,8);
+  assert.deepEqual(restore().summon.pending,p.summon.pending);
+  p.summon.watch=-1;p.summon.stat=-1;
+  for(const r of [{slot:1,id:8},{slot:2,id:2}]){
+    p.summon.pending=r;save(p);
+    const copy=restore(),n=p.bag[r.slot][r.id];
+    assert.equal(copy.summon.pending,null);save(copy);
+    assert.equal(restore().bag[r.slot][r.id],n+1);
+  }
+});
+
 test('keeping or selling continues the original run only until its last draw',t=>{
-  t.mock.method(Math,'random',()=>0);
+  t.mock.method(Math,'random',()=>.4);
   const p=fresh();p.stones=300;p.summon.grade=0;
   const auto=createAutoSummon(p);
   assert.ok(auto.start());
@@ -280,11 +309,11 @@ test('keeping or selling continues the original run only until its last draw',t=
     assert.equal(auto.decide('sell'),false);
   }
   assert.equal(auto.step(),undefined);
-  assert.equal(p.draws,3);assert.equal(p.coins,520);assert.equal(p.bag[0][0],3);
+  assert.equal(p.draws,3);assert.equal(p.coins,520);assert.equal(p.bag[1][6],2);
 });
 
 test('manual, reloaded and explicitly stopped comparisons never resume a run',t=>{
-  t.mock.method(Math,'random',()=>0);
+  t.mock.method(Math,'random',()=>.4);
   const p=fresh();p.summon.grade=0;
   const auto=createAutoSummon(p);
   assert.ok(auto.start());assert.equal(auto.step(),'compare');
@@ -302,7 +331,7 @@ test('manual, reloaded and explicitly stopped comparisons never resume a run',t=
 });
 
 test('a failed decision stays paused until saved, and insufficient stones prevent resuming',t=>{
-  t.mock.method(Math,'random',()=>0);
+  t.mock.method(Math,'random',()=>.4);
   const p=fresh();p.summon.grade=0;
   const auto=createAutoSummon(p);
   assert.ok(auto.start());assert.equal(auto.step(),'compare');
@@ -320,7 +349,7 @@ test('a failed decision stays paused until saved, and insufficient stones preven
 });
 
 test('closing a comparison with the last stone spent keeps the alert and sale is single-use',t=>{
-  t.mock.method(Math,'random',()=>0);
+  t.mock.method(Math,'random',()=>.4);
   const p=fresh();p.stones=100;
   const [r]=draw(p,1,'compare');
   assert.equal(r.action,'compare');assert.equal(p.stones,0);
@@ -333,7 +362,7 @@ test('closing a comparison with the last stone spent keeps the alert and sale is
 });
 
 test('failed persistence cannot spend stones, duplicate a reward or discard a pending comparison',t=>{
-  t.mock.method(Math,'random',()=>0);
+  t.mock.method(Math,'random',()=>.4);
   const p=fresh();p.draws=9;
   const auto=createAutoSummon(p);
   const old=structuredClone(p);

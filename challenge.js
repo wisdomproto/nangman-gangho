@@ -84,7 +84,7 @@ function release(g){
       e.size=g.info.map<5?114+g.info.map*3:duelistHeight;
       e.r=34+g.info.map*.66;
     }else{
-      e.size=e.sheet==='cast'?duelistHeight:111;e.r=32;
+      e.size=95;e.r=32;
     }
     e.camp=camp;e.next=g.time+.65;
     g.second=false;g.boss=e;g.haveBoss=true;

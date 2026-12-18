@@ -154,6 +154,10 @@ export function sound(name,id=-1,arg=0){
   if(name==='equip'){chime(t,[784,1175]);return}
   if(name==='forge'){chime(t,[392,587]);return}
   if(name==='fail'){chime(t,[311,233,147]);return}
+  if(name==='defeat'){
+    duck(t);sample(48,true,.26,.62,0);
+    chime(t+.16,[440,330,294]);chime(t+.47,[220,147]);return;
+  }
   if(name==='salvage'){chime(t,[1175,880,587,740]);return}
   if(name==='fusion'){chime(t,[440,554,659,880]);return}
   if(name==='summon'){chime(t,[523,784,1047,1319]);return}

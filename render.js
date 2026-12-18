@@ -7,6 +7,7 @@ import {handForm} from './forms.js';
 import {electric} from './elements.js';
 import {sheets,spiritSheet,tint,flightLift,drawSpirit,orbit,wake,spray,cutMotion,arcBolt} from './technique-effects.js';
 import {atlas,cell,shadow,rider} from './actors.js';
+import {drawFoe,foeSheet} from './foes.js';
 import {masterBody,masterPose,duelStrike,duelContact,windMaster,chiefSheets} from './duel-art.js';
 import {arenaView,court,treasure,deposit,arenaFlare} from './arena-art.js';
 import {recoilPose,strikeAge} from './reactions.js';
@@ -365,7 +366,8 @@ function foe(c,e,t,lights){
   const action=a?(impact>.52?5:4):e.moving?[1,2,3,2][Math.floor(e.stride*4)%4]:0;
   const pose=recoilPose(e,t);
   const push=-6*k+20*impact,side=Math.cos(e.angle)<0?-1:1;
-  const bob=e.frozen>t?0:(e.moving?Math.abs(Math.sin(e.stride*tau))*5:Math.sin(t*3+e.stride)*1.3)
+  const regional=e.region!=null&&atlas[foeSheet(e.region)];
+  const bob=regional||e.frozen>t?0:(e.moving?Math.abs(Math.sin(e.stride*tau))*5:Math.sin(t*3+e.stride)*1.3)
     +(e.kind===1?8+3*Math.sin(t*4+e.stride):0);
   const special=(e.master||e.chief)&&a?masterPose(a,t):null;
   const air=pose.up+(special?.air||0),y=base-bob-air;
@@ -377,6 +379,11 @@ function foe(c,e,t,lights){
       const painted=masterBody(ctx,e,side,special);
       ctx.restore();
       if(painted)return;
+    }
+    if(regional){
+      ctx.translate(pose.dx,0);ctx.rotate(pose.tilt);ctx.scale(1+pose.squeeze,1-pose.squeeze);
+      drawFoe(ctx,regional,e,t);
+      return;
     }
     ctx.translate(Math.cos(e.angle)*push+pose.dx,Math.sin(e.angle)*push-6*k*(1-impact)-bob);
     ctx.rotate(pose.tilt);ctx.scale(1+pose.squeeze,1-pose.squeeze);

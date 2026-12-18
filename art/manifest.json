@@ -69,6 +69,11 @@
     "bytes": 215258,
     "sha256": "788e2489966cc141b4f894e5143fd7f4355b936169987b9e3f95f6c6f556beb2"
   },
+  "defeat.webp": {
+    "bytes": 506860,
+    "sha256": "a0277bbdb873a3d292528adb84bd3856aeeb16d21ce6085df5e79a59d28244bc",
+    "versioned": true
+  },
   "dragon-burst.webp": {
     "bytes": 236972,
     "sha256": "f6180a924934619c202dc16add66e976f2f5f4873da178186fe097abe9baa0f2"
@@ -126,6 +131,56 @@
   "fissure.webp": {
     "bytes": 211392,
     "sha256": "bb774a21cf5f86bc49223d2e8aff15c6629d2e6e4ce0f2e0042dc2330e0a942e"
+  },
+  "foes-01.webp": {
+    "bytes": 632020,
+    "sha256": "2a66e576b7409d97d21fd0cdd97eb0b8a91f4e697df42405da7117aa6202845f",
+    "versioned": true
+  },
+  "foes-02.webp": {
+    "bytes": 617222,
+    "sha256": "89ba845354273f874464ac88188e5300fc45b603ade9b11853a606d7fdbed547",
+    "versioned": true
+  },
+  "foes-03.webp": {
+    "bytes": 559068,
+    "sha256": "0ed3885b9f37bb43e38b0878c4c319f6cad60644c2d5e5e911811f9c0606e1ca",
+    "versioned": true
+  },
+  "foes-04.webp": {
+    "bytes": 694474,
+    "sha256": "0f4f88fabd23e2e2c551b9c12573372c8643e688e55b13ce30c228ac6e84a7c7",
+    "versioned": true
+  },
+  "foes-05.webp": {
+    "bytes": 584074,
+    "sha256": "aec1548ff776cb96a276a9b68dab19f7c4bb4197df4787598f9f57b1199dc3f8",
+    "versioned": true
+  },
+  "foes-06.webp": {
+    "bytes": 617498,
+    "sha256": "e87b711a0dd6bd179c623c9d853e85e0d1505bab2bc71e2f74e0cf7d217d752c",
+    "versioned": true
+  },
+  "foes-07.webp": {
+    "bytes": 612300,
+    "sha256": "8916800761407ae4a98b7ff844981d313935c880ef912dc24bb465d5210455c3",
+    "versioned": true
+  },
+  "foes-08.webp": {
+    "bytes": 634912,
+    "sha256": "9edb4cc6e194262448aa2ddf16372edb3434aafdaf87d3314401ba71dc4e7464",
+    "versioned": true
+  },
+  "foes-09.webp": {
+    "bytes": 601530,
+    "sha256": "a3a2d95cd53ec73fc913baea9bbcc54a062487edec172ed248fd86d20e0325f2",
+    "versioned": true
+  },
+  "foes-10.webp": {
+    "bytes": 636110,
+    "sha256": "eb1053078abb37d4470a357084fb0a5f1aa9c68b872c3da00a5ebb2c4b154f1f",
+    "versioned": true
   },
   "foes.webp": {
     "bytes": 496636,

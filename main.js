@@ -17,6 +17,7 @@ import {lossReport,lossChoices,defeatBody} from './defeat.js';
 import {drawPassage} from './passage.js';
 import {remaining,timeLimit,hasGuard} from './challenge.js';
 import {arenaAction,arenaReady} from './arena.js';
+import {raidFiles,raiders} from './raiders.js';
 import {Battle} from './combat.js';
 import {switchAudio,sound,silenceArts,scoreFor} from './sound.js';
 import {clamp} from './terrain.js';
@@ -35,7 +36,20 @@ const menus=createMenus({p,show,refresh,sound,say,exit:close,
     repeatDemo();
   }});
 const onboarding=createOnboarding(view,p,()=>({active:!!battle&&!battle.lane,modal,summoning:menus.summoning}),stopInput);
-const events=activities({p,show,save,refresh,sound,say,view,launch:d=>{
+let raidRequest=0;
+const events=activities({p,show,save,refresh,sound,say,view,launch:async d=>{
+  // Wait outside the battle clock. Leaving the menu cancels a pending entry.
+  const request=++raidRequest,files=raidFiles(d.kind);
+  if(files.some(name=>!atlas[name])){
+    say(d.name+' 준비 중…',.8);
+    try{await loadArt(files)}
+    catch{
+      if(request===raidRequest)say('던전 그림을 불러오지 못했어요. 다시 시도해 주세요.');
+      return;
+    }
+    if(request!==raidRequest)return;
+    for(const kind of Object.keys(raiders))if(kind!==d.kind)for(const file of raidFiles(kind))delete atlas[file];
+  }
   announcement=0;battle.begin(true,true,d);close();
 }});
 const growthModes=['character','profile','book','gear','shop'];
@@ -264,8 +278,8 @@ function arenaHud(g,intro){
     const until=a.chase?a.ready:(danger?a.rock.impact-.85:a.nextFall+.63);
     write(b.querySelector('span'),a.chase?'포승줄':'낙석 격파');
     write(b.querySelector('small'),intro?'준비':timed?'지금!':can?'포획':Math.max(.1,until-t).toFixed(1)+'초');
-    const warning=a.chase?bound?'포박 성공 · 피해 +45%':timed?'질주 중 · 지금 포획!':''
-      :danger?can?'지금 망치로 쳐내기!':'낙석 주의!':a.rock?.smashed&&t-a.rock.done<.8?'격파 성공 · 광맥 전체 타격':'';
+    const warning=a.chase?bound?'포박 성공 · 피해 +45%':timed?'질주 중 · 지금 포획!':a.target.cast?a.target.raider.skill+' 준비 중':''
+      :danger?can?'지금 망치로 쳐내기!':a.rock.raider.skill+' 주의!':a.rock?.smashed&&t-a.rock.done<.8?'격파 성공 · 광맥 전체 타격':'';
     bar.hidden=intro||g.state!=='fight'||!warning;
     bar.classList.toggle('counter',!!(timed||bound||a.mine&&!danger));
     if(!bar.hidden)write(bar,warning);
@@ -395,7 +409,7 @@ function hud(){
   const tag=lane?(danger?'두목전':(lane.group+1)+'/'+lane.groups.length+' 무리'):stage===5?'중간 보스':stage===10?'두목':hasGuard(p.step)?'정예':'';
   const exam=g.trial?.kind==='career'?g.trial:null;
   const arena=g.arena,vault=arena?.vault;
-  const task=arena?.mine?'광맥 채굴':arena?.chase?'도적 추격':'';
+  const task=arena?.mine?'광맥 수호령':arena?.chase?arena.target.raider.name:'';
   const score=arena?.mine?'격파':arena?.chase?'포박':'반격';
   write($('stage'),exam?'대련 · '+exam.target:
     arena?g.trial.name+' '+g.trial.level+'층 · '+(vault?'공세 '+arena.wave+'/'+lane.groups.length:score+' '+arena.counters+'회'):
@@ -433,6 +447,7 @@ function stopInput(){
   if(battle)battle.input={x:0,y:0};
 }
 function show(mode,title,body,canClose=true){
+  raidRequest++;
   const list=mode===modal&&content.querySelector('.activityList');
   const scroll=list?.scrollTop;
   if(!growthModes.includes(mode)){menus.reset();$('settle').hidden=true}
@@ -446,6 +461,7 @@ function show(mode,title,body,canClose=true){
   }
 }
 function close(){
+  raidRequest++;
   if(modal==='defeat')$('battle').inert=$('system').inert=false;
   if(modal==='trialClear'&&!battle?.arena)events.stopClimb();
   const fromMenu=modal==='menu'||modal==='reset';
@@ -703,6 +719,7 @@ function challenge(viaGate=false){
     loadArt([foeSheet(next),foeArt(next)]).catch(()=>{});
   }
   if(stage===10)loadChief(map).then(prepareSpirits).catch(()=>say('두목 그림을 불러오지 못해 기본 모습으로 진행해요.'));
+  if(stage===5&&map===7)loadArt(['gate-beasts']).catch(()=>{});
   battle.begin(true,true,null,viaGate?.84:undefined);close();
 }
 function returnField(message){

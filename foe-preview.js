@@ -1,6 +1,14 @@
 import {Battle} from './combat.js';
 import {laneClear} from './challenge.js';
 import {fresh} from './progress.js';
+import {dungeon} from './economy.js';
+import {arenaAction,updateArena} from './arena.js';
+
+function playTo(g,t,reset){
+  if(t<g.time)reset();
+  while(g.time+1/120<t-1e-8&&g.state==='fight')g.tick(1/120);
+  if(g.time<t)g.tick(t-g.time);
+}
 
 // The viewer runs one real attack at a time on a disposable profile.
 // Resimulate from the start on backwards seeks; never rewind a damage event.
@@ -32,10 +40,47 @@ export function foePreview(region,selection,reduced=false,sound){
   const jumpHeight=cast.legs?.[0]?.height??0;
   const width=jumpHeight?588:boss?536:[255,354,298][selection];
   function seek(t){
-    if(t<g.time)reset();
-    while(g.time+1/120<t-1e-8&&g.state==='fight')g.tick(1/120);
-    if(g.time<t)g.tick(t-g.time);
+    playTo(g,t,reset);
     foe.moving=false;
   }
   return {g,width,center,beats,duration,seek,jumpHeight};
+}
+
+// One isolated encounter on the real dungeon clock, including each active defence.
+export function raidPreview(kind,row,{reduced=false,sound,counter=false,sweep=false}={}){
+  const p=fresh();p.auto=false;p.damageNumbers=false;
+  const g=new Battle(p,undefined,sound,true);
+  g.preview=true;g.showcase=true;g.reducedMotion=reduced;
+  const level=kind==='xp'?row+1:kind==='chase'&&row===3?5:1;
+  const trial=dungeon(kind,level);
+  let impact,response;
+  function reset(){
+    g.time=0;g.begin(true,true,trial,0);g.cooldown=Infinity;
+    const a=g.arena;
+    Object.assign(g.hero,{x:a.x-92,y:a.y,guard:0,hp:100000,angle:0});g.status.max=g.hero.hp;
+    if(a.vault&&row===3){
+      g.mobs=[];a.wave=trial.groups.length-1;updateArena(g);
+    }
+    if(a.chase)while(a.target.raider.row!==row&&a.wave<g.total){
+      g.mobs=[];updateArena(g);
+    }
+    const e=g.mobs.find(e=>e.raider.row===row);
+    g.mobs=[e];
+    const offset=a.vault?(row===1?124:62):a.chase?144:108;
+    // A slight foreground angle keeps the attacking paw in front of the vault.
+    Object.assign(e,{x:a.x+offset,y:a.y+(a.vault?11:0),angle:Math.PI,wake:0,next:0,arrived:0,stride:0});
+    if(a.mine){
+      a.nextFall=0;updateArena(g);impact=a.rock.impact;
+    }else{
+      if(g.boss&&sweep)a.cast=1;
+      g.updateFoe(e,0);impact=e.cast.impact;
+      e.next=Infinity;
+    }
+    response=a.chase?.68:impact-(a.vault?.17:.33);
+    if(counter)g.event(response,()=>arenaAction(g));
+  }
+  reset();
+  const width={gold:391,xp:530,chase:563,mine:499}[kind];
+  return {g,width,center:1000,jumpHeight:0,beats:[counter?response:impact],duration:impact+.85,
+    seek:t=>playTo(g,t,reset)};
 }

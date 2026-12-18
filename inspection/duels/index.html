@@ -83,6 +83,7 @@ p{font:14px/1.5 system-ui;color:#d3bcd1;margin-top:12px;word-break:keep-all}
 </main>
 <script type="module">
 import {loadArt} from '../../actors.js';
+import {impactArt} from '../../impact-art.js';
 import {paint,prepareSpirits} from '../../render.js';
 import {fresh,prepareExam} from '../../progress.js';
 import {schools,exams} from '../../career.js';
@@ -190,8 +191,8 @@ try{
     $('teacher').setAttribute('aria-label','전투 단계');
     $('tiers').setAttribute('aria-label','10관 두목 선택');
   }
-  await loadArt([...(boss?chiefSheets.flat():duelSheets),'young','cast','omens','highways','horizons','objects','groundA','groundB','groundC',
-    'forces','ultimates','impacts','qi','swords','fissure','glacier','thunder'],
+  await loadArt([...impactArt,...(boss?chiefSheets.flat():duelSheets),'young','cast','omens','highways','horizons','objects','groundA','groundB','groundC',
+    'forces','ultimates','impacts','qi','swords','fissure','glacier','thunder','gate-beasts','twin-spirits','wingbeats'],
     (n,total)=>$('notice').textContent='무공 준비 중　'+Math.round(n*100/total)+'%');
   prepareSpirits();
   if(boss)buttons('teacher',2,i=>i?'격노 · 체력 54% 이하':'전반',i=>{phase=i+1;selectTier()});

@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import {fresh} from './progress.js';
 import {Battle} from './combat.js';
 import {dungeon,complete} from './economy.js';
 import {remaining} from './challenge.js';
 import {arenaReady,arenaAction} from './arena.js';
+import {raidPreview} from './foe-preview.js';
+import {raiders,raidFiles} from './raiders.js';
+import {drawFoe,foeFrame,release} from './foes.js';
 
 function enter(kind,level=1,auto=false){
   const p=fresh();p.auto=auto;
@@ -152,6 +156,93 @@ test('Smashing the last veins settles once. Failing to mine spends no keys',()=>
   const loss=enter('mine',3);
   until(loss,()=>loss.state==='lost');
   assert.deepEqual(loss.p,before);
+});
+test('All 16 dungeon actors animate from the right row, damaging only their target on contact',()=>{
+  const manifest=JSON.parse(readFileSync(new URL('./art/manifest.json',import.meta.url)));
+  const sheets=new Set(),skills=new Set();
+  for(const [kind,rows] of Object.entries(raiders)){
+    for(const name of raidFiles(kind))sheets.add(manifest[name+'.webp'].sha256);
+    for(const raider of rows){
+      skills.add(raider.skill);
+      const {g,beats:[hit],seek}=raidPreview(kind,raider.row);
+      const target=g.arena.vault??g.hero,hp=target.hp,e=g.mobs[0];
+      assert.equal(e.raider,raider);
+      assert.equal(foeFrame(e,0),5);
+      const ctx={save(){},translate(){},scale(){},rotate(){},restore(){},drawImage(_,x,y,w,h){
+        assert.deepEqual([x/w,y/h],[6,raider.row]);
+      }};
+      drawFoe(ctx,{width:2048,height:1024},e,release(e)+.01);
+      seek(hit-.02);
+      assert.equal(target.hp,hp);
+      seek(hit+.025);
+      assert.ok(target.hp<hp,raider.skill);
+      if(kind==='gold')assert.equal(g.hero.hp,g.status.max);
+      const effect=g.lane.hazards.find(z=>z.hit)??g.fx.find(f=>f.type==='danger');
+      assert.equal(effect.raider,raider);
+      seek(0);
+      assert.equal((g.arena.vault??g.hero).hp,hp);
+    }
+  }
+  assert.equal(skills.size,16);
+  assert.equal(sheets.size,9);
+});
+test('Every attack yields to its dungeon defence, including airborne weapons',()=>{
+  for(const [kind,rows] of Object.entries(raiders))for(const {row,name} of rows){
+    const {g,seek,duration}=raidPreview(kind,row,{counter:true,reduced:true});
+    const target=g.arena.vault??g.hero,hp=target.hp;
+    seek(duration);
+    assert.equal(target.hp,hp,name);
+    if(kind==='gold')assert.ok(g.arena.ring>0);
+    else assert.equal(g.arena.counters,1);
+    assert.equal(g.lane.hazards.length,0);
+    if(kind==='chase')assert.ok(g.arena.target.bound>g.time);
+    if(kind==='mine')assert.ok(g.arena.rock.smashed);
+  }
+});
+test('Tower masters rotate through four floors and their transverse attacks cover both sides',()=>{
+  for(const {row} of raiders.xp){
+    assert.equal(enter('xp',row+5).boss.raider,raiders.xp[row]);
+    const {g,seek,beats:[hit]}=raidPreview('xp',row,{sweep:true});
+    const z=g.boss.cast.zone;
+    assert.equal(z.id,4);
+    assert.equal(Math.abs(z.x-z.ex),188);
+    assert.equal((z.x+z.ex)/2,g.hero.x);
+    g.hero.x=z.ex;
+    seek(hit+.01);
+    assert.ok(g.hero.hp<g.status.max);
+  }
+});
+test('A thief can be interrupted before release or dodged after release, with limited late-floor damage',()=>{
+  for(const mode of ['interrupt','evade','hit']){
+    const g=enter('chase',25),e=g.arena.target,hp=g.hero.hp;
+    g.cooldown=Infinity;
+    until(g,()=>e.cast);
+    const z=e.cast.zone;
+    if(mode==='interrupt')e.cast=null;
+    else{
+      until(g,()=>z.launched);
+      if(mode==='evade')g.input.x=1;
+    }
+    until(g,()=>g.time>=z.impact+.05);
+    assert.equal(!!z.hit,mode!=='interrupt');
+    assert.equal(g.hero.hp<hp,mode==='hit');
+    assert.ok(hp-g.hero.hp<=Math.ceil(g.status.max*.05));
+  }
+});
+test('Surviving veins take turns, while an airborne rock keeps the original mineral and aim',()=>{
+  const g=enter('mine'),a=g.arena;
+  g.status.max=g.hero.hp=100000;g.cooldown=Infinity;
+  until(g,()=>!!a.rock);
+  const first=a.rock;
+  assert.equal(first.raider,raiders.mine[0]);
+  for(const e of g.mobs.slice(0,2))g.damage(e,e.hp+100);
+  until(g,()=>!!first.done);
+  assert.equal(g.fx.find(f=>f.type==='danger').raider,raiders.mine[0]);
+  for(const row of [2,3,2]){
+    const old=a.rock;
+    until(g,()=>a.rock!==old);
+    assert.equal(a.rock.source.raider,raiders.mine[row]);
+  }
 });
 test('All first floors can be cleared on auto, with one payout and no campaign progression',()=>{
   for(const kind of ['gold','xp','chase','mine']){

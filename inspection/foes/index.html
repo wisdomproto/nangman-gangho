@@ -41,7 +41,7 @@ button.unit b::after{content:"  ›";color:#ffd898}
 .playback button,.pref button{min-width:85px;background:#12655a;color:#dffff4;border:1px solid #48ae99}
 .frames{gap:6px}
 .frames button{flex:auto;font-size:16px;padding:8px}
-.isAttack #frames,.isAttack #stages,#demo[hidden]{display:none}
+.isAttack #frames,.isAttack #stages,#demo[hidden],.chaps[hidden],#response[hidden]{display:none}
 #demo{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:14px}
 #demo .stage{display:flex;flex-direction:column}
 .screen{position:relative;flex:1;background:#19131d}
@@ -55,6 +55,12 @@ button.unit b::after{content:"  ›";color:#ffd898}
 #moves small{display:block;font-size:14px;opacity:.87;margin-bottom:4px}
 #moves i{width:54px;height:52px;background-size:800% 400%;background-color:#230e1c75;border-radius:9px}
 #moves button:nth-child(n+4){border-color:#eb9d4c}
+.isRaid #moves{grid-template-rows:repeat(4,1fr)}
+.isRaid #moves button{border-color:#925450}
+.isRaid #moves button[aria-pressed=true]{border-color:#ffd685}
+#response{display:flex;gap:7px;padding:0 16px 12px}
+#response button{flex:auto;padding:8px 10px;font-size:16px}
+#response button[hidden]{display:none}
 #strike{color:#ffe5a3;background:#613725;border-color:#d8974a}
 .isAll #chapters{display:none}
 .isAll #stages{display:grid;grid-template-columns:1fr 1fr;gap:13px}
@@ -84,11 +90,16 @@ button.unit b::after{content:"  ›";color:#ffd898}
  header{gap:10px;margin-bottom:14px}
  header h1{font-size:27px}
  nav{width:100%;gap:1px}
- nav button{font-size:clamp(13px,4vw,16px);padding:10px 0;flex:1;white-space:nowrap}
+ nav button{font-size:clamp(12px,3.6vw,16px);padding:10px 0;flex:1;white-space:nowrap}
  #demo{grid-template-columns:1fr;gap:12px}
  #moves{grid-template-rows:auto auto;grid-template-columns:repeat(6,1fr);gap:5px}
  #moves button{grid-column:span 2;justify-content:center;font-size:16px;text-align:center;padding:8px 0;gap:3px}
  #moves button:nth-child(n+4){grid-column:span 3}
+ .isRaid #moves{grid-template-rows:auto auto}
+ .isRaid #moves button{grid-column:span 3}
+ #dungeons{grid-template-columns:repeat(4,1fr)}
+ #response{padding:0 10px 10px}
+ #response button{font-size:14px;padding:8px 4px}
  #moves small{font-size:12px}
  #moves i{width:31px;height:32px}
  #hint{font-size:16px;padding:10px 13px;min-height:64px}
@@ -117,15 +128,17 @@ button.unit b::after{content:"  ›";color:#ffd898}
 <body>
 <main>
 <header><div><small>낭만강호</small><h1>전장 도감</h1></div>
-<nav><button data-mode="one">전장별</button><button data-mode="attack">공격 시연</button><button data-mode="all">전체 40종</button><button data-mode="loss">패배 연출</button></nav></header>
+<nav><button data-mode="one">전장별</button><button data-mode="attack">공격 시연</button><button data-mode="raid">던전</button><button data-mode="all">전장 40종</button><button data-mode="loss">패배 연출</button></nav></header>
 <section id="foes">
 <div class="chaps" id="chapters"></div>
+<div class="chaps" id="dungeons" hidden></div>
 <div id="stages"></div>
 <div id="demo" hidden>
 <article class="stage">
 <h3><div id="technique"></div><span id="attacker"></span></h3>
 <div class="screen"><canvas id="fight" width="1120" height="660" aria-label="공격 시연"></canvas><span id="phase"></span><span id="time"></span></div>
 <p id="hint"></p>
+<div id="response" hidden><button id="normal">공격 보기</button><button id="sweep">횡격 보기</button><button id="answer"></button></div>
 </article>
 <div id="moves" role="group" aria-label="사용 기술"></div>
 </div>
@@ -148,7 +161,9 @@ import {atlas,loadArt,shadow} from '../../actors.js';
 import {drawFoe,foeFrame,foeSheet,foeNames} from '../../foes.js';
 import {lossReport,lossChoices,defeatBody} from '../../defeat.js';
 import {trials,dungeon} from '../../economy.js';
-import {foePreview} from '../../foe-preview.js';
+import {foePreview,raidPreview} from '../../foe-preview.js';
+import {raiders,raidFiles} from '../../raiders.js';
+import {impactArt} from '../../impact-art.js';
 import {regionSkills,foeArt} from '../../keepers.js';
 import {paint} from '../../render.js';
 import {sound,switchAudio,silenceArts} from '../../sound.js';
@@ -158,6 +173,9 @@ const poses=['대기','이동 1','이동 2','이동 3','이동 4','준비','공�
 let mode='one',region=0,actors=[],clock=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,speed=1;
 let before=performance.now(),forced=-1;
 let demo=null,move=3,revision=0,audible=false;
+let court='gold',row=0,action='normal';
+const responses={gold:'금종 밀치기',xp:'받아치기',chase:'질주 포박',mine:'낙석 격파'};
+const demoSound=(...args)=>{if(playing&&audible)sound(...args)};
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function addButton(root,text,fn){
   const button=document.createElement('button');button.textContent=text;button.onclick=fn;
@@ -165,11 +183,15 @@ function addButton(root,text,fn){
 }
 const select=(node,yes)=>node.setAttribute('aria-pressed',String(yes));
 const attack=(i,j)=>{location.hash='attack-'+(i+1)+'-'+(j+1)};
+const raid=(kind,i,how='normal')=>{location.hash='dungeon-'+kind+'-'+(i+1)+(how==='normal'?'':'-'+how)};
+const dungeonTabs=Object.keys(raiders).map(kind=>addButton('dungeons',trials[kind].name,()=>raid(kind,row,action==='sweep'?'normal':action)));
+for(const key of ['normal','sweep','answer'])$(key).onclick=()=>raid(court,row,key);
 const choose=i=>{if(mode==='attack')attack(i,move);else location.hash='map-'+(i+1)};
 const chapters=acts.map((act,i)=>addButton('chapters',act.name,()=>choose(i)));
 const frames=poses.map((pose,i)=>addButton('frames',pose,()=>{playing=false;forced=i;clock=[0,.38,.49,.61,.75,.96,1.68,1.9][i];redraw()}));
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   if(b.dataset.mode==='attack')attack(region,move);
+  else if(b.dataset.mode==='raid')raid(court,row,action);
   else location.hash=b.dataset.mode==='one'?'map-'+(region+1):b.dataset.mode;
 });
 function stage(i){
@@ -193,6 +215,25 @@ function stage(i){
   });
   $('stages').append(el);
 }
+function setupRaid(){
+  const list=raiders[court],skill=list[row];
+  $('moves').replaceChildren();
+  list.forEach((r,i)=>{
+    const button=addButton('moves','',()=>raid(court,i,action));
+    button.innerHTML='<i></i><div><small>'+r.name+'</small>'+r.skill+'</div>';
+    const icon=button.firstChild.style;
+    icon.backgroundImage='url("'+atlas[r.sheet].src+'")';
+    icon.backgroundPosition='0% '+i/3*100+'%';
+    select(button,row===i);
+  });
+  const sweep=action==='sweep',counter=action==='answer';
+  $('technique').innerHTML='<em>'+trials[court].name+'</em>'+skill.skill;
+  $('attacker').textContent=skill.name;
+  $('answer').textContent=responses[court]+' 시연';$('sweep').hidden=court!=='xp';
+  $('hint').textContent=counter?trials[court].help:sweep?'처음 겨눈 지점의 좌우까지 한 번에 휩쓸어요.':skill.hint;
+  for(const key of ['normal','sweep','answer'])select($(key),action===key);
+  demo=raidPreview(court,row,{reduced,sound:demoSound,counter,sweep});
+}
 function setupDemo(){
   const skills=regionSkills[region],names=[...foeNames[region],acts[region].mid];
   const title=i=>i<3?skills[i]:skills[i][0];
@@ -207,25 +248,26 @@ function setupDemo(){
   $('technique').innerHTML='<em>'+(region+1)+'</em>'+title(move);
   $('attacker').textContent=names[Math.min(3,move)];
   $('hint').textContent=move<3?['가까이 다가가 정면을 빠르게 공격해요.','처음 겨눈 자리를 향해 쏴요. 옆으로 움직여 피할 수 있어요.','앞쪽 지면을 내리쳐 넓은 범위를 공격해요.'][move]:skills[move][3];
-  demo=foePreview(region,move,reduced,(...args)=>{if(playing&&audible)sound(...args)});
-  $('scrub').max=Math.round(demo.duration*1000);
-  if(!playing)clock=demo.beats[0]+.01;
+  demo=foePreview(region,move,reduced,demoSound);
 }
 function drawDemo(){
   if(!demo)return;
   demo.seek(clock);
   const {g,width:vw,center,beats}=demo,canvas=$('fight'),vh=vw*canvas.height/canvas.width;
   const shake=reduced?0:g.shake*.51;
-  const follow=(reduced?demo.jumpHeight:g.boss?.cast?.air||0)*.34;
+  // Leave headroom for the wing tips throughout the bank, even on a sweep.
+  const follow=(reduced?demo.jumpHeight:g.boss?.cast?.air||0)*.34+(g.arena&&court==='xp'&&row===3?30:0);
   paint(canvas,null,g,canvas.width,canvas.height,{x:center-vw*.5+shake*Math.sin(clock*176),y:1000-vh*.70-follow+shake*Math.cos(clock*143),vw,vh});
   const hits=beats.filter(t=>t<=clock).length;
-  $('phase').textContent=!hits?'준비':clock>beats.at(-1)+.38?'마무리':hits+'차 판정 / '+beats.length;
+  const contact=g.arena?(action==='answer'?responses[court]:'타격'):hits+'차 판정 / '+beats.length;
+  $('phase').textContent=!hits?'준비':clock>beats.at(-1)+.38?'마무리':contact;
   $('time').textContent=clock.toFixed(2)+'초';
 }
 $('strike').onclick=()=>{
   if(!demo)return;
-  playing=false;silenceArts();clock=(demo.beats.find(t=>t>clock+.001)??demo.beats[0])+.01;redraw();
+  playing=false;silenceArts();clock=(demo.beats.find(t=>t>clock+.001)??demo.beats[0])+offset();redraw();
 };
+const offset=()=>mode==='raid'&&action==='answer'?.135:.01;
 $('audio').onclick=()=>{
   audible=!audible;switchAudio({sound:audible,music:false,effects:audible});
   select($('audio'),audible);$('audio').textContent=audible?'소리 켬':'소리 끔';
@@ -233,7 +275,7 @@ $('audio').onclick=()=>{
 function redraw(){
   $('play').textContent=playing?'일시 정지':'재생';
   $('scrub').value=clock*1000;
-  if(mode==='attack')return drawDemo();
+  if(mode==='attack'||mode==='raid')return drawDemo();
   for(const {ctx:c,e} of actors){
     const img=atlas[foeSheet(e.region)];if(!img)continue;
     const duration=enemies[e.kind].charge;
@@ -257,7 +299,7 @@ $('play').onclick=()=>{playing=!playing;if(!playing)silenceArts();forced=-1;redr
 $('speed').onclick=()=>{speed=speed===1?.5:speed===.5?.25:1;$('speed').textContent=speed+'배속'};
 $('scrub').oninput=e=>{playing=false;silenceArts();forced=-1;clock=e.target.value/1000;redraw()};
 function tick(t){
-  if(!document.hidden&&mode!=='loss'&&playing&&(mode!=='attack'||demo)){
+  if(!document.hidden&&mode!=='loss'&&playing&&($('demo').hidden||demo)){
     clock=(clock+Math.min(.12,(t-before)/1000)*speed)%(demo?.duration??3);redraw();
   }
   before=t;requestAnimationFrame(tick);
@@ -277,7 +319,7 @@ function replay(){
   const total=trial?trial.groups.reduce((x,y)=>x+y):60;
   const g={info:{map:region,act,stage},trial,arena,elite:isBoss,reason,total,time:reason==='시간 초과'?30:23.2,
     kills:kind==='gold'?27:trial||isBoss?total-1:46,lane:{span:30,finish:30,frozen:0,groups:[1,1,1],group:2},
-    name:kind==='xp'?'흑의 고수':stage===5?act.mid:act.boss,boss:isBoss?{hp:27,max:100}:null};
+    name:kind==='xp'?raiders.xp[2].name:stage===5?act.mid:act.boss,boss:isBoss?{hp:27,max:100}:null};
   const result=lossReport(g);
   p.level=6;p.owned[14]=1;
   $('heading').textContent=result.heading;
@@ -289,24 +331,42 @@ addEventListener('resize',fit);
 async function display(){
   const hash=location.hash.slice(1),id=++revision;
   const parts=/^attack-(10|[1-9])-([1-5])$/.exec(hash);
-  mode=parts?'attack':['loss','all'].includes(hash)?hash:'one';
+  const trial=/^dungeon-(gold|xp|chase|mine)-([1-4])(?:-(sweep|answer))?$/.exec(hash);
+  mode=trial?'raid':parts?'attack':['loss','all'].includes(hash)?hash:'one';
+  if(trial){
+    court=trial[1];row=+trial[2]-1;action=trial[3]||'normal';
+    if(court!=='xp'&&action==='sweep')action='normal';
+  }
   if(parts){region=+parts[1]-1;move=+parts[2]-1}
   if(mode==='one')region=Math.min(9,Math.max(0,(parseInt(hash.slice(4))||1)-1));
   document.querySelectorAll('nav button').forEach(b=>select(b,b.dataset.mode===mode));
   document.body.classList.toggle('isAll',mode==='all');
-  document.body.classList.toggle('isAttack',mode==='attack');
-  silenceArts();demo=null;$('scrub').max=2999;$('demo').hidden=$('strike').hidden=$('audio').hidden=mode!=='attack';
-  $('strike').disabled=$('scrub').disabled=mode==='attack';
+  const showing=mode==='attack'||mode==='raid';
+  document.body.classList.toggle('isAttack',showing);
+  document.body.classList.toggle('isRaid',!!trial);
+  $('dungeons').hidden=$('response').hidden=!trial;$('chapters').hidden=!!trial;
+  dungeonTabs.forEach((b,i)=>select(b,Object.keys(raiders)[i]===court));
+  silenceArts();demo=null;$('scrub').max=2999;$('demo').hidden=$('strike').hidden=$('audio').hidden=!showing;
+  $('strike').textContent=trial?(action==='answer'?'대응 순간':'타격 순간'):'다음 타격';
+  $('strike').disabled=$('scrub').disabled=showing;
   $('warning').textContent='';$('loss').hidden=mode!=='loss';$('foes').hidden=mode==='loss';
   if(mode==='loss'){await loadArt(['defeat']);replay();return}
   $('stages').replaceChildren();actors=[];
   chapters.forEach((b,i)=>select(b,i===region));
-  if(mode==='attack'){
+  if(showing){
     $('warning').textContent='공격 준비 중…';
-    await loadArt([foeSheet(region),foeArt(region),'young','cast','omens','highways','horizons','objects']);
+    const assets=trial?[...raidFiles(court),court==='mine'||court==='chase'?'expeditions':'arenas',
+      'expedition-items','arena-arts','forces','impacts']:[foeSheet(region),foeArt(region),'highways','horizons'];
+    if(!trial&&region===4)assets.push('wingbeats');
+    if(!trial&&region===7)assets.push('gate-beasts');
+    await loadArt([...assets,...impactArt,'young','cast','omens','objects']);
     if(id!==revision)return;
     $('strike').disabled=$('scrub').disabled=false;
-    $('warning').textContent='';forced=-1;clock=0;setupDemo();redraw();return;
+    $('warning').textContent='';forced=-1;clock=0;
+    if(trial)setupRaid();else setupDemo();
+    $('scrub').max=Math.round(demo.duration*1000);
+    if(!playing)clock=demo.beats[0]+offset();
+    redraw();return;
   }
   const maps=mode==='one'?[region]:acts.map((_,i)=>i);
   maps.forEach(stage);forced=-1;clock=0;

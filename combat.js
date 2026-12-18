@@ -253,7 +253,7 @@ export class Battle{
     }
     this.hero.hp=Math.min(this.status.max,this.hero.hp+this.status.heal);
     if(e.ore){
-      (this.arena.shards??=[]).push({x:e.x,y:e.y,at:this.time});
+      (this.arena.shards??=[]).push({x:e.x,y:e.y,at:this.time,raider:e.raider});
       this.sound('bell');return;
     }
     if(!shatter(this,e,true)){
@@ -385,12 +385,8 @@ export class Battle{
       }else if(id===1){
         const point={x:target.x,y:target.y};
         const radius=Math.min(338,art.radius+9*add);
-        this.visual('rite',point,.59,{id:53,size:radius*1.8,accent:true,spin:.46});
         for(let j=0;j<3;j++)this.event(j*.138,()=>{
-          for(let i=0;i<3;i++){
-            const p=around(point,i*TAU/3+j*.81,radius*.38);
-            this.visual('flower',p,.34,{dir:(i+j*3)*1.51,size:radius*1.38});
-          }
+          this.visual('inkCut',point,j===2?.37:.24,{dir:a,radius,beat:j});
           this.mobs.forEach(e=>{if(dist(e,point)<=radius+e.r*.5)hit(e,art.power,{origin:point,last:j===2})});
         });
       }else if(id===3){
@@ -572,6 +568,7 @@ export class Battle{
     this.contain(e);
   }
   separate(){
+    if(this.arena?.mine)return; // Each guardian is anchored to its vein.
     // Distant patrols cannot collide with a charging pack.
     const bodies=this.hunt?.extra?this.mobs.filter(e=>!e.home||e.camp.awake):this.mobs;
     for(let i=0;i<bodies.length;i++){
@@ -645,8 +642,8 @@ export class Battle{
     }
     for(const f of this.fx){
       if(!this.reducedMotion&&t>=(f.nextSmoke??f.at+.04)&&
-        (f.type==='seeker'||f.type==='rite'&&f.aim&&(f.id===30||f.id===51||f.id===44))){
-        const warm=f.id===44||f.id===51;
+        (f.type==='seeker'||f.type==='rite'&&f.aim&&(f.id===30||f.id===44))){
+        const warm=f.id===44;
         this.visual('mist',f,.38,{warm,dir:f.dir,lift:38,size:warm?142:81});
         f.nextSmoke=t+.05;
       }

@@ -7,7 +7,7 @@ import {blinkId,seekerId,techniques} from './codex.js';
 
 // The light travels with the same points as the combat art. Coalesce
 // neighbouring sparks so a packed group does not turn the ground white.
-const colors=['#37f6ff','#ff5f91','#419bff','#ff852e','#ffc53e','#429aff','#d775ff','#56ffc0','#37ffe4','#ffe485','#ba63ff','#40d7ff',
+const colors=['#37f6ff','#ffce74','#419bff','#ff852e','#ffc53e','#429aff','#d775ff','#56ffc0','#37ffe4','#ffe485','#ba63ff','#40d7ff',
   '#86fff1','#78b8ff','#f7adff','#ff699c','#91ffff','#ffc952'];
 const hostile=['#ff5039','#ff5b33','#ea50ff','#ff8733','#ff3339'];
 const unit=v=>clamp(v,0,1);
@@ -60,7 +60,8 @@ function lamps(g){
       case 'sweep':projection(f.size*.58,colors[12],f.size,.62*pulse);break;
       case 'taiji':add(f.x,f.y,colors[0],f.size*.65,.72*pulse);break;
       case 'palm':projection(Math.min(f.length,a*1180),colors[13],121,.7*pulse);break;
-      case 'flower':add(f.x,f.y,colors[1],152,.62*pulse);break;
+      case 'flower':add(f.x,f.y,colors[15],152,.62*pulse);break;
+      case 'inkCut':add(f.x,f.y,colors[1],f.radius*.66,.48*pulse);break;
       case 'beam':{
         const col=f.id===2?swordColors[f.index]:tint(f.id);
         add(f.ray.x+f.ux*f.front,f.ray.y+f.uy*f.front,col,99,pulse*.64);
@@ -86,15 +87,21 @@ function lamps(g){
         if(f.row===2)projection(Math.min(561,a*1000),colors[7],175,.88*pulse);
         else add(f.follow?h.x:f.x,f.follow?h.y:f.y,colors[f.row+5],f.size*.83,f.row===3?.45*pulse:.78*pulse);
         break;
-      case 'danger':add(f.x,f.y,enemyColors[f.region]??hostile[0],f.size*1.64,.77*(1-k));break;
+      case 'danger':add(f.x,f.y,f.raider?.color??enemyColors[f.region]??hostile[0],f.size*1.64,.77*(1-k));break;
     }
   }
   if(g.lane)for(const z of g.lane.hazards){
     if(g.time<z.at)continue;
     const s=z.hit?1-(g.time-z.impact)/z.duration:.34*(g.time-z.at)/(z.impact-z.at);
-    const hue=z.keeper?enemyColors[z.keeper.map]:z.duel?chiefColors[z.duel.map]??['','#79caff','#ff7730','#b367ff'][z.duel.path]:hostile[z.id];
+    const hue=z.raider?.color??(z.keeper?enemyColors[z.keeper.map]:z.duel?chiefColors[z.duel.map]??['','#79caff','#ff7730','#b367ff'][z.duel.path]:hostile[z.id]);
     add(z.x,z.y,hue,z.r*3.55,s);
     if(z.ex!==z.x)add((z.x+z.ex)*.5,z.y,hue,222,s);
+  }
+  const rock=g.arena?.rock;
+  if(rock?.raider&&!rock.done){
+    const a=unit((g.time-rock.at)/(rock.impact-rock.at));
+    add(rock.x,rock.y,rock.raider.color,140,a*.6);
+    if(rock.source.hp>0)add(rock.source.x,rock.source.y,rock.raider.color,101,a*.75);
   }
   const top=lights.sort((a,b)=>b.force-a.force).slice(0,8);
   if(g.reducedMotion)for(const l of top)l.force*=.5;

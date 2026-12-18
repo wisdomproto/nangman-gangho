@@ -23,8 +23,8 @@ const volley=(sixSwords.pulses-1)*sixSwords.interval+sixSwords.life;
 export const arts=[
   {name:'태극검법',category:'검법',glyph:'太極劍法',icon:0,style:'회전 베기',power:225,radius:186,cd:2.3,range:189,wind:.15,
     note:'표적을 깊이 베고 태극의 검풍으로 주변을 휩쓸어요.',scale:growthText(0)},
-  {name:'독고구검',category:'검법',glyph:'獨孤九劍',icon:1,style:'검기 폭우',power:406,radius:310,cd:6.6,range:392,wind:.18,hold:.41,
-    note:'적 무리에 아홉 줄기 검기를 쏟아 세 번 연달아 베어요.',scale:'검기 범위와 위력 증가'},
+  {name:'독고구검',category:'검법',glyph:'獨孤九劍',icon:1,style:'파검 삼식',power:406,radius:310,cd:6.6,range:392,wind:.18,hold:.41,
+    note:'세 검으로 찌르고, 교차해 베고, 마지막 세 검으로 적진을 갈라요.',scale:'검기 범위와 위력 증가'},
   {name:'육맥신검',category:'지법',glyph:'六脈神劍',icon:2,style:'무지개 검기',power:sixSwords.power,cd:4.3,range:423,wind:.38,hold:volley+.24,
     note:'손끝에 모은 무지갯빛 검기가 여섯 갈래로 뻗어 적을 관통해요. 가까운 적은 여러 줄기에 함께 맞아요.',scale:growthText(2)},
   {name:'구양신공',category:'내공',glyph:'九陽神功',icon:3,style:'광역',power:572,radius:368,cd:6.9,range:315,wind:.21,hold:.47,

@@ -1,13 +1,11 @@
 import {duelistHeight} from './codex.js';
+import {raiders} from './raiders.js';
 
 // Supply trials share the combat clock, hero and skills with the campaign.
 // They occupy a fixed court. No wave can advance the story or pay kill XP.
 const tau=2*Math.PI;
 const bellCooldown=5;
 const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
-const styles=[
-  [2,'설산 검객','낙뢰',2],[0,'매화 검객','파암장',1],[1,'흑의 고수','화룡진',3]
-];
 export function openArena(g){
   const l=g.lane,h=g.hero,d=g.trial,gold=d.kind==='gold';
   const a=g.arena={x:1000,y:l.midY,wave:0,ready:l.entry,counters:0,broken:0,cast:0};
@@ -23,18 +21,19 @@ export function openArena(g){
     a.nextFall=l.entry+1.3;
     for(const [dx,dy] of [[-153,-58],[99,-111],[162,67],[-67,116]]){
       const e=g.spawn({x:a.x+dx,y:a.y+dy},3,false);
-      e.ore=true;e.r=32;e.size=85;e.max=e.hp=Math.round(e.max*.35);
+      e.raider=raiders.mine[g.mobs.length-1];
+      e.ore=true;e.r=32;e.size=83;e.max=e.hp=Math.round(e.max*.35);
     }
   }else if(gold){
     const max=Math.round(g.status.max*1.85+64*d.attack);
     a.vault={x:a.x,y:a.y,hp:max,max,hurt:0};
     raid(g);
   }else{
-    const [type,name]=styles[(d.level-1)%styles.length];
+    const master=raiders.xp[(d.level-1)%raiders.xp.length];
     const e=g.spawn({x:a.x+108,y:a.y-26},3,true);
-    e.sheet='cast';e.type=type;e.r=26;e.size=duelistHeight;e.angle=Math.PI;e.next=l.entry+.08;
+    e.raider=master;e.sheet='cast';e.type=[2,0,1,0][master.row];e.r=26;e.size=duelistHeight;e.angle=Math.PI;e.next=l.entry+.08;
     e.max=e.hp=Math.round(e.max*3);
-    g.name=name;g.boss=e;g.haveBoss=true;
+    g.name=master.name;g.boss=e;g.haveBoss=true;
   }
 }
 export function boundArena(g,p){
@@ -60,6 +59,8 @@ function raid(g){
   for(let i=0;i<n;i++){
     const dir=offset+i*tau/n,kind=i===4||i===8?2:i===2?1:0;
     const e=g.spawn({x:a.x+243*Math.cos(dir),y:a.y+189*Math.sin(dir)},kind,false);
+    e.raider=raiders.gold[a.wave===l.groups.length&&i===8?3:kind];
+    if(e.raider.row===3)e.size=76;
     e.sheet='foes';e.type=kind;e.camp=a.camp;e.angle=dir+Math.PI;
     e.speed=(kind===0?78:kind===1?56:65)*(1+(i%3)*.06);
     e.wake=start+(i%3)*.18;e.next=e.wake;
@@ -70,6 +71,7 @@ function raid(g){
 function nextThief(g){
   const a=g.arena,i=a.wave++,dir=i*2.2-.5;
   const e=g.spawn({x:a.x+175*Math.cos(dir),y:a.y+127*Math.sin(dir)},0,false);
+  e.raider=raiders.chase[i===2&&g.trial.hard?3:i];
   e.sheet='foes';e.type=0;e.size=68+i*5;e.r=22;
   e.max=e.hp=Math.round(e.max*(4.1+.8*i));
   e.arrived=g.time;
@@ -86,9 +88,24 @@ function escape(g,e,dt){
     const dir=Math.atan2(e.y-a.y,e.x-a.x)+Math.PI+(a.wave%2?.83:-.83);
     e.flight={at:t+.58,x:a.x+205*Math.cos(dir),y:a.y+148*Math.sin(dir)};
     e.next=t+2.75;
+    // A short throw before taking off. The locked attack is still interruptible
+    // during the first part of the sprint, when the rope gives the longer stun.
+    const {x,y}=g.hero,raider=e.raider,release=t+.21,impact=t+[1.16,.98,1.05,1.12][raider.row];
+    const side=x>=e.x?1:-1;
+    const zone={boss:e,raider,id:1,x,y,ex:x,ox:e.x+side*e.size*.36,oy:e.y-e.size*.53,
+      dir:side,r:[53,38,49,61][raider.row],at:t,release,impact,hit:false,duration:.43,
+      power:Math.min(.26+.035*raider.row,g.status.max*.05/(28*g.trial.attack))};
+    e.cast={signature:'throw',at:t,impact,release,zone};
+    g.lane.hazards.push(zone);
+    g.sound('windup',raider.cue,release-t);
   }
   const f=e.flight;
   if(!f)return;
+  if(e.cast&&t<f.at){
+    e.angle=Math.atan2(e.cast.zone.y-e.y,e.cast.zone.x-e.x);
+    return;
+  }
+  e.cast=null;
   e.angle=Math.atan2(f.y-e.y,f.x-e.x);
   if(t<f.at)return;
   const step=Math.min(distance(e,f),dt*(290+Math.min(170,g.trial.level*9)));
@@ -99,17 +116,27 @@ function escape(g,e,dt){
 function rockfall(g){
   const a=g.arena,t=g.time,h=g.hero;
   if(!g.mobs.length)return;
+  if(a.rock?.done&&t>a.rock.done+.27)a.rock.source.cast=null;
   if(t>=a.nextFall){
-    a.rock={x:h.x,y:h.y,at:t,impact:t+1.48,r:73};
+    // Only surviving guardians may start a new fall. An airborne meteor
+    // keeps its own source and landing point even if that vein is mined.
+    const source=g.mobs.find(e=>e.raider.row>=a.cast)??g.mobs[0];
+    const raider=source.raider;
+    a.cast=(raider.row+1)%raiders.mine.length;
+    a.rock={source,raider,x:h.x,y:h.y,at:t,impact:t+1.48,r:73};
+    source.angle=Math.atan2(h.y-source.y,h.x-source.x);
+    source.cast={signature:'rock',at:t,impact:a.rock.impact,release:t+1.37,done:false};
     a.nextFall=t+Math.max(2.55,4.05-.12*g.trial.level);
-    g.sound('charge');
+    g.sound('windup',raider.cue,1.48);
   }
   const z=a.rock;
   if(z&&!z.done&&t>=z.impact){
     z.done=t;
+    if(z.source.cast)z.source.cast.done=true;
     if(distance(h,z)<=z.r)g.hurtHero(51,z);
-    g.visual('danger',z,.44,{size:z.r,kind:2,dir:0});
-    g.shake=4;
+    g.visual('danger',z,.49,{size:z.r,kind:2,dir:0,raider:z.raider});
+    g.sound('impact',z.raider.cue,z.x-h.x);
+    if(!g.reducedMotion)g.shake=4;
   }
 }
 export function updateArena(g){
@@ -139,8 +166,9 @@ function raidStep(g,e,dt){
         const power=[10,11,18][e.kind];
         const loss=Math.ceil(g.trial.attack*power*g.status.resist);
         v.hp=Math.max(0,v.hp-loss);v.hurt=t+.22;
-        g.visual('danger',v,.32,{size:40,kind:e.kind,dir:e.angle});
-        g.sound('hurt');g.shake=Math.max(g.shake,2);
+        g.visual('danger',v,.32,{size:40,kind:e.kind,dir:e.angle,raider:e.raider});
+        g.sound('impact',e.raider.cue,e.x-v.x);
+        if(!g.reducedMotion)g.shake=Math.max(g.shake,2);
       }
     }
     if(t>c.impact+.21)e.cast=null;
@@ -165,13 +193,16 @@ function duelStep(g,e,dt){
   if(t<a.broken)return;
   e.angle=Math.atan2(h.y-e.y,h.x-e.x);
   if(t>=e.next){
-    const [, ,spell,id]=styles[(g.trial.level-1+a.cast++)%styles.length];
+    const raider=e.raider,sweep=a.cast++%2===1;
+    const id=sweep?4:[3,1,1,2][raider.row];
     const wind=g.second?1.05:1.38,impact=t+wind;
-    const zone={boss:e,id,at:t,impact,x:h.x,y:h.y,ex:h.x,r:id===1?78:95,hit:false,power:1.42,duration:.56};
+    const dir=h.x<e.x?-1:1,reach=sweep?94:0;
+    const zone={boss:e,raider,id,at:t,impact,x:h.x-dir*reach,y:h.y,ex:h.x+dir*reach,dir,focus:h.x,
+      ox:e.x,oy:e.y-e.size*.52,r:sweep?45:id===1?78:95,hit:false,power:1.42,duration:.56};
     l.hazards.push(zone);
-    e.cast={signature:id,at:t,impact,zone,parry:impact-(g.second?.58:.74),done:false};
+    e.cast={signature:id,at:t,impact,zone,release:impact-.105,parry:impact-(g.second?.58:.74),done:false};
     e.next=impact+(g.second?1.1:1.5);
-    l.spell=spell;l.bannerUntil=impact;g.sound('charge');
+    l.spell=raider.skill+(sweep?' · 횡격':'');l.bannerUntil=impact;g.sound('windup',raider.cue,wind);
   }else if(distance(e,h)>90){
     const step=dt*109;
     e.x+=step*Math.cos(e.angle);e.y+=step*Math.sin(e.angle);
@@ -201,11 +232,13 @@ export function arenaAction(g){
     a.ready=t+4.5;
     a.counters++;
     e.bound=t+(fast?3:1.65);e.boundAt=t;
-    e.flight=null;e.next=e.bound;e.slide=null;e.moving=false;
+    e.flight=null;e.cast=null;e.next=e.bound;e.slide=null;e.moving=false;
+    g.lane.hazards=g.lane.hazards.filter(z=>z.boss!==e||z.hit);
     g.sound('bell');g.shake=2;
   }else if(a.mine){
     const z=a.rock;
     z.done=t;z.smashed=true;a.counters++;
+    z.source.cast=null;
     g.sound('counter');g.shake=5;
     for(const e of g.mobs)g.damage(e,68,-1,{origin:z});
     g.mobs=g.mobs.filter(e=>e.hp>0);

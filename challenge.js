@@ -163,9 +163,19 @@ function resolve(g){
   l.hazards=l.hazards.filter(z=>{
     if(z.hit)return t<z.impact+z.duration;
     if(z.boss.hp<=0||z.boss.seal>t)return false;
+    if(z.raider?.kind==='chase'&&!z.launched){
+      if(z.boss.cast?.zone!==z)return false;
+      if(t>=z.release){
+        z.launched=true;
+        z.boss.cast.done=true;
+      }
+    }
     if(t<z.impact)return true;
     z.hit=true;
-    if(z.keeper){
+    if(z.raider){
+      if(!g.reducedMotion)g.shake=Math.max(g.shake,z.boss.boss?5:2);
+      g.sound('impact',z.raider.cue,z.x-h.x);
+    }else if(z.keeper){
       const a=z.keeper;
       if(a.sounded!==z.impact){
         a.sounded=z.impact;

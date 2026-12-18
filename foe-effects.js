@@ -2,12 +2,16 @@ import {atlas} from './actors.js';
 import {enemyColors,foeArt} from './keepers.js';
 import {release} from './foes.js';
 import {lightPool} from './lighting.js';
+import {cel,flap} from './spirit-flight.js';
+import {cutMotion} from './technique-effects.js';
+import {scatter,storm} from './impact-art.js';
+const fragments=['plum','jade','fire','gold','violet','ice','jade','ice','violet','fire'];
 
 const unit=v=>Math.max(0,Math.min(1,v)),ease=v=>1-(1-unit(v))**3;
 const pi=Math.PI;
 // Source frames are centred with a shared baseline for the grounded row.
 // Interpolate between the six drawings on the simulation clock, including when scrubbing.
-function stamp(c,img,row,frame,x,y,w,h,opacity,angle=0,dir=1){
+export function stamp(c,img,row,frame,x,y,w,h,opacity,angle=0,dir=1){
   if(opacity<.005)return;
   const f=unit(frame/5)*5,i=Math.floor(f),mix=f-i,s=img.width/6;
   c.save();c.translate(x,y);
@@ -39,6 +43,10 @@ function projectile(c,img,map,x,y,tx,ty,f,size,reduced,lob=0,row=1){
   };
   const [px,py]=point(f),[lx,ly]=point(f-.024);
   const a=lob?d*(f-.5)*2.7:Math.atan2((py-ly)*d,(px-lx)*d);
+  if(map===4&&row===1&&atlas.wingbeats){
+    flap(c,3,1.92*f,px-d*size*.18,py,size*1.23,d,a*.57,1);
+    return;
+  }
   const phase=lob?1.2*f:f*4.91;
   if(!reduced&&f>.12){
     const [bx,by]=point(f-.105);
@@ -46,7 +54,8 @@ function projectile(c,img,map,x,y,tx,ty,f,size,reduced,lob=0,row=1){
   }
   // The leading third of the drawing contains the dart. Leave its wake behind it.
   const tip=lob?0:([.13,.29,.20,.18,.17,.18,.13,.23,.21,.16][map])*size;
-  stamp(c,img,row,phase,px-tip*d*Math.cos(a),py-tip*d*Math.sin(a),size,size,1,a,d);
+  const roll=!reduced&&!lob&&[0,2,3,6,8].includes(map)?Math.PI*2*d*f:0;
+  stamp(c,img,row,phase,px-tip*d*Math.cos(a),py-tip*d*Math.sin(a),size,size,1,a+roll,d);
 }
 
 export function foeWindup(c,e,t,reduced){
@@ -61,10 +70,14 @@ export function foeWindup(c,e,t,reduced){
   }else if(e.kind===0){
     const u=unit((k-.57)/.43),v=ease(u);
     const d=cos<0?-1:1;
-    stamp(c,img,0,u*2.8,e.x+(a.x-e.x)*v,e.y-24+(a.y-e.y)*v,109,94,v*.94,e.angle-(d<0?pi:0),d);
+    const tilt=e.angle-(d<0?pi:0)-d*(1-v)*1.2;
+    stamp(c,img,0,u*2.8,e.x+(a.x-e.x)*v,e.y-24+(a.y-e.y)*v-19*Math.sin(pi*v),109,94,v*.94,tilt,d);
   }else{
     const u=unit((k-.48)/.52);
-    stamp(c,img,2,u*u*2.8,a.x,a.y+6-u*53,156,24+u*111,ease(u)*.92,0,cos<0?-1:1);
+    const side=cos<0?-1:1,drop=e.region===4||e.region===2;
+    const py=drop?-46-76*(1-u*u):10-56*ease(u);
+    const tilt=drop?-side*.98*(1-u*u):0;
+    stamp(c,img,2,u*u*2.8,a.x-(drop?side*(1-u)*33:0),a.y+py,156,drop?135:31+104*u,ease(u)*.92,tilt,side);
   }
   return true;
 }
@@ -82,7 +95,10 @@ export function foeStrike(c,f,u,reduced){
       const a=i*pi*.5+f.dir+.6,d=k*f.size*.76;
       stamp(c,img,1,4+k,Math.cos(a)*d,-24+Math.sin(a)*d+u*u*12,35,28,fall*.8*k,a);
     }
-  }else stamp(c,img,2,t,0,-47-6*u,156+8*u,135+16*u,fall,0,sign);
+  }else{
+    stamp(c,img,2,t,0,-47-6*u,156+8*u,135+16*u,fall,0,sign);
+    if(!reduced)scatter(c,fragments[f.region],148,u);
+  }
   return true;
 }
 
@@ -124,19 +140,41 @@ export function keeperStrike(c,z,t,reduced){
     }else if(drop||jump){
       const v=1-k*k;
       const cx=jump?z.boss.x:x,cy=jump?z.boss.y-(a.air||0)-35:y-43-192*v;
-      const w=side*(.42+.39*k);
+      const w=side*(jump?.42+.39*k:.77);
+      if(!reduced&&jump&&a.map===4&&atlas.wingbeats){
+        for(const d of [-1,1])flap(c,1,k*1.7,cx+d*58*(1-k*k),cy-46,125,dir,.95*k,.85);
+      }
+      if(!reduced&&jump&&a.map===7&&atlas['gate-beasts']){
+        cel(c,'gate-beasts',2,Math.min(3,Math.floor(k*3.45)),cx,cy,183,dir,(k-.52)*1.2,ease(k*4));
+        return;
+      }
       stamp(c,img,row,jump?2.82*k:1.9*k,cx,cy,w,w,unit(k*4)*(jump?.62:1),dir*v*.23,dir);
     }else if(style==='bolt'){
+      if(k>.44&&!reduced)storm(c,1,x,y-31-(1-k)*130,235,153,(k-.44)*1.11,k*.86);
       const h=side*(1.2+1.04*k);
       stamp(c,img,row,2*k*k,x,y-h*.43-104*(1-k),side*(.48+.24*k),h,k*k,0,dir);
     }else{
-      const v=unit((k-.24)/.76),w=side*(.28+.67*ease(v)),h=w*(rise?.45+.55*v:1);
+      const v=unit((k-.24)/.76),w=side*(.62+.33*ease(v)),h=w*(rise?.45+.55*v:1);
+      if(!reduced&&v>0){
+        c.save();c.translate(x,y-24);
+        if(spin)cutMotion(c,0,w*1.13,v,enemyColors[a.map],dir<0);
+        else for(const d of [-1,1]){
+          const offset=side*(.42-.31*v);
+          stamp(c,img,row,5,d*offset,-41*Math.sin(pi*v),side*.35,side*.39,.78*Math.sin(pi*v),v*d*2,d);
+        }
+        c.restore();
+      }
       stamp(c,img,row,2.62*v*v,x,y-h*(row===2?.38:.28),w,h,.79*ease(v),spin?dir*(v-1)*2:0,dir);
     }
     return;
   }
   const frame=3+2*unit((u-.06)/.83),motion=reduced?0:1;
   if(!reduced)flash(c,a.map,x,y-20,r*1.4,.67*(1-unit(u*4)));
+  if(!reduced){
+    c.save();c.translate(x,y-23);
+    scatter(c,fragments[a.map],side*1.18,u);
+    c.restore();
+  }
   if(style==='shot'||style==='rain'){
     stamp(c,img,row,4+u,x,y-25,108,108,1-unit(u*2.3),style==='rain'?pi*.5:0,dir);
     stamp(c,img,0,frame,x,y-25,side,side*.83,fade,dir*(u-.4)*.9,dir);
@@ -166,12 +204,12 @@ export function heroVisibility(g){
     strength=Math.max(strength,w*opacity);
   }
   if(g.lane)for(const z of g.lane.hazards){
-    if(!z.keeper||t<z.at)continue;
+    if(!(z.keeper||z.raider)||t<z.at)continue;
     const k=unit((t-z.at)/(z.impact-z.at)),u=unit((t-z.impact)/z.duration);
     const x=Math.min(Math.max(z.x,z.ex),Math.max(Math.min(z.x,z.ex),h.x));
     cover(x,z.y,z.r*1.26,unit((k-.59)/.38)*(1-unit((u-.63)/.37)));
   }
-  for(const f of g.fx)if(f.type==='danger'&&f.region!=null&&f.kind!==1){
+  for(const f of g.fx)if(f.type==='danger'&&(f.region!=null||f.raider?.kind==='mine')&&f.kind!==1){
     cover(f.x,f.y,f.size,(f.kind===2?.86:.52)*(1-unit(((t-f.at)/f.duration-.42)/.48)));
   }
   return strength*.68;

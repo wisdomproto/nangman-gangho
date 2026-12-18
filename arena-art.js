@@ -1,5 +1,6 @@
 import {atlas,shadow} from './actors.js';
 import {arenaReady} from './arena.js';
+import {fallingOre,brokenOre} from './raid-effects.js';
 
 const tau=2*Math.PI;
 export function arenaView(g,w,h,shake){
@@ -12,74 +13,35 @@ export function court(c,g,x,y,vw,vh){
   const a=g.arena,dx=a.x-x,dy=a.y-y;
   const pic=a.chase||a.mine?atlas.expeditions:atlas.arenas,half=pic.width/2;
   const left=a.vault||a.chase;
-  const w=vw*(vw>vh?1.08:1)+20,h=Math.max(2*dy,2*(vh-dy),Math.min(w*2,1000))+12;
-  c.drawImage(pic,(left?0:half)+3,1,half-6,pic.height-2,dx-w/2,dy-h/2,w,h);
+  const w=vw*(vw>vh?1.08:1)+20,h=g.showcase?vh*2.43:Math.max(2*dy,2*(vh-dy),Math.min(w*2,1000))+12;
+  c.drawImage(pic,(left?0:half)+3,1,half-6,pic.height-2,g.showcase?(vw-w)*.5:dx-w/2,dy-h/2,w,h);
   const shade=c.createLinearGradient(0,0,0,vh);
   shade.addColorStop(0,'#150b2844');shade.addColorStop(.29,'#42173200');
   shade.addColorStop(.63,'#43161700');shade.addColorStop(1,'#210f27a1');
   c.fillStyle=shade;c.fillRect(0,0,vw,vh);
-  const z=a.rock;
-  if(z&&!z.done){
-    const k=(g.time-z.at)/(z.impact-z.at);
-    const glow=c.createRadialGradient(0,0,0,0,0,z.r);
-    glow.addColorStop(0,'#380a14ed');glow.addColorStop(.65,'#8315209c');glow.addColorStop(1,'#ff611100');
-    c.save();c.translate(z.x-x,z.y-y);c.fillStyle=glow;
-    c.fillRect(-z.r,-z.r,z.r*2,z.r*2);
-    for(let i=0;i<8;i++){
-      c.rotate(tau/8);c.fillStyle=i%2?'#ff602e':'#ffe88c';
-      c.beginPath();c.moveTo(0,71-59*k);c.lineTo(4,81-59*k);c.lineTo(-4,81-59*k);c.fill();
-    }
-    c.restore();
-  }
 }
 export function expeditionItem(c,index,x,y,size){
   const pic=atlas['expedition-items'],cell=pic.width/2;
   c.drawImage(pic,index%2*cell+2,(index>>1)*cell+2,cell-4,cell-4,x-size/2,y-size/2,size,size);
 }
-export function deposit(c,e,t){
-  const hit=Math.max(0,(e.hurt-t)/.088),size=e.size*(.82+.21*e.hp/e.max);
-  shadow(c,e.x,e.y,39);
-  c.save();c.translate(e.x,e.y-size*.42);
-  c.rotate(Math.sin(13*hit)*.065);
-  expeditionItem(c,0,0,0,size);
-  if(hit){
-    c.globalAlpha=hit*.76;c.globalCompositeOperation='lighter';
-    expeditionItem(c,0,0,0,size);
-  }
-  c.restore();
-  glint(c,e.x-11,e.y-size*.55,10,.46+.43*Math.sin(t*4+e.x));
-}
-function mineFx(c,g,decal){
+function mineFx(c,g){
   const {rock:z,shards=[]}=g.arena,t=g.time;
   for(const s of shards){
     const k=(t-s.at)/.53;
-    if(k<1)decal(c,s.x,s.y-24,147,138,'arena-arts',4,3,k*3.7,1-k);
+    if(k<1)brokenOre(c,s.raider,s.x,s.y,k,147,g.reducedMotion);
   }
   if(!z)return;
-  const k=z.done?(t-z.done)/.54:(t-z.at)/(z.impact-z.at);
-  if(!z.done){
-    const dy=37+(g.reducedMotion?78:368*(1-k*k));
-    c.save();c.translate(z.x,z.y-dy);c.rotate(g.reducedMotion?0:k*2);
-    expeditionItem(c,1,0,0,55+36*k);c.restore();
-    for(let i=-2;i<=2;i++)glint(c,z.x+16*i,z.y-dy-50-(t*174+i*i*33)%47,6,.85);
-  }else if(k<1){
-    if(z.smashed){
-      const y=z.y-41;
-      c.save();c.translate(z.x,y);c.rotate(.85-1.62*(1-k)**4);
-      c.globalAlpha=Math.min(1,(1-k)*2);
-      expeditionItem(c,3,-25,-29,133);c.restore();
-      decal(c,z.x,y,215,215,'arena-arts',4,3,k*3.9,1-k);
-      for(const e of g.mobs)for(let j=0;j<5;j++){
-        const u=Math.max(0,Math.min(1,2*k-j*.075));
-        glint(c,z.x+(e.x-z.x)*u,y+(e.y-38-y)*u-37*Math.sin(Math.PI*u),12-j,1-k);
-      }
-    }
-    for(let i=0;i<9;i++){
-      const d=i*tau/9,r=(55+17*(i%3))*Math.sqrt(k);
-      c.save();c.globalAlpha=1-k;
-      expeditionItem(c,1,z.x+r*Math.cos(d),z.y+r*.63*Math.sin(d)-68*Math.sin(k*Math.PI),21-k*9);
-      c.restore();
-    }
+  if(!z.done)return fallingOre(c,g,z);
+  const k=(t-z.done)/.54;
+  if(!z.smashed||k>=1)return;
+  const y=z.y-41;
+  c.save();c.translate(z.x,y);c.rotate(.85-1.62*(1-k)**4);
+  c.globalAlpha=Math.min(1,(1-k)*2);
+  expeditionItem(c,3,-25,-29,133);c.restore();
+  brokenOre(c,z.raider,z.x,z.y,k,215,g.reducedMotion);
+  for(const e of g.mobs)for(let j=0;j<5;j++){
+    const u=Math.max(0,Math.min(1,2*k-j*.075));
+    glint(c,z.x+(e.x-z.x)*u,y+(e.y-38-y)*u-37*Math.sin(Math.PI*u),12-j,1-k);
   }
 }
 function ropeFx(c,g,decal){
@@ -116,6 +78,26 @@ function glint(c,x,y,r,alpha){
   c.lineTo(r*.18,r*.14);c.lineTo(0,r);c.lineTo(-r*.18,r*.14);c.lineTo(-r*.78,0);c.lineTo(-r*.18,-r*.16);
   c.fill();c.restore();
 }
+export function arenaMotes(c,g,x,y,w,h){
+  if(g.reducedMotion)return;
+  const a=g.arena,t=g.time;
+  for(let i=0;i<17;i++){
+    const u=(i*.38197+t*(a.chase?.19:a.mine?.074:.11)*(1+i%3*.24))%1;
+    const px=x+(i*233.49+t*(a.chase?51:12)+Math.sin(i+t)*9+10)%w;
+    const py=y+(a.vault||g.boss?u:1-u)*h;
+    const fade=Math.sin(u*Math.PI);
+    if(a.vault){glint(c,px,py,3+i%5,fade*.73);continue}
+    c.save();c.translate(px,py);c.globalAlpha=fade*.74;
+    if(a.mine){
+      c.rotate(t*.51+i);c.fillStyle=i%2?'#8dfaff':'#e6c1ff';c.fillRect(-1.6,-1.6,3.2,3.2);
+    }else{
+      c.rotate(a.chase?.67+Math.sin(i+t)*.3:i*6+t*2);
+      c.fillStyle=a.chase?(i%2?'#ff621c':'#ffdc8a'):'#ff8eaf';
+      c.beginPath();c.ellipse(0,0,a.chase?1.1:2,a.chase?3:5,0,0,tau);c.fill();
+    }
+    c.restore();
+  }
+}
 export function treasure(c,g){
   const v=g.arena.vault,t=g.time,part=atlas.objects.width/4;
   const hurt=Math.max(0,(v.hurt-t)/.22),now=g.reducedMotion?0:t;
@@ -138,7 +120,7 @@ export function arenaFlare(c,g,decal,line,lettering){
   c.save();
   if(a.chase)ropeFx(c,g,decal);
   else if(a.mine){
-    mineFx(c,g,decal);
+    mineFx(c,g);
     for(const e of g.mobs)if(e.hp>0&&e.hp<e.max)line(c,e.x,e.y-e.size-4,62,5,e.hp/e.max,'#6eeeff');
   }
   else if(v){

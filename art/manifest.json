@@ -41,6 +41,11 @@
     "bytes": 105852,
     "sha256": "dc276bdb444c21a58c0e4a6b59160cdadf10fd323c6e3fc9e5c1c32797dd9061"
   },
+  "body-arts.webp": {
+    "bytes": 241622,
+    "sha256": "d61b7cafc277980d6f9b80a19d43de4939304ca618c0b8d2c548e133fdd0ac77",
+    "versioned": true
+  },
   "cast.webp": {
     "bytes": 695474,
     "sha256": "b3689ecbcb676149015a4f3109bb64eeb6eb49c334a3c622c0279ed6afd71936"
@@ -248,6 +253,11 @@
     "bytes": 384586,
     "sha256": "c83e7362adcf30d396c0a12150029092bae4fc29de3e6f88a2e14ffea7ce3a95"
   },
+  "gate-beasts.webp": {
+    "bytes": 286156,
+    "sha256": "f2fbb60697c0edacd2662ef9447f7dc61e7ad446b055da319d3527d5af4dced7",
+    "versioned": true
+  },
   "glacier.webp": {
     "bytes": 239668,
     "sha256": "fd38c2ce40de49d5b66c707be97bff784d4b5bccd24f0bd3cf08626dfbe6601b"
@@ -280,9 +290,29 @@
     "bytes": 401726,
     "sha256": "1be9449a0e499c298dc0646ce219c8a10cec56717a6d9167fe4e0fc5136490bd"
   },
+  "impact-bloom.webp": {
+    "bytes": 373012,
+    "sha256": "ba8d73061c91ffc845b303f584a2498a79ec844f482ec489f83965fba8e52a31",
+    "versioned": true
+  },
+  "impact-wisp.webp": {
+    "bytes": 257740,
+    "sha256": "c799b6cc1f19fb821bfd54517075432d358f564c0636bbe1c71f51c381b5f1bf",
+    "versioned": true
+  },
   "impacts.webp": {
     "bytes": 168854,
     "sha256": "739457179bd9ee3c7e474182302dd3423d900c9aef013733febd172ca30db661"
+  },
+  "ink-blades.webp": {
+    "bytes": 252654,
+    "sha256": "49e49bb04c78b4c91a187ae05d959c6489d2fb91c7fa873e19771f1eab8d6dbd",
+    "versioned": true
+  },
+  "jade-dive.webp": {
+    "bytes": 212102,
+    "sha256": "0fb04a92e00cb5f6976897a9af2aa3670414f1e26708be7bac7d6e60409d7a2f",
+    "versioned": true
   },
   "jade.webp": {
     "bytes": 913130,
@@ -381,6 +411,46 @@
     "bytes": 204114,
     "sha256": "3aecb652498b32380612ab2d7b4b4332fb873bbdc3862a74d81c3b52aca2a87f"
   },
+  "raid-arts-chase.webp": {
+    "bytes": 316806,
+    "sha256": "a9db731aa12e7459ea7f556ad6e98a5f541aa1cc0cadc444c53ad9a370ead7e7",
+    "versioned": true
+  },
+  "raid-arts-gold.webp": {
+    "bytes": 349898,
+    "sha256": "d61d24f7006af6c1b6286512c3f16b0ce38672ba098d568023faa55593b44752",
+    "versioned": true
+  },
+  "raid-arts-mine.webp": {
+    "bytes": 380078,
+    "sha256": "a403a6db8c2ce8de2619d76e83685dc0a2e5977ceddb382fe123625aaca8cc11",
+    "versioned": true
+  },
+  "raid-arts-xp.webp": {
+    "bytes": 432490,
+    "sha256": "8e6bf7104acbdbf4574b96e17df9cb31768dbfe879a87deb3abe79f13c7d4207",
+    "versioned": true
+  },
+  "raiders-chase.webp": {
+    "bytes": 704076,
+    "sha256": "50feacd2948e708d9f14effc5ddfd49985fca0dd50fe5f25e2f6357d60378a77",
+    "versioned": true
+  },
+  "raiders-gold.webp": {
+    "bytes": 655316,
+    "sha256": "d00702e0f40346a20d70e4b88f21d50b1d285bf64b6ba7436f30e3c4899c2624",
+    "versioned": true
+  },
+  "raiders-mine.webp": {
+    "bytes": 603786,
+    "sha256": "ad03ab50bd7ef9632912ad880db689249f53043e5c65fa7a3c6b6e2252951611",
+    "versioned": true
+  },
+  "raiders-xp.webp": {
+    "bytes": 712370,
+    "sha256": "80de4d0262fee5b7d85d19bcfb4ba63040fa3d0bd04b16ed045b6956864e1915",
+    "versioned": true
+  },
   "resonance.webp": {
     "bytes": 195170,
     "sha256": "9c702cf17f4dafab0dc1ccbbf98f63d32f653f442748ca3c3055c8f699048057"
@@ -438,6 +508,11 @@
     "bytes": 545366,
     "sha256": "166114f7ff8bc68889b2454feca8476ebc5eb0041dc510796a9eb2675870159c"
   },
+  "storm-strokes.webp": {
+    "bytes": 267500,
+    "sha256": "5e328ad02c9b9c2e5ab7fe149a2c7f3dea16d42c360e6ecbce83ec46950dd504",
+    "versioned": true
+  },
   "summit.webp": {
     "bytes": 276592,
     "sha256": "98280696e7f1ad84d278052b4660069d53e023e229df6670a03f91f40cf446ea"
@@ -458,9 +533,19 @@
     "bytes": 151666,
     "sha256": "ee02f24cff3a82e0bc5cf4c41eb163fb3707c732a5e730a4db175df760faf8d1"
   },
+  "tiger-leap.webp": {
+    "bytes": 283598,
+    "sha256": "3775f10d54a6be9243eb65e33e0d6873a00382dbc79bd8e416188920aa339686",
+    "versioned": true
+  },
   "title.webp": {
     "bytes": 1124310,
     "sha256": "9134336a42dbcafcce23bd5796fed6e503396aa9ec261ab8b5547102f95edd79"
+  },
+  "twin-spirits.webp": {
+    "bytes": 246850,
+    "sha256": "2d76c9e1182d5f68a5926749025da6e29b4a0a09c01520d1eeedcb2605805e36",
+    "versioned": true
   },
   "ultimates.webp": {
     "bytes": 227236,
@@ -489,6 +574,11 @@
   "wind-kick.webp": {
     "bytes": 543602,
     "sha256": "60c90bb3acff78a17020e5707f7d96d4035c7be11ab3f06b52e0fb23dd71e310"
+  },
+  "wingbeats.webp": {
+    "bytes": 212814,
+    "sha256": "5d93dc60002c61332f5d078e3d90824e5e44c9d3b0ebfe079fa99e656227232c",
+    "versioned": true
   },
   "young.webp": {
     "bytes": 801584,

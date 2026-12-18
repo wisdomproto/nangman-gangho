@@ -1,10 +1,11 @@
 import {Battle} from './combat.js';
+import {impactArt} from './impact-art.js';
 import {paint} from './render.js';
 import {blinkId,seekerId,techniques,sunStats,isSupport} from './codex.js';
 import {artScale} from './masters.js';
 import {seeking,sheets,spiritSheet} from './technique-effects.js';
 
-export const battleArt=['young','jade','lord','mounts','foes','cast','objects','badges','vault','arsenal','navigation','courtyard','groundA','groundB','groundC','forces','gold-dragon','dragon-hunt','dragon-palm','dragon-burst','nine-suns','solar-burst','hostile','night','snowgate','summit','bamboo','tales','fort','horizons','highways','ultimates','omens','ascension','meridians','impacts','resonance','qi','blink','seeker','slam-peak','fissure','glacier','thunder','swords','sword-aura','whirlwind','wind-core','wind-kick','meridian-rays','prism',spiritSheet,...sheets];
+export const battleArt=[...impactArt,'ink-blades','tiger-leap','wingbeats','twin-spirits','body-arts','young','jade','lord','mounts','foes','cast','objects','badges','vault','arsenal','navigation','courtyard','groundA','groundB','groundC','forces','gold-dragon','dragon-hunt','dragon-palm','dragon-burst','nine-suns','solar-burst','hostile','night','snowgate','summit','bamboo','tales','fort','horizons','highways','ultimates','omens','ascension','meridians','impacts','resonance','qi','blink','seeker','slam-peak','fissure','glacier','thunder','swords','sword-aura','whirlwind','wind-core','wind-kick','meridian-rays','prism',spiritSheet,...sheets];
 
 // Run actual attacks in a private sparring match. Its experience, loot, skill
 // timers and opponents never enter the saved campaign.
@@ -62,12 +63,12 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false){
   const offset=dragon?207:ray?(id===2?315:234):0;
   const start={
     x:offset?center.x-Math.cos(dir)*offset:id===40?center.x-190:id===50?center.x:id===0||id===44?center.x-dx/2:id===48?center.x-144:id===blinkId?center.x-202:id===seekerId?center.x-185:
-      id===3||id===8||id===9?center.x:center.x-136,
+      id===1?center.x-189:id===3||id===8||id===9?center.x:center.x-136,
     y:offset?center.y-Math.sin(dir)*offset:id===0||id===44?center.y-dy/2:center.y
   };
-  const size=sun?984:dragon?(boss?956:1066):ray?(id===2?894:698):id===28?799:id===40?794:id===50?1210:id===48?900:id===44?822:id===53?991:id===51?976:id===49?977:id>=18?Math.max(homing?795:678,techniques[id].radius*2.67+102):id===0?574:[1,2,3,4].includes(id)?710:525;
+  const size=sun?984:dragon?(boss?956:1066):ray?(id===2?894:698):id===28?799:id===40?794:id===50?1210:id===48?900:id===44?822:id===53?991:id===51?946:id===1?895:id===49?977:id>=18?Math.max(homing?795:678,techniques[id].radius*2.67+102):id===0?574:[1,2,3,4].includes(id)?710:525;
   const vh=size*el.height/el.width;
-  const lift=dragon?27:sun?35:ray?25:id===40?78:id===48?112:id===53?69:id===blinkId||id===seekerId?29:42;
+  const lift=dragon?27:sun?35:ray?25:id===40?78:id===48?112:id===53||id===51?69:id===blinkId||id===seekerId?29:42;
   const box={x:center.x-size/2,y:center.y-vh*.5-lift,vw:size,vh};
   let elapsed=0,remaining=0;
   function reset(){

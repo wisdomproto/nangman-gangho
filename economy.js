@@ -291,9 +291,9 @@ const trials={
   xp:{name:'연무탑',groups:[1],currency:'xp',icon:'xp',reward:'경험치',
     goal:'고수와 일대일 대련',help:'버튼이 빛날 때 받아치면 고수가 무방비가 돼요.'},
   chase:{name:'흑풍채',groups:[1,1,1],currency:'stones',icon:'crystal',reward:'소환석',
-    goal:'도적 셋 추격',help:'포승줄로 도적을 묶으세요. 질주 중에 잡으면 더 오래 묶여요.'},
+    goal:'도적 셋 추격',help:'포승줄로 묶으면 암기가 사라져요. 질주 중에 잡으면 더 오래 묶여요.'},
   mine:{name:'천철광산',groups:[4],currency:'ore',icon:'ore',reward:'강화석',
-    goal:'광맥 4개 채굴',help:'낙석을 피하거나 망치로 쳐내세요. 파편이 광맥을 깨뜨려요.'}
+    goal:'광맥 4개 채굴',help:'광맥 수호령이 부른 낙석을 망치로 쳐내면 모든 광맥에 파편이 튀어요.'}
 };
 const trialFields=fn=>Object.fromEntries(Object.keys(trials).map(k=>[k,fn(trials[k])]));
 const offers={

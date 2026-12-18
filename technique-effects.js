@@ -3,6 +3,10 @@ import {erupt} from './rupture.js';
 import {summon} from './volley.js';
 import {techniques,meteorFlight} from './codex.js';
 import {artScale} from './masters.js';
+import {atlas} from './actors.js';
+import {flap,cel} from './spirit-flight.js';
+import {startPair,advancePair} from './twin-flight.js';
+import {scatter,slashArt} from './impact-art.js';
 
 const tau=Math.PI*2,unit=x=>Math.min(1,Math.max(0,x));
 const distance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
@@ -28,6 +32,9 @@ export const spiritSheet='spirit-motion';
 // keeps its deadline, so it cannot wander indefinitely or jump across waves.
 function curve(f,to,time,seconds,bend,turn=false){
   f.from=point(f);f.start=time;f.flight=seconds;f.aim=to;
+  // Face the destination at launch. Knockback can move a nearby target
+  // back across the take-off point several times during one short flight.
+  if(f.id===49)f.facing=to.x<f.x?-1:1;
   const d=distance(f,to),dir=angle(f,to),tangent=turn?f.dir:dir+bend;
   f.control=offset(f,tangent,Math.min(255,d*(.42+.28*Math.abs(bend))));
 }
@@ -60,6 +67,7 @@ export function stepArt(g,f){
   const previous=point(f);
   if(distance(f,{x,y})>.001)f.dir=Math.atan2(y-f.y,x-f.x);
   f.x=x;f.y=y;f.phase=s;
+  if(f.pair)advancePair(f,g.time,g.reducedMotion);
   f.onMove?.(previous,f);
   if(s>=1){
     f.done=true;f.onLand?.(c,f.dir);
@@ -193,7 +201,7 @@ export function castArt(g,id,target){
           const k=j/(art.hits-1),last=j===art.hits-1;
           const at=point(center);
           const rad=r*(id===25?.6+.4*k:1);
-          burst(at,rad*(id===47?1.3:2),period+.29,{spin:[25,31,37].includes(id)?1:0,follow:id===47?h:null});
+          burst(at,rad*(id===47?1.3:2),period+.29,{spin:id===25||id===31?1:0,sequence:j,period,follow:id===47?h:null});
           later(.087,()=>{
             const pull=id===31&&!last;
             const hits=disc(at,rad,{pull,last});
@@ -227,13 +235,13 @@ export function castArt(g,id,target){
           if(!to)return;
           const last=j===art.hits-1,sign=j%2?1:-1;
           const seconds=j?.566:Math.min(.67,.21+distance(hand,to)/1260);
-          fly(from,to,seconds,last?286:222,{bend:sign*.48,seek,
-            orbit:j?sign*(last?199:166):0,axis:a+1.74*j,onLand:e=>{
-              const pos=point(e),radius=r*(last?1.16:.78);
-              burst(pos,radius*1.96,last?.73:.49,{impact:last,mirror:sign>0});
-              disc(pos,radius,{last});
-              if(!last)later(.103,()=>rush(pos,seek(pos),j+1));
-            }});
+          const f=fly(from,to,seconds,last?286:222,{bend:0,seek,sequence:j,onLand:e=>{
+            const pos=point(e),radius=r*(last?1.16:.78);
+            g.visual('twinHit',pos,last?.69:.45,{size:radius*1.92,last,side:f.pair.side});
+            disc(pos,radius,{last});
+            if(!last)later(.103,()=>rush(pos,seek(pos),j+1));
+          }});
+          startPair(f,j===0?(Math.cos(a)<0?-1:1):sign);
         }
         rush(hand,enemy,0);break;
       }
@@ -290,7 +298,7 @@ export function castArt(g,id,target){
             if(reach>8)h.dash={...point(h),a:d,at:g.time,span:.081,reach};
           }
           const at=id===46?offset(pos,side,j%2?42:-42):pos;
-          show(at,id===42?289:190,.32,{mirror:j%2===1,turn:id===34?j*.4:0});
+          show(at,id===42?289:190,.32,{mirror:j%2===1,sequence:j});
           later(.082,()=>disc(pos,r,{last:j+1===art.hits}));
         });break;
       }
@@ -304,7 +312,7 @@ export function castArt(g,id,target){
       case 35:
         pulses(art.hits,.21,j=>{
           const q=offset(p,a,(j-(art.hits-1)/2)*97);
-          show(q,r*1.85,.58,{rise:true});
+          show(q,r*1.85,.58,{rise:true,sequence:j});
           later(.106,()=>disc(q,r,{dir:a}));
         });break;
       case 36:case 45:
@@ -349,7 +357,7 @@ export function castArt(g,id,target){
           if(core)for(const v of vertices.slice(j===6?3:0,j===7?3:6))link(v,q,2,.38);
           else vertices.push(q);
           g.visual('bolt',q,.52,{size:core?392+61*(j-6):302});
-          if(last)show(q,r*2.62,.68,{spin:.73});
+          if(last)g.visual('thunderCage',q,.73,{vertices,radius:r*1.35,under:true});
           later(.085,()=>disc(q,r*(last?1.35:1),{last}));
         });break;
       }
@@ -400,29 +408,6 @@ function crescent(c,r,angle,sweep,weight,color,opacity){
   c.restore();
 }
 
-// Each loose shard has its own launch time, velocity, fall and roll. Keeping
-// the seeds fixed also means drawing a frame never changes a critical hit.
-export function spray(c,size,life,color,count=7,petals=false){
-  if(life<=0||life>=1)return;
-  c.save();
-  for(let j=0;j<count;j++){
-    const t=unit((life-(j*7%13)*.012)*1.18);
-    if(!t||t>=1)continue;
-    const a=j*2.39996+.31,b=a+(petals?.89*t:0),v=size*(.31+.022*(j*11%9));
-    const r=(petals?ease(t):t*(1.64-.64*t))*v;
-    const x=r*Math.cos(b),y=r*.76*Math.sin(b)-size*.24*t*(1-t)+size*.15*t*t;
-    c.save();c.translate(x,y);c.rotate(b+(petals?t*(5+j%4):.26*t));
-    const w=Math.min(23,size*.071)*(1-.32*t),h=w*(petals?.49:.16);
-    c.scale(w,h*(petals?.24+.76*Math.abs(Math.cos(a+t*7)):1));
-    c.globalAlpha=Math.min(1,t*8,(1-t)*2.7);c.fillStyle=color;
-    c.beginPath();c.moveTo(-1,0);c.quadraticCurveTo(.15,-1.6,1,0);
-    c.quadraticCurveTo(.38,1.8,-1,0);c.fill();
-    c.fillStyle='#fff9dd';c.beginPath();c.moveTo(-.77,0);c.lineTo(.95,-.12);
-    c.lineTo(.42,.53);c.fill();c.restore();
-  }
-  c.restore();
-}
-
 // Follow past world-space positions rather than rotating a row of copies
 // of the projectile. Two moving threads converge at the head on every turn.
 export function wake(c,f,age,lift){
@@ -454,6 +439,16 @@ export function flightLift(id,k){
 }
 export function drawSpirit(c,f,age,k,decal,reduced){
   const {id,size,dir,sequence}=f;
+  if(id===49&&atlas.wingbeats){
+    const face=f.facing??(f.aim.x>=f.from.x?1:-1);
+    flap(c,2,k*.98,0,0,size*1.31,face,(k-.53)*1.14,unit(age/.036));
+    if(!reduced)scatter(c,'gold',size*.87,k);
+    return true;
+  }
+  if(id===23&&atlas['body-arts']){
+    cel(c,'body-arts',0,Math.min(4,Math.floor(k*5)),-size*.14,0,size,Math.cos(dir)<0?-1:1,0,unit(k*10));
+    return true;
+  }
   const frame=spiritPose(id,age,k,sequence);
   if(frame===undefined)return false;
   const row=id===38?0:id===49?1:id===39?2:3;
@@ -463,7 +458,7 @@ export function drawSpirit(c,f,age,k,decal,reduced){
   if(id===38){
     // Crouch, extend, strike. Aim the paws down only during the dive.
     const sign=Math.cos(dir)<0?-1:1;
-    c.scale(sign,1);c.rotate(Math.sin(dir)*.25+.20*(k-.55));
+    c.scale(sign,1);c.rotate(Math.sin(dir)*.25+.45*(k-.55));
     c.translate(-size*.12,0);
   }else if(id===49){
     c.rotate(Math.cos(dir)*.26);c.translate(0,10);width*=1.13;
@@ -478,7 +473,7 @@ export function drawSpirit(c,f,age,k,decal,reduced){
     c.translate(0,size*(.5-y));
     if(!reduced){
       for(const s of [-1,1])crescent(c,size*.33,s*(.4+k*2),s*1.7,8,'#ffc65d',Math.sin(k*Math.PI)*.85);
-      if(k>.24)spray(c,size,(k-.24)/.76,'#ffd378',9,true);
+      if(k>.24)scatter(c,'gold',size,(k-.24)/.76);
     }
   }
   decal(c,0,0,width,width,spiritSheet,4,row,frame,fade*(id===28?unit((1-k)/.32):1));
@@ -495,7 +490,7 @@ export function orbit(c,id,size,age,u,alpha){
   c.save();
   if(fire||id===47||id===29||id===41)c.scale(1,.46);
   for(let i=0;i<count;i++){
-    const color=id===51?(i?'#06cfff':'#ffac12'):tint(id);
+    const color=tint(id);
     const angle=sense*age*(pull?8.6:6.5)+i*tau/count;
     const r=radius*(.96+.10*Math.sin(age*11+i));
     crescent(c,r,angle,-sense*(1.85+.6*Math.sin(age*9)),size*.021,color,strength);
@@ -511,34 +506,10 @@ export function orbit(c,id,size,age,u,alpha){
 }
 
 export function cutMotion(c,dir,size,u,color,reverse=false){
-  const t=unit(u*1.46),side=reverse?-1:1;
-  const a=dir+side*(2.9*ease(t)-1.32);
-  crescent(c,size*.38,a,-side*(.5+2.06*Math.sin(t*Math.PI)),size*.045,color,unit((1-t)*3));
-  crescent(c,size*.48,a-.36*side,-side*1.37,size*.011,color,Math.sin(t*Math.PI));
-}
-
-export function arcBolt(c,length,u){
-  // Pin only the trunk to the targets. Short, uneven branches split off
-  // from the same animated bend and extinguish before the trunk.
-  const life=unit((1-u)*1.9),n=13,reach=Math.min(16,length*.1);
-  c.save();c.lineJoin='round';c.lineCap='round';
-  c.beginPath();c.moveTo(-length*.5,0);
-  for(let j=1;j<=n;j++){
-    const k=(j+(j===n?0:.29*Math.sin(86*j)))/n;
-    const x=length*(k-.5);
-    const noise=.68*Math.cos(39.31*j+u*12)+.35*Math.cos(6.68*j*j-u*22);
-    const y=Math.sin(k*Math.PI)*reach*noise;
-    c.lineTo(x,y);
-    if((j===4||j===9)&&u<.67){
-      const side=j===4?-1:1;
-      const offset=reach*side*unit((.67-u)*6);
-      c.lineTo(x+length*.075,y+offset*.73);
-      c.lineTo(x+length*.062,y+offset*.98);
-      c.lineTo(x+length*.17,y+offset*1.35);
-      c.moveTo(x,y);
-    }
-  }
-  c.globalAlpha=life*.39;c.lineWidth=7;c.strokeStyle='#ffad18';c.stroke();
-  c.globalAlpha=life*.9;c.lineWidth=2;c.strokeStyle='#fffee5';c.stroke();
+  const t=unit(u*1.39);
+  if(t>=1)return;
+  c.save();c.rotate(dir);c.scale(1,reverse?-1:1);
+  c.rotate((t-.5)*1.55);
+  slashArt(c,size*1.06,t,color);
   c.restore();
 }

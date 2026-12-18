@@ -5,13 +5,18 @@ import {drawWind} from './whirlwind.js';
 import {fingertip,drawRay} from './rays.js';
 import {handForm} from './forms.js';
 import {electric} from './elements.js';
-import {sheets,spiritSheet,tint,flightLift,drawSpirit,orbit,wake,spray,cutMotion,arcBolt} from './technique-effects.js';
+import {sheets,spiritSheet,tint,flightLift,drawSpirit,orbit,wake,cutMotion} from './technique-effects.js';
+import {burstArt,scatter,storm} from './impact-art.js';
+import {azureRig,drawPair,twinImpact} from './twin-flight.js';
+import {inkDraw,nineBlades,inkContact,thunderCage} from './finishing-arts.js';
 import {atlas,cell,shadow,rider} from './actors.js';
-import {drawFoe,foeSheet} from './foes.js';
+import {cel} from './spirit-flight.js';
+import {drawFoe,drawFallen,foeSheet} from './foes.js';
+import {raidContact,raidStrike,vaultWind} from './raid-effects.js';
 import {foeArt} from './keepers.js';
 import {foeWindup,foeStrike,keeperStrike,heroVisibility} from './foe-effects.js';
 import {masterBody,masterPose,duelStrike,duelContact,windMaster,chiefSheets} from './duel-art.js';
-import {arenaView,court,treasure,deposit,arenaFlare} from './arena-art.js';
+import {arenaView,court,treasure,arenaFlare,arenaMotes} from './arena-art.js';
 import {recoilPose,strikeAge} from './reactions.js';
 import {refract,prepareRefraction} from './shockwave.js';
 import {lamps,illuminate,figure,lightPool} from './lighting.js';
@@ -128,6 +133,7 @@ export async function prepareEffects(onProgress){
       if(special[name])lit[name]=special[name](atlas[name]);
       else prepareSheet(name,name==='swords'?2:name==='ultimates'?5:4);
     }
+    if(name==='dragon-hunt')azureRig(lit['gold-dragon'],lit[name].sheet);
     if(special[name]||release.includes(name))delete atlas[name];
     onProgress?.(i+1,steps.length);
     // Let the browser present progress between CPU-heavy sprite conversions.
@@ -218,17 +224,6 @@ function makeParticles(){
       c.fillStyle=i%2?'#ff7422':'#fff780';c.fillRect(x,y,2,5);
     }
   });
-  bake('shards',8,(c,t)=>{
-    const k=1-(1-t)**2;
-    c.globalAlpha=(1-t*t);
-    for(let i=0;i<21;i++){
-      c.save();c.rotate(i*2.4+.17);
-      const outer=(40+10*Math.sin(i*3.6))*k,inner=outer-(1-t)*(12+9*Math.sin(i*1.7));
-      c.fillStyle=i%2?'#ff7b14':'#fff685';c.beginPath();
-      c.moveTo(outer,0);c.lineTo(inner,-2);c.lineTo(Math.max(1,inner*.68),0);c.lineTo(inner,2);c.fill();
-      c.fillStyle='#fffef1';c.fillRect(inner,-.66,outer-inner,1.32);c.restore();
-    }
-  });
 }
 function particle(c,name,size,u,alpha){
   // Four columns per sheet. Adjacent cells share sub-frame weights, even at row boundaries.
@@ -244,18 +239,8 @@ function finishingBlow(c,f,u){
     decal(c,0,0,174+204*ease(k),91-50*k,'sword-aura',4,3,3*k,1-k*k);
     c.restore();
   }
-  particle(c,'shards',470,unit(.055+u*1.22),1-u*u);
-  for(let i=0;i<28;i++){
-    const a=2.4*i+f.dir,speed=96+94*(.5+.5*Math.sin(7.91*i));
-    const k=unit((u-(i%4)*.022)*(1+(i%5)*.077));
-    if(!k||k>=1)continue;
-    const d=speed*(1-(1-k)**2),r=(2+i%3)*(1-k*k);
-    c.save();c.translate(d*Math.cos(a),d*Math.sin(a)*.75-52*k+93*k*k);
-    c.rotate(a+k*k*(i%2?-5:4));c.globalAlpha=1-k*k;
-    c.fillStyle=i%3?'#f37b13':'#b53d16';
-    c.beginPath();c.moveTo(3*r,0);c.lineTo(0,-r);c.lineTo(-r*(5-3*k),0);c.lineTo(-r,r);c.fill();
-    c.fillStyle='#fff6bc';c.fillRect(-r,-.52*r,3*r,.8*r);c.restore();
-  }
+  c.rotate(f.dir);
+  burstArt(c,'gold',0,0,449,u,.91);
   c.restore();
 }
 function lettering(c,msg,x,y,size,color,outline='#462013'){
@@ -341,6 +326,7 @@ function hostile(c,row,frame,x,y,w,h,opacity=1,dir=0){
 function enemyWindup(c,e,t,reduced){
   const a=e.cast;
   if(!a||a.done||a.signature!==undefined)return;
+  if(e.raider)return vaultWind(c,e,t,reduced);
   if(e.region!=null&&foeWindup(c,e,t,reduced))return;
   const k=unit((t-a.at)/(a.impact-a.at));
   if(e.kind===1){
@@ -376,7 +362,7 @@ function foe(c,e,t,lights){
   const action=a?(impact>.52?5:4):e.moving?[1,2,3,2][Math.floor(e.stride*4)%4]:0;
   const pose=recoilPose(e,t);
   const push=-6*k+20*impact,side=Math.cos(e.angle)<0?-1:1;
-  const regional=e.region!=null&&atlas[foeSheet(e.region)];
+  const regional=e.raider?atlas[e.raider.sheet]:e.region!=null&&atlas[foeSheet(e.region)];
   const bob=regional||e.frozen>t?0:(e.moving?Math.abs(Math.sin(e.stride*tau))*5:Math.sin(t*3+e.stride)*1.3)
     +(e.kind===1?8+3*Math.sin(t*4+e.stride):0);
   const special=(e.master||e.chief)&&a?masterPose(a,t):null;
@@ -396,10 +382,11 @@ function foe(c,e,t,lights){
     cell(ctx,e.sheet,e.type,action,0,0,e.size,side,-.08*k+.26*impact+Math.sin(e.stride*tau)*.048);
   });
   c.restore();
-  if(!e.guardCaptain&&e.hp<e.max&&e.hp>0)line(c,x,y-e.size-6,e.size*.68,3,e.hp/e.max,'#ff4d44');
+  if(!e.ore&&!e.guardCaptain&&e.hp<e.max&&e.hp>0)line(c,x,y-e.size-6,e.size*.68,3,e.hp/e.max,'#ff4d44');
   if(a&&!a.done){
     const top=y-e.size-(e.guardCaptain?54:e.hp<e.max?15:7);
-    line(c,x,top,e.boss?72:38,e.boss?7:5,k,k>.82?'#ff4763':'#ffc331');
+    const charge=a.signature==='throw'?unit((t-a.at)/(a.release-a.at)):k;
+    line(c,x,top,e.boss?72:38,e.boss?7:5,charge,charge>.82?'#ff4763':'#ffc331');
     if(e.boss)lettering(c,'!',x,top-7,28,'#ffdf57');
   }
 }
@@ -480,12 +467,15 @@ function gathering(c,f,t,g){
   c.save();c.translate(0,-handHeight[g.p.ride]);c.rotate(dir);
   const emitter=front*(.66+.22*k+.12*rise);
   c.translate(emitter,0);
+  if(id===1){
+    inkDraw(c,k,after,strength);c.restore();return;
+  }
   if(id>=18){
     const w=(id>=48?104:75)*(.35+.65*k);
     c.rotate(-dir+age*.62);
     if(id===53)decal(c,0,0,w,w,'thunder',4,3,k*2,strength);
     else if(id===43||id===27)decal(c,0,0,w,w,'glacier',4,2,k,strength*.88);
-    else if(id===38||id===39||id===49||id===28){
+    else if([23,28,34,38,39,46,47,49,51].includes(id)){
       const intensity=strength*(1-unit(after/.075));
       emblem(c,id,w,w,3,intensity);
       decal(c,0,0,w*.69,w*.69,'meridian-rays',4,id===38?3:1,.35+k,intensity*.78);
@@ -510,22 +500,119 @@ function gathering(c,f,t,g){
 function emblem(c,id,w,h,phase,alpha){
   decal(c,0,0,w,h,sheets[Math.floor((id-18)/6)],4,(id-18)%6,phase,alpha);
 }
+// Each pulse is a different part of the fire front. Keep the middle
+// clear between pulses so targets and their recoil stay visible.
+function fireFront(c,f,u,age,reduced){
+  const {size,sequence:j}=f;
+  const side=j%2?-1:1;
+  const strength=unit(age/.057)*unit((1-u)*2.2);
+  const travel=ease(u),r=size*.46;
+  c.save();c.scale(side,1);
+  decal(c,0,20,size*1.12,size*.39,'fissure',4,0,1+2*u,.69*strength);
+  if(!reduced){
+    orbit(c,37,size,age,u,.86*strength);
+    particle(c,'embers',size*.89,u,.8);
+  }
+  for(let i=0;i<3;i++){
+    const s=unit(u*1.3-i*.14),lift=Math.sin(s*Math.PI);
+    const x=r*(-.71+i*.21+travel*(1.22-i*.19));
+    const h=r*(.39+.68*lift)*(i===1?1.18:.94);
+    if(s<=0||s>=1)continue;
+    decal(c,x,29-h*.34+(i-1)*26,r*1.07,h,'master4',4,1,
+      3*ease(s*.72),strength*(i===1?.87:.58)*unit(s*9));
+  }
+  c.restore();
+}
+// A rod emerges through the floor. A lightning sword enters from above.
+// Both arrive on the attack's actual collision tick.
+function verticalHit(c,f,age,u,reduced){
+  const sword=f.id===42,size=f.size,d=f.sequence%2?-1:1;
+  const peak=sword?.082:.106,k=unit(age/peak),out=unit((age-peak)/(f.duration-peak));
+  const w=size*(sword?.85:.76),h=size*.89;
+  const angle=sword?d*(.22+.34*(1-k)):(f.sequence-1)*.07;
+  const alpha=unit(k*5)*unit((1-out)*1.7);
+  c.save();c.translate(0,29);
+  if(!sword){
+    c.beginPath();c.rect(-w,-h*1.34,w*2,h*1.38);c.clip();
+  }
+  c.rotate(angle);c.translate(0,-h*.42+(sword?-h*.75*(1-k*k):h*.83*(1-ease(k))));
+  emblem(c,f.id,w,h,2*k+ease(out*.84),alpha);
+  if(sword&&!reduced){
+    storm(c,1,0,h*.39,h*1.26,w*.87,u);
+  }
+  c.restore();
+  if(out<=0)return;
+  decal(c,0,21,w*(.56+.7*ease(out)),h*.46,sword?'thunder':'impacts',4,sword?3:4,1+2*out,alpha*.84);
+  if(!reduced)scatter(c,sword?'violet':'gold',size,out);
+}
+function starBlade(c,f,age,u,reduced){
+  const k=unit(age/.093),out=unit((age-.093)/(f.duration-.093));
+  const alpha=unit(k*6)*unit((1-out)*2);
+  c.save();c.rotate(Math.PI*.5+Math.sin(f.turn)*.52);
+  // The cyan sword is painted diagonally, with its point at the top right.
+  const w=f.size*.98;
+  c.translate(-w*(.32+.66*(1-k*k)),0);c.rotate(Math.PI*.25);
+  decal(c,0,0,w,w,'master3',4,0,1+k+ease(out),alpha);
+  c.restore();
+  if(out>0){
+    decal(c,0,0,w,w*.69,'master4',4,0,2+ease(out),alpha*.61);
+    if(!reduced)scatter(c,'ice',w,out);
+  }
+}
+// The guard, afterimage, kick and finishing horn all have different
+// footwork. Keep them separate from the flash and debris at contact.
+function bodyArt(c,f,u,reduced){
+  const {id,size,dir}=f,side=Math.cos(dir)<0?-1:1;
+  const fade=unit((1-u)*3.5);
+  const strike=unit(u/.26),follow=unit((u-.26)/.74);
+  if(id===23){
+    cel(c,'body-arts',0,u<.11?4:5,-side*size*.13,13-38*ease(strike),size*.83,side,0,unit(1-u*1.55));
+    if(!reduced)cutMotion(c,-Math.PI/2,size,u,tint(id),side>0);
+  }else if(id===47){
+    const frame=Math.min(5,Math.floor(4*strike+2*follow));
+    const floor=[.704,.716,.727,.79,.719,.7][frame];
+    cel(c,'body-arts',1,frame,0,34,size*.92,side,0,.77*fade*unit(u*18)*unit((f.period-u*f.duration)/.11),.5,floor);
+    if(!reduced)orbit(c,id,size*1.3,f.duration*u,u,fade);
+  }else{
+    const kick=id===34,sign=f.mirror?-side:side;
+    const frame=Math.min(5,Math.floor(4*strike+2*follow));
+    const x=sign*((kick?-81:-118)*(1-ease(strike))-41+ease(follow)*41);
+    const y=-16-(kick?34:21)*Math.sin(Math.PI*u)-24*Math.sin(Math.PI*strike);
+    if(!reduced&&u>.095){
+      cutMotion(c,sign===1?0:Math.PI,size*1.14,unit((u-.095)/.9),tint(id),sign<0);
+    }
+    cel(c,'body-arts',kick?3:2,frame,x,y,kick?143:156,sign,0,.88*fade*unit(u*15));
+  }
+  if(u>.17){
+    const v=unit((u-.17)/.83);
+    emblem(c,id,size,size,3,fade*.83);
+    if(!reduced)scatter(c,id===46?'violet':id===23?'gold':'jade',size,v);
+  }
+}
 function rite(c,f,age,u,reduced){
   if(f.done)return;
   const {id,size,dir}=f,k=f.phase||0;
+  if(f.pair)return drawPair(c,f,lit['gold-dragon'],lit['dragon-hunt'].sheet,reduced);
+  if(f.accent&&id===53){c.translate(0,-28);scatter(c,'gold',size,u,.63);return}
   const lift=f.aim?flightLift(id,k):f.rise?(id===41?121*(1-ease(age/.22))+46:57*ease(age/.12)):25;
   c.translate(0,-lift);
   if(f.aim){
-    if(!reduced)wake(c,f,age,lift);
+    if(!reduced&&id!==51)wake(c,f,age,lift);
     if(drawSpirit(c,f,age,k,decal,reduced))return;
     const angle=id===30||id===33?dir+Math.PI/4:id===44?dir-3*Math.PI/4:id===18?dir:0;
     c.rotate(angle);
-    if(id===23&&Math.cos(dir)>0)c.scale(-1,1);
-    if(id===51&&!reduced)orbit(c,id,size,age,k,1);
     if(id===19&&!reduced)orbit(c,id,size,age,k,.85);
     const w=size*(.67+.33*ease(age/.085));
-    if(id===51)c.rotate(2.2*age);
     if(id===18&&!reduced)cutMotion(c,0,w,age*1.85,tint(id));
+    if(id===19)c.rotate((Math.cos(k*Math.PI)-.22)*.35);
+    if(id===44&&!reduced){
+      for(let j=0;j<5;j++){
+        const phase=k*6+j*1.26,trail=(.28+k*.37)*size;
+        const r=size*(.36+.11*Math.sin(phase*2));
+        decal(c,-Math.cos(phase)*r-Math.SQRT1_2*trail,Math.sin(phase)*r+Math.SQRT1_2*trail,
+          r*.47,r*.47,'master6',4,4,1.2+Math.sin(phase),.78);
+      }
+    }
     // Reveal the forming edge, sustain through the flight, then release
     // the tip fragments as the contact effect takes over.
     const form=1.62*ease(age/.14)+.45*ease(k)+.65*ease((k-.84)/.16);
@@ -538,7 +625,18 @@ function rite(c,f,age,u,reduced){
     return;
   }
   if(id===28){drawSpirit(c,f,age,u,decal,reduced);return}
+  if(id===35||id===42)return verticalHit(c,f,age,u,reduced);
+  if(id===36&&f.burst)return starBlade(c,f,age,u,reduced);
+  if(id===37&&f.burst){
+    if(!f.impact)return fireFront(c,f,u,age,reduced);
+    // The meteor shares the fire element but has a single explosive landing.
+    decal(c,0,21,size,size*.58,'fissure',4,0,1+u*2,unit((1-u)*2));
+    burstArt(c,'fire',0,-26,size*.91,u);
+    if(!reduced)particle(c,'embers',size*.52,u,.87);
+    return;
+  }
   if(f.follow)c.translate(0,-12);
+  if(id===23||id===34||id===46||id===47)return bodyArt(c,f,u,reduced);
   if(f.mirror)c.scale(-1,1);
   if(f.rotate)c.rotate(dir);
   c.rotate((f.turn||0)+(reduced?0:(f.spin||0)*u));
@@ -549,6 +647,16 @@ function rite(c,f,age,u,reduced){
   // Ease into the impact, then clear the centre quickly enough for the next pulse.
   const opacity=f.accent?.55:f.burst?(id===31?.68:.83):.96;
   const alpha=ease(ramp*2.8)*unit(1-out**2)*opacity;
+  if(id===29&&!reduced){
+    // Hinge at the crown. The bronze rim swings past the stationary wave.
+    orbit(c,id,size,age,u,alpha);
+    c.translate(0,-w*.31);c.rotate(.26*Math.sin(21*age)*Math.exp(-age*4.5));c.translate(0,w*.31);
+  }
+  if(id===41&&!reduced){
+    c.rotate(-.29*(1-ramp));
+    orbit(c,id,size*.84,age,u,alpha);
+    if(out>0)decal(c,0,37,size*1.23,size*.6,'impacts',4,4,1+2*ease(out),unit(1-2*out));
+  }
   const spirit=id===38||id===39||id===49;
   if(f.burst&&!reduced){
     // The short core, expanding shell and lingering debris have separate clocks.
@@ -559,10 +667,13 @@ function rite(c,f,age,u,reduced){
     if(out<.52)emblem(c,52,flash,flash,1.17+1.82*ease(out*2),.75*ramp*(1-out*1.9));
   }
   if(!reduced&&!f.accent){
-    if([25,29,31,37,45,47,51].includes(id))orbit(c,id,size,age,u,alpha);
-    if([20,22,24,34,42,46].includes(id))cutMotion(c,f.turn||0,size,u,tint(id),!!f.mirror);
-    if([21,27,35,38,39,41,49].includes(id))spray(c,size,u,tint(id),id===41?11:7,id===21||id===39||id===49);
-    if(id===32&&f.bolt)arcBolt(c,size-40,u);
+    if([25,31,45].includes(id))orbit(c,id,size,age,u,alpha);
+    if([20,22,24].includes(id))cutMotion(c,f.turn||0,size,u,tint(id),!!f.mirror);
+    if(id===21||id===45)scatter(c,'plum',size,u);
+    if(id===27||id===38)scatter(c,'ice',size,u);
+    if(id===39)scatter(c,'jade',size,u);
+    if(id===41||id===49)scatter(c,'gold',size,u);
+    if(id===32&&f.bolt)storm(c,2,0,0,size-40,Math.min(size*.62,112),u);
   }
   if(spirit){
     // End on the landing / downstroke pose. The original final cell only
@@ -576,7 +687,7 @@ function rite(c,f,age,u,reduced){
     }else if(dissolve)decal(c,0,0,side,side,spiritSheet,4,id===38?0:id===49?1:2,pose,alpha*dissolve);
     emblem(c,id,w,w,3,alpha);
   }else emblem(c,id,w,f.bolt?w*.43:w,phase,alpha);
-  if(f.impact&&!reduced&&age<.30)particle(c,'shards',size*1.22,age/.30,.91);
+  if(f.impact&&!reduced&&age<.34)scatter(c,'gold',size*1.12,age/.34);
 }
 // Position and tangent come from the simulation, including during retargets.
 // Keep the tiny gold blades crisp on the phone without redrawing the full atlas.
@@ -683,7 +794,7 @@ function drawFx(c,f,t,g){
         decal(c,0,0,w*1.4,w*.58,'swords',2,1,0,(1-u)**2);
       }else if(!g.reducedMotion){
         c.translate(0,-42);
-        particle(c,'shards',f.size*1.07,u,.85*fade);
+        scatter(c,'gold',f.size*1.07,u,.85*fade);
       }
       break;
     }
@@ -715,13 +826,15 @@ function drawFx(c,f,t,g){
     case 'current':
       if(f.len>0){
         c.translate(0,-24);c.rotate(f.dir);
-        decal(c,0,0,f.len*1.13+8,f.row===0?163:117,'thunder',4,f.row,ease(u*.85)*3,fade);
+        if(f.row===2)storm(c,3,0,0,f.len,107,u,fade);
+        else decal(c,0,0,f.len*1.13+8,163,'thunder',4,f.row,ease(u*.85)*3,fade);
       }
       break;
     case 'spark':
       decal(c,0,-f.size*.25,f.size,f.size,'thunder',4,3,u*3,fade);break;
     case 'bolt':
-      decal(c,0,-f.size*.384,f.size*.88,f.size,'thunder',4,1,u<.25?6*u:1.5+2*(u-.25),fade);break;
+      storm(c,1,0,-6,f.size,f.size*.72,u*1.38,fade);
+      burstArt(c,'violet',0,-23,f.size*.63,u);break;
     case 'mist':
       c.translate(0,-f.lift-14*u);c.rotate(f.dir);
       particle(c,f.warm?'aura':'mist',f.size*(.69+.75*u),u,.85);
@@ -778,7 +891,7 @@ function drawFx(c,f,t,g){
       decal(c,0,0,121,96,'meridians',4,1,u*3,fade);break;
     case 'crush':
       c.translate(0,-23);
-      if(!g.reducedMotion&&u>.12)spray(c,f.size,(u-.12)/.88,'#f38b23',11);
+      if(!g.reducedMotion&&u>.12)scatter(c,'gold',f.size,(u-.12)/.88);
       decal(c,0,-67*(1-ease(u*5)),f.size*.6,f.size*.6,'meridians',4,1,3*u,fade);
       c.rotate(f.dir);
       decal(c,0,0,f.size,f.size,'impacts',4,4,3*u,fade);break;
@@ -787,14 +900,7 @@ function drawFx(c,f,t,g){
       const k=ease(u*2.6);
       c.translate(f.size*.18*(k-.6),0);
       stamp(1,f.size*(.55+.57*k),f.size*.76,3*u);
-      // The flying petals follow the direction of each of the five hits.
-      for(let j=0;j<3;j++){
-        c.save();c.translate(k*(41+j*14),Math.sin(u*4+j*1.7)*27+u*u*17);
-        c.rotate(u*7+j*1.1);c.globalAlpha=fade*.95;
-        c.fillStyle=j===1?'#fff1e6':'#ff78a5';
-        c.beginPath();c.moveTo(-7,0);c.bezierCurveTo(-2,-6,8,-6,4,0);
-        c.bezierCurveTo(9,4,1,6,-7,0);c.fill();c.restore();
-      }
+      if(!g.reducedMotion)scatter(c,'plum',f.size*1.22,u);
       break;
     }
     case 'taiji':{
@@ -803,10 +909,9 @@ function drawFx(c,f,t,g){
       stamp(0,size,size,u*3,0,0,fade*.81);
       c.rotate(Math.PI);stamp(0,size,size,u*3,0,0,fade*.77);break;
     }
-    case 'flower':
-      c.translate(0,-28);c.rotate(f.dir);
-      if(!g.reducedMotion)spray(c,f.size,u,'#ff70b1',5,true);
-      stamp(1,f.size*(.66+.44*ease(u*2)),f.size,u*3);break;
+    case 'inkCut':nineBlades(c,f,u,g.reducedMotion);break;
+    case 'thunderCage':thunderCage(c,f,a,g.reducedMotion);break;
+    case 'twinHit':twinImpact(c,f,u,g.reducedMotion);break;
     case 'beam':drawRay(c,f,a,decal,g.reducedMotion);break;
     case 'sun':drawSuns(c,f,t,decal,g.reducedMotion);break;
     case 'dragonBurst':dragonBurst(c,f,u,decal);break;
@@ -819,10 +924,20 @@ function drawFx(c,f,t,g){
     if(f.row===2){c.rotate(f.dir);c.translate(Math.min(a*1000,561),0)}
     if(f.row===0)c.rotate(u*1.25);
     c.scale(f.face,1);
+    if(!g.reducedMotion&&f.row===0)orbit(c,25,f.size,a,u,fade);
     if(!g.reducedMotion&&f.row===1){
       c.translate(-28*(1-ease(u*3))+10*u,10*(1-ease(u*3)));
       cutMotion(c,0,f.size*1.16,u,'#cc8aff',f.face<0);
     }
+    if(!g.reducedMotion&&f.row===2){
+      for(const side of [-1,1]){
+        c.save();c.translate(-f.size*.17,side*22*Math.sin(14*u));
+        cutMotion(c,side*.58,f.size*.72,u,'#a8fd8c',side<0);
+        c.restore();
+      }
+    }
+    if(!g.reducedMotion&&shield)orbit(c,47,f.size*1.11,a,(a*1.86)%1,fade*.73);
+    if(!g.reducedMotion&&f.row===4)scatter(c,'gold',f.size*1.17,u);
     const size=f.size*(.72+.28*ease(u*4)+.042*Math.sin(u*16));
     const frame=shield?Math.min(1.57,u*12)+1.43*unit((u-.87)/.13):u*3;
     decal(c,0,0,size,size*(f.row===2?.8:1),'meridians',4,f.row,frame,shield?.77*(1-unit((u-.91)/.09)):fade);
@@ -836,6 +951,7 @@ function drawFx(c,f,t,g){
       c.translate(0,-30);c.rotate(-u);
       stamp(3,235,235,1+2*u);stamp(1,245,245,1+2*u);break;
     case 'danger':{
+      if(f.raider){raidContact(c,f,u,g.reducedMotion);break}
       if(f.region!=null&&foeStrike(c,f,u,g.reducedMotion))break;
       const side=f.size*2.14;
       const row=[0,3,2,3][f.kind];
@@ -845,6 +961,8 @@ function drawFx(c,f,t,g){
       break;
     }
     case 'contact':{
+      if(f.kind===1){c.translate(0,-f.lift);inkContact(c,f.size,u);break}
+      if(f.kind===51){burstArt(c,'gold',0,-f.lift,f.size*1.22,u,.94);break}
       if(f.kind===4){dragonContact(c,f,u,decal);break}
       if(f.kind===2){prismHit(c,f,u,decal,g.reducedMotion);break}
       if(f.kind===26){
@@ -857,7 +975,7 @@ function drawFx(c,f,t,g){
       }
       if(f.kind===44||f.kind===37||f.kind===45||f.kind===49){
         c.translate(0,-f.lift);
-        particle(c,'shards',1.6*f.size,u,fade);
+        burstArt(c,f.kind===45?'plum':'gold',0,0,1.47*f.size,u,.83*fade);
         break;
       }
       if(f.kind===48){
@@ -880,7 +998,7 @@ function drawFx(c,f,t,g){
       if(f.kind===28||f.kind===39||f.kind===29){
         c.translate(0,-f.lift);
         emblem(c,f.kind,f.size*1.14,f.size*1.14,3,fade);
-        if(!g.reducedMotion)spray(c,f.size,u,tint(f.kind),4,f.kind!==29);
+        if(!g.reducedMotion)scatter(c,f.kind===39?'jade':'gold',f.size,u);
         break;
       }
       if(electric.has(f.kind)||f.kind===27||f.kind===43||f.kind===50){
@@ -912,7 +1030,9 @@ function drawFx(c,f,t,g){
       c.translate(Math.cos(f.dir)*travel,Math.sin(f.dir)*travel-4*f.lift*u*(1-u));
       c.rotate(f.side*(.16+1.23*u));c.scale(1+u*.12,1-u*.12);
       const size=f.actor.size*(1-.59*u);
-      if(!f.actor.chief||!masterBody(c,f.actor,-f.side,null,size))
+      const img=f.actor.raider?atlas[f.actor.raider.sheet]:f.actor.region!=null&&atlas[foeSheet(f.actor.region)];
+      if(img)drawFallen(c,img,f.actor,size,-f.side);
+      else if(!f.actor.chief||!masterBody(c,f.actor,-f.side,null,size))
         cell(c,f.actor.sheet,f.actor.type,0,0,0,size,-f.side);
       break;
     }
@@ -1171,6 +1291,8 @@ export function paint(canvas,map,g,w,h,view=null){
     windMaster(c,g.boss,t,g.reducedMotion,decal);
   }
   if(g.lane)for(const z of g.lane.hazards)warning(c,z,t,g.reducedMotion);
+  const rock=g.arena?.rock;
+  if(rock&&!rock.done)warning(c,{...rock,ex:rock.x,id:3},t,g.reducedMotion);
   if(g.lane)for(const z of g.lane.hazards)if(z.duel){
     const sheet=z.duel.map==null?'duel-spirits':chiefSheets[z.duel.map<5?0:1][1];
     duelStrike(c,z,t,g.reducedMotion,decal,lit[sheet]?.sheet);
@@ -1181,7 +1303,7 @@ export function paint(canvas,map,g,w,h,view=null){
   // Ranged casts can land inside the viewport even when their owner is outside.
   for(const e of g.mobs){
     const a=e.cast;
-    if(!a||a.done||a.signature!==undefined)continue;
+    if(!a||a.done||a.signature!==undefined||e.raider)continue;
     const k=unit((t-a.at)/(a.impact-a.at));
     if(e.kind>=2){
       if(e.region!=null&&atlas[foeArt(e.region)]){
@@ -1204,7 +1326,6 @@ export function paint(canvas,map,g,w,h,view=null){
   for(const e of queue){
     if(e===g.hero)hero(c,g,lights);
     else if(e===vault)treasure(c,g);
-    else if(e.ore)deposit(c,e,t);
     else foe(c,e,t,lights);
   }
   if(dragons.length){
@@ -1234,7 +1355,8 @@ export function paint(canvas,map,g,w,h,view=null){
   }
   for(const f of g.fx)if(f.type==='danger')drawFx(c,f,t,g);
   if(g.lane)for(const z of g.lane.hazards){
-    if(z.duel)duelContact(c,z,t,g.reducedMotion,decal);
+    if(z.raider)raidStrike(c,z,t,g.reducedMotion);
+    else if(z.duel)duelContact(c,z,t,g.reducedMotion,decal);
     else if(z.keeper&&atlas[foeArt(z.keeper.map)])keeperStrike(c,z,t,g.reducedMotion);
     else signature(c,z,t);
   }
@@ -1253,9 +1375,10 @@ export function paint(canvas,map,g,w,h,view=null){
   if(visibility>.01)hero(c,g,lights,visibility);
   if(g.arena)arenaFlare(c,g,decal,line,lettering);
   numbers(c,g,view,x-100,y-70,x+vw+100,y+vh+155);
-  for(let i=0;i<19;i++){
+  if(g.arena)arenaMotes(c,g,x,y,vw,vh);
+  else for(let i=0;i<19;i++){
     const px=(i*233.49+t*(13+i%6)*2)%vw,py=(i*84.43+t*(31+3*i%8))%vh;
-    c.save();c.translate(x+px,y+py);c.rotate(i*6+t*2);c.fillStyle=g.arena?(g.arena.vault?'#ffdf73bf':'#ff8eafc7'):['#ff7898bf','#5ba529bd','#fff9c2cd','#fa8257a1','#66d7ffb1','#fffbcad4','#cd6bdfd2','#ffffffcf','#d2a1ffbb','#ffb834cf'][g.info.map];
+    c.save();c.translate(x+px,y+py);c.rotate(i*6+t*2);c.fillStyle=['#ff7898bf','#5ba529bd','#fff9c2cd','#fa8257a1','#66d7ffb1','#fffbcad4','#cd6bdfd2','#ffffffcf','#d2a1ffbb','#ffb834cf'][g.info.map];
     c.beginPath();c.ellipse(0,0,2,5,0,0,tau);c.fill();c.restore();
   }
   if(map&&!g.lane)paintMap(map,g,w,h,false);

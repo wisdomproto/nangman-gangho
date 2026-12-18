@@ -16,6 +16,7 @@ export const foeNames=[
 // A dash strikes during travel, other swings just before contact.
 export function release(e,t){
   const a=e.cast;
+  if(a.release!=null)return a.release;
   if(e.kind===1)return a.at+(a.impact-a.at)*.30;
   const lead=a.signature===0||a.legs?.length ? .11 : .065;
   // Start a fresh striking pose for follow-ups, including the return dash.
@@ -28,6 +29,8 @@ export function release(e,t){
 }
 export function foeFrame(e,t){
   if(e.frozen>t)return 0;
+  if(e.bound>t&&e.raider)return 7;
+  if(e.ore&&e.raider&&!e.cast)return [0,0,1,2,3,4,1,0][Math.floor(t*3.2+e.raider.row*2)%8];
   if(!e.cast)return e.moving?1+Math.floor(e.stride*4)%4:0;
   const dt=t-release(e,t);
   if(dt<0)return 5;
@@ -35,25 +38,34 @@ export function foeFrame(e,t){
   return e.kind===1&&dt>.47?0:7;
 }
 export function drawFoe(c,img,e,t){
-  const frame=foeFrame(e,t),row=e.boss?3:e.kind;
-  const w=img.width/8,h=img.height/4,s=e.size/heights[e.region][row];
+  const frame=foeFrame(e,t),row=e.raider?.row??(e.boss?3:e.kind);
+  const w=img.width/8,h=img.height/4,s=e.size/(e.raider?.height??heights[e.region][row]);
   const side=Math.cos(e.angle)<0?-1:1;
   let shift=0,lift=0,lean=0;
-  if(frame>=5){
+  if(frame>=5&&e.cast){
     const at=release(e,t),u=Math.min(1,(t-e.cast.at)/(at-e.cast.at)),dt=t-at;
     const reach=e.kind===1?.085:e.cast.signature===0?.05:.15;
     const recoil=Math.max(0,1-Math.max(0,dt-.045)/(e.boss?.37:.24));
     shift=dt<0?-.057*u:reach*recoil;
     lift=dt<0?.024*Math.sin(u*Math.PI):.034*recoil;
     lean=dt<0?-.063*u:.052*recoil;
-  }else if(frame){
+  }else if(frame&&!e.ore&&frame<5){
     const a=e.stride*Math.PI*2;
     lift=.062*Math.sin(a)**2;
     lean=.03*Math.cos(a);
   }else if(!(e.frozen>t))lift=.012*Math.sin(3.4*t+e.stride);
   c.save();
-  c.translate(e.size*shift*Math.cos(e.angle),e.size*(shift*Math.sin(e.angle)-lift));
+  if(!e.ore)c.translate(e.size*shift*Math.cos(e.angle),e.size*(shift*Math.sin(e.angle)-lift));
   c.scale(side,1);c.rotate(lean);
   c.drawImage(img,frame*w,row*h,w,h,-w*.5*s,(8-h)*s,w*s,h*s);
+  c.restore();
+}
+
+// Keep the actual enemy in its defeat animation, including dungeon-only actors.
+export function drawFallen(c,img,e,size,side){
+  const row=e.raider?.row??(e.boss?3:e.kind);
+  const w=img.width/8,h=img.height/4,s=size/(e.raider?.height??heights[e.region][row]);
+  c.save();c.scale(side,1);
+  c.drawImage(img,7*w,row*h,w,h,-w*.5*s,(8-h)*s,w*s,h*s);
   c.restore();
 }

@@ -1,7 +1,7 @@
 import {atlas} from './actors.js';
 import {release} from './foes.js';
 import {stamp} from './foe-effects.js';
-import {lightPool} from './lighting.js';
+import {petals} from './flow-art.js';
 import {jadeBird,streamers} from './spirit-flight.js';
 import {cutMotion} from './technique-effects.js';
 import {burstArt,scatter,storm} from './impact-art.js';
@@ -18,9 +18,12 @@ function flight(c,raider,ox,oy,x,y,u,size,arc,curve,spin,reduced){
     const s=Math.sin(k*pi),cos=Math.cos(k*pi);
     const px=ox+dx*k,py=oy+dy*k-s*(arc+curve*cos);
     const tilt=Math.atan2(d*(dy-pi*(arc*cos+curve*Math.cos(2*pi*k))),Math.max(1,Math.abs(dx)));
-    const angle=reduced?0:spin?k*spin*d:tilt;
     const w=size*(.68+.32*ease(k*2));
-    stamp(c,img,raider.row,2*k,px,py,w,w,alpha,angle,d);
+    // Coins turn edge-on. The point of a dart stays on the tangent of its path.
+    const coin=raider.kind!=='chase'&&spin&&!reduced;
+    const profile=coin?.32+.68*Math.abs(Math.cos(k*spin)):1;
+    stamp(c,img,raider.row,2*k,px,py,w*profile,w,alpha,reduced?0:tilt,d);
+    if(!reduced&&alpha===1&&spin)burstArt(c,coin?'gold':'violet',px-d*w*.32,py,w*.64,k*3%1,.72);
   }
   if(!reduced&&u>.13)trace(u-.085,.24);
   trace(u,1);
@@ -122,24 +125,20 @@ export function raidStrike(c,z,t,reduced){
       if(!reduced){
         streamers(c,path,f,.45,raider.color,11,ease(v*3));
         c.save();c.translate(px,py);
-        if(fan)scatter(c,'plum',w*1.27,v);
+        if(fan)petals(c,0,0,w*1.27,v);
         else for(let j=0;j<9;j++){
-          const a=j*2*pi/9+v*6,depth=Math.sin(a);
-          const bx=Math.cos(a)*w*.45,by=depth*h*.27,rad=5+depth*1.6;
-          c.globalAlpha=Math.sin(pi*v);
-          c.drawImage(lightPool('#ff9a12'),bx-22,by-22,44,44);
-          c.fillStyle='#ffaf25';c.beginPath();c.arc(bx,by,rad,0,pi*2);c.fill();
-          c.fillStyle='#fff8c9';c.beginPath();c.arc(bx-1,by-1,rad*.64,0,pi*2);c.fill();
+          const q=(j/9+v*1.42)%1,a=j*2*pi/9+v*3.7;
+          const bx=Math.cos(a)*w*(.3+.19*q),by=Math.sin(a)*h*.27;
+          burstArt(c,'gold',bx,by,33+12*Math.sin(a),q,Math.sin(pi*v));
         }
         c.restore();
       }
-      stamp(c,img,row,2*ease(v*.92),px,py,w,h,.94*ease(v*3),fan?dir*(f-1)*4.7:dir*(1-f)*-.53,dir);
+      stamp(c,img,row,2.45*v,px,py,w,h,.94*ease(v*3),dir*(f-1)*(fan?.24:.53),dir);
     }
     return;
   }
   const w=wide*(1+.12*ease(u)),h=sweep?w*.65:w;
-  const angle=row===1&&!reduced?u*dir*1.3:0;
-  stamp(c,img,row,frame,center,y-h*(row===0?.36:.27),w,h,fade,angle,dir);
+  stamp(c,img,row,frame,center,y-h*(row===0?.36:.27),w,h,fade,0,dir);
   if(!reduced){
     c.save();c.translate(center,y-29);
     if(row===2)cutMotion(c,0,w,u,raider.color);
@@ -174,15 +173,11 @@ export function fallingOre(c,g,z){
       const u=(k*2+j*.2)%1,angle=j*2.4+u*1.25;
       const dist=20+u*(row===3?64:44),h=(1-u)*39;
       const dx=Math.cos(angle)*dist,dy=Math.sin(angle)*dist*.56-55*u;
-      stamp(c,img,row,1.74,x+dx,y+dy,h,h,cast*Math.sin(pi*u),angle+u*4,side);
+      stamp(c,img,row,2.04+2.94*u,x+dx,y+dy,h,h,cast*Math.sin(pi*u),angle,side);
     }
-    if(row===1){
-      c.save();c.translate(x,y);c.rotate(k*8);
-      storm(c,1,0,67,148,91,k*3%1);c.restore();
-    }
+    if(row===1)storm(c,1,x+side*29*Math.sin(pi*k*3),y+67,148,91,k*3%1);
   }
-  const spin=[.68,1.06,.84,1.45][row];
-  stamp(c,img,row,k*2,x,y,w,w,cast,g.reducedMotion?0:side*spin*(k-1),side);
+  stamp(c,img,row,k*2.39,x,y,w,w,cast,g.reducedMotion?0:side*.32*(k-1),side);
 }
 
 export function brokenOre(c,raider,x,y,u,size,reduced){

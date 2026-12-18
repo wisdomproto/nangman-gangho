@@ -41,6 +41,11 @@
     "bytes": 105852,
     "sha256": "dc276bdb444c21a58c0e4a6b59160cdadf10fd323c6e3fc9e5c1c32797dd9061"
   },
+  "bloom-fall.webp": {
+    "bytes": 311076,
+    "sha256": "1300911268d50b44b519d93a0d375c206506837160371c4333a2e2c37d5bc6d0",
+    "versioned": true
+  },
   "body-arts.webp": {
     "bytes": 241622,
     "sha256": "d61b7cafc277980d6f9b80a19d43de4939304ca618c0b8d2c548e133fdd0ac77",
@@ -117,6 +122,11 @@
   "duel-spirits.webp": {
     "bytes": 477948,
     "sha256": "b1bcca616d8c97bb5ac0b0dab25b987beab677c692d88177b664a73629d9d45b",
+    "versioned": true
+  },
+  "edge-flow.webp": {
+    "bytes": 229130,
+    "sha256": "ac7f9b37a25e6296847e740c8e1cefd5844269e565341d72eb71b8bbaed0acdc",
     "versioned": true
   },
   "element-icons.webp": {
@@ -278,6 +288,11 @@
     "bytes": 99908,
     "sha256": "47a7a5af131333df382ca4475614929425d04a448ce3cc9e1b45ebb98e740572"
   },
+  "hand-forms.webp": {
+    "bytes": 354902,
+    "sha256": "5a513c738d96dcb9686f0858acf069415056ff3e84b692ece8d88579fbf4e0d9",
+    "versioned": true
+  },
   "highways.webp": {
     "bytes": 463216,
     "sha256": "391dd2e1977da1b08d6b3932ea2daf7bba40540be550a41faa52dae32c7b0010"
@@ -407,6 +422,11 @@
     "bytes": 184540,
     "sha256": "861ecb9eb03ca50ddf3306aed08861f3623020fa231d3c2601ce09991830ef57"
   },
+  "qi-currents.webp": {
+    "bytes": 405170,
+    "sha256": "3978545d2412904dd2368f48e15850df99c2d99dc6ab76aa9e7016c7987cae3a",
+    "versioned": true
+  },
   "qi.webp": {
     "bytes": 204114,
     "sha256": "3aecb652498b32380612ab2d7b4b4332fb873bbdc3862a74d81c3b52aca2a87f"
@@ -449,6 +469,11 @@
   "raiders-xp.webp": {
     "bytes": 712370,
     "sha256": "80de4d0262fee5b7d85d19bcfb4ba63040fa3d0bd04b16ed045b6956864e1915",
+    "versioned": true
+  },
+  "relic-break.webp": {
+    "bytes": 438558,
+    "sha256": "a03934fc2ab73684d2f4067d37a1b8c737e6ead3172e68d1c04be125670a1352",
     "versioned": true
   },
   "resonance.webp": {

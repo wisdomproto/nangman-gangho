@@ -2,18 +2,18 @@ import {atlas} from './actors.js';
 
 // The six columns keep the contact point fixed. Only the painted silhouette
 // changes from the spark to the open centre and the falling fragments.
-export const impactArt=['storm-strokes','impact-bloom','impact-wisp'];
+export const impactArt=['storm-strokes','impact-bloom','impact-wisp','hand-forms','qi-currents','bloom-fall','edge-flow','relic-break'];
 const unit=v=>Math.min(1,Math.max(0,v));
-function frames(c,key,row,frame,x,y,w,h,opacity){
+export function frames(c,key,row,frame,x,y,w,h,opacity,loop=false){
   const image=typeof key==='string'?atlas[key]:key;
-  if(!image||opacity<.004||!(w>0&&h>0))return;
+  if(!image||opacity<.004||frame<0||!(w>0&&h>0))return;
   const step=image.width/6,first=Math.floor(frame),mix=frame-first;
   const alpha=c.globalAlpha;
   for(let i=0;i<2;i++){
     const a=(i?mix:1-mix)*opacity;
-    if(a<.004||first+i>5)continue;
+    if(a<.004||(!loop&&first+i>5))continue;
     c.globalAlpha=unit(alpha*a);
-    c.drawImage(image,(first+i)*step+1,row*step+1,step-2,step-2,x-w*.5,y-h*.5,w,h);
+    c.drawImage(image,((first+i)%6)*step+1,row*step+1,step-2,step-2,x-w*.5,y-h*.5,w,h);
   }
   c.globalAlpha=alpha;
 }

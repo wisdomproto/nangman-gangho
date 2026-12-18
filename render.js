@@ -6,7 +6,8 @@ import {fingertip,drawRay} from './rays.js';
 import {handForm} from './forms.js';
 import {electric} from './elements.js';
 import {sheets,spiritSheet,tint,flightLift,drawSpirit,orbit,wake,cutMotion} from './technique-effects.js';
-import {burstArt,scatter,storm} from './impact-art.js';
+import {burstArt,scatter,storm,frames} from './impact-art.js';
+import {swordWheel,hammerFist,innerArt,groundedArt,flyingArt,iceSpire,comet,guardWave} from './flow-art.js';
 import {azureRig,drawPair,twinImpact} from './twin-flight.js';
 import {inkDraw,nineBlades,inkContact,thunderCage} from './finishing-arts.js';
 import {atlas,cell,shadow,rider} from './actors.js';
@@ -30,9 +31,9 @@ const unit=t=>clamp(t,0,1);
 const ease=t=>1-(1-unit(t))**3;
 const lit={};
 function prepareSheet(img,n){
-  const count=n,rows=img==='dragon-hunt'?3:img==='swords'?2:img==='qi'||sheets.includes(img)?6:['ultimates','meridians','impacts','resonance'].includes(img)?5:4;
+  const count=n,rows=img==='dragon-hunt'?3:img==='qi'||sheets.includes(img)?6:['ultimates','meridians','impacts','resonance'].includes(img)?5:4;
 
-  const soften=img===spiritSheet||rows>=5||['blink','seeker','glacier','thunder','swords','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst','arena-arts'].includes(img);
+  const soften=img===spiritSheet||rows>=5||['blink','seeker','glacier','thunder','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst','arena-arts'].includes(img);
   const emblem=img.startsWith('chief-fx-');
   const src=atlas[img],el=document.createElement('canvas');
   el.width=src.width;el.height=src.height;
@@ -83,12 +84,11 @@ function prepareSheet(img,n){
   if(img==='solar-burst')return lit[img]=prepareSunBurst(el);
   // Tiny, rotating sprites otherwise skip most of the source pixels and
   // scintillate. Filter the two dense layers once instead of per sword.
-  if(img==='swords'||img==='sword-aura'){
+  if(img==='sword-aura'){
     const small=document.createElement('canvas');
     small.width=128*count;small.height=128*rows;
     const ctx=small.getContext('2d');ctx.imageSmoothingQuality='high';
     ctx.drawImage(el,0,0,small.width,small.height);
-    if(img==='swords')return lit[img]={sheet:small,rows,count};
     lit['sword-fire']={sheet:small,rows,count};
   }
   return lit[img]={sheet:el,rows,count};
@@ -123,7 +123,7 @@ function prepareSunBurst(source){
 export async function prepareEffects(onProgress){
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)prepareRefraction();
   const special={'gold-dragon':prepareDragon,prism:preparePrism};
-  const release=['glacier','thunder','swords','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst',spiritSheet,...sheets];
+  const release=['glacier','thunder','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst',spiritSheet,...sheets];
   if(atlas['arena-arts'])release.push('arena-arts');
   const steps=['particles',...Object.keys(special),'forces','ultimates','meridians','impacts','resonance','qi','blink','seeker',...release];
   let frame=performance.now();
@@ -131,7 +131,7 @@ export async function prepareEffects(onProgress){
     if(name==='particles')makeParticles();
     else if(!lit[name]){
       if(special[name])lit[name]=special[name](atlas[name]);
-      else prepareSheet(name,name==='swords'?2:name==='ultimates'?5:4);
+      else prepareSheet(name,name==='ultimates'?5:4);
     }
     if(name==='dragon-hunt')azureRig(lit['gold-dragon'],lit[name].sheet);
     if(special[name]||release.includes(name))delete atlas[name];
@@ -455,7 +455,7 @@ function gathering(c,f,t,g){
     if(id===48){
       if(form.frame!==2)return;
       const y=mounted?-91:-71;
-      decal(c,Math.cos(dir)<-.39?-14:14,y,33,33,'swords',2,1,1,.78+.19*Math.sin(26*age));return;
+      burstArt(c,'gold',Math.cos(dir)<-.39?-14:14,y,51,(age*3.8)%1,.94);return;
     }
     const lift=[31,50,62,53,33,7,74][form.frame];
     for(const sign of [-1,1]){
@@ -472,29 +472,26 @@ function gathering(c,f,t,g){
   }
   if(id>=18){
     const w=(id>=48?104:75)*(.35+.65*k);
-    c.rotate(-dir+age*.62);
-    if(id===53)decal(c,0,0,w,w,'thunder',4,3,k*2,strength);
-    else if(id===43||id===27)decal(c,0,0,w,w,'glacier',4,2,k,strength*.88);
-    else if([23,28,34,38,39,46,47,49,51].includes(id)){
-      const intensity=strength*(1-unit(after/.075));
-      emblem(c,id,w,w,3,intensity);
-      decal(c,0,0,w*.69,w*.69,'meridian-rays',4,id===38?3:1,.35+k,intensity*.78);
-    }
-    else emblem(c,id,w,w,.27+k*.87,strength*.88);
+    c.rotate(-dir);
+    // Projectiles and large summons form only once, on release. At the
+    // hand a short animated spark takes on the element of the coming hit.
+    const element=[21,33,45].includes(id)?'plum':[20,23,37,49].includes(id)?'fire':
+      [18,24,25,27,30,36,38,43].includes(id)?'ice':[22,34,39,47].includes(id)?'jade':
+      [31,42,46,53].includes(id)?'violet':'gold';
+    burstArt(c,element,0,0,w*1.16,.32*(1-k)+.055+.89*unit(after/.13),strength);
     c.restore();return;
   }
   if(id===seekerId){
-    c.rotate(-age*3);
+    c.rotate(-dir);
     const size=68+33*k;
     decal(c,0,0,size,size,'seeker',4,0,after<0?1.8*k:1.8+1.2*u,strength);
     c.restore();return;
   }
   const size=sizes[id]*(.53+.47*k+.15*rise-.25*ease(u*3));
   const frame=after<0?2*unit(k*1.12):2+ease((u-.38)/.43);
-  c.rotate(-age*3.3);
+  c.rotate(-dir);
   decal(c,0,0,size,size,'qi',4,gatherRows[id],frame,strength);
-  c.rotate(1.5+age*7);
-  decal(c,0,0,size*1.31,size*1.31,'qi',4,gatherRows[id],k*.87,strength*.58);
+  if(!g.reducedMotion)burstArt(c,id===6?'violet':id===7?'jade':'ice',0,0,size*1.3,.52*(1-k)+.07+.87*u,strength*.78);
   c.restore();
 }
 function emblem(c,id,w,h,phase,alpha){
@@ -549,10 +546,9 @@ function starBlade(c,f,age,u,reduced){
   const k=unit(age/.093),out=unit((age-.093)/(f.duration-.093));
   const alpha=unit(k*6)*unit((1-out)*2);
   c.save();c.rotate(Math.PI*.5+Math.sin(f.turn)*.52);
-  // The cyan sword is painted diagonally, with its point at the top right.
-  const w=f.size*.98;
-  c.translate(-w*(.32+.66*(1-k*k)),0);c.rotate(Math.PI*.25);
-  decal(c,0,0,w,w,'master3',4,0,1+k+ease(out),alpha);
+  const w=f.size*.92;
+  const tip=-.66*w*(1-k*k);
+  frames(c,'edge-flow',3,age*19+f.turn,tip-w*.41,w*.058,w,w,alpha*unit(1-out*2.6),true);
   c.restore();
   if(out>0){
     decal(c,0,0,w,w*.69,'master4',4,0,2+ease(out),alpha*.61);
@@ -585,7 +581,8 @@ function bodyArt(c,f,u,reduced){
   }
   if(u>.17){
     const v=unit((u-.17)/.83);
-    emblem(c,id,size,size,3,fade*.83);
+    if(id===23)burstArt(c,'gold',0,0,size*.88,v,.79);
+    else if(id===47)guardWave(c,0,-24,size*.94,f.duration*u,.62*fade,reduced);
     if(!reduced)scatter(c,id===46?'violet':id===23?'gold':'jade',size,v);
   }
 }
@@ -599,29 +596,7 @@ function rite(c,f,age,u,reduced){
   if(f.aim){
     if(!reduced&&id!==51)wake(c,f,age,lift);
     if(drawSpirit(c,f,age,k,decal,reduced))return;
-    const angle=id===30||id===33?dir+Math.PI/4:id===44?dir-3*Math.PI/4:id===18?dir:0;
-    c.rotate(angle);
-    if(id===19&&!reduced)orbit(c,id,size,age,k,.85);
-    const w=size*(.67+.33*ease(age/.085));
-    if(id===18&&!reduced)cutMotion(c,0,w,age*1.85,tint(id));
-    if(id===19)c.rotate((Math.cos(k*Math.PI)-.22)*.35);
-    if(id===44&&!reduced){
-      for(let j=0;j<5;j++){
-        const phase=k*6+j*1.26,trail=(.28+k*.37)*size;
-        const r=size*(.36+.11*Math.sin(phase*2));
-        decal(c,-Math.cos(phase)*r-Math.SQRT1_2*trail,Math.sin(phase)*r+Math.SQRT1_2*trail,
-          r*.47,r*.47,'master6',4,4,1.2+Math.sin(phase),.78);
-      }
-    }
-    // Reveal the forming edge, sustain through the flight, then release
-    // the tip fragments as the contact effect takes over.
-    const form=1.62*ease(age/.14)+.45*ease(k)+.65*ease((k-.84)/.16);
-    emblem(c,id,w,w,form,.99);
-    if(!reduced&&[18,19,23,30,33,44].includes(id)){
-      const pulse=(age*3.2)%1;
-      const width=w*(.14+.19*Math.sin(pulse*Math.PI));
-      decal(c,(id===23?-1:1)*w*(pulse-.44),0,width,width,'master6',4,4,1.3+pulse,.86*Math.sin(pulse*Math.PI));
-    }
+    flyingArt(c,f,age,k,reduced);
     return;
   }
   if(id===28){drawSpirit(c,f,age,u,decal,reduced);return}
@@ -629,7 +604,6 @@ function rite(c,f,age,u,reduced){
   if(id===36&&f.burst)return starBlade(c,f,age,u,reduced);
   if(id===37&&f.burst){
     if(!f.impact)return fireFront(c,f,u,age,reduced);
-    // The meteor shares the fire element but has a single explosive landing.
     decal(c,0,21,size,size*.58,'fissure',4,0,1+u*2,unit((1-u)*2));
     burstArt(c,'fire',0,-26,size*.91,u);
     if(!reduced)particle(c,'embers',size*.52,u,.87);
@@ -637,57 +611,26 @@ function rite(c,f,age,u,reduced){
   }
   if(f.follow)c.translate(0,-12);
   if(id===23||id===34||id===46||id===47)return bodyArt(c,f,u,reduced);
+  if(groundedArt(c,f,age,u,reduced))return;
   if(f.mirror)c.scale(-1,1);
-  if(f.rotate)c.rotate(dir);
-  c.rotate((f.turn||0)+(reduced?0:(f.spin||0)*u));
-  const peak=id===41?.212:Math.min(.125,.29*f.duration);
-  const ramp=unit(age/peak),out=unit((age-peak)/(f.duration-peak));
-  const phase=age<peak?2*ease(ramp*.89):2+out*out*(3-2*out);
-  const w=size*(.54+.46*ease(ramp)+.21*ease(out));
-  // Ease into the impact, then clear the centre quickly enough for the next pulse.
-  const opacity=f.accent?.55:f.burst?(id===31?.68:.83):.96;
-  const alpha=ease(ramp*2.8)*unit(1-out**2)*opacity;
-  if(id===29&&!reduced){
-    // Hinge at the crown. The bronze rim swings past the stationary wave.
-    orbit(c,id,size,age,u,alpha);
-    c.translate(0,-w*.31);c.rotate(.26*Math.sin(21*age)*Math.exp(-age*4.5));c.translate(0,w*.31);
+  if(id===38){
+    if(!f.impact){
+      // Land and settle the paws, then leave only the roar on the second hit.
+      decal(c,-16+ease(age/.13)*28,0,size*.71,size*.71,spiritSheet,4,0,3,unit(1-age/.115));
+    }
+    burstArt(c,'ice',0,0,size,u,f.impact?.83:.66);
+    if(!reduced&&f.impact)for(const side of [-1,1]){
+      c.save();c.scale(side,1);
+      frames(c,'edge-flow',0,u*5,size*.22*ease(u),0,size*.58,size*.58,unit(4*(1-u)));
+      c.restore();
+    }
+  }else if(id===39){
+    burstArt(c,'jade',0,0,size,u);
+    if(!reduced)particle(c,'mist',size*.76,u,.66);
+  }else if(id===49){
+    burstArt(c,'fire',0,-8,size*.98,u);
+    if(!reduced)scatter(c,'gold',size*1.07,u);
   }
-  if(id===41&&!reduced){
-    c.rotate(-.29*(1-ramp));
-    orbit(c,id,size*.84,age,u,alpha);
-    if(out>0)decal(c,0,37,size*1.23,size*.6,'impacts',4,4,1+2*ease(out),unit(1-2*out));
-  }
-  const spirit=id===38||id===39||id===49;
-  if(f.burst&&!reduced){
-    // The short core, expanding shell and lingering debris have separate clocks.
-    const edge=w*(1.13+.24*ease(out));
-    c.save();c.rotate(-.12+out*.48);
-    emblem(c,id,edge,edge,spirit?3:2.25+.75*ease(out),.22*ramp*(1-out));c.restore();
-    const flash=w*(.25+.34*ramp);
-    if(out<.52)emblem(c,52,flash,flash,1.17+1.82*ease(out*2),.75*ramp*(1-out*1.9));
-  }
-  if(!reduced&&!f.accent){
-    if([25,31,45].includes(id))orbit(c,id,size,age,u,alpha);
-    if([20,22,24].includes(id))cutMotion(c,f.turn||0,size,u,tint(id),!!f.mirror);
-    if(id===21||id===45)scatter(c,'plum',size,u);
-    if(id===27||id===38)scatter(c,'ice',size,u);
-    if(id===39)scatter(c,'jade',size,u);
-    if(id===41||id===49)scatter(c,'gold',size,u);
-    if(id===32&&f.bolt)storm(c,2,0,0,size-40,Math.min(size*.62,112),u);
-  }
-  if(spirit){
-    // End on the landing / downstroke pose. The original final cell only
-    // contains flying wisps, so it can disperse without a second body.
-    const pose=id===38?3:id===49?Math.min(3,1.9+u*4):3-2.8*ease(u);
-    const side=size*(id===38?.70:id===49?.67:.58);
-    const dissolve=unit(1-(age-.07)/(id===49?.09:id===38?.19:.15));
-    if(id===38&&f.impact){
-      // The second hit is a roar from the landing point.
-      decal(c,0,0,w,w*.81,'meridians',4,0,phase,alpha*.82);
-    }else if(dissolve)decal(c,0,0,side,side,spiritSheet,4,id===38?0:id===49?1:2,pose,alpha*dissolve);
-    emblem(c,id,w,w,3,alpha);
-  }else emblem(c,id,w,f.bolt?w*.43:w,phase,alpha);
-  if(f.impact&&!reduced&&age<.34)scatter(c,'gold',size*1.12,age/.34);
 }
 // Position and tangent come from the simulation, including during retargets.
 // Keep the tiny gold blades crisp on the phone without redrawing the full atlas.
@@ -723,7 +666,7 @@ function swords(c,f,t,reduced,mounted){
     const base=mounted?-123:-95;
     const alpha=unit(wing*3)*(1-vanish*vanish);
     decal(c,0,base-height*.43,width,height,'sword-aura',4,0,2*wing+vanish,.96*alpha);
-    decal(c,0,base,105+68*wing,69,'swords',2,1,1,alpha*.8);
+    burstArt(c,'gold',0,base,112,wing*.64+vanish*.36,alpha*.86);
   }
   if(flying&&!reduced){
     c.save();c.translate(-f.x,-f.y);
@@ -740,10 +683,14 @@ function swords(c,f,t,reduced,mounted){
     const fire=1.5+1.47*Math.sin(t*18+s.phase);
     const blaze=flying?1:unit((age-s.birth-.09)*3.1);
     if(blaze>0)decal(c,-w*.18,0,w*1.72,w*(flying?1.26:.9),'sword-fire',4,1,fire,blaze*(flying?.99:.54));
-    decal(c,0,0,w,w*1.16,'swords',2,0,flying?1:0,s.opacity);
+    // The six paintings register the hilt and blade. Only the tassel and
+    // energy wake flutter, with different phases even within the same rank.
+    const beat=age*(reduced?7:flying?21:13)+s.phase;
+    const blade=1.29*w;
+    frames(c,'edge-flow',3,beat,-blade*.019,blade*.058,blade,blade,s.opacity,true);
     if(!reduced&&!flying){
-      const shine=unit(1-Math.abs(age-s.birth-.196)*10);
-      if(shine)decal(c,.45*w,0,54,43,'swords',2,1,1,shine);
+      const shine=(age-s.birth-.09)/.23;
+      if(shine>0)burstArt(c,'gold',.45*w,0,49,shine);
     }
     c.restore();
   }
@@ -791,7 +738,7 @@ function drawFx(c,f,t,g){
       if(!f.final){
         // A brief line of light follows the actual angle of entry.
         c.translate(0,-25);c.rotate(f.dir);
-        decal(c,0,0,w*1.4,w*.58,'swords',2,1,0,(1-u)**2);
+        burstArt(c,'ice',0,0,w*.81,u,fade);
       }else if(!g.reducedMotion){
         c.translate(0,-42);
         scatter(c,'gold',f.size*1.07,u,.85*fade);
@@ -811,10 +758,13 @@ function drawFx(c,f,t,g){
       break;
     }
     case 'icePillar':case 'frost':{
-      const w=f.size,h=w*(.32+.68*ease(a/.145));
+      const w=f.size;
       const phase=u<.24?u*6:1.44+1.56*(u-.24)/.76;
       decal(c,0,0,w*1.26,w*.74,'glacier',4,3,phase,fade);
-      if(f.type==='icePillar')decal(c,0,-h*.35,w,h,'glacier',4,0,phase,fade);
+      if(f.type==='icePillar'){
+        iceSpire(c,0,0,w,u,fade,.106/f.duration);
+        if(!g.reducedMotion&&u>.39)scatter(c,'ice',w*1.34,(u-.39)/.61);
+      }
       break;
     }
     case 'shatter':{
@@ -876,7 +826,7 @@ function drawFx(c,f,t,g){
     }
     case 'charge':
       c.translate(0,-49);c.rotate(f.a);
-      stamp(f.id===4||f.id===3?3:0,30+u*42,30+u*42,1,27,0,u*.6);break;
+      stamp(f.id===4||f.id===3?3:0,69,69,u*2.55,27,0,u*.6);break;
     case 'cut':
       c.translate(0,-39);c.rotate(f.dir+(ease(u*1.5)-.5)*1.94);
       stamp(0,127,121,u*3,31,0);break;
@@ -885,16 +835,20 @@ function drawFx(c,f,t,g){
       if(!g.reducedMotion)cutMotion(c,f.dir,f.size*2.3,u,'#55e7ff');
       c.rotate(f.dir+(ease(u*1.6)-.5)*2.24);
       stamp(0,f.size*1.45,f.size*1.78,u*3,f.size*.46);break;
-    case 'palm':
-      c.translate(0,-32);c.rotate(f.dir);c.translate(Math.min(f.length,a*1180),0);
-      if(!g.reducedMotion)orbit(c,25,152,a,u,fade);
-      decal(c,0,0,121,96,'meridians',4,1,u*3,fade);break;
+    case 'palm':{
+      const travel=unit(a*1180/Math.max(1,f.length));
+      c.translate(0,-32);c.rotate(f.dir);c.translate(f.length*travel,0);
+      frames(c,'qi-currents',3,travel*3+2*unit((a-f.length/1180)/.109),0,0,141,112,fade);
+      break;
+    }
+    case 'raiseFist':
+      if(!f.action.cancelled){
+        c.translate(f.target.x-f.x,f.target.y-f.y);
+        hammerFist(c,f.size,u,0,g.reducedMotion);
+      }
+      break;
     case 'crush':
-      c.translate(0,-23);
-      if(!g.reducedMotion&&u>.12)scatter(c,'gold',f.size,(u-.12)/.88);
-      decal(c,0,-67*(1-ease(u*5)),f.size*.6,f.size*.6,'meridians',4,1,3*u,fade);
-      c.rotate(f.dir);
-      decal(c,0,0,f.size,f.size,'impacts',4,4,3*u,fade);break;
+      hammerFist(c,f.size,1,u,g.reducedMotion);break;
     case 'plum':{
       c.translate(0,-26);c.rotate(f.dir);
       const k=ease(u*2.6);
@@ -903,12 +857,7 @@ function drawFx(c,f,t,g){
       if(!g.reducedMotion)scatter(c,'plum',f.size*1.22,u);
       break;
     }
-    case 'taiji':{
-      c.translate(0,-24);c.rotate(f.dir+u*3);
-      const size=f.size*(.43+.57*ease(u*2.7));
-      stamp(0,size,size,u*3,0,0,fade*.81);
-      c.rotate(Math.PI);stamp(0,size,size,u*3,0,0,fade*.77);break;
-    }
+    case 'taiji':swordWheel(c,f,u,g.reducedMotion);break;
     case 'inkCut':nineBlades(c,f,u,g.reducedMotion);break;
     case 'thunderCage':thunderCage(c,f,a,g.reducedMotion);break;
     case 'twinHit':twinImpact(c,f,u,g.reducedMotion);break;
@@ -917,38 +866,14 @@ function drawFx(c,f,t,g){
     case 'dragonBurst':dragonBurst(c,f,u,decal);break;
     case 'dragonWave':dragonWave(c,f,u,decal,g.reducedMotion);break;
     case 'dragon':drawDragon(c,f,t,decal,lit['gold-dragon'],lit['dragon-hunt'].sheet,g.reducedMotion);break;
-    case 'inner':{
-    const shield=f.row===3;
-    if(f.follow)c.translate(g.hero.x-f.x,g.hero.y-f.y);
-    c.translate(0,[-18,-39,-32,g.p.ride===4?-34:-51,-58][f.row]);
-    if(f.row===2){c.rotate(f.dir);c.translate(Math.min(a*1000,561),0)}
-    if(f.row===0)c.rotate(u*1.25);
-    c.scale(f.face,1);
-    if(!g.reducedMotion&&f.row===0)orbit(c,25,f.size,a,u,fade);
-    if(!g.reducedMotion&&f.row===1){
-      c.translate(-28*(1-ease(u*3))+10*u,10*(1-ease(u*3)));
-      cutMotion(c,0,f.size*1.16,u,'#cc8aff',f.face<0);
-    }
-    if(!g.reducedMotion&&f.row===2){
-      for(const side of [-1,1]){
-        c.save();c.translate(-f.size*.17,side*22*Math.sin(14*u));
-        cutMotion(c,side*.58,f.size*.72,u,'#a8fd8c',side<0);
-        c.restore();
-      }
-    }
-    if(!g.reducedMotion&&shield)orbit(c,47,f.size*1.11,a,(a*1.86)%1,fade*.73);
-    if(!g.reducedMotion&&f.row===4)scatter(c,'gold',f.size*1.17,u);
-    const size=f.size*(.72+.28*ease(u*4)+.042*Math.sin(u*16));
-    const frame=shield?Math.min(1.57,u*12)+1.43*unit((u-.87)/.13):u*3;
-    decal(c,0,0,size,size*(f.row===2?.8:1),'meridians',4,f.row,frame,shield?.77*(1-unit((u-.91)/.09)):fade);
-    break;
-    }
+    case 'inner':innerArt(c,f,a,u,g,decal);break;
     case 'wind':
       c.translate(0,-22);c.rotate(f.dir);
       if(!g.reducedMotion)cutMotion(c,0,211,u,'#a1edff',true);
       stamp(2,194,122,u*3,92,0,.68*fade);break;
     case 'sunder':
-      c.translate(0,-30);c.rotate(-u);
+      c.translate(0,-30);
+      if(!g.reducedMotion)scatter(c,'fire',278,u);
       stamp(3,235,235,1+2*u);stamp(1,245,245,1+2*u);break;
     case 'danger':{
       if(f.raider){raidContact(c,f,u,g.reducedMotion);break}
@@ -980,7 +905,7 @@ function drawFx(c,f,t,g){
       }
       if(f.kind===48){
         c.translate(0,-f.lift);c.rotate(f.dir);
-        decal(c,0,0,f.size*1.12,f.size*1.12,'swords',2,1,1,fade*.89);break;
+        burstArt(c,'gold',0,0,f.size*1.29,u,.96);break;
       }
       if(f.kind===38){
         c.translate(0,-f.lift);
@@ -996,9 +921,7 @@ function drawFx(c,f,t,g){
         break;
       }
       if(f.kind===28||f.kind===39||f.kind===29){
-        c.translate(0,-f.lift);
-        emblem(c,f.kind,f.size*1.14,f.size*1.14,3,fade);
-        if(!g.reducedMotion)scatter(c,f.kind===39?'jade':'gold',f.size,u);
+        burstArt(c,f.kind===39?'jade':f.kind===28?'feather':'gold',0,-f.lift,f.size*1.31,u);
         break;
       }
       if(electric.has(f.kind)||f.kind===27||f.kind===43||f.kind===50){
@@ -1008,9 +931,10 @@ function drawFx(c,f,t,g){
         break;
       }
       if(f.kind>=18){
-        c.translate(0,-f.lift);c.rotate(f.dir);
-        const w=f.size*(.68+.51*ease(u*2)+.12*u);
-        emblem(c,f.kind,w,w,1+ease(u)*2,fade*.89);
+        const kind=([20,23].includes(f.kind)?'fire':[21,33].includes(f.kind)?'plum':
+          [22,34,47].includes(f.kind)?'jade':[31,46].includes(f.kind)?'violet':
+          [18,24,25,30,36].includes(f.kind)?'ice':'gold');
+        burstArt(c,kind,0,-f.lift,f.size*1.39,u,.91);
         break;
       }
       const art=f.kind===blinkId?'blink':f.kind===seekerId?'seeker':null;
@@ -1155,7 +1079,7 @@ function warning(c,z,t,reduced){
   if(t<z.at||z.hit||t>=z.impact)return;
   const k=unit((t-z.at)/(z.impact-z.at)),r=z.r,across=z.id===0||z.id===4;
   const [sx,sy,sw,sh]=omenArt[across?0:z.id],half=Math.abs(z.ex-z.x)*.5+r;
-  const flare=ease((k-.72)/.28),motion=reduced?0:1,light=z.id===2;
+  const flare=ease((k-.72)/.28),light=z.id===2;
   const opacity=.76+.18*flare+.06*unit(k*4);
   c.save();
   c.translate((z.x+z.ex)*.5,z.y);
@@ -1172,33 +1096,33 @@ function warning(c,z,t,reduced){
   c.fillStyle=ink;c.fillRect(-1,-1,2,2);
   c.restore();
   c.imageSmoothingQuality='medium';
-  if(!across){
-    const spin=z.id===1?.09:z.id===2?-.67:1.13;
-    c.rotate(z.x*.043+z.y*.077+motion*spin*k);
-  }
   const stroke=(x,w,h,alpha)=>{
     c.globalAlpha=alpha;
     c.drawImage(atlas.omens,sx,sy,sw,sh,x-w,-h,w*2,h*2);
   };
   stroke(0,half,r,opacity);
-  // Sweep along the attack or draw an inner wisp into its point of impact.
+  // Keep the damage boundary stationary. Fill the lane progressively or
+  // let painted embers converge on the point of contact.
   c.globalCompositeOperation='lighter';
   if(!reduced){
+    c.globalAlpha=1;
     if(across){
-      const tip=half*(2*k-1),width=(tip+half)*.5;
-      stroke(tip-width,width,r*(.66+.23*k),.28+.38*k);
-    }else{
       c.save();
-      c.rotate((1-k)*(z.id===1?.33:-.95));
-      const s=r*(.96-.67*k);
-      stroke(0,s,s,.28*Math.sin(k*Math.PI));
+      c.beginPath();c.rect(-half,-r,2*half*k,r*2);c.clip();
+      stroke(0,half,r,.23+.1*k);
       c.restore();
+      burstArt(c,'fire',half*(2*k-1),0,r*.8,(k*3)%1,.67);
+    }else{
+      for(let i=0;i<3;i++){
+        const age=(k*1.6+i/3)%1,a=i*2.094+z.at,d=r*(.76-.59*age);
+        burstArt(c,light?'violet':'fire',Math.cos(a)*d,Math.sin(a)*d,r*.48,age,.72*Math.sin(age*Math.PI));
+      }
     }
   }
   if(flare)stroke(0,half,r,flare*(reduced?.22:.52));
   c.restore();
 }
-function signature(c,z,t){
+function signature(c,z,t,reduced){
   if(t<z.at)return;
   const k=unit((t-z.at)/(z.impact-z.at)),u=unit((t-z.impact)/z.duration);
   const width=2*z.r,after=z.hit,fade=1-unit((u-.64)/.36);
@@ -1230,11 +1154,12 @@ function signature(c,z,t){
   }else if(z.id===2){
     const h=after?345:136+90*k;
     draw(0,-h*(after?.358:.327),width*1.92,h,frame,glow);
+    if(after&&!reduced)storm(c,1,0,-14,h,width*1.3,u,.91);
   }else if(z.id===3){
     if(after)draw(0,-width*.32,width*1.97,width*1.94);
     else{
-      const v=k*k,side=width*(.75+.72*v);
-      draw((1-v)*185+side*.24,-(1-v)*370-side*.30,side,side,Math.min(1,k*1.34));
+      const fall=1-k*k;
+      comet(c,fall*185,-fall*370-34,width*1.65,t-z.at,Math.atan2(370,-185),glow,reduced);
     }
   }
   c.restore();
@@ -1358,7 +1283,7 @@ export function paint(canvas,map,g,w,h,view=null){
     if(z.raider)raidStrike(c,z,t,g.reducedMotion);
     else if(z.duel)duelContact(c,z,t,g.reducedMotion,decal);
     else if(z.keeper&&atlas[foeArt(z.keeper.map)])keeperStrike(c,z,t,g.reducedMotion);
-    else signature(c,z,t);
+    else signature(c,z,t,g.reducedMotion);
   }
   // Keep the diving keeper visible through the ice / feather burst at landing.
   const boss=g.boss,dive=boss?.cast;

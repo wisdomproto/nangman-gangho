@@ -4,7 +4,7 @@ import {release} from './foes.js';
 import {lightPool} from './lighting.js';
 import {cel,flap} from './spirit-flight.js';
 import {cutMotion} from './technique-effects.js';
-import {scatter,storm} from './impact-art.js';
+import {burstArt,scatter,storm} from './impact-art.js';
 const fragments=['plum','jade','fire','gold','violet','ice','jade','ice','violet','fire'];
 
 const unit=v=>Math.max(0,Math.min(1,v)),ease=v=>1-(1-unit(v))**3;
@@ -42,20 +42,24 @@ function projectile(c,img,map,x,y,tx,ty,f,size,reduced,lob=0,row=1){
     return [x+(tx-x)*u+d*s*sway*.32,y+(ty-y)*u-s*(lob||arc)+s*sway*Math.sin(2*pi*u)];
   };
   const [px,py]=point(f),[lx,ly]=point(f-.024);
-  const a=lob?d*(f-.5)*2.7:Math.atan2((py-ly)*d,(px-lx)*d);
+  const a=Math.atan2((py-ly)*d,(px-lx)*d);
   if(map===4&&row===1&&atlas.wingbeats){
     flap(c,3,1.92*f,px-d*size*.18,py,size*1.23,d,a*.57,1);
     return;
   }
-  const phase=lob?1.2*f:f*4.91;
+  const phase=f*(lob&&row===3?2.94:4.91);
   if(!reduced&&f>.12){
     const [bx,by]=point(f-.105);
-    stamp(c,img,row,phase,bx,by,size*.84,size*.78,.21,a,d);
+    stamp(c,img,row,Math.max(0,phase-.46),bx,by,size*.84,size*.78,.21,a,d);
+    if(lob)for(let i=0;i<3;i++){
+      const age=(f*2.2+i/3)%1;
+      const [x,y]=point(Math.max(0,f-.2*age));
+      burstArt(c,fragments[map],x+12*Math.sin(i*11)*age,y+21*age*age,size*.39,age,.75);
+    }
   }
-  // The leading third of the drawing contains the dart. Leave its wake behind it.
+  // Keep the leading edge aimed along the trajectory throughout the flight.
   const tip=lob?0:([.13,.29,.20,.18,.17,.18,.13,.23,.21,.16][map])*size;
-  const roll=!reduced&&!lob&&[0,2,3,6,8].includes(map)?Math.PI*2*d*f:0;
-  stamp(c,img,row,phase,px-tip*d*Math.cos(a),py-tip*d*Math.sin(a),size,size,1,a+roll,d);
+  stamp(c,img,row,phase,px-tip*d*Math.cos(a),py-tip*d*Math.sin(a),size,size,1,a,d);
 }
 
 export function foeWindup(c,e,t,reduced){
@@ -89,11 +93,10 @@ export function foeStrike(c,f,u,reduced){
   if(f.kind===0)stamp(c,img,0,t,0,-24,109+18*u,94+12*u,fall,tilt+sign*.14*u,sign);
   else if(f.kind===1){
     // Break the missile into a short radial spray at its actual contact point.
-    const k=ease(u),size=83*(1-k*.46);
-    stamp(c,img,1,4.91,0,-24,size,size,1-unit(u*2.2),tilt,sign);
-    for(let i=0;i<4;i++){
-      const a=i*pi*.5+f.dir+.6,d=k*f.size*.76;
-      stamp(c,img,1,4+k,Math.cos(a)*d,-24+Math.sin(a)*d+u*u*12,35,28,fall*.8*k,a);
+    burstArt(c,fragments[f.region],0,-24,109,u);
+    if(!reduced)for(let i=0;i<3;i++){
+      const a=i*pi*2/3+f.dir+.6,v=unit((u-i*.037)*1.13),d=ease(v)*f.size*.73;
+      burstArt(c,fragments[f.region],Math.cos(a)*d,-24+Math.sin(a)*d+v*v*18,42,v,.78);
     }
   }else{
     stamp(c,img,2,t,0,-47-6*u,156+8*u,135+16*u,fall,0,sign);
@@ -160,19 +163,20 @@ export function keeperStrike(c,z,t,reduced){
         if(spin)cutMotion(c,0,w*1.13,v,enemyColors[a.map],dir<0);
         else for(const d of [-1,1]){
           const offset=side*(.42-.31*v);
-          stamp(c,img,row,5,d*offset,-41*Math.sin(pi*v),side*.35,side*.39,.78*Math.sin(pi*v),v*d*2,d);
+          stamp(c,img,row,4.9-2.7*v,d*offset,-41*Math.sin(pi*v),side*.35,side*.39,.78*Math.sin(pi*v),-.28*d,d);
         }
         c.restore();
       }
-      stamp(c,img,row,2.62*v*v,x,y-h*(row===2?.38:.28),w,h,.79*ease(v),spin?dir*(v-1)*2:0,dir);
+      stamp(c,img,row,2.76*v,x,y-h*(row===2?.38:.28),w,h,.79*ease(v),0,dir);
     }
     return;
   }
-  const frame=3+2*unit((u-.06)/.83),motion=reduced?0:1;
+  const frame=3+2*unit((u-.06)/.83);
   if(!reduced)flash(c,a.map,x,y-20,r*1.4,.67*(1-unit(u*4)));
   if(!reduced){
     c.save();c.translate(x,y-23);
     scatter(c,fragments[a.map],side*1.18,u);
+    if(spin)cutMotion(c,0,side*1.08,u,enemyColors[a.map],dir>0);
     c.restore();
   }
   if(style==='shot'||style==='rain'){
@@ -182,13 +186,11 @@ export function keeperStrike(c,z,t,reduced){
   }
   const w=side*(1+.09*ease(u)),h=style==='bolt'?side*(2.13-.54*u):w*scale;
   const anchor=style==='bolt'?.395:row===2?.355:.265;
-  stamp(c,img,row,frame,x,y-h*anchor,w,h,fade,spin?dir*motion*u*1.85:0,dir);
+  stamp(c,img,row,frame,x,y-h*anchor,w,h,fade,0,dir);
   if(!reduced&&row===3&&style!=='bolt'){
-    // Orbit a pair of small splinters using the painted dissipating frame.
     for(const sign of [-1,1]){
-      const angle=.25+u*1.22,d=r*(.35+.86*ease(u));
-      stamp(c,img,row,5,x+sign*d*Math.cos(angle),y-29+sign*d*Math.sin(angle)*.54-u*33,
-        side*.38,side*.29,fade*.62*unit(u*7),sign*angle,sign);
+      const age=unit((u-(sign===dir?.09:0))*1.1),d=r*(.35+.86*ease(age));
+      burstArt(c,fragments[a.map],x+sign*d,y-24-r*.61*Math.sin(pi*age),side*.5,age,.86);
     }
   }
 }

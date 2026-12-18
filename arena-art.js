@@ -1,6 +1,8 @@
 import {atlas,shadow} from './actors.js';
 import {arenaReady} from './arena.js';
 import {fallingOre,brokenOre} from './raid-effects.js';
+import {bell,guardWave,poseAt} from './flow-art.js';
+import {frames,burstArt} from './impact-art.js';
 
 const tau=2*Math.PI;
 export function arenaView(g,w,h,shake){
@@ -35,16 +37,18 @@ function mineFx(c,g){
   const k=(t-z.done)/.54;
   if(!z.smashed||k>=1)return;
   const y=z.y-41;
-  c.save();c.translate(z.x,y);c.rotate(.85-1.62*(1-k)**4);
-  c.globalAlpha=Math.min(1,(1-k)*2);
-  expeditionItem(c,3,-25,-29,133);c.restore();
+  // The hammer closes the distance in the first few ticks. Its head splits
+  // into fragments as the mineral-specific eruption takes over.
+  const swing=Math.min(1,k/.16),breakup=Math.max(0,(k-.16)/.84);
+  frames(c,'relic-break',1,poseAt(3*swing+2*breakup),z.x-32*(1-swing),
+    z.y-59-43*(1-swing),162,162,Math.min(1,(1-k)*3));
   brokenOre(c,z.raider,z.x,z.y,k,215,g.reducedMotion);
   for(const e of g.mobs)for(let j=0;j<5;j++){
     const u=Math.max(0,Math.min(1,2*k-j*.075));
     glint(c,z.x+(e.x-z.x)*u,y+(e.y-38-y)*u-37*Math.sin(Math.PI*u),12-j,1-k);
   }
 }
-function ropeFx(c,g,decal){
+function ropeFx(c,g){
   const e=g.arena.target,h=g.hero,t=g.time;
   if(e.hp<=0)return;
   if(e.flight){
@@ -63,13 +67,18 @@ function ropeFx(c,g,decal){
     c.quadraticCurveTo((x+h.x)/2,(y+h.y)/2+17,x,y);
     c.strokeStyle='#914221';c.lineWidth=6;c.stroke();
     c.strokeStyle='#fff38a';c.lineWidth=3;c.stroke();
-    decal(c,x,y,120,120,'arena-arts',4,0,age*8,.63*(1-age/.45));
+    burstArt(c,'gold',x,y,126,age/.45,.84);
+    if(!g.reducedMotion){
+      const slide=Math.min(1,age/.15);
+      burstArt(c,'gold',h.x+(x-h.x)*slide,h.y-32+(y-h.y+32)*slide,64,slide);
+    }
   }
   for(let i=-1;i<2;i++){
     c.beginPath();c.ellipse(x,y+i*8,53-27*k,11,i*.23,0,Math.PI);
     c.strokeStyle='#a64b29';c.lineWidth=6;c.stroke();c.strokeStyle='#ffe474';c.lineWidth=3;c.stroke();
   }
-  expeditionItem(c,2,x+19,y+9,39);
+  // Move the knot with the tightening loop. Keep the bound status visible.
+  expeditionItem(c,2,x+39-20*k,y+9+7*Math.sin(k*Math.PI),39);
   c.restore();
 }
 function glint(c,x,y,r,alpha){
@@ -118,7 +127,7 @@ export function treasure(c,g){
 export function arenaFlare(c,g,decal,line,lettering){
   const a=g.arena,t=g.time,v=a.vault;
   c.save();
-  if(a.chase)ropeFx(c,g,decal);
+  if(a.chase)ropeFx(c,g);
   else if(a.mine){
     mineFx(c,g);
     for(const e of g.mobs)if(e.hp>0&&e.hp<e.max)line(c,e.x,e.y-e.size-4,62,5,e.hp/e.max,'#6eeeff');
@@ -127,11 +136,11 @@ export function arenaFlare(c,g,decal,line,lettering){
     line(c,v.x,v.y-78,85,7,v.hp/v.max,v.hp>v.max*.3?'#ffca32':'#fa4242');
     const u=(t-a.ring)/.71;
     if(u>=0&&u<1){
-      const size=130+474*(1-(1-u)**3),bell=139+48*Math.sin(Math.PI*u);
-      c.save();c.translate(v.x,v.y-12);c.scale(1,.78);c.rotate(u*1.45);
+      const size=130+474*(1-(1-u)**3);
+      c.save();c.translate(v.x,v.y-12);c.scale(1,.78);
       decal(c,0,0,size,size,'arena-arts',4,1,Math.min(3,u*4.2+.48),Math.min(1,(1-u)*3.6));
       c.restore();
-      decal(c,v.x,v.y-bell*.39,bell,bell,'arena-arts',4,0,Math.min(3,u*3.5+.33),Math.min(1,(1-u)*4));
+      bell(c,v.x,v.y,172,u,1,g.reducedMotion);
       for(let i=0;i<16;i++){
         const dir=i*tau/16+u*.16;
         glint(c,v.x+size*.42*Math.cos(dir),v.y+size*.34*Math.sin(dir)-13,13,1-u);
@@ -140,9 +149,7 @@ export function arenaFlare(c,g,decal,line,lettering){
   }else{
     const e=g.boss,h=g.hero;
     if(arenaReady(g)){
-      const f=(t-e.cast.parry)/(e.cast.impact-e.cast.parry);
-      const size=135+24*f;
-      decal(c,h.x,h.y-38,size,size,'arena-arts',4,2,.6+f*1.4,.77);
+      guardWave(c,h.x,h.y-38,159,t-e.cast.parry,.92,g.reducedMotion);
     }
     if(a.broken>t){
       const u=(t-a.counterAt)/.53;

@@ -3,7 +3,8 @@ import {duelPosition} from './duel.js';
 import {chiefColors as aura} from './chiefs.js';
 import {cel,flap,rushSpirit,streamers} from './spirit-flight.js';
 import {cutMotion} from './technique-effects.js';
-import {scatter,storm} from './impact-art.js';
+import {burstArt,frames,scatter,storm} from './impact-art.js';
+import {comet,iceSpire,petals,poseAt} from './flow-art.js';
 
 const unit=n=>Math.max(0,Math.min(1,n));
 const ease=n=>unit(n)**2*(3-2*unit(n));
@@ -210,41 +211,82 @@ function gateBeast(c,z,k,u,fade,sheet,decal,reduced){
   }
   if(dragon)decal(c,0,-16,span,span*.6,'fissure',4,3,3*u,fade);
   if(wolf)decal(c,0,-23,span,span*.64,'glacier',4,2,3*u,fade);
-  if(sheet)spirit(c,sheet,emblems[map],0,-span*.20,span,3,fade*ease(u*4),dir);
+  if(sheet&&u<.36)spirit(c,sheet,emblems[map],0,-span*.20,span,2+u/.36,arc(u/.36)*.49,dir);
 }
 function emblem(c,z,k,u,fade,sheet,decal,reduced){
   const {map,art,sx,dir}=z.duel;
-  if(map in beastRows&&atlas['gate-beasts'])return gateBeast(c,z,k,u,fade,sheet,decal,reduced);
-  const reverse=z.dir!==dir,paired=map===6&&z.focus!==z.x;
-  const travel=ease((k-.43)/.57),flow=map===0||map===1||map===5;
-  const incoming=reverse?-z.dir*159:sx-z.x;
-  const base=flow?incoming*(1-travel):paired?-z.dir*55*(1-travel):0;
-  const dx=base+(flow?z.dir*89*ease(u):0);
-  const rise=map===2?147*(1-travel):map===3?74*(1-travel):flow?26*arc(travel):0;
-  const lift=map===2?64:map===9?90:map===7?78:63;
-  const dy=-lift-rise+(map===9||map===7?48*(1-travel):0)-17*ease(u);
-  const w=(2*z.r+63)*(paired?.82:1)*(art.rage?1.12:1)*(.83+.17*travel+.09*ease(u));
-  const f=k<1?1.96*ease((k-.21)/.79):2+ease(u/.88);
-  const opacity=unit((k-.16)*3.4)*fade;
-  glow(c,dx,dy,w*.61,aura[map],opacity*.55);
-  c.save();c.translate(dx,dy);
-  const spin=map===0?2.3:map===5?4.9:map===2?-.84:map===3?.45:0;
-  c.rotate(reduced?0:z.dir*(spin*(travel-1)+(map===5?2.7*u:map===1?-.37*arc(k):0)));
-  if(sheet)spirit(c,sheet,emblems[map],0,0,w,f,opacity,z.dir);
-  else decal(c,0,0,w,w,'ultimates',5,3,f,opacity);
-  c.restore();
-  if(!reduced&&opacity>.01){
-    c.save();c.translate(dx,dy);
-    if(map===8||map===0)for(let i=0;i<2;i++)cutMotion(c,i?2.42:.67,w*1.2,unit((k-.56+u)/.92),aura[map],!!i);
-    if(map===1||map===3||map===5){
-      for(let i=0;i<3;i++){
-        const v=(k+u)*5+i*2.094,rx=Math.cos(v)*w*.43;
-        if(sheet)spirit(c,sheet,emblems[map],rx,Math.sin(v)*w*.21+23,w*.48,3,opacity*.85,z.dir);
-      }
-    }
-    if(k>=1)scatter(c,chiefFragments[map],w*1.28,u);
-    c.restore();
+  if(map in beastRows){
+    if(atlas['gate-beasts'])gateBeast(c,z,k,u,fade,sheet,decal,reduced);
+    else spirit(c,sheet,emblems[map],0,-62,z.r*2.8,2*k+u,fade*k,z.dir);
+    return;
   }
+  const width=(2*z.r+63)*(art.rage?1.12:1);
+  const a=unit((k-.11)*4.6)*fade;
+  if(!a)return;
+  const time=k*(z.impact-z.at)+u*z.duration;
+  const travel=ease((k-.29)/.71);
+  const start=dir===z.dir?(sx-z.x)*z.dir:-159;
+  // Local positive x always points toward the victim, also on the return cast.
+  c.save();c.scale(z.dir,1);
+  const x=start*(1-travel)+54*ease(u);
+  if(map===0){
+    // Two independent edges sweep through, leaving a torn incandescent trail.
+    const y=-37-31*arc(travel),p=.04+.39*k+.57*u;
+    glow(c,x,y,width*.49,aura[map],a*.37);
+    c.save();c.translate(x,y);
+    cutMotion(c,.54,width*1.27,p,aura[map],false);
+    if(!reduced)cutMotion(c,-.67,width,unit((p-.12)*1.21),'#ffbd49',true);
+    c.restore();
+    if(k===1)frames(c,'edge-flow',1,5*unit(u*1.32),0,-37,width,width,a);
+  }else if(map===1){
+    // Run the crest up and over, with the foam landing behind the leading lip.
+    const crest=2.76*k+2.24*u;
+    frames(c,'qi-currents',3,crest,x,6-width*.36,width*1.15,width,a);
+    if(!reduced){
+      frames(c,'qi-currents',3,crest-.81,x-width*.34,4-width*.21,width*.73,width*.62,a*.79);
+      burstArt(c,'ice',x+width*.29,-17,width*.83,u,a*(k===1?1:0));
+    }
+  }else if(map===2){
+    // The head of the mace meets the ground with the third transition.
+    const fall=1-k**3;
+    frames(c,'relic-break',1,poseAt(k<1?2.32*k:3+2*u),-fall*46,-width*.36-121*fall,width,width,a);
+    if(k<1&&!reduced)for(let i=0;i<3;i++){
+      const v=(time*2+i/3)%1;
+      burstArt(c,'gold',-fall*46+width*.23*Math.cos(i*2.1),-width*(.36+.36*v)-121*fall,width*.33,v,a*.89);
+    }
+    if(k===1)burstArt(c,'gold',0,-12,width*.88,u,a);
+  }else if(map===3){
+    const y=-60-69*(1-travel)+23*u;
+    frames(c,'relic-break',2,poseAt(2.42*k+2.58*u),0,y,width*.94,width*.94,a);
+    if(!reduced)petals(c,0,y+9,width*1.22,(k*.49+u*.51),a);
+  }else if(map===5){
+    const y=-43-26*arc(travel);
+    frames(c,'qi-currents',0,time*(reduced?6:14),x,y,width,width*.83,a,true);
+    if(!reduced)for(const sign of [-1,1]){
+      const q=unit((k-.36+u*.74-(sign>0?.11:0))*.81);
+      c.save();c.scale(sign,1);
+      frames(c,'qi-currents',3,5*q,sign*x-width*(.44-.36*travel),-34,width*.69,width*.53,a*arc(q));
+      c.restore();
+    }
+  }else if(map===8){
+    // The corona closes first. The internal cut and breakup start on impact.
+    const y=-width*.36;
+    frames(c,'relic-break',3,poseAt(k<1?2.24*k:3+2*u),0,y,width,width,a);
+    if(!reduced&&k<1)for(let i=0;i<4;i++){
+      const v=(time*2.1+i*.25)%1,b=i*Math.PI*.5+time*1.7;
+      const r=width*(.42-.18*v);
+      burstArt(c,'plum',Math.cos(b)*r,y+Math.sin(b)*r,width*.37,v,a*.78);
+    }
+    if(k===1&&!reduced){
+      c.save();c.translate(0,y);
+      cutMotion(c,-.78,width*1.14,u,'#ff2e64',false);
+      c.restore();
+    }
+  }
+  if(k===1&&!reduced){
+    c.translate(0,-29);scatter(c,chiefFragments[map],width*1.08,u);
+  }
+  c.restore();
 }
 // Palm position relative to the planted foot in the six channel frames.
 const palms=[null,
@@ -292,9 +334,8 @@ export function windMaster(c,e,t,reduced,decal){
     for(let i=0;i<n;i++){
       const f=(i/n+t*(grand?1.6:1.16))%1,angle=i*2.4+2*f;
       const r=(1-f)*power*.83;
-      c.save();c.translate(reach+r*Math.cos(angle),-lift+r*Math.sin(angle));
-      c.rotate(angle-.35);c.fillStyle=i%2?color:'#fffacb';c.globalAlpha=arc(f)*light;
-      c.fillRect(-5,0,9*(1-f)+3,1.9);c.restore();
+      burstArt(c,chiefFragments[a.map]??mentorFragments[path],reach+r*Math.cos(angle),
+        -lift+r*Math.sin(angle),power*.247,f,.86*light);
     }
   }
   if(age<.14){
@@ -303,9 +344,9 @@ export function windMaster(c,e,t,reduced,decal){
   }
   c.restore();
 }
-function trail(c,path,x,y,len,alpha,decal){
+function trail(c,path,x,y,len,u,alpha,decal){
   const name=path===1?'forces':path===2?'fissure':'thunder';
-  decal(c,x,y,len,62,name,4,path===1?2:path===2?3:0,1.55,.94*alpha);
+  decal(c,x,y,len,62,name,4,path===1?2:path===2?3:0,.73+2.27*u,.94*alpha);
 }
 // All missile arrivals, column bases and rush strokes use the same geometry
 // and timestamps that resolve() checks against the hero.
@@ -334,8 +375,8 @@ export function duelStrike(c,z,t,reduced,decal,sheet){
     if(!reduced)streamers(c,pathAt,launch,.31,colors[path],14,opacity);
     if(path===2)rushSpirit(c,row===3?2:3,launch,side+dir*u*96,top,w,dir,(launch-.5)*.48,opacity);
     else flap(c,path===1?0:1,launch*1.69,side+dir*u*137,top-u*92,w,dir,(launch-.5)*1.03,opacity);
-    if(sheet)spirit(c,sheet,bounds[row],pre?start:dir*52*ease(u),-56,w,pre?0:3,
-      pre?arc(k*2.4)*.7:fade*ease(u*5),dir);
+    if(sheet&&pre&&k<.32)spirit(c,sheet,bounds[row],start,-56,w,k*3.1,arc(k/.32)*.57,dir);
+    if(!pre)burstArt(c,mentorFragments[path],0,-42,w,u,fade);
     if(!pre&&!reduced)scatter(c,mentorFragments[path],w*1.24,u);
   }else if(effect==='blade'||effect==='sunder'){
     const progress=k**3,big=effect==='sunder';
@@ -344,16 +385,14 @@ export function duelStrike(c,z,t,reduced,decal,sheet){
     const travel=(1-progress)*high*.62;
     c.save();c.translate(travel*sign*.38,-travel-6);
     c.rotate(Math.PI/2+.31*sign);
-    const visible=unit(k*3)*(1-ease((u-.09)/.64));
-    decal(c,-high*.5,0,high,high*.98,'swords',2,0,progress,visible);
-    if(pre&&!reduced)for(const s of [-1,1]){
-      decal(c,-high*.75,s*19*(1-progress),high*.83,high*.75,'swords',2,0,k,arc(k)*.52);
-    }
-    if(!pre)decal(c,0,0,high*.68,high*.6,'swords',2,1,unit(u*2),fade);
+    const visible=unit(k*3)*(1-ease(u/.42));
+    frames(c,'edge-flow',3,(t-z.at)*17,-high*.425,high*.058,high,high,visible,true);
     c.restore();
+    if(!pre)burstArt(c,'ice',0,-20,high*.81,u,fade);
   }else if(effect==='stone'){
     const f=1-k*k;
-    decal(c,f*dir*-170,-f*300-33,1.38*size,1.38*size,'ultimates',5,3,pre?k:2+2*u,unit(k*3)*fade);
+    if(pre)comet(c,f*dir*-170,-f*300-33,size*1.55,t-z.at,Math.atan2(300,dir*170),unit(k*3),reduced);
+    else burstArt(c,'fire',0,-32,size*1.19,u,fade);
   }else if(effect==='echo'||effect==='shade'){
     const lunge=1-ease((k-.66)/.34);
     const clone=z.boss.size*.92;
@@ -369,7 +408,8 @@ export function duelStrike(c,z,t,reduced,decal,sheet){
   c.scale(dir,1);
   if(effect==='dash'||effect==='beam'){
     const len=Math.abs(z.ex-z.x),mid=((z.x+z.ex)*.5-contact)*dir;
-    trail(c,path,mid,-38,len+68,fade,decal);
+    trail(c,path,mid,-38,len+68,u,fade,decal);
+    if(!reduced)burstArt(c,mentorFragments[path],mid+len*(ease(u)-.5),-32,size*.75,u,fade);
     if(effect==='beam'){
       decal(c,mid,-37,len+56,105,'forces',4,2,phase,fade);
       c.scale(-1,1);decal(c,-mid,-52,len+110,192,'ultimates',5,4,2+2*u,fade);
@@ -389,7 +429,8 @@ export function duelStrike(c,z,t,reduced,decal,sheet){
   }else if(path===1){
     const tall=effect==='pillar'||effect==='land';
     decal(c,0,0,size*1.13,size*.64,'glacier',4,3,phase,fade);
-    decal(c,0,-size*.38,size,size*1.06,'glacier',4,tall?0:2,phase,fade);
+    if(tall)iceSpire(c,0,0,size*1.1,u,fade,.115);
+    else decal(c,0,-size*.38,size,size*1.06,'glacier',4,2,phase,fade);
   }else if(path===2){
     if(effect==='punch')decal(c,0,-33,size,size,'impacts',4,1,phase,fade);
     else{

@@ -5,7 +5,7 @@ import {blinkId,seekerId,techniques,sunStats,isSupport} from './codex.js';
 import {artScale} from './masters.js';
 import {seeking,sheets,spiritSheet} from './technique-effects.js';
 
-export const battleArt=[...impactArt,'ink-blades','tiger-leap','wingbeats','twin-spirits','body-arts','young','jade','lord','mounts','foes','cast','objects','badges','vault','arsenal','navigation','courtyard','groundA','groundB','groundC','forces','gold-dragon','dragon-hunt','dragon-palm','dragon-burst','nine-suns','solar-burst','hostile','night','snowgate','summit','bamboo','tales','fort','horizons','highways','ultimates','omens','ascension','meridians','impacts','resonance','qi','blink','seeker','slam-peak','fissure','glacier','thunder','swords','sword-aura','whirlwind','wind-core','wind-kick','meridian-rays','prism',spiritSheet,...sheets];
+export const battleArt=[...impactArt,'ink-blades','tiger-leap','wingbeats','twin-spirits','body-arts','young','jade','lord','mounts','foes','cast','objects','badges','vault','arsenal','navigation','courtyard','groundA','groundB','groundC','forces','gold-dragon','dragon-hunt','dragon-palm','dragon-burst','nine-suns','solar-burst','hostile','night','snowgate','summit','bamboo','tales','fort','horizons','highways','ultimates','omens','ascension','meridians','impacts','resonance','qi','blink','seeker','slam-peak','fissure','glacier','thunder','sword-aura','whirlwind','wind-core','wind-kick','meridian-rays','prism',spiritSheet,...sheets];
 
 // Run actual attacks in a private sparring match. Its experience, loot, skill
 // timers and opponents never enter the saved campaign.

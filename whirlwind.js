@@ -1,3 +1,4 @@
+import {frames} from './impact-art.js';
 const tau=Math.PI*2;
 const unit=x=>Math.min(1,Math.max(0,x));
 const ease=x=>x*x*(3-2*x);
@@ -71,14 +72,20 @@ function drawWind(c,f,t,front,reduced,decal,sheet){
   const lean=-Math.cos(f.dir)*22+11*Math.sin(7.6*clock);
   const scale=(.37+.63*rise)*(1+exit*.32+.048*pulse);
   c.save();c.translate(f.x,f.y-7-exit*58);c.scale(scale,(.21+.79*rise)*(1-exit*.38));
-  // The base curls horizontally against the ground. The rim rotates on a
-  // different plane above the cast, leaving the character's face readable.
+  // Each crest forms and breaks on its own side of the funnel. Keep the
+  // ellipse planted while the ribbons pass in front and behind the core.
+  function rim(x,y,width,offset){
+    for(let i=0;i<3;i++){
+      const life=(clock*2.75+offset+i/3)%1;
+      const direction=i===1?-1:1;
+      c.save();c.translate(x+direction*(life-.5)*width*.32,y);
+      c.scale(direction,i===2?-.38:.38);
+      frames(c,'edge-flow',0,life*5,0,0,width,width,alpha*.87*Math.sin(Math.PI*life));
+      c.restore();
+    }
+  }
   if(!front){
-    c.save();c.scale(1,.34);c.rotate(clock*13.2);
-    decal(c,0,0,172,167,'whirlwind',4,1,1.38+.48*pulse,alpha*.86);
-    c.rotate(2.87);
-    decal(c,0,0,129,129,'whirlwind',4,1,1.15,alpha);
-    c.restore();
+    rim(0,0,174,.09);
     for(let i=0;i<4;i++){
       const p=(i*.25+clock*1.25)%1;
       const z=.07+.8*p;
@@ -88,9 +95,7 @@ function drawWind(c,f,t,front,reduced,decal,sheet){
     c.transform(1,0,-lean/195,1,0,0);
     decal(c,0,-113,278,251,'wind-core',4,0,(clock*29)%16,.92*alpha);
     c.restore();
-    c.save();c.translate(lean,-182);c.scale(1,.34);c.rotate(clock*12.9);
-    decal(c,0,0,276,269,'whirlwind',4,1,1.32+.27*pulse,alpha*.68);
-    c.restore();
+    rim(lean,-182,272,.57);
   }
   const amount=alpha*(front?.94:.73);
   strand(c,sheet,clock,lean,front,0,amount);
@@ -107,7 +112,7 @@ function drawWind(c,f,t,front,reduced,decal,sheet){
     const w=(front?32:21)+4*Math.sin(i*1.8);
     c.save();c.translate(p.x,p.y);
     c.rotate(Math.atan2(.31*Math.cos(a)-.21,-Math.sin(a)));
-    if(!reduced&&i%3===0)decal(c,-w*.68,0,2.7*w,w*.76,'whirlwind',4,0,i%4,opacity*.82);
+    if(!reduced&&i%3===0)decal(c,-w*.68,0,2.7*w,w*.76,'whirlwind',4,0,1.5+1.49*Math.sin(i+clock*17),opacity*.82);
     decal(c,0,0,w,w,'whirlwind',4,2,1.5+1.48*Math.sin(17*clock+i),opacity);
     c.restore();
   }

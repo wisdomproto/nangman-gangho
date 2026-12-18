@@ -108,7 +108,7 @@ export class Battle{
     this.event(art.wind,()=>{
       if(action.cancelled)return;
       this.sound('cast',id,dir);
-      const pulse=(p,size,duration,row=id-5)=>this.visual('inner',p,duration,{row,size,face});
+      const pulse=(p,size,duration,row=id-5,sequence=0)=>this.visual('inner',p,duration,{row,size,face,dir,sequence});
       const heal=n=>{
         const value=Math.max(0,Math.min(n,this.status.max-h.hp));
         if(value){h.hp+=value;this.text(h,'+'+value,'heal')}
@@ -127,7 +127,7 @@ export class Battle{
         const center={x:target.x,y:target.y};
         for(let j=0;j<3;j++)this.event(j*.14,()=>{
           if(j)this.sound('cast',id,dir);
-          pulse(around(center,dir+Math.PI/2,(j-1)*24),art.radius*2,.32);
+          pulse(around(center,dir+Math.PI/2,(j-1)*24),art.radius*2,.32,1,j);
           this.mobs.forEach(e=>{if(dist(center,e)<=art.radius+e.r)this.damage(e,art.power*attack,id,{dir,last:j===2})});
         });
       }else if(id===7){
@@ -295,6 +295,7 @@ export class Battle{
     const hero=this.hero,art=techniques[id],dir=angle(hero,target);
     const {power,wind,radius}=art;
     const action=this.stance(id,target,dir,wind,id===14?.32:.21);
+    if(id===17)this.visual('raiseFist',target,wind,{size:radius*2.2,target,action});
     const force=power*artScale(id,this.status.points[id]);
     const strike=(p,r,last=true)=>this.mobs.forEach(e=>{
       if(dist(p,e)<=r+e.r*.55)this.damage(e,force,id,{origin:p,dir,last});
@@ -313,13 +314,13 @@ export class Battle{
         const length=dist(hero,p);
         this.visual('palm',hero,.31,{length,dir});
         this.event(length/1180,()=>{
-          this.visual('inner',p,.34,{row:0,size:radius*2.2,face});
+          this.visual('inner',p,.34,{row:0,size:radius*2.2,face,dir,kind:id});
           strike(p,radius);
         });
       }else if(id===14){
         for(let n=0;n<3;n++)this.event(.094*n,()=>{
           if(target.hp>0&&dist(hero,target)<200){p.x=target.x;p.y=target.y}
-          this.visual('inner',around(p,dir+Math.PI/2,13*(n-1)),.22,{row:1,size:137,face:n%2?-face:face});
+          this.visual('inner',around(p,dir+Math.PI/2,13*(n-1)),.22,{row:1,size:137,face,dir,kind:id,sequence:n});
           strike(p,radius,n===2);
         });
       }else if(id===15){

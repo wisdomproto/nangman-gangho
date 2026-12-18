@@ -6,7 +6,7 @@ import {artScale} from './masters.js';
 import {atlas} from './actors.js';
 import {flap,cel} from './spirit-flight.js';
 import {startPair,advancePair} from './twin-flight.js';
-import {scatter,slashArt} from './impact-art.js';
+import {burstArt,scatter,slashArt} from './impact-art.js';
 
 const tau=Math.PI*2,unit=x=>Math.min(1,Math.max(0,x));
 const distance=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
@@ -107,12 +107,12 @@ export function castArt(g,id,target){
   };
   const size=2*r+18;
   const show=(p,width=size,duration=.48,extra={})=>
-    g.visual('rite',p,duration,{id,size:width,dir,spin:0,...extra});
+    g.visual('rite',p,duration,{id,size:width,dir,...extra});
   // Centre the hit on the bright frame. Independent outer fragments coast
   // beyond that instant, even after the target has disappeared.
   const burst=(p,width=size,duration=.55,extra={})=>{
     show(p,width,duration,{burst:true,...extra});
-    if(id>=36)show(p,width*.62,duration*.77,{id:id%2?53:52,accent:true,spin:.35,under:extra.under});
+    if(id>=36)show(p,width*.62,duration*.77,{id:id%2?53:52,accent:true,under:extra.under});
   };
   const fly=(from,to,seconds,width,opts={})=>{
     const f=show(from,width,seconds+(opts.seek?.58:.035),{
@@ -166,8 +166,8 @@ export function castArt(g,id,target){
           const dest=point(to);
           if(id===32){
             const mid={x:(from.x+dest.x)/2,y:(from.y+dest.y)/2};
-            show(mid,distance(from,dest)+40,.235,{dir:angle(from,dest),bolt:true,rotate:true});
-          }else show(dest,163,.40,{spin:.8});
+            show(mid,distance(from,dest)+40,.235,{dir:angle(from,dest),bolt:true});
+          }else show(dest,163,.40,{dir:angle(from,dest)});
           later(id===32?.066:.118,()=>{
             if(id===32)strike(to,from);else disc(dest,r);
             chain(dest,nearest(dest,id===32?r:187,visited),n+1);
@@ -181,14 +181,14 @@ export function castArt(g,id,target){
         const length=distance(start,dest),span=id===22?.108:.177;
         h.dash={...start,a,at:g.time,reach:length,span};
         h.guard=Math.max(h.guard,g.time+span+.06);
-        if(id===23)stream(start,dest,span,r);else show(start,143,.31,{spin:-1.6});
-        later(span,()=>{burst(dest,size,.39,{spin:id===22?1.6:0});disc(dest,r,{dir:a})});
+        if(id===23)stream(start,dest,span,r);else show(start,143,.31);
+        later(span,()=>{burst(dest,size,.39);disc(dest,r,{dir:a})});
         break;
       }
       case 24:
         pulses(2,.17,j=>{
           const b=a+(j?-1:1)*.76;
-          show(p,302,.38,{turn:j?.25:-.25});
+          show(p,302,.38,{dir:a,sequence:j});
           path(offset(p,b,-r),offset(p,b,r),66,new Set());
         });break;
       case 40:
@@ -201,7 +201,7 @@ export function castArt(g,id,target){
           const k=j/(art.hits-1),last=j===art.hits-1;
           const at=point(center);
           const rad=r*(id===25?.6+.4*k:1);
-          burst(at,rad*(id===47?1.3:2),period+.29,{spin:id===25||id===31?1:0,sequence:j,period,follow:id===47?h:null});
+          burst(at,rad*(id===47?1.3:2),period+.29,{sequence:j,period,follow:id===47?h:null});
           later(.087,()=>{
             const pull=id===31&&!last;
             const hits=disc(at,rad,{pull,last});
@@ -261,7 +261,7 @@ export function castArt(g,id,target){
             if(wave!==g.lane?.group)return;
             const pos=point(e);
             if(id===30){strike(e,hand);show(pos,87,.22,{id:52});return}
-            if(id===39){show(pos,166,.46,{spin:.65});disc(pos,r);return}
+            if(id===39){show(pos,166,.46);disc(pos,r);return}
             const mirror=Math.cos(heading)<0;
             burst(pos,r*1.74,.57,{mirror});disc(pos,r*.79,{last:false});
             later(.31,()=>{burst(pos,r*2.12,.81,{impact:true,mirror});if(!disc(pos,r))g.sound('impact',id,pos.x-h.x)});
@@ -272,7 +272,7 @@ export function castArt(g,id,target){
         g.visual('frost',p,.76,{size,under:true});
         burst(p,size,.79);later(.105,()=>disc(p,r,{lock:.78}));break;
       case 28:
-        show(offset(start,a,103),426,.58,{rotate:true});
+        show(offset(start,a,103),426,.58);
         for(const sign of [-1,1]){
           const center=offset(offset(start,a,102),side,sign*84);
           disc(center,r*.63,{dir:a});
@@ -319,7 +319,7 @@ export function castArt(g,id,target){
         pulses(art.hits,(art.span-.42)/(art.hits-1),j=>{
           const last=j===art.hits-1;
           const q=offset(p,j*2.4,last?0:r*(id===36?.68:.52));
-          if(id===36&&j===0)show(p,r*3.35,1.23,{spin:.4});
+          if(id===36&&j===0)show(p,r*3.35,1.23);
           burst(q,r*(last?1.93:1.21),last?.6:.38,{impact:last&&id===45,turn:j*.89});
           later(.093,()=>disc(q,r,{last}));
         });break;
@@ -386,27 +386,9 @@ export function spiritPose(id,age,progress,sequence=0){
   if(id===38)return pose(progress<.36?progress*5.55:2+unit((progress-.64)/.34));
   if(id===39)return pose(beat(age*4.1,sequence*.19));
   if(id===49)return pose(beat(age*2.45,.02));
-  if(id===28)return pose(beat(unit(age/.42)*.74));
+  if(id===28)return pose(beat(.87*progress));
 }
 
-// A traveling crescent with independently moving head and tapered tail.
-// Two offset quadratic strokes give a sharp tip without expensive blur filters.
-function crescent(c,r,angle,sweep,weight,color,opacity){
-  if(opacity<.01)return;
-  c.save();c.rotate(angle);if(sweep<0)c.scale(1,-1);
-  const arc=Math.min(2.76,Math.abs(sweep));
-  const x=r*Math.cos(arc),y=r*Math.sin(arc);
-  c.globalAlpha=unit(opacity);
-  for(let i=0;i<2;i++){
-    c.fillStyle=i?'#fffcdf':color;
-    const w=weight*(i?.31:1),cx=(r+w)*Math.cos(arc*.5),cy=(r+w)*Math.sin(arc*.5);
-    c.beginPath();c.moveTo(x,y);
-    c.quadraticCurveTo(cx*2-(x+r)*.5,cy*2-y*.5,r,0);
-    c.quadraticCurveTo((cx-w*Math.cos(arc*.5))*2-(x+r)*.5,(cy-w*Math.sin(arc*.5))*2-y*.5,x,y);
-    c.fill();
-  }
-  c.restore();
-}
 
 // Follow past world-space positions rather than rotating a row of copies
 // of the projectile. Two moving threads converge at the head on every turn.
@@ -472,7 +454,10 @@ export function drawSpirit(c,f,age,k,decal,reduced){
     c.rotate(dir+Math.PI/2);
     c.translate(0,size*(.5-y));
     if(!reduced){
-      for(const s of [-1,1])crescent(c,size*.33,s*(.4+k*2),s*1.7,8,'#ffc65d',Math.sin(k*Math.PI)*.85);
+      for(const s of [-1,1]){
+        const u=unit((k-.03)*1.15);
+        burstArt(c,'feather',s*size*(.09+.35*u),size*(.18-.32*Math.sin(u*Math.PI)),size*.46,u,.91);
+      }
       if(k>.24)scatter(c,'gold',size,(k-.24)/.76);
     }
   }
@@ -480,29 +465,15 @@ export function drawSpirit(c,f,age,k,decal,reduced){
   c.restore();return true;
 }
 
-// Distinct timing for outward waves, the inward pull and the two rotating
-// currents. The empty centre keeps enemies and their health bars readable.
+// Fire breaks outward while a moving pair of green wakes guard the turtle.
 export function orbit(c,id,size,age,u,alpha){
-  const pull=id===31,water=id===25,fire=id===37||id===45;
-  const count=pull?4:water?3:2,sense=pull?-1:1;
-  const radius=size*(pull?.46-.36*u:.13+.34*ease(u));
-  const strength=alpha*unit((1-u)*2);
-  c.save();
-  if(fire||id===47||id===29||id===41)c.scale(1,.46);
-  for(let i=0;i<count;i++){
-    const color=tint(id);
-    const angle=sense*age*(pull?8.6:6.5)+i*tau/count;
-    const r=radius*(.96+.10*Math.sin(age*11+i));
-    crescent(c,r,angle,-sense*(1.85+.6*Math.sin(age*9)),size*.021,color,strength);
-    if(!pull&&!water)continue;
-    for(let j=0;j<3;j++){
-      const t=(age*1.68+j/3+i*.16)%1;
-      const v=size*(.09+.44*(pull?1-t:t)),b=angle+sense*(t*2+j*2);
-      c.fillStyle=j%2?color:'#fff9e4';c.globalAlpha=strength*Math.sin(Math.PI*t);
-      c.beginPath();c.ellipse(Math.cos(b)*v,Math.sin(b)*v,3.1,7,b,0,tau);c.fill();
-    }
+  const fire=id===37;
+  const radius=size*(fire?.13+.34*ease(u):.34+.054*Math.sin(age*11));
+  for(let i=0;i<2;i++){
+    const angle=age*6.5+i*Math.PI;
+    const x=radius*Math.cos(angle),y=radius*.46*Math.sin(angle);
+    burstArt(c,fire?'fire':'jade',x,y,size*.37,u,alpha);
   }
-  c.restore();
 }
 
 export function cutMotion(c,dir,size,u,color,reverse=false){

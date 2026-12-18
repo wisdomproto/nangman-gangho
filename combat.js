@@ -557,7 +557,7 @@ export class Battle{
     const c=e.cast;e.moving=false;
     if(c){
       if(!c.done&&t>=c.impact){
-        c.done=true;this.visual('danger',c,.34,{size:c.radius,kind:e.kind,dir:e.angle});
+        c.done=true;this.visual('danger',c,.34,{size:c.radius,kind:e.kind,dir:e.angle,region:e.region});
         if(dist(h,c)<c.radius+h.r*.35){
           this.hurtHero(kind.power,e);
         }
@@ -584,7 +584,7 @@ export class Battle{
         const d=Math.sqrt(dx*dx+dy*dy)||.1;
         if(d>=r)continue;
         const k=(r-d)/d;
-        const fixedA=a.frozen>this.time||!!((a.master||a.chief)&&a.cast),fixedB=j<0||b.frozen>this.time;
+        const fixedA=a.frozen>this.time||!!((a.master||a.chief||a.cast?.legs?.length)&&a.cast),fixedB=j<0||b.frozen>this.time;
         if(fixedA&&fixedB)continue;
         const frac=fixedB?1:fixedA?0:a.boss?.1:b.boss?.9:.5;
         a.x+=dx*k*frac;a.y+=dy*k*frac;

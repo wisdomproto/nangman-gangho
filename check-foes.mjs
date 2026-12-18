@@ -8,6 +8,66 @@ import {Battle} from './combat.js';
 import {laneClear} from './challenge.js';
 import {foeFrame,foeNames,foeSheet,drawFoe} from './foes.js';
 import {lossReport,lossChoices,defeatBody} from './defeat.js';
+import {regionSkills,foeArt} from './keepers.js';
+import {foePreview} from './foe-preview.js';
+
+test('each chapter has three regional attacks and two distinct keeper combos with evadable hit windows',()=>{
+  const manifest=JSON.parse(readFileSync(new URL('./art/manifest.json',import.meta.url)));
+  const sheets=new Set(),names=new Set(),sequences=new Set();
+  for(let region=0;region<acts.length;region++){
+    sheets.add(manifest[foeArt(region)+'.webp'].sha256);
+    for(let slot=0;slot<5;slot++){
+      const viewer=foePreview(region,slot,true),{g,beats,seek}=viewer;
+      const zones=g.lane.hazards.slice(),caster=g.mobs[0],a=caster.cast;
+      const skill=regionSkills[region][slot];
+      assert.equal(caster.region,region);
+      if(slot>=3){
+        assert.equal(g.lane.spell,skill[0]);
+        assert.deepEqual([...new Set(zones.map(z=>z.impact))],beats);
+        assert.ok(zones.every(z=>z.keeper===a&&z.at<z.impact&&z.power>0&&z.row>=0&&z.row<=3));
+        names.add(g.lane.spell);
+        sequences.add(JSON.stringify(zones.map(z=>[z.style,z.row,z.x,z.y,z.ex,z.r,z.impact-a.impact])));
+      }else names.add(skill);
+      seek(beats[0]-.001);
+      assert.equal(g.hero.hp,g.status.max);
+      for(const t of beats){
+        seek(t+.001);
+        assert.equal(foeFrame(caster,g.time),slot===1?0:6);
+        for(const z of zones)assert.equal(z.hit,z.impact<=g.time);
+      }
+      if(slot<3){
+        const f=g.fx.find(f=>f.type==='danger');
+        assert.deepEqual([f.region,f.kind,f.x,f.y],[region,slot,a.x,a.y]);
+      }
+      assert.ok(g.hero.hp<g.status.max);
+      seek(viewer.duration);
+      assert.equal(g.lane.hazards.length,0);
+      seek(.01);
+      Object.assign(g.hero,{x:105,y:890});
+      seek(viewer.duration);
+      assert.equal(g.hero.hp,g.status.max);
+    }
+  }
+  assert.equal(sheets.size,10);assert.equal(names.size,50);assert.equal(sequences.size,20);
+});
+
+test('keepers alternate in real battles, land the two rushes on target and cancel attacks on defeat',()=>{
+  for(let region=0;region<acts.length;region++){
+    const {g,seek}=foePreview(region,3),e=g.boss;
+    const first=e.cast;
+    seek(first.last+.4);e.next=0;g.second=true;
+    g.tick(.01);
+    const second=e.cast;
+    assert.equal(second.name,regionSkills[region][4][0]);
+    assert.ok(second.impact-second.at<regionSkills[region][4][1]);
+    if(region===9)for(const t of second.beats.slice(0,2)){
+      seek(t);
+      assert.ok(Math.abs(e.x-second.x)<.001);
+    }
+    e.hp=0;seek(g.time+.01);
+    assert.equal(g.lane.hazards.some(z=>!z.hit),false,'Region '+region+' at '+g.time+'s');
+  }
+});
 
 test('100 gates and all field mobs use the right chapter art, with chiefs kept separate',()=>{
   const p=fresh(),g=new Battle(p),names=new Set();

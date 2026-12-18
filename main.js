@@ -12,6 +12,7 @@ import {formSheets} from './forms.js';
 import {paint,paintMap,prepareEffects,prepareSpirits,laneScenery} from './render.js';
 import {loadChief} from './duel-art.js';
 import {foeSheet} from './foes.js';
+import {foeArt} from './keepers.js';
 import {lossReport,lossChoices,defeatBody} from './defeat.js';
 import {drawPassage} from './passage.js';
 import {remaining,timeLimit,hasGuard} from './challenge.js';
@@ -656,10 +657,12 @@ let passage=null;
 function crossGate(arrive,fast=false){
   if(passage)return;
   const info=stageOf(p),reduced=motionPreference.matches;
-  const sheet=foeSheet(info.map);
-  if(info.stage===1||!atlas[sheet])loadArt([sheet]).then(()=>{
+  const sheets=[foeSheet(info.map),foeArt(info.map)];
+  if(info.stage===1||sheets.some(key=>!atlas[key]))loadArt(sheets).then(()=>{
     // Only keep the current battlefield decoded on memory-constrained phones.
-    for(let i=0;i<acts.length;i++)if(i!==stageOf(p).map)delete atlas[foeSheet(i)];
+    for(let i=0;i<acts.length;i++)if(i!==stageOf(p).map){
+      delete atlas[foeSheet(i)];delete atlas[foeArt(i)];
+    }
   }).catch(()=>say('전장 그림을 불러오지 못해 기본 모습으로 진행해요.'));
   close();
   passage={info,arrive,reduced,start:performance.now(),duration:reduced?490:info.stage===1?1900:fast?1020:1480};
@@ -695,7 +698,10 @@ function challenge(viaGate=false){
   if(!p.challengeTaught&&mainJob(p).event==='stage'){p.challengeTaught=true;save(p)}
   announcement=0;
   const {stage,map}=stageOf(p);
-  if(stage===10)loadArt([foeSheet((map+1)%acts.length)]).catch(()=>{});
+  if(stage===10){
+    const next=(map+1)%acts.length;
+    loadArt([foeSheet(next),foeArt(next)]).catch(()=>{});
+  }
   if(stage===10)loadChief(map).then(prepareSpirits).catch(()=>say('두목 그림을 불러오지 못해 기본 모습으로 진행해요.'));
   battle.begin(true,true,null,viaGate?.84:undefined);close();
 }
@@ -1020,7 +1026,7 @@ async function enter(fitting=false){
   }
   const skin=skins[p.skin].id,forms=formSheets(p.skin);
   const list=fitting?[...skins.map(s=>s.id),'mounts']:ready?forms:[skin,...battleArt,...forms,'passgate','arenas','arena-arts','expeditions','expedition-items'];
-  if(!fitting)list.push(foeSheet(stageOf(p).map),'defeat');
+  if(!fitting)list.push(foeSheet(stageOf(p).map),foeArt(stageOf(p).map),'defeat');
   if(!ready||list.some(key=>!atlas[key])){
     const label=fitting?'의상 준비 중':'전장 준비 중';
     loading.hidden=false;error.hidden=true;cover.classList.add('busy');

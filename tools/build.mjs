@@ -16,7 +16,7 @@ for (const key of artKeys) {
 const base = '/murim/art/';
 
 const js = new Set();
-const queue = ['main.js', 'practice.js'];
+const queue = ['main.js', 'practice.js', 'foe-preview.js'];
 const files = new Map();
 // Follow static imports instead of publishing development scripts beside the game.
 while (queue.length) {

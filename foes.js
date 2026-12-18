@@ -14,14 +14,22 @@ export const foeNames=[
 ];
 // Ranged enemies release the missile at 30% of the cast (see enemyWindup).
 // A dash strikes during travel, other swings just before contact.
-function release(e){
+export function release(e,t){
   const a=e.cast;
-  return e.kind===1?a.at+(a.impact-a.at)*.30:a.impact-(a.signature===0?.11:.065);
+  if(e.kind===1)return a.at+(a.impact-a.at)*.30;
+  const lead=a.signature===0||a.legs?.length ? .11 : .065;
+  // Start a fresh striking pose for follow-ups, including the return dash.
+  let hit=a.impact;
+  if(a.beats&&t!==undefined)for(const beat of a.beats){
+    if(t<beat-lead)break;
+    hit=beat;
+  }
+  return hit-lead;
 }
 export function foeFrame(e,t){
   if(e.frozen>t)return 0;
   if(!e.cast)return e.moving?1+Math.floor(e.stride*4)%4:0;
-  const dt=t-release(e);
+  const dt=t-release(e,t);
   if(dt<0)return 5;
   if(dt<(e.kind===1?.18:e.boss?.25:.15))return 6;
   return e.kind===1&&dt>.47?0:7;
@@ -32,7 +40,7 @@ export function drawFoe(c,img,e,t){
   const side=Math.cos(e.angle)<0?-1:1;
   let shift=0,lift=0,lean=0;
   if(frame>=5){
-    const at=release(e),u=Math.min(1,(t-e.cast.at)/(at-e.cast.at)),dt=t-at;
+    const at=release(e,t),u=Math.min(1,(t-e.cast.at)/(at-e.cast.at)),dt=t-at;
     const reach=e.kind===1?.085:e.cast.signature===0?.05:.15;
     const recoil=Math.max(0,1-Math.max(0,dt-.045)/(e.boss?.37:.24));
     shift=dt<0?-.057*u:reach*recoil;

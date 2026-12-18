@@ -1,5 +1,6 @@
 import {swordColors} from './prism.js';
 import {chiefColors} from './chiefs.js';
+import {enemyColors} from './keepers.js';
 import {tint} from './technique-effects.js';
 import {clamp} from './terrain.js';
 import {blinkId,seekerId,techniques} from './codex.js';
@@ -85,13 +86,13 @@ function lamps(g){
         if(f.row===2)projection(Math.min(561,a*1000),colors[7],175,.88*pulse);
         else add(f.follow?h.x:f.x,f.follow?h.y:f.y,colors[f.row+5],f.size*.83,f.row===3?.45*pulse:.78*pulse);
         break;
-      case 'danger':add(f.x,f.y,hostile[0],f.size*1.64,.77*(1-k));break;
+      case 'danger':add(f.x,f.y,enemyColors[f.region]??hostile[0],f.size*1.64,.77*(1-k));break;
     }
   }
   if(g.lane)for(const z of g.lane.hazards){
     if(g.time<z.at)continue;
     const s=z.hit?1-(g.time-z.impact)/z.duration:.34*(g.time-z.at)/(z.impact-z.at);
-    const hue=z.duel?chiefColors[z.duel.map]??['','#79caff','#ff7730','#b367ff'][z.duel.path]:hostile[z.id];
+    const hue=z.keeper?enemyColors[z.keeper.map]:z.duel?chiefColors[z.duel.map]??['','#79caff','#ff7730','#b367ff'][z.duel.path]:hostile[z.id];
     add(z.x,z.y,hue,z.r*3.55,s);
     if(z.ex!==z.x)add((z.x+z.ex)*.5,z.y,hue,222,s);
   }

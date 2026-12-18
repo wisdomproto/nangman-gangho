@@ -33,11 +33,29 @@ main [aria-pressed=true],.stage h3 em{background:linear-gradient(#fff0ba,#ffbb55
 .unit canvas{display:block;margin:0 auto 10px;width:100%;aspect-ratio:1}
 .unit small{display:block;color:#fff9da;font-size:15px;margin-bottom:5px}
 .unit b{font-weight:400}
+button.unit{background-color:transparent;border:0;border-radius:0}
+button.unit:hover,button.unit:focus-visible{background-color:#ffd99324}
+button.unit b::after{content:"  ›";color:#ffd898}
 .playback{margin:18px 0 10px;gap:10px}
 .playback input{flex:1;min-width:80px;accent-color:#ffca73;touch-action:pan-y}
 .playback button,.pref button{min-width:85px;background:#12655a;color:#dffff4;border:1px solid #48ae99}
 .frames{gap:6px}
 .frames button{flex:auto;font-size:16px;padding:8px}
+.isAttack #frames,.isAttack #stages,#demo[hidden]{display:none}
+#demo{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:14px}
+#demo .stage{display:flex;flex-direction:column}
+.screen{position:relative;flex:1;background:#19131d}
+.screen canvas{width:100%;display:block}
+.screen span{position:absolute;top:11px;padding:6px 11px 5px;border-radius:11px;color:#ffefce;background:#210e18c9;font-size:16px}
+#phase{left:12px}
+#time{right:12px}
+#hint{font-size:18px;line-height:1.4;padding:13px 19px;color:#f5ddc4}
+#moves{display:grid;grid-template-rows:repeat(5,1fr);gap:7px}
+#moves button{display:flex;align-items:center;gap:12px;padding:6px 9px;text-align:left;line-height:1.2;font-size:20px}
+#moves small{display:block;font-size:14px;opacity:.87;margin-bottom:4px}
+#moves i{width:54px;height:52px;background-size:800% 400%;background-color:#230e1c75;border-radius:9px}
+#moves button:nth-child(n+4){border-color:#eb9d4c}
+#strike{color:#ffe5a3;background:#613725;border-color:#d8974a}
 .isAll #chapters{display:none}
 .isAll #stages{display:grid;grid-template-columns:1fr 1fr;gap:13px}
 .isAll .stage{border-radius:13px;border-width:1px;cursor:pointer}
@@ -54,10 +72,30 @@ main [aria-pressed=true],.stage h3 em{background:linear-gradient(#fff0ba,#ffbb55
 #sample #close{display:none}
 #sample+#caption{display:block;color:#dcc8b6;text-align:center;margin-top:12px}
 #warning{color:#ffbd8d}
+@media(min-width:711px) and (max-height:790px){
+ .isAttack main{max-width:clamp(800px,calc(170svh - 195px),980px);padding:12px 23px}
+ .isAttack header{margin-bottom:12px}
+ .isAttack .chaps{margin-bottom:12px}
+ .isAttack .playback{margin:12px 0 0}
+ #demo .stage h3{padding:10px 17px}
+ #hint{padding:10px 17px}
+}
 @media(max-width:710px){
  header{gap:10px;margin-bottom:14px}
  header h1{font-size:27px}
- nav button{font-size:16px;padding:9px}
+ nav{width:100%;gap:1px}
+ nav button{font-size:clamp(13px,4vw,16px);padding:10px 0;flex:1;white-space:nowrap}
+ #demo{grid-template-columns:1fr;gap:12px}
+ #moves{grid-template-rows:auto auto;grid-template-columns:repeat(6,1fr);gap:5px}
+ #moves button{grid-column:span 2;justify-content:center;font-size:16px;text-align:center;padding:8px 0;gap:3px}
+ #moves button:nth-child(n+4){grid-column:span 3}
+ #moves small{font-size:12px}
+ #moves i{width:31px;height:32px}
+ #hint{font-size:16px;padding:10px 13px;min-height:64px}
+ .screen span{font-size:14px;top:7px;padding:4px 7px}
+ .isAttack .playback{gap:5px;justify-content:space-between}
+ .isAttack .playback button{min-width:0;flex:1;padding:10px 2px;font-size:clamp(13px,4vw,16px)}
+ .isAttack .playback input{flex-basis:100%;order:-1;margin:0 0 6px}
  .chaps{display:grid;grid-template-columns:repeat(5,1fr)}
  .chaps button{font-size:14px;padding:8px 1px}
  .stage h3{font-size:19px;padding:10px}
@@ -73,17 +111,26 @@ main [aria-pressed=true],.stage h3 em{background:linear-gradient(#fff0ba,#ffbb55
  .pref{font-size:16px}
  .pref select,.pref button{padding:8px}
 }
+@media(max-width:385px){#moves i{display:none}.chaps button{font-size:12px}}
 </style>
 </head>
 <body>
 <main>
 <header><div><small>낭만강호</small><h1>전장 도감</h1></div>
-<nav><button data-mode="one">전장별</button><button data-mode="all">전체 40종</button><button data-mode="loss">패배 연출</button></nav></header>
+<nav><button data-mode="one">전장별</button><button data-mode="attack">공격 시연</button><button data-mode="all">전체 40종</button><button data-mode="loss">패배 연출</button></nav></header>
 <section id="foes">
 <div class="chaps" id="chapters"></div>
 <div id="stages"></div>
+<div id="demo" hidden>
+<article class="stage">
+<h3><div id="technique"></div><span id="attacker"></span></h3>
+<div class="screen"><canvas id="fight" width="1120" height="660" aria-label="공격 시연"></canvas><span id="phase"></span><span id="time"></span></div>
+<p id="hint"></p>
+</article>
+<div id="moves" role="group" aria-label="사용 기술"></div>
+</div>
 <div class="playback"><button id="play">일시 정지</button><button id="speed">1배속</button>
-<input type="range" aria-label="동작 위치" id="scrub" min="0" max="2999" value="0"></div>
+<input type="range" aria-label="동작 위치" id="scrub" min="0" max="2999" value="0"><button id="strike" hidden>다음 타격</button><button id="audio" hidden aria-pressed="false">소리 끔</button></div>
 <div class="frames" id="frames"></div>
 </section>
 <section id="loss" hidden>
@@ -101,20 +148,30 @@ import {atlas,loadArt,shadow} from '../../actors.js';
 import {drawFoe,foeFrame,foeSheet,foeNames} from '../../foes.js';
 import {lossReport,lossChoices,defeatBody} from '../../defeat.js';
 import {trials,dungeon} from '../../economy.js';
+import {foePreview} from '../../foe-preview.js';
+import {regionSkills,foeArt} from '../../keepers.js';
+import {paint} from '../../render.js';
+import {sound,switchAudio,silenceArts} from '../../sound.js';
 const $=id=>document.getElementById(id);
 const roles=['근접','원거리','중장','5관 중간 보스'];
 const poses=['대기','이동 1','이동 2','이동 3','이동 4','준비','공격','회수'];
 let mode='one',region=0,actors=[],clock=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,speed=1;
 let before=performance.now(),forced=-1;
+let demo=null,move=3,revision=0,audible=false;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function addButton(root,text,fn){
   const button=document.createElement('button');button.textContent=text;button.onclick=fn;
   $(root).append(button);return button;
 }
 const select=(node,yes)=>node.setAttribute('aria-pressed',String(yes));
-const choose=i=>{location.hash='map-'+(i+1)};
+const attack=(i,j)=>{location.hash='attack-'+(i+1)+'-'+(j+1)};
+const choose=i=>{if(mode==='attack')attack(i,move);else location.hash='map-'+(i+1)};
 const chapters=acts.map((act,i)=>addButton('chapters',act.name,()=>choose(i)));
 const frames=poses.map((pose,i)=>addButton('frames',pose,()=>{playing=false;forced=i;clock=[0,.38,.49,.61,.75,.96,1.68,1.9][i];redraw()}));
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{location.hash=b.dataset.mode==='one'?'map-'+(region+1):b.dataset.mode});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  if(b.dataset.mode==='attack')attack(region,move);
+  else location.hash=b.dataset.mode==='one'?'map-'+(region+1):b.dataset.mode;
+});
 function stage(i){
   const el=document.createElement('article');el.className='stage';
   const a=acts[i],names=[...foeNames[i],a.mid];
@@ -126,7 +183,8 @@ function stage(i){
     el.onkeydown=e=>{if(e.key==='Enter')choose(i)};
   }
   names.forEach((name,row)=>{
-    const box=document.createElement('div');box.className='unit';
+    const box=document.createElement(mode==='one'?'button':'div');box.className='unit';
+    if(mode==='one'){box.onclick=()=>attack(i,row);box.setAttribute('aria-label',name+' 공격 시연')}
     box.innerHTML='<canvas width="420" height="420"></canvas><small>'+roles[row]+'</small><b>'+name+'</b>';
     cast.append(box);
     // Keep the full reach of the crab's claw and the river captain's anchor in frame.
@@ -135,9 +193,47 @@ function stage(i){
   });
   $('stages').append(el);
 }
+function setupDemo(){
+  const skills=regionSkills[region],names=[...foeNames[region],acts[region].mid];
+  const title=i=>i<3?skills[i]:skills[i][0];
+  $('moves').replaceChildren();
+  skills.forEach((_,i)=>{
+    const row=Math.min(3,i),b=addButton('moves','',()=>attack(region,i));
+    b.innerHTML='<i></i><div><small>'+(i<3?roles[i]:'중간 보스 '+(i-2))+'</small>'+title(i)+'</div>';
+    b.firstChild.style.backgroundImage='url("'+atlas[foeSheet(region)].src+'")';
+    b.firstChild.style.backgroundPosition='0% '+row/3*100+'%';
+    select(b,move===i);
+  });
+  $('technique').innerHTML='<em>'+(region+1)+'</em>'+title(move);
+  $('attacker').textContent=names[Math.min(3,move)];
+  $('hint').textContent=move<3?['가까이 다가가 정면을 빠르게 공격해요.','처음 겨눈 자리를 향해 쏴요. 옆으로 움직여 피할 수 있어요.','앞쪽 지면을 내리쳐 넓은 범위를 공격해요.'][move]:skills[move][3];
+  demo=foePreview(region,move,reduced,(...args)=>{if(playing&&audible)sound(...args)});
+  $('scrub').max=Math.round(demo.duration*1000);
+  if(!playing)clock=demo.beats[0]+.01;
+}
+function drawDemo(){
+  if(!demo)return;
+  demo.seek(clock);
+  const {g,width:vw,center,beats}=demo,canvas=$('fight'),vh=vw*canvas.height/canvas.width;
+  const shake=reduced?0:g.shake*.51;
+  const follow=(reduced?demo.jumpHeight:g.boss?.cast?.air||0)*.34;
+  paint(canvas,null,g,canvas.width,canvas.height,{x:center-vw*.5+shake*Math.sin(clock*176),y:1000-vh*.70-follow+shake*Math.cos(clock*143),vw,vh});
+  const hits=beats.filter(t=>t<=clock).length;
+  $('phase').textContent=!hits?'준비':clock>beats.at(-1)+.38?'마무리':hits+'차 판정 / '+beats.length;
+  $('time').textContent=clock.toFixed(2)+'초';
+}
+$('strike').onclick=()=>{
+  if(!demo)return;
+  playing=false;silenceArts();clock=(demo.beats.find(t=>t>clock+.001)??demo.beats[0])+.01;redraw();
+};
+$('audio').onclick=()=>{
+  audible=!audible;switchAudio({sound:audible,music:false,effects:audible});
+  select($('audio'),audible);$('audio').textContent=audible?'소리 켬':'소리 끔';
+};
 function redraw(){
   $('play').textContent=playing?'일시 정지':'재생';
   $('scrub').value=clock*1000;
+  if(mode==='attack')return drawDemo();
   for(const {ctx:c,e} of actors){
     const img=atlas[foeSheet(e.region)];if(!img)continue;
     const duration=enemies[e.kind].charge;
@@ -157,12 +253,12 @@ function redraw(){
   const active=forced<0&&actors.length?foeFrame(actors[0].e,clock):forced;
   frames.forEach((node,i)=>select(node,i===active));
 }
-$('play').onclick=()=>{playing=!playing;forced=-1;redraw()};
+$('play').onclick=()=>{playing=!playing;if(!playing)silenceArts();forced=-1;redraw()};
 $('speed').onclick=()=>{speed=speed===1?.5:speed===.5?.25:1;$('speed').textContent=speed+'배속'};
-$('scrub').oninput=e=>{playing=false;forced=-1;clock=e.target.value/1000;redraw()};
+$('scrub').oninput=e=>{playing=false;silenceArts();forced=-1;clock=e.target.value/1000;redraw()};
 function tick(t){
-  if(!document.hidden&&mode!=='loss'&&playing){
-    clock=(clock+Math.min(.12,(t-before)/1000)*speed)%3;redraw();
+  if(!document.hidden&&mode!=='loss'&&playing&&(mode!=='attack'||demo)){
+    clock=(clock+Math.min(.12,(t-before)/1000)*speed)%(demo?.duration??3);redraw();
   }
   before=t;requestAnimationFrame(tick);
 }
@@ -191,20 +287,32 @@ function replay(){
 $('trial').onchange=$('skin').onchange=$('replay').onclick=replay;
 addEventListener('resize',fit);
 async function display(){
-  const hash=location.hash.slice(1);
-  mode=['loss','all'].includes(hash)?hash:'one';
+  const hash=location.hash.slice(1),id=++revision;
+  const parts=/^attack-(10|[1-9])-([1-5])$/.exec(hash);
+  mode=parts?'attack':['loss','all'].includes(hash)?hash:'one';
+  if(parts){region=+parts[1]-1;move=+parts[2]-1}
   if(mode==='one')region=Math.min(9,Math.max(0,(parseInt(hash.slice(4))||1)-1));
   document.querySelectorAll('nav button').forEach(b=>select(b,b.dataset.mode===mode));
   document.body.classList.toggle('isAll',mode==='all');
+  document.body.classList.toggle('isAttack',mode==='attack');
+  silenceArts();demo=null;$('scrub').max=2999;$('demo').hidden=$('strike').hidden=$('audio').hidden=mode!=='attack';
+  $('strike').disabled=$('scrub').disabled=mode==='attack';
   $('warning').textContent='';$('loss').hidden=mode!=='loss';$('foes').hidden=mode==='loss';
   if(mode==='loss'){await loadArt(['defeat']);replay();return}
   $('stages').replaceChildren();actors=[];
   chapters.forEach((b,i)=>select(b,i===region));
+  if(mode==='attack'){
+    $('warning').textContent='공격 준비 중…';
+    await loadArt([foeSheet(region),foeArt(region),'young','cast','omens','highways','horizons','objects']);
+    if(id!==revision)return;
+    $('strike').disabled=$('scrub').disabled=false;
+    $('warning').textContent='';forced=-1;clock=0;setupDemo();redraw();return;
+  }
   const maps=mode==='one'?[region]:acts.map((_,i)=>i);
   maps.forEach(stage);forced=-1;clock=0;
   await loadArt(maps.map(foeSheet));redraw();
 }
-function update(){display().catch(()=>{$('warning').textContent='그림을 불러올 수 없어요. 연결을 확인한 뒤 다시 열어 주세요.'})}
+function update(){display().catch(error=>{console.error(error);$('warning').textContent='그림을 불러올 수 없어요. 연결을 확인한 뒤 다시 열어 주세요.'})}
 addEventListener('hashchange',update);update();requestAnimationFrame(tick);
 </script>
 </body>

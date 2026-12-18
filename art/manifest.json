@@ -132,6 +132,56 @@
     "bytes": 211392,
     "sha256": "bb774a21cf5f86bc49223d2e8aff15c6629d2e6e4ce0f2e0042dc2330e0a942e"
   },
+  "foe-arts-01.webp": {
+    "bytes": 490662,
+    "sha256": "f8ecf5c9b7aa6d6876778e8e4500d37efa9252065edcf33d95901634e4c24ed9",
+    "versioned": true
+  },
+  "foe-arts-02.webp": {
+    "bytes": 466248,
+    "sha256": "fe35c973bac6b11a79fef1017362fa86439b2c2595451fefd8cffff5f032b12e",
+    "versioned": true
+  },
+  "foe-arts-03.webp": {
+    "bytes": 504866,
+    "sha256": "f4359f812c4623ddf8a39ef0c97939f82d2a2f3eb82b56171cfe3dd35f846751",
+    "versioned": true
+  },
+  "foe-arts-04.webp": {
+    "bytes": 521736,
+    "sha256": "9199bfce5f8c87b17974b8c46b02d32865896ad23e2481381c1519cbb230153f",
+    "versioned": true
+  },
+  "foe-arts-05.webp": {
+    "bytes": 375740,
+    "sha256": "7f6dbde3777350f72d1499ec2181fcfacdc729d8627932b2e3ef75376ead6a22",
+    "versioned": true
+  },
+  "foe-arts-06.webp": {
+    "bytes": 488854,
+    "sha256": "dad09fee594f66a6b25dfce048c9160df387f08c3a8c8992d0bebfd37438d185",
+    "versioned": true
+  },
+  "foe-arts-07.webp": {
+    "bytes": 468886,
+    "sha256": "07b650832f9e89a679cce3e886cca4cad3887314d917aaced892de2c13c730e9",
+    "versioned": true
+  },
+  "foe-arts-08.webp": {
+    "bytes": 509322,
+    "sha256": "2bd9276559dfa6cea9c8ee2918303040b8f00e41581978323d6776df1bfe1a0f",
+    "versioned": true
+  },
+  "foe-arts-09.webp": {
+    "bytes": 400914,
+    "sha256": "2bc1906ded8db0d7881a0713364a6cd6cb7c9f3f99a4292142748f1b4a554f3c",
+    "versioned": true
+  },
+  "foe-arts-10.webp": {
+    "bytes": 475336,
+    "sha256": "a485fee93e2788e8346ff9ffa6fb69ab3b69c8bbed4d7572a42d1174c6d0fa0a",
+    "versioned": true
+  },
   "foes-01.webp": {
     "bytes": 632020,
     "sha256": "2a66e576b7409d97d21fd0cdd97eb0b8a91f4e697df42405da7117aa6202845f",

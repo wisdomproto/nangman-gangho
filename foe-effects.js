@@ -1,0 +1,178 @@
+import {atlas} from './actors.js';
+import {enemyColors,foeArt} from './keepers.js';
+import {release} from './foes.js';
+import {lightPool} from './lighting.js';
+
+const unit=v=>Math.max(0,Math.min(1,v)),ease=v=>1-(1-unit(v))**3;
+const pi=Math.PI;
+// Source frames are centred with a shared baseline for the grounded row.
+// Interpolate between the six drawings on the simulation clock, including when scrubbing.
+function stamp(c,img,row,frame,x,y,w,h,opacity,angle=0,dir=1){
+  if(opacity<.005)return;
+  const f=unit(frame/5)*5,i=Math.floor(f),mix=f-i,s=img.width/6;
+  c.save();c.translate(x,y);
+  if(angle)c.rotate(angle);
+  if(dir<0)c.scale(-1,1);
+  const alpha=c.globalAlpha*unit(opacity);
+  function draw(n,weight){
+    if(weight<.005)return;
+    c.globalAlpha=alpha*weight;
+    c.drawImage(img,n*s+1,row*s+1,s-2,s-2,-w*.5,-h*.5,w,h);
+  }
+  draw(i,1-mix);draw(i+1,mix);
+  c.restore();
+}
+function flash(c,map,x,y,r,a){
+  if(a<.01)return;
+  c.save();c.globalAlpha*=a;c.globalCompositeOperation='lighter';
+  c.drawImage(lightPool(enemyColors[map]),x-r,y-r,r*2,r*2);c.restore();
+}
+
+// Horizontal trajectory, lob height and weave distinguish a thrown fan,
+// a steamed bun, bat flight, ice quill and fire beast. All reach the saved aim.
+const flight=[[32,14],[6,0],[66,0],[14,16],[21,22],[34,0],[46,12],[9,0],[16,18],[12,5]];
+function projectile(c,img,map,x,y,tx,ty,f,size,reduced,lob=0,row=1){
+  const [arc,sway]=flight[map],d=Math.sign(tx-x)||1;
+  const point=u=>{
+    const s=Math.sin(pi*u);
+    return [x+(tx-x)*u+d*s*sway*.32,y+(ty-y)*u-s*(lob||arc)+s*sway*Math.sin(2*pi*u)];
+  };
+  const [px,py]=point(f),[lx,ly]=point(f-.024);
+  const a=lob?d*(f-.5)*2.7:Math.atan2((py-ly)*d,(px-lx)*d);
+  const phase=lob?1.2*f:f*4.91;
+  if(!reduced&&f>.12){
+    const [bx,by]=point(f-.105);
+    stamp(c,img,row,phase,bx,by,size*.84,size*.78,.21,a,d);
+  }
+  // The leading third of the drawing contains the dart. Leave its wake behind it.
+  const tip=lob?0:([.13,.29,.20,.18,.17,.18,.13,.23,.21,.16][map])*size;
+  stamp(c,img,row,phase,px-tip*d*Math.cos(a),py-tip*d*Math.sin(a),size,size,1,a,d);
+}
+
+export function foeWindup(c,e,t,reduced){
+  const img=atlas[foeArt(e.region)],a=e.cast;
+  if(!img)return false;
+  const k=unit((t-a.at)/(a.impact-a.at));
+  const cos=Math.cos(e.angle),sin=Math.sin(e.angle);
+  if(e.kind===1){
+    const x=e.x+cos*e.size*.36,y=e.y-e.size*.58+sin*9;
+    const f=unit((t-release(e))/(a.impact-release(e))),size=83*(.36+.64*ease(k/.3));
+    projectile(c,img,e.region,x,y,a.x,a.y-24,f,size,reduced);
+  }else if(e.kind===0){
+    const u=unit((k-.57)/.43),v=ease(u);
+    const d=cos<0?-1:1;
+    stamp(c,img,0,u*2.8,e.x+(a.x-e.x)*v,e.y-24+(a.y-e.y)*v,109,94,v*.94,e.angle-(d<0?pi:0),d);
+  }else{
+    const u=unit((k-.48)/.52);
+    stamp(c,img,2,u*u*2.8,a.x,a.y+6-u*53,156,24+u*111,ease(u)*.92,0,cos<0?-1:1);
+  }
+  return true;
+}
+export function foeStrike(c,f,u,reduced){
+  const img=atlas[foeArt(f.region)];if(!img)return false;
+  const fall=1-unit((u-.56)/.44),t=2.8+2.2*ease(u*.8),sign=Math.cos(f.dir)<0?-1:1;
+  if(!reduced)flash(c,f.region,0,-18,f.size,.51*(1-unit(u*4)));
+  const tilt=f.dir-(sign<0?pi:0);
+  if(f.kind===0)stamp(c,img,0,t,0,-24,109+18*u,94+12*u,fall,tilt+sign*.14*u,sign);
+  else if(f.kind===1){
+    // Break the missile into a short radial spray at its actual contact point.
+    const k=ease(u),size=83*(1-k*.46);
+    stamp(c,img,1,4.91,0,-24,size,size,1-unit(u*2.2),tilt,sign);
+    for(let i=0;i<4;i++){
+      const a=i*pi*.5+f.dir+.6,d=k*f.size*.76;
+      stamp(c,img,1,4+k,Math.cos(a)*d,-24+Math.sin(a)*d+u*u*12,35,28,fall*.8*k,a);
+    }
+  }else stamp(c,img,2,t,0,-47-6*u,156+8*u,135+16*u,fall,0,sign);
+  return true;
+}
+
+// The wind-up and follow-through are two parts of one flipbook. Frame 3
+// is the strike. We render it at the damage instant even on a slow device.
+export function keeperStrike(c,z,t,reduced){
+  const {keeper:a,style,x,y,ex,dir,row,r}=z;
+  if(t<z.at)return;
+  const img=atlas[foeArt(a.map)];if(!img)return;
+  const k=unit((t-z.at)/(z.impact-z.at)),dt=t-z.impact,u=unit(dt/z.duration);
+  const fade=1-unit((u-.62)/.38);
+  const side=r*(row===3?3.52:3.04);
+  const scale=row===3?1:.9;
+  const spin=style==='spin',drop=style==='drop',jump=style==='dive';
+  const rise=style==='rise'||style==='pool';
+  if(style==='dash'||style==='stream'){
+    const length=Math.abs(ex-x);
+    if(!z.hit){
+      const f=unit((t-z.impact+.22)/.22),w=75+48*k;
+      const px=style==='dash'?z.boss.x:x,py=style==='dash'?z.boss.y:y;
+      stamp(c,img,row,.23+2.35*f,px+dir*(18+f*22),py-40,w,w,.2+.77*k,0,dir);
+      return;
+    }
+    // A single continuous wake covers the capsule, with one moving crest.
+    const travel=ease(u*1.55),f=3+2*unit(u*1.2);
+    const at=unit((a.x-x)/(ex-x||1)),front=at+(1-at)*travel;
+    const dash=style==='dash',lean=dash?dir*(a.move ? .16 : -.16):0;
+    stamp(c,img,row,f,(x+ex)*.5,y-32,length+2*r+46,102+28*u,fade*(.73-.32*travel),lean,dir);
+    stamp(c,img,row,f,x+(ex-x)*front,y-37-18*Math.sin(pi*travel),150,126,fade,.8*lean,dir);
+    return;
+  }
+  if(!z.hit){
+    if(style==='shot'||style==='lob'){
+      const f=unit((k-.15)/.85);
+      projectile(c,img,a.map,z.ox,z.oy-54,x,y-25,f,(style==='lob'?118:99)*(.4+.6*ease(k/.19)),reduced,style==='lob'?109:0,row);
+    }else if(style==='rain'){
+      const v=1-k*k;
+      stamp(c,img,1,k*4,x-74*dir*v,y-27-205*v,114,114,unit(k*4),Math.atan2(205,dir*74));
+    }else if(drop||jump){
+      const v=1-k*k;
+      const cx=jump?z.boss.x:x,cy=jump?z.boss.y-(a.air||0)-35:y-43-192*v;
+      const w=side*(.42+.39*k);
+      stamp(c,img,row,jump?2.82*k:1.9*k,cx,cy,w,w,unit(k*4)*(jump?.62:1),dir*v*.23,dir);
+    }else if(style==='bolt'){
+      const h=side*(1.2+1.04*k);
+      stamp(c,img,row,2*k*k,x,y-h*.43-104*(1-k),side*(.48+.24*k),h,k*k,0,dir);
+    }else{
+      const v=unit((k-.24)/.76),w=side*(.28+.67*ease(v)),h=w*(rise?.45+.55*v:1);
+      stamp(c,img,row,2.62*v*v,x,y-h*(row===2?.38:.28),w,h,.79*ease(v),spin?dir*(v-1)*2:0,dir);
+    }
+    return;
+  }
+  const frame=3+2*unit((u-.06)/.83),motion=reduced?0:1;
+  if(!reduced)flash(c,a.map,x,y-20,r*1.4,.67*(1-unit(u*4)));
+  if(style==='shot'||style==='rain'){
+    stamp(c,img,row,4+u,x,y-25,108,108,1-unit(u*2.3),style==='rain'?pi*.5:0,dir);
+    stamp(c,img,0,frame,x,y-25,side,side*.83,fade,dir*(u-.4)*.9,dir);
+    return;
+  }
+  const w=side*(1+.09*ease(u)),h=style==='bolt'?side*(2.13-.54*u):w*scale;
+  const anchor=style==='bolt'?.395:row===2?.355:.265;
+  stamp(c,img,row,frame,x,y-h*anchor,w,h,fade,spin?dir*motion*u*1.85:0,dir);
+  if(!reduced&&row===3&&style!=='bolt'){
+    // Orbit a pair of small splinters using the painted dissipating frame.
+    for(const sign of [-1,1]){
+      const angle=.25+u*1.22,d=r*(.35+.86*ease(u));
+      stamp(c,img,row,5,x+sign*d*Math.cos(angle),y-29+sign*d*Math.sin(angle)*.54-u*33,
+        side*.38,side*.29,fade*.62*unit(u*7),sign*angle,sign);
+    }
+  }
+}
+
+// Bring the player back through the foreground only where a large incoming
+// effect covers the body. The original pose stays in sync with recoil and mounts.
+export function heroVisibility(g){
+  const t=g.time,h=g.hero;
+  let strength=0;
+  function cover(x,y,r,opacity){
+    if(opacity<=0||Math.abs(h.x-x)>r+33||Math.abs(h.y-y)>r+33)return;
+    const w=unit((r+33-Math.hypot(h.x-x,h.y-y))/47);
+    strength=Math.max(strength,w*opacity);
+  }
+  if(g.lane)for(const z of g.lane.hazards){
+    if(!z.keeper||t<z.at)continue;
+    const k=unit((t-z.at)/(z.impact-z.at)),u=unit((t-z.impact)/z.duration);
+    const x=Math.min(Math.max(z.x,z.ex),Math.max(Math.min(z.x,z.ex),h.x));
+    cover(x,z.y,z.r*1.26,unit((k-.59)/.38)*(1-unit((u-.63)/.37)));
+  }
+  for(const f of g.fx)if(f.type==='danger'&&f.region!=null&&f.kind!==1){
+    cover(f.x,f.y,f.size,(f.kind===2?.86:.52)*(1-unit(((t-f.at)/f.duration-.42)/.48)));
+  }
+  return strength*.68;
+}

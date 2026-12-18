@@ -8,6 +8,8 @@ import {electric} from './elements.js';
 import {sheets,spiritSheet,tint,flightLift,drawSpirit,orbit,wake,spray,cutMotion,arcBolt} from './technique-effects.js';
 import {atlas,cell,shadow,rider} from './actors.js';
 import {drawFoe,foeSheet} from './foes.js';
+import {foeArt} from './keepers.js';
+import {foeWindup,foeStrike,keeperStrike,heroVisibility} from './foe-effects.js';
 import {masterBody,masterPose,duelStrike,duelContact,windMaster,chiefSheets} from './duel-art.js';
 import {arenaView,court,treasure,deposit,arenaFlare} from './arena-art.js';
 import {recoilPose,strikeAge} from './reactions.js';
@@ -279,7 +281,7 @@ function releasePose(act,age){
   return {frame:thrust>.12?5:4,x:Math.cos(act.a)*reach,y:Math.sin(act.a)*reach+2.6*gather*(1-thrust)-1.5*brace,
     tilt:-.13*gather*(1-thrust)+(.092+.075*burst+.048*pulse)*brace};
 }
-function hero(c,g,lights){
+function hero(c,g,lights,visibility=0){
   const t=g.time,h=g.hero,act=h.state;
   const counter=t-(g.arena?.counterAt??-1);
   let m,face=h.angle;
@@ -304,12 +306,15 @@ function hero(c,g,lights){
   }
   const pose=recoilPose(h,t);
   const flash=unit((h.hurt-t)/.12)*((g.boss?.chief||g.boss?.master)?.51:1);
-  figure(c,lights,h.x,h.y,112,32,pose.up,flash,ctx=>{
+  const draw=ctx=>{
     ctx.translate(pose.dx,0);ctx.rotate(pose.tilt);ctx.scale(1+pose.squeeze,1-pose.squeeze);
     rider(ctx,g.p.skin,g.p.ride,t,face,h.stride,h.moving,m);
-  });
+  };
+  if(visibility){
+    c.save();c.translate(h.x,h.y-pose.up);c.globalAlpha*=visibility;draw(c);c.restore();
+  }else figure(c,lights,h.x,h.y,112,32,pose.up,flash,draw);
   line(c,h.x,h.y-(g.p.ride===4?84:115),53,5,h.hp/g.status.max,'#5bea7a');
-  if(g.ally){
+  if(g.ally&&!visibility){
     const e=g.boss;
     const dx=g.lane?e.x+94:clamp(e.x+94,70,W-70),dy=e.y-56;
     const k=(t-e.seal+2.05)%1;
@@ -333,9 +338,10 @@ function hostile(c,row,frame,x,y,w,h,opacity=1,dir=0){
   }
   c.restore();
 }
-function enemyWindup(c,e,t){
+function enemyWindup(c,e,t,reduced){
   const a=e.cast;
   if(!a||a.done||a.signature!==undefined)return;
+  if(e.region!=null&&foeWindup(c,e,t,reduced))return;
   const k=unit((t-a.at)/(a.impact-a.at));
   if(e.kind===1){
     // The destination is recorded at the start of the cast. Moving evades the shot.
@@ -351,10 +357,14 @@ function enemyWindup(c,e,t){
     hostile(c,3,.1+k*.74,e.x+Math.cos(e.angle)*28,e.y-31+Math.sin(e.angle)*23,size,size,k*.96);
   }
 }
+function regionalBody(c,e,pose,img,t){
+  c.translate(pose.dx,0);c.rotate(pose.tilt);c.scale(1+pose.squeeze,1-pose.squeeze);
+  drawFoe(c,img,e,t);
+}
 function foe(c,e,t,lights){
   const hit=e.recoil;
   let x=e.x,base=e.y;
-  if(hit?.anchor&&t-hit.at<.1&&!((e.master||e.chief)&&e.cast)){
+  if(hit?.anchor&&t-hit.at<.1&&!((e.master||e.chief||e.cast?.legs?.length)&&e.cast)){
     const age=strikeAge(t-hit.at);
     t=hit.at+age;
     // The collision body keeps moving. Catch up visually as the blade releases.
@@ -370,7 +380,7 @@ function foe(c,e,t,lights){
   const bob=regional||e.frozen>t?0:(e.moving?Math.abs(Math.sin(e.stride*tau))*5:Math.sin(t*3+e.stride)*1.3)
     +(e.kind===1?8+3*Math.sin(t*4+e.stride):0);
   const special=(e.master||e.chief)&&a?masterPose(a,t):null;
-  const air=pose.up+(special?.air||0),y=base-bob-air;
+  const air=pose.up+(special?.air||a?.air||0),y=base-bob-air;
   c.save();
   if(e.arrived)c.globalAlpha*=unit((t-e.arrived)*3.2);
   figure(c,lights,x,base,e.size,e.size*.37,air,unit((e.hurt-t)/.088),ctx=>{
@@ -380,11 +390,7 @@ function foe(c,e,t,lights){
       ctx.restore();
       if(painted)return;
     }
-    if(regional){
-      ctx.translate(pose.dx,0);ctx.rotate(pose.tilt);ctx.scale(1+pose.squeeze,1-pose.squeeze);
-      drawFoe(ctx,regional,e,t);
-      return;
-    }
+    if(regional)return regionalBody(ctx,e,pose,regional,t);
     ctx.translate(Math.cos(e.angle)*push+pose.dx,Math.sin(e.angle)*push-6*k*(1-impact)-bob);
     ctx.rotate(pose.tilt);ctx.scale(1+pose.squeeze,1-pose.squeeze);
     cell(ctx,e.sheet,e.type,action,0,0,e.size,side,-.08*k+.26*impact+Math.sin(e.stride*tau)*.048);
@@ -830,6 +836,7 @@ function drawFx(c,f,t,g){
       c.translate(0,-30);c.rotate(-u);
       stamp(3,235,235,1+2*u);stamp(1,245,245,1+2*u);break;
     case 'danger':{
+      if(f.region!=null&&foeStrike(c,f,u,g.reducedMotion))break;
       const side=f.size*2.14;
       const row=[0,3,2,3][f.kind];
       const ground=f.kind>=2;
@@ -963,11 +970,11 @@ export function laneScenery(c,g,x,y,vw,vh){
   // Anchor the walkable floor to the fighters' feet, including at both edges.
   const part=[0,1,2,0,2,2,1,3,4,4][id],gate=!!g.lane.stats;
   const ground=g.lane.midY-y;
-  const top=ground-(gate?[444,406,352,344,306][part]:211);
-  const base=ground+(gate?[272,310,286,280,264][part]:159);
+  const top=ground-(g.showcase?vh*.41:gate?[444,406,352,344,306][part]:211);
+  const base=ground+(g.showcase?vh*.48:gate?[272,310,286,280,264][part]:159);
   const sw=sky.width/2,sh=sky.height/5,ox=sw*(id%2)+3,oy=sh*(id>>1)+3;
-  const skyline=top+(gate?90:55);
-  const hillH=Math.max(260,skyline+2),hillW=Math.max(vw*.98,2*hillH);
+  const skyline=top+(g.showcase?vh*.11:gate?90:55);
+  const hillH=Math.max(g.showcase?vh*.6:260,skyline+2),hillW=Math.max(vw*.98,2*hillH);
   strip(c,sky,ox,oy,sw-6,sh-6,hillW,hillH,x*.125+(hillW-vw)*.42,skyline-hillH,vw);
   if(base<vh){
     const height=Math.max(420,vh-base+7);
@@ -1177,6 +1184,10 @@ export function paint(canvas,map,g,w,h,view=null){
     if(!a||a.done||a.signature!==undefined)continue;
     const k=unit((t-a.at)/(a.impact-a.at));
     if(e.kind>=2){
+      if(e.region!=null&&atlas[foeArt(e.region)]){
+        warning(c,{...a,r:a.radius,id:1,ex:a.x},t,g.reducedMotion);
+        continue;
+      }
       const size=a.radius*2.24;
       hostile(c,e.kind===2?2:3,0,a.x,a.y+3,size,size*(.15+.14*k),.24+.74*k);
     }
@@ -1214,7 +1225,7 @@ export function paint(canvas,map,g,w,h,view=null){
   for(const f of g.fx)if(f.type==='finisher')finishingBlow(c,f,unit((t-f.at)/f.duration));
   for(const e of queue)if(e!==g.hero&&(e.frozen>t||e.burn||e.shocked>t))status(c,e,t);
   // Keep incoming attacks readable even during the player's area attacks.
-  for(const e of queue)if(e!==g.hero&&e.cast)enemyWindup(c,e,t);
+  for(const e of queue)if(e!==g.hero&&e.cast)enemyWindup(c,e,t,g.reducedMotion);
   // Draw after bright spell layers so a surviving elite is easy to find.
   if(g.lane?.stats?.guard)for(const e of queue)if(e.guardCaptain&&e.hp>0){
     const top=e.y-e.size-recoilPose(e,t).up;
@@ -1224,8 +1235,22 @@ export function paint(canvas,map,g,w,h,view=null){
   for(const f of g.fx)if(f.type==='danger')drawFx(c,f,t,g);
   if(g.lane)for(const z of g.lane.hazards){
     if(z.duel)duelContact(c,z,t,g.reducedMotion,decal);
+    else if(z.keeper&&atlas[foeArt(z.keeper.map)])keeperStrike(c,z,t,g.reducedMotion);
     else signature(c,z,t);
   }
+  // Keep the diving keeper visible through the ice / feather burst at landing.
+  const boss=g.boss,dive=boss?.cast;
+  if(boss?.hp>0&&dive?.signature==='keeper'&&dive.legs[0]?.height){
+    const img=atlas[foeSheet(boss.region)],age=t-dive.impact;
+    const alpha=.75*unit((age+.14)/.14)*unit((dive.until-t)/.2);
+    if(img&&alpha>.01){
+      const pose=recoilPose(boss,t);
+      c.save();c.translate(boss.x,boss.y-pose.up-dive.air);c.globalAlpha*=alpha;
+      regionalBody(c,boss,pose,img,t);c.restore();
+    }
+  }
+  const visibility=heroVisibility(g);
+  if(visibility>.01)hero(c,g,lights,visibility);
   if(g.arena)arenaFlare(c,g,decal,line,lettering);
   numbers(c,g,view,x-100,y-70,x+vw+100,y+vh+155);
   for(let i=0;i<19;i++){

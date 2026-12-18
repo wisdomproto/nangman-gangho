@@ -67,7 +67,15 @@ export function rider(c,skin,ride,time,angle,stride=0,moving=false,motion=null){
   const tilt=motion?.tilt??(moving ? .05*Math.sin(phase*2) : .018*Math.sin(time*4));
   const size=ride===4?heroHeight:56;
   if(motion?.sheet){
-    if(drawForm(c,atlas,skin,x,base,size,direction,sign,motion))return;
+    const scale=size/heroHeight;
+    c.save();c.translate(x+(motion.x||0)*scale,base+(motion.y||0)*scale);
+    if(motion.tilt)c.rotate(motion.tilt);
+    // During a costume change there may be a frame before the new
+    // sheet decodes. Use the matching empty-hand stance in the meantime.
+    const painted=drawForm(c,atlas,skin,0,0,size,direction,sign,motion)||
+      drawForm(c,atlas,skin,0,0,size,direction,sign,{sheet:'palm',frame:0,planted:true,up:0,after:0});
+    c.restore();
+    if(painted)return;
   }else if(motion)frame=motion.frame;
   cell(c,skins[skin].id,row,frame,x+(motion?.x||0),base+(motion?.y||0)-bounce*.24,size,sign,tilt);
 }

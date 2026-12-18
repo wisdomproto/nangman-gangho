@@ -414,6 +414,21 @@
     "bytes": 523140,
     "sha256": "ff44a78df98c5de296192fea16529f9db6bb67b0bef0fb5dd5fb0b813380407d"
   },
+  "pose-jade.webp": {
+    "bytes": 1122250,
+    "sha256": "b3d2e4699b1a735deac31de31d985e99e8745a40eab727ff6537c917e8fbec89",
+    "versioned": true
+  },
+  "pose-lord.webp": {
+    "bytes": 1102676,
+    "sha256": "de0fc80bd20d28914113848271db8f3142b50650c6c6a510b1450ceff108c5df",
+    "versioned": true
+  },
+  "pose-young.webp": {
+    "bytes": 1085276,
+    "sha256": "ff1660ac1a1ebc97084750db0143bf43c9e6fb9b8735ea40466117b60c53d999",
+    "versioned": true
+  },
   "prism-icon.webp": {
     "bytes": 1480718,
     "sha256": "183edfa8ed6c48ad821afac294ec418b507350b3479ab45ff89f9301f81d51f2"

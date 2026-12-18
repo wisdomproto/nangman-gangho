@@ -145,6 +145,8 @@ export function castArt(g,id,target){
     const start=point(h),enemy=alive(g,target)?target:nearest(h,art.range);
     if(!enemy&&canPursue(id)){if(fan)fan.done=true;return}
     const p=point(enemy||target),a=angle(start,p),side=a+Math.PI/2;
+    act.releaseAt=g.time;
+    act.facing=a;
     const hand=offset(start,a,Math.min(36,distance(start,p)*.42));
     const end=offset(start,a,art.range+74);
     g.sound('cast',id,a);
@@ -155,6 +157,7 @@ export function castArt(g,id,target){
         stream(hand,end,.42,r);break;
       case 20:
         pulses(3,.106,j=>{
+          g.beat(act,j,a);
           show(offset(start,a,85),236,.31,{turn:(j-1)*.37,mirror:!!(j%2)});
           for(const e of g.mobs)if(distance(start,e)<=r+e.r&&Math.cos(angle(start,e)-a)>.39)strike(e,start,{dir:a});
         });break;
@@ -187,6 +190,7 @@ export function castArt(g,id,target){
       }
       case 24:
         pulses(2,.17,j=>{
+          g.beat(act,j,a);
           const b=a+(j?-1:1)*.76;
           show(p,302,.38,{dir:a,sequence:j});
           path(offset(p,b,-r),offset(p,b,r),66,new Set());
@@ -295,6 +299,7 @@ export function castArt(g,id,target){
           if(id===34){
             if(h.dash?.manual||act.cancelled)return;
             const d=angle(h,pos),reach=Math.max(0,distance(h,pos)-63);
+            g.beat(act,j,d);
             if(reach>8)h.dash={...point(h),a:d,at:g.time,span:.081,reach};
           }
           const at=id===46?offset(pos,side,j%2?42:-42):pos;
@@ -362,7 +367,6 @@ export function castArt(g,id,target){
         });break;
       }
       case 44:
-        act.releaseAt=g.time;
         fly({x:p.x+212,y:p.y-387},p,meteorFlight,238,{under:true,onLand:()=>{
           if(wave!==g.lane?.group)return;
           burst(p,562,.68,{id:37,impact:true,under:true});if(!disc(p,r))g.sound('impact',id,p.x-h.x);

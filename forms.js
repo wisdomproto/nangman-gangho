@@ -13,7 +13,7 @@ const peakPivot=[218,190,163],peakBase=[325,316,307,314];
 const unit=t=>Math.max(0,Math.min(1,t));
 const ease=t=>unit(t)**2*(3-2*unit(t));
 export function formSheets(skin){
-  return ['slam-'+skins[skin].id,'stomp-'+skins[skin].id,'point-'+skins[skin].id];
+  return ['slam','stomp','point','pose'].map(key=>key+'-'+skins[skin].id);
 }
 
 // The same row, lean and fingertip anchor drive both the pose and the
@@ -80,18 +80,43 @@ export function handForm(act,t){
   return {sheet:'slam',frame,up,fall};
 }
 
+// After two banks of four views come the front diagonals, including
+// the chamber, double push, raised knee, landing and short kick.
+function diagonalCell(m){
+  if(m.sheet==='pose')return m.frame;
+  if(m.sheet==='palm'&&m.planted)return 20+m.frame;
+  if(m.sheet==='stomp'&&m.facing!==undefined){
+    if(m.frame===1)return 22;
+    if(m.frame===4)return 23;
+  }
+  if(m.sheet==='kick'&&m.facing!==undefined)return 24;
+  return -1;
+}
 export function drawForm(c,atlas,skin,x,base,size,dir,flip,m){
   const row=m.aim?.row??rows[dir],peak=m.frame===6,stomp=m.sheet==='stomp';
+  const diagonal=dir===1||dir===3?diagonalCell(m):-1;
+  if(m.sheet==='pose'||diagonal>=0){
+    const pic=atlas['pose-'+skins[skin].id];
+    if(pic){
+      // The planted foot is at 268 in the source 280px cell.
+      const w=pic.width/10,h=pic.height/11,span=size*280/234;
+      const cell=diagonal>=0?80+diagonal:row*10+(m.frame>=10?40:0)+m.frame%10;
+      c.save();c.translate(x,base);c.scale(flip,1);
+      c.drawImage(pic,cell%10*w,Math.floor(cell/10)*h,w,h,-span/2,-span*268/280,span,span);
+      c.restore();return true;
+    }
+    if(m.sheet==='pose')return false;
+  }
   if(m.sheet==='palm'){
     const pic=atlas['dragon-palm'];
     if(!pic)return false;
     const cw=pic.width/6,ch=pic.height/4,col=skin*2+m.frame;
     const wind=ease(m.up/.72),press=ease((m.up-.67)/.33)*(1-ease((m.after-.33)/.17));
     const spring=Math.sin(Math.PI*unit((m.after+.055)/.18));
-    const forward=(-5*wind+11*press+3*spring)*size/69;
+    const forward=m.planted?0:(-5*wind+11*press+3*spring)*size/69;
     const scale=size/231;
     c.save();c.translate(x+forward*Math.cos(dir*Math.PI/4),base+forward*Math.sin(dir*Math.PI/4));
-    c.scale(flip,1);c.rotate((row===0||row===2)?-.061*wind+.102*press:0);
+    c.scale(flip,1);c.rotate(!m.planted&&(row===0||row===2)?-.061*wind+.102*press:0);
     c.drawImage(pic,col*cw,row*ch,cw,ch,-129*scale,-246*scale,cw*scale,ch*scale);
     c.restore();return true;
   }

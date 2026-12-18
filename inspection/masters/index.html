@@ -41,7 +41,7 @@ nav i{display:block;width:42px;height:42px;border-radius:10px;box-shadow:0 1px 3
 canvas{display:block;width:100%;height:100%;object-fit:contain}
 #load{position:absolute;color:#ffe3a4}
 .timeline{padding:6px 1px}input{min-width:0;flex:1;margin:0;height:30px;accent-color:#ffcf70;cursor:pointer}output{font-variant-numeric:tabular-nums;min-width:42px;text-align:right;color:#c3dcce}
-.controls{justify-content:start;margin-bottom:16px}
+.controls{justify-content:start;flex-wrap:wrap;margin-bottom:16px}
 #boss{margin-left:auto}
 .line{justify-content:start;gap:12px}
 p{color:#c6dfd6;line-height:1.5;word-break:keep-all;margin-top:5px}
@@ -67,6 +67,9 @@ p{color:#c6dfd6;line-height:1.5;word-break:keep-all;margin-top:5px}
 <div class="timeline"><input id="scrub" type="range" min="0" max="4" step=".0083333" value="0" aria-label="시연 시간"><output id="time">0.00초</output></div>
 <div class="controls">
 <button id="pause">멈춤</button><button id="again">다시 보기</button><button id="speed">1배속</button>
+<button id="pose" aria-pressed="false">동작 확대</button>
+<button id="direction" hidden>방향 →</button>
+<button id="prev" hidden aria-label="이전 프레임">−1컷</button><button id="next" hidden aria-label="다음 프레임">+1컷</button>
 <button id="boss" aria-pressed="false">두목 한 명</button><button id="audio" aria-pressed="false">소리 끔</button>
 </div>
 <div class="line"><h2 id="name"></h2><small id="sub"></small></div>
@@ -85,9 +88,11 @@ import {silenceArts,sound,switchAudio} from '../../sound.js';
 const by=id=>document.getElementById(id),el=document.querySelector('canvas'),p=fresh();
 const stage={info:{map:0},reducedMotion:matchMedia('(prefers-reduced-motion:reduce)').matches};
 const ids=[...studyOrder,-1,-2];
+stage.poseOnly=new URLSearchParams(location.search).get('pose')==='1';
+stage.poseDirection=0;
 // Keep the old ascension bookmark. Taiji is the actual skill at index 0.
 const choice=location.hash==='#0'?-2:location.hash==='#taiji'?0:Number(location.hash.slice(1));
-let id=location.hash&&ids.includes(choice)?choice:4,rate=1,boss=false,paused=stage.reducedMotion;
+let id=location.hash&&ids.includes(choice)?choice:4,rate=stage.poseOnly?.25:1,boss=false,paused=stage.reducedMotion;
 let t=0,cycle=0,run,seeking=false;
 p.sound=false;p.music=false;p.effects=true;
 const cue=(...args)=>{if(!seeking&&p.sound)sound(...args)};
@@ -139,7 +144,14 @@ function select(){
   const list=menu.getBoundingClientRect(),item=active.getBoundingClientRect();
   if(item.top<list.top)menu.scrollTop+=item.top-list.top;
   else if(item.bottom>list.bottom)menu.scrollTop+=item.bottom-list.bottom;
-  by('name').textContent=label(id);by('boss').hidden=id<0;
+  by('name').textContent=label(id);
+  by('pose').hidden=id<0;
+  by('pose').setAttribute('aria-pressed',stage.poseOnly);
+  by('pose').textContent=stage.poseOnly?'전투 보기':'동작 확대';
+  by('direction').hidden=by('prev').hidden=by('next').hidden=id<0||!stage.poseOnly;
+  by('direction').textContent='방향 '+'→↘↓↙←↖↑↗'[stage.poseDirection];
+  by('boss').hidden=id<0;
+  by('speed').textContent=rate+'배속';
   by('sub').textContent=id===-1?'1-5 관문 · 세 번 베기':id>=0?'Lv.'+requirements(p,id).lv+' · '+(techniques[id].style??books[id].kind):'강호 초출 › 삼류 무사';
   by('note').textContent=id===-1?'첫 두 번은 검이 닿는 순간에 잠깐 멈춰요. 세 번째 공격으로 두목을 쓰러뜨리면 충격파와 파편이 천천히 퍼져요.':id>=0?techniques[id].note:'돌파에 성공하면 현재 의상의 주인공 뒤로 날개가 펼쳐져요. 실제 전투력과 능력치 변화는 캐릭터 메뉴에서 확인할 수 있어요.';
   el.height=id!==-2?Math.round(1080/(innerWidth<=640?1.29:1.58)):581;
@@ -169,22 +181,38 @@ function boot(){
   by('speed').onclick=()=>{rate=rate===1?.5:rate===.5?.25:1;by('speed').textContent=rate+'배속'};
   by('again').onclick=()=>{reset();pause(false)};
   by('pause').onclick=()=>pause(!paused);
+  function refreshFrame(){
+    const position=t;
+    seeking=true;select();draw(Math.min(position,cycle));seeking=false;
+  }
+  by('direction').onclick=()=>{
+    stage.poseDirection=(stage.poseDirection+1)%8;
+    refreshFrame();
+  };
+  by('pose').onclick=()=>{
+    stage.poseOnly=!stage.poseOnly;
+    const url=new URL(location.href);
+    if(stage.poseOnly)url.searchParams.set('pose','1');else url.searchParams.delete('pose');
+    history.replaceState(null,'',url);
+    refreshFrame();
+  };
   by('boss').onclick=()=>{boss=!boss;by('boss').setAttribute('aria-pressed',boss);reset();pause(false)};
   matchMedia('(max-width:640px)').addEventListener('change',()=>{
     // Preserve a paused frame across rotation and split-screen resizing.
-    const position=t;
-    seeking=true;select();draw(position);seeking=false;
+    refreshFrame();
   });
   by('audio').onclick=()=>{
     p.sound=!p.sound;switchAudio(p);by('audio').setAttribute('aria-pressed',p.sound);
     by('audio').textContent=p.sound?'소리 켬':'소리 끔';
   };
-  by('scrub').oninput=e=>{
+  const seek=next=>{
     pause(true);seeking=true;
-    const next=Number(e.target.value);
-    if(next<t)reset();
+    if(next<t||t>=cycle)reset();
     draw(next-t);seeking=false;
   };
+  by('scrub').oninput=e=>seek(Number(e.target.value));
+  by('prev').onclick=()=>seek(Math.max(0,t-1/60));
+  by('next').onclick=()=>seek(Math.min(cycle,t+1/60));
   requestAnimationFrame(loop);
 }
 Promise.all([loadArt(battleArt),loadForms(p.skin),document.fonts.ready]).then(()=>prepareEffects()).then(boot)

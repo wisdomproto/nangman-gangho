@@ -20,7 +20,7 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false){
   const ray=id===2||id===26,dragon=id===4,sun=id===3;
   const dir=[0,2,4,26,44,50].includes(id)?variant*Math.PI/4:0,distance=dragon?378:id===0?130:id>=12?Math.min(174,techniques[id].range-18):200;
   g.preview=true;g.reducedMotion=battle.reducedMotion;
-  const center={x:980,y:sun||dragon||ray||id===44||id>=48&&id!==52?835:365};
+  const center={x:980,y:battle.poseOnly||sun||dragon||ray||id===44||id>=48&&id!==52?835:365};
   const dx=Math.cos(dir)*distance,dy=Math.sin(dir)*distance;
   const pursuit=[
     [[66,-29],[106,20],[150,-8]],
@@ -69,13 +69,18 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false){
   const size=sun?984:dragon?(boss?956:1066):ray?(id===2?894:698):id===28?799:id===40?794:id===50?1210:id===48?900:id===44?822:id===53?991:id===51?946:id===1?895:id===49?977:id>=18?Math.max(homing?795:678,techniques[id].radius*2.67+102):id===0?574:[1,2,3,4].includes(id)?710:525;
   const vh=size*el.height/el.width;
   const lift=dragon?27:sun?35:ray?25:id===40?78:id===48?112:id===53||id===51?69:id===blinkId||id===seekerId?29:42;
-  const box={x:center.x-size/2,y:center.y-vh*.5-lift,vw:size,vh};
+  const box={x:center.x-size/2,y:center.y-vh*.5-lift,vw:size,vh,solo:battle.poseOnly};
+  // Rotate the sparring targets around the actor rather than rotating
+  // the canvas. Pursuit and retargeting still determine the later blows.
+  const turn=box.solo?(battle.poseDirection||0)*Math.PI/4:0;
+  const cos=Math.cos(turn),sin=Math.sin(turn);
   let elapsed=0,remaining=0;
   function reset(){
-    Object.assign(h,start,{angle:dir,hp:g.status.max,state:null,dash:null,guard:0,counter:null,combo:null});
+    Object.assign(h,start,{angle:dir+turn,hp:g.status.max,state:null,dash:null,guard:0,counter:null,combo:null});
     g.fx=[];g.tickets=[];g.mobs=[];g.hold=0;h.shieldUntil=0;g.state='fight';g.cooldown=Infinity;
     for(const [ox,oy] of boss?[[0,0]]:offsets){
-      const e=g.spawn({x:start.x+(id===3?0:dx)+ox,y:start.y+(id===3?0:dy)+oy},boss?3:id===4?2:0,boss,5);
+      const x=(sun?0:dx)+ox,y=(sun?0:dy)+oy;
+      const e=g.spawn({x:start.x+x*cos-y*sin,y:start.y+x*sin+y*cos},boss?3:id===4?2:0,boss,5);
       e.hp=e.max=Math.round((id>=18||[1,2,3,4].includes(id)?2800:840)*g.status.attack);e.next=Infinity;
       if(boss){e.size=119;e.r=39}
       if(!boss&&seeking.has(id)){e.wake=g.time+.1;e.speed=87}
@@ -120,7 +125,8 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false){
   reset();
   const art=techniques[id];
   const linger=id===3?2.45:id===44?2.65:[37,45,49,50].includes(id)?art.span+1.86:1.8;
-  const cycle=Math.max(linger,(art.span||0)+art.wind+.52);
+  const cycle=box.solo?art.wind+(id===blinkId?.91:id===34?.86:art.hold||.34)+.14:
+    Math.max(linger,(art.span||0)+art.wind+.52);
   function play(dt){
     if(elapsed>=cycle)reset();
     remaining+=dt;

@@ -49,7 +49,7 @@ export class Battle{
     this.info={act,map,stage,crowd:trial?0:this.p.round>1?9:map};
     this.state='fight';this.ticks=0;this.pursuit=null;this.pending=-1;
     this.hold=0;this.nextStop=0;this.hero.shieldUntil=0;this.hero.counter=null;this.hero.recoil=null;this.hero.combo=null;
-    this.shake=0;this.hero.hurt=0;this.hero.state=null;this.hero.dash=null;this.hero.moving=false;
+    this.shake=0;this.hero.hurt=0;this.hero.state=null;this.hero.followThrough=null;this.hero.dash=null;this.hero.moving=false;
     this.hero.hp=this.status.max;
     this.hero.guard=this.time+.65;this.timer=this.time+.25;this.cooldown=this.time+.19;
     this.mobs=[];this.fx=[];this.tickets=[];this.haveBoss=false;this.boss=null;this.ally=false;this.second=false;
@@ -86,6 +86,7 @@ export class Battle{
   stance(id,target,dir,wind,delay){
     const h=this.hero,at=this.time,art=techniques[id],hold=art?.hold||0;
     const action=h.state={at,wind,id,a:dir,hold,target};
+    h.followThrough=null;
     h.angle=dir;
     if(hold){
       h.moving=false;
@@ -99,6 +100,14 @@ export class Battle{
     }
     this.cooldown=at+wind+Math.max(hold,delay);
     return action;
+  }
+  // A combo can outlive the .21s movement state. Keep its last pose on
+  // the visual clock only. Late effects cannot steal the next cast.
+  beat(action,index,facing=action.a){
+    const h=this.hero;
+    if(action.cancelled||h.state!==action&&h.followThrough!==action)return;
+    action.beat=index;action.beatAt=this.time;action.facing=facing;
+    if(!action.hold)h.followThrough=action;
   }
   castSupport(id,target){
     const h=this.hero,art=techniques[id],level=this.status.points[id];
@@ -126,6 +135,7 @@ export class Battle{
       }else if(id===6){
         const center={x:target.x,y:target.y};
         for(let j=0;j<3;j++)this.event(j*.14,()=>{
+          this.beat(action,j);
           if(j)this.sound('cast',id,dir);
           pulse(around(center,dir+Math.PI/2,(j-1)*24),art.radius*2,.32,1,j);
           this.mobs.forEach(e=>{if(dist(center,e)<=art.radius+e.r)this.damage(e,art.power*attack,id,{dir,last:j===2})});
@@ -302,6 +312,7 @@ export class Battle{
     });
     this.event(wind,()=>{
       if(action.cancelled)return;
+      action.releaseAt=this.time;
       const p={x:target.x,y:target.y};
       const face=Math.cos(dir)<0?-1:1;
       this.sound('cast',id,dir);
@@ -319,12 +330,14 @@ export class Battle{
         });
       }else if(id===14){
         for(let n=0;n<3;n++)this.event(.094*n,()=>{
+          this.beat(action,n);
           if(target.hp>0&&dist(hero,target)<200){p.x=target.x;p.y=target.y}
           this.visual('inner',around(p,dir+Math.PI/2,13*(n-1)),.22,{row:1,size:137,face,dir,kind:id,sequence:n});
           strike(p,radius,n===2);
         });
       }else if(id===15){
         for(let n=0;n<5;n++)this.event(.064*n,()=>{
+          this.beat(action,n);
           const tilt=dir+n*TAU/5;
           const tip=around(p,tilt,radius*.42);
           this.visual('plum',tip,.395,{dir:tilt,size:radius*1.27});
@@ -387,6 +400,7 @@ export class Battle{
         const point={x:target.x,y:target.y};
         const radius=Math.min(338,art.radius+9*add);
         for(let j=0;j<3;j++)this.event(j*.138,()=>{
+          this.beat(action,j);
           this.visual('inkCut',point,j===2?.37:.24,{dir:a,radius,beat:j});
           this.mobs.forEach(e=>{if(dist(e,point)<=radius+e.r*.5)hit(e,art.power,{origin:point,last:j===2})});
         });
@@ -439,6 +453,7 @@ export class Battle{
       }
       this.cds[dashId]=this.time+this.status.dash;
       if(h.combo)h.combo.cancelled=true;
+      h.followThrough=null;
       h.dash={x:h.x,y:h.y,at:this.time,a,manual:true};h.guard=Math.max(h.guard,this.time+.45);
       this.visual('wind',h,.31,{dir:a});this.sound('dash');return;
     }

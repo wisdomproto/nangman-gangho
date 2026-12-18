@@ -1,0 +1,131 @@
+import {handForm} from './forms.js';
+import {blinkId} from './codex.js';
+
+// Indices in pose-{skin}. The lower bank starts at 10. Other stances
+// reuse the existing finger, double-palm, sword and raised-arm cells.
+export const poses={
+  guard:0,jab:1,open:2,push:3,pole:4,sweep:5,tuck:6,kick:7,claw:8,rake:9,
+  seal:10,wings:11,rise:12,chop:13,block:14,drive:15,hook:16,smash:17,darts:18,toss:19
+};
+const old={
+  chamber:{sheet:'palm',frame:0,planted:true},double:{sheet:'palm',frame:1,planted:true},
+  lift:{sheet:'slam',frame:1},high:{sheet:'slam',frame:2},lower:{sheet:'slam',frame:3},
+  press:{sheet:'slam',frame:4},floor:{sheet:'slam',frame:5},
+  knee:{sheet:'stomp',frame:1},land:{sheet:'stomp',frame:4},
+  sky:{sheet:'point',frame:2},aim:{sheet:'point',frame:3},guide:{sheet:'point',frame:4},point:{sheet:'point',frame:5},
+  draw:{frame:4},thrust:{frame:5}
+};
+const clamp=x=>Math.max(0,Math.min(1,x));
+const smooth=x=>x*x*(3-2*x);
+function pose(name,dir,reach=0,lift=0,lean=0){
+  const c=Math.cos(dir);
+  const cell=old[name]??{sheet:'pose',frame:poses[name]};
+  return {...cell,facing:dir,x:c*reach,y:Math.sin(dir)*reach*.74-lift,tilt:lean*c,
+    up:0,after:0,fall:0};
+}
+
+// [time, drawing, step along aim, height, lean]. Negative times are
+// fractions of the windup. Zero is the simulation's emission tick.
+// Only the planted root interpolates. Limbs change with the drawn poses.
+const tracks={
+  0:[[-1,'draw'],[-.52,'rise',-3,1,-.08],[0,'thrust',8],[.052,'chop',11,0,.05],[.152,'chop',3],[.20,'chop']],
+  5:[[-1,'seal'],[-.5,'open',-3],[0,'double',5],[.11,'open',4],[.23,'seal',0,3],[.32,'seal']],
+  7:[[-1,'guard'],[-.58,'knee',-2,4],[0,'tuck',2,11],[.09,'kick',6,15],[.19,'drive',8,9],[.30,'land',4],[.4,'guard']],
+  8:[[-1,'open'],[-.52,'guard',-2],[0,'block',0,-2],[.088,'block',0,1],[.16,'guard']],
+  9:[[-1,'open'],[-.65,'seal',0,1],[0,'wings',0,4],[.11,'wings',0,2],[.168,'seal']],
+  11:[[-1,'open'],[-.64,'aim',-2],[-.27,'guide'],[0,'point',6],[.076,'guide',3],[.134,'point',6],[.235,'point',1]],
+  12:[[-1,'draw'],[-.43,'rise',-2,0,-.08],[0,'thrust',7],[.048,'chop',10,0,.08],[.17,'chop']],
+  13:[[-1,'chamber'],[-.56,'open',-3,0,-.08],[0,'push',6],[.052,'push',8,0,.052],[.131,'open',2],[.19,'chamber']],
+  16:[[-1,'guard'],[-.67,'knee',-2,1],[-.29,'tuck',0,5],[0,'kick',3,11],[.077,'kick',6,19,-.06],[.138,'tuck',2,10],[.177,'land',1],[.206,'guard']],
+  17:[[-1,'guard'],[-.6,'hook',-2,1,-.07],[-.22,'hook',-3,5,-.12],[0,'smash',6],[.09,'smash',5],[.152,'land',1],[.2,'guard']],
+  18:[[-1,'chop'],[-.42,'thrust',-2],[0,'rise',6,1,-.03],[.07,'rise',4],[.132,'draw']],
+  19:[[-1,'open'],[-.58,'chamber',-4,0,-.11],[0,'push',9],[.035,'push',11,0,.06],[.112,'open',3],[.163,'chamber']],
+  21:[[-1,'open'],[-.52,'wings',-2,1],[0,'toss',5,1,.09],[.096,'toss',3],[.148,'open']],
+  22:[[-1,'block'],[-.5,'knee',-2,1],[0,'drive',2,3],[.062,'drive',4,7,.09],[.108,'land',3],[.165,'guard']],
+  23:[[-1,'guard'],[-.57,'block',-3,0,-.07],[0,'drive',3],[.11,'drive',7,1,.09],[.166,'drive',5],[.19,'guard']],
+  25:[[-1,'seal'],[-.62,'open',-2],[0,'push',4],[.075,'double',6],[.146,'open',3],[.21,'seal']],
+  27:[[-1,'block'],[-.6,'open',-3],[0,'push',5],[.098,'push',8,1,.075],[.174,'open',1],[.22,'chamber']],
+  28:[[-1,'seal'],[-.4,'block',-1],[0,'wings',3,3],[.08,'wings',5,6],[.16,'open',4,2],[.228,'chamber']],
+  29:[[-1,'guard'],[-.6,'seal',0,1],[0,'block',0,-1],[.086,'block',0,1],[.17,'chamber']],
+  30:[[-1,'seal'],[-.65,'sky',-1,2],[-.28,'aim',-2],[0,'point',5],[.078,'guide',2],[.165,'point',6],[.28,'aim',2],[.36,'open']],
+  31:[[-1,'seal'],[-.53,'claw',-2],[0,'push',6],[.082,'claw',4],[.17,'guard',-2,0,-.08],[.27,'seal',0,3],[.34,'seal']],
+  32:[[-1,'guard'],[-.58,'chamber',-4,0,-.09],[0,'jab',8],[.057,'jab',11,0,.07],[.135,'guard',3],[.2,'chamber']],
+  33:[[-1,'open'],[-.74,'darts',-2],[-.25,'darts',-4,2,-.12],[0,'toss',6,1],[.061,'toss',10,0,.105],[.19,'open',3],[.276,'chamber']],
+  35:[[-1,'pole'],[-.57,'pole',-3,1,-.14],[-.16,'pole',-2,2,-.19],[0,'sweep',7],[.087,'sweep',9,0,.073],[.195,'sweep',3],[.262,'pole']],
+  36:[[-1,'seal'],[-.67,'aim',-2,1],[0,'sky',0,4],[.131,'aim',2,3],[.21,'point',6],[.31,'open']],
+  37:[[-1,'guard'],[-.66,'open',-2],[-.34,'chamber',-4,0,-.11],[0,'double',7],[.082,'double',9,0,.06],[.23,'push',6],[.316,'open']],
+  38:[[-1,'guard'],[-.6,'claw',-2],[-.21,'drive',-4],[0,'jab',6,3],[.09,'hook',8,6],[.19,'guard',4,2],[.285,'chamber']],
+  39:[[-1,'seal'],[-.51,'open',-2],[0,'wings',1,4],[.1,'toss',5,5],[.216,'open',2,1],[.30,'seal']],
+  41:[[-1,'seal'],[-.7,'open',-2],[-.37,'lift',-2,2],[0,'high',0,4],[.115,'lower',2,2],[.168,'press',5],[.212,'floor',6],[.31,'land',3],[.38,'chamber']],
+  42:[[-1,'draw'],[-.52,'rise',-3,2,-.1],[0,'chop',6],[.097,'chop',4],[.182,'rise',-1,2],[.262,'thrust',6],[.355,'chop',2]],
+  43:[[-1,'seal'],[-.66,'chamber',-3],[-.28,'open',-4,1,-.09],[0,'double',6],[.1,'double',9,0,.06],[.21,'push',6],[.3,'open',2],[.39,'chamber']],
+  45:[[-1,'seal'],[-.6,'wings',0,2],[0,'high',0,5],[.095,'lower',1,4],[.19,'double',5,1],[.29,'open',1],[.36,'seal']],
+  46:[[-1,'guard'],[-.55,'block',-2],[0,'wings',1,3],[.078,'drive',5,4],[.153,'block',2,1],[.22,'guard']],
+  47:[[-1,'seal'],[-.54,'block',0,1],[0,'chamber',0,-2],[.07,'block',0,1],[.17,'seal',0,2],[.245,'seal']],
+  49:[[-1,'chamber'],[-.68,'seal',0,1],[-.32,'lift',0,4],[0,'wings',0,8],[.145,'high',0,14],[.25,'wings',0,11],[.37,'lower',0,4],[.45,'seal']],
+  51:[[-1,'seal'],[-.64,'wings',0,2],[-.35,'chamber',-4],[0,'push',6],[.095,'open',2],[.18,'jab',7,1],[.29,'chamber',-1],[.36,'double',8],[.49,'open',3],[.55,'guard']],
+  52:[[-1,'guard'],[-.53,'knee',-3,2],[0,'drive',1,4],[.07,'drive',6,6,.12],[.145,'drive',4,2],[.17,'land',2],[.207,'guard']],
+  53:[[-1,'seal'],[-.64,'aim',-1,1],[-.28,'sky',0,4],[0,'sky',0,7],[.101,'wings',0,5],[.205,'block',0,2],[.284,'press',3],[.349,'floor',4],[.425,'land']]
+};
+
+function track(keys,a,time){
+  let i=0;
+  while(i+1<keys.length&&time>=keys[i+1][0])i++;
+  const from=keys[i],to=keys[i+1];
+  const k=to?smooth(clamp((time-from[0])/(to[0]-from[0]))):0;
+  const value=j=>(from[j]||0)*(1-k)+(to?.[j]||0)*k;
+  return pose(from[1],a,value(2),value(3),value(4));
+}
+
+// Each pair starts on a real hit or launch, even when hit stop or a
+// retarget shifts the next one. The last strike gets a longer follow-through.
+const combinations={
+  1:{ready:'draw',hits:['thrust','rise','chop'],back:'draw',snap:.087},
+  6:{ready:'chamber',hits:['double','double','double'],back:'open',snap:.084},
+  14:{ready:'guard',hits:['jab','hook','jab'],back:'guard',snap:.054},
+  15:{ready:'draw',hits:['chop','rise','thrust','rise','chop'],back:'draw',snap:.08},
+  20:{ready:'claw',hits:['rake','claw','rake'],back:'open',snap:.069},
+  24:{ready:'rise',hits:['chop','rise'],back:'thrust',snap:.113}
+};
+function combo(act,dir,time,elapsed){
+  const {ready,hits,back,snap}=combinations[act.id];
+  if(act.beat===undefined){
+    const bend=clamp(time+1);
+    return pose(ready,dir,-3*bend,0,-.08*bend);
+  }
+  const last=act.beat===hits.length-1,hold=last?Math.max(.094,snap):snap;
+  const force=1-smooth(clamp((elapsed-hold*.38)/hold));
+  const reach=force*(last?10:7);
+  const key=elapsed<hold?hits[act.beat]:last?ready:back;
+  return pose(key,dir,reach,act.id===14&&act.beat===1?3*force:0,.074*force);
+}
+function kicks(act,dir,elapsed){
+  if(act.beat===undefined)return pose('knee',dir,0,2);
+  // The chase moves for 81 ms. Contact is scheduled at 82 ms after
+  // each takeoff and can face a new opponent for the next kick.
+  const last=act.beat===5,air=Math.sin(Math.PI*clamp(elapsed/(last?.173:.136)));
+  const key=elapsed<.046?'tuck':elapsed<.112?(act.beat%2?'kick':'side'):last?'land':'knee';
+  const m=pose(key==='side'?'kick':key,dir,6*air,(last?16:10)*air,-.065*air);
+  if(key==='side'){m.sheet='kick';m.frame=0;m.after=elapsed}
+  return m;
+}
+
+export function castMotion(h,t){
+  const act=h.state??h.followThrough;
+  if(!act||act.cancelled||act.id<0||h.dash?.manual)return null;
+  const {id,at,wind}=act,dir=act.facing??act.a;
+  const elapsed=t-act.beatAt;
+  if(!h.state&&elapsed>=(id===34?.196:.149))return null;
+  const after=t-(act.releaseAt??at+wind);
+  const time=after<0?after/wind:after;
+  if(tracks[id])return track(tracks[id],dir,time);
+  if(combinations[id])return combo(act,dir,time,elapsed);
+  if(id===34)return kicks(act,dir,elapsed);
+  if(id===blinkId){
+    const k=clamp((t-at)/wind),reach=1-smooth(clamp((after-.025)/.098));
+    if(!act.landed)return pose('draw',dir,0,7*Math.sin(k*Math.PI),-.08);
+    return pose(act.struck.size%2?'chop':'rise',dir,8*reach,0,.086*reach);
+  }
+  if(id===40&&after>=.06&&after<.165)return pose('kick',dir,4,7*Math.sin(Math.PI*(after+.018)/.213),-.05);
+  return handForm(act,t);
+}

@@ -4,6 +4,7 @@ import {preparePrism,prismCharge,prismHit} from './prism.js';
 import {drawWind} from './whirlwind.js';
 import {fingertip,drawRay} from './rays.js';
 import {handForm} from './forms.js';
+import {castMotion} from './choreography.js';
 import {electric} from './elements.js';
 import {sheets,spiritSheet,tint,flightLift,drawSpirit,orbit,wake,cutMotion} from './technique-effects.js';
 import {burstArt,scatter,storm,frames} from './impact-art.js';
@@ -253,37 +254,15 @@ function line(c,x,y,w,h,frac,tint){
   c.fillStyle=tint;c.fillRect(x-w*.5,y,w*frac,h);
   c.fillStyle='#fff6';c.fillRect(x-w*.5,y,w*frac,h*.38);
 }
-// Hold the outstretched frame through the last visible pulse, then ease
-// the torso back into place before the feet are allowed to move.
-function releasePose(act,age){
-  const after=age-act.wind,k=unit(age/act.wind);
-  const gather=Math.sin(k*Math.PI*.75);
-  const thrust=ease((after+.075)/.11),settle=ease((after-act.hold+.13)/.14);
-  const brace=thrust*(1-settle);
-  const burst=after<0?0:Math.exp(-after*13);
-  const pulse=act.id===6&&after>=0&&after<.32?Math.sin(after*Math.PI/.14)**2:0;
-  const reach=-3*gather*(1-thrust)+(9+5*burst+4*pulse)*brace;
-  return {frame:thrust>.12?5:4,x:Math.cos(act.a)*reach,y:Math.sin(act.a)*reach+2.6*gather*(1-thrust)-1.5*brace,
-    tilt:-.13*gather*(1-thrust)+(.092+.075*burst+.048*pulse)*brace};
-}
-function hero(c,g,lights,visibility=0){
+function hero(c,g,lights,visibility=0,solo=false){
   const t=g.time,h=g.hero,act=h.state;
   const counter=t-(g.arena?.counterAt??-1);
-  let m,face=h.angle;
+  let m=castMotion(h,t),face=m?.facing??h.angle;
   if(counter<.26){
     face=Math.atan2(g.boss.y-h.y,g.boss.x-h.x);
     const reach=Math.sin(Math.PI*ease(counter/.26));
     m={frame:counter<.043?4:5,x:Math.cos(face)*reach*17,y:Math.sin(face)*reach*12-4*reach,tilt:.2*reach};
-  }else if(act&&[2,3,4,26,40,44,48,50].includes(act.id))m=handForm(act,t);
-  else if(act?.id===blinkId){
-    const hit=t-act.at-act.wind,reach=ease((hit+.036)/.068)*(1-ease((hit-.045)/.132));
-    const rise=hit<0?Math.sin(Math.PI*(t-act.at)/act.wind):0;
-    m={frame:hit<-.016?4:5,x:Math.cos(act.a)*reach*11,y:Math.sin(act.a)*reach*9-rise*7,tilt:.17*reach-.08*rise};
-  }else if(h.dash?.kick){
-    const u=unit((t-h.dash.at)/.177);
-    m={frame:5,x:Math.cos(h.dash.a)*9,y:-Math.sin(u*Math.PI)*24,tilt:.35*Math.sin(u*Math.PI)};
-  }else if(act?.hold)m=releasePose(act,t-act.at);
-  else if(act){
+  }else if(!m&&act?.id===-1){
     const age=t-act.at,after=act.strikeAt===undefined?age-act.wind:strikeAge(t-act.strikeAt);
     const k=ease(age/act.wind),force=ease((after+.056)/.102)*(1-ease((after-.032)/.21));
     const push=force*14-k*3*(1-unit(after/.2));
@@ -298,7 +277,9 @@ function hero(c,g,lights,visibility=0){
   if(visibility){
     c.save();c.translate(h.x,h.y-pose.up);c.globalAlpha*=visibility;draw(c);c.restore();
   }else figure(c,lights,h.x,h.y,112,32,pose.up,flash,draw);
-  line(c,h.x,h.y-(g.p.ride===4?84:115),53,5,h.hp/g.status.max,'#5bea7a');
+  if(solo)return;
+  const lift=Math.max(0,-(m?.y||0)-4);
+  line(c,h.x,h.y-(g.p.ride===4?84:115)-lift,53,5,h.hp/g.status.max,'#5bea7a');
   if(g.ally&&!visibility){
     const e=g.boss;
     const dx=g.lane?e.x+94:clamp(e.x+94,70,W-70),dy=e.y-56;
@@ -1191,6 +1172,17 @@ export function viewRect(g,w,h){
 }
 export function paint(canvas,map,g,w,h,view=null){
   const c=canvas.getContext('2d'),t=g.time;
+  if(view?.solo){
+    // Keep the real simulation and facing, with an unobstructed view of
+    // the planted foot and enough headroom for the jump kick.
+    const span=g.p.ride===4?126:158,scale=canvas.height/span;
+    c.setTransform(scale,0,0,scale,0,0);
+    terrain(c,g.info.map,980,358,canvas.width/scale,span);
+    c.translate(canvas.width/scale*.5-g.hero.x,span*.81-g.hero.y);
+    c.imageSmoothingQuality='high';
+    hero(c,g,[],0,true);
+    return;
+  }
   // The floor tiles and luminous layers are close to display resolution.
   // Use bilinear sampling there, retaining mip filtering on scaled-down actors.
   c.imageSmoothingQuality='low';

@@ -8,6 +8,7 @@ import {castMotion} from './choreography.js';
 import {electric} from './elements.js';
 import {sheets,spiritSheet,tint,flightLift,drawSpirit,orbit,wake,cutMotion} from './technique-effects.js';
 import {burstArt,scatter,storm,frames} from './impact-art.js';
+import {drawDamage} from './damage-art.js';
 import {swordWheel,hammerFist,innerArt,groundedArt,flyingArt,iceSpire,comet,guardWave} from './flow-art.js';
 import {azureRig,drawPair,twinImpact} from './twin-flight.js';
 import {inkDraw,nineBlades,inkContact,thunderCage} from './finishing-arts.js';
@@ -946,11 +947,11 @@ function drawFx(c,f,t,g){
       c.beginPath();c.arc(0,0,8,0,tau);c.clip();
       c.drawImage(atlas.badges,314,942,309,309,-8,-8,16,16);break;
     case 'text':{
-      const multi=f.suns>1,special=multi||f.style!=='normal';c.globalAlpha=fade;
+      // Incoming damage and healing stay in the player's HP units.
+      c.globalAlpha=fade;
       c.translate(f.dx*ease(u),-ease(u)*35-15*u);
-      const label=multi?f.txt+' ('+f.suns+'타)':f.txt;
-      lettering(c,label,0,0,(g.lane?.stats?gateScale:1)*(special?23:18)*(1+.29*Math.sin(unit(u*3)*Math.PI)),
-        multi?'#ffdc72':({bad:'#ff8276',heal:'#83ff8f',crit:'#ffd035',burn:'#ff9046',shock:'#84faff',normal:'#fffde8'})[f.style]);break;
+      lettering(c,f.txt,0,0,(g.lane?.stats?gateScale:1)*23*(1+.29*Math.sin(unit(u*3)*Math.PI)),
+        f.style==='heal'?'#83ff8f':'#ff8276');break;
     }
     case 'name':
       c.translate(g.hero.x-f.x,g.hero.y-f.y);
@@ -1032,26 +1033,17 @@ export function laneScenery(c,g,x,y,vw,vh){
   dusk.addColorStop(0,'#140d2200');dusk.addColorStop(.32,'#20132d7d');dusk.addColorStop(1,'#180e25cc');
   c.fillStyle=dusk;c.fillRect(0,base-28,vw,Math.max(0,vh-base+28));
 }
-function numbers(c,g,view,left,top,right,bottom){
-  const labels=[],scale=g.lane?.stats?gateScale:1;
+function numbers(c,g,view,rect){
+  const hits=[],scale=g.lane?.stats?gateScale:1;
+  const {x,y,vw,vh}=rect;
   for(const f of g.fx){
     if(f.type==='name'&&!view&&!g.peek){drawFx(c,f,g.time,g);continue}
-    if(f.type!=='text'||f.x<left||f.x>right||f.y<top||f.y>bottom)continue;
+    if(f.type!=='text'||f.x<x-24||f.x>x+vw+24||f.y<y-30||f.y>y+vh+155)continue;
     if(g.p.damageNumbers===false&&f.style!=='heal')continue;
-    if(!f.recent){drawFx(c,f,g.time,g);continue}
-    // Reserve a line for each visible total. Give the closest simultaneous hits
-    // a short second row instead of stacking the digits over one another.
-    const y=f.y-ease((g.time-f.at)/f.duration)*35;
-    const w=(Math.max(30,f.txt.length*14)+(f.suns>1?66:0))*scale;
-    // Leave room to see the falling enemies between simultaneous damage
-    // labels. Exclusion zones stay anchored to impact positions as text rises.
-    if(g.info.crowd&&!g.preview&&labels.some(a=>Math.abs(f.x-a.x)<(a.w+w)*.5+22&&Math.abs(f.y-a.base)<57))continue;
-    let offset=0;
-    while(offset<60*scale&&labels.some(a=>Math.abs(f.x-a.x)<(a.w+w)*.5&&Math.abs(y-offset-a.y)<23*scale))offset+=24*scale;
-    if(offset>=60*scale)continue;
-    labels.push({x:f.x,y:y-offset,w,base:f.y});
-    c.save();c.translate(0,-offset);drawFx(c,f,g.time,g);c.restore();
+    if(f.recent==null)drawFx(c,f,g.time,g);
+    else hits.push(f);
   }
+  if(hits.length)drawDamage(c,hits,g,rect,scale);
 }
 // Cropped ink, lightning, fire and directional marks on the 1254 px sheet.
 // Use the same locked endpoints as damageZone, even after the caster moves.
@@ -1291,7 +1283,7 @@ export function paint(canvas,map,g,w,h,view=null){
   const visibility=heroVisibility(g);
   if(visibility>.01)hero(c,g,lights,visibility);
   if(g.arena)arenaFlare(c,g,decal,line,lettering);
-  numbers(c,g,view,x-100,y-70,x+vw+100,y+vh+155);
+  numbers(c,g,view,{x,y,vw,vh});
   if(g.arena)arenaMotes(c,g,x,y,vw,vh);
   else for(let i=0;i<19;i++){
     const px=(i*233.49+t*(13+i%6)*2)%vw,py=(i*84.43+t*(31+3*i%8))%vh;

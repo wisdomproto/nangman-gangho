@@ -105,7 +105,7 @@ h1 img{display:block;width:100%}
 #openMap canvas{display:block;width:100%;height:100%}
 #openMap{position:absolute;right:calc(var(--right) + 169px);top:17px;width:106px;height:64px;border:3px solid #41231ec4;background:#391f1c96;border-radius:11px}
 #combo{position:absolute;left:calc(var(--left) + 6px);top:109px;transform:rotate(-6deg);font-size:21px;color:#fff9b5}
-#combo b{font-size:42px;color:#ffce32;font-weight:400}
+#combo b{display:inline-block;transform-origin:left center;font-size:42px;color:#ffce32;font-weight:400}
 #combo span{display:block;width:max-content;margin-top:-3px;color:#fff8d4;font-size:22px;paint-order:stroke;-webkit-text-stroke:4px #902d0c;text-shadow:0 3px #69220f}
 @media(prefers-reduced-motion:no-preference){#combo span{animation:sweepIn .18s ease-out;transform-origin:left center}}
 @keyframes sweepIn{from{transform:translateX(-6px) scale(.83)}60%{transform:scale(1.13)}}
@@ -360,6 +360,7 @@ button.go:disabled{filter:grayscale(.84);opacity:.68}
 .menuOptions button+button{border-top:2px solid #efdbb9}
 .menuOptions svg{flex:none;width:26px;height:26px;stroke:#a56028;stroke-linejoin:round;stroke-linecap:round;stroke-width:2.4;fill:none}
 .menuOptions svg ellipse{fill:#a56028}
+.menuOptions small{display:block;color:#8a512b;font-size:15px;line-height:1.1;margin-top:3px}
 .menuOptions button span{margin-left:auto;display:flex;align-items:center;color:#845b43;font-size:18px;gap:10px}
 .menuOptions button span:after{content:"";width:67px;height:36px;border:2px solid #653b2b;border-radius:22px;box-shadow:inset 0 3px #51291630,0 2px white;
   background:radial-gradient(circle at 17px 50%,#fffce9 11px,#ebcf9c 12px 13px,#623727 14px 15px,transparent 16px),#b39379}

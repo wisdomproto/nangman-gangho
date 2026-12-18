@@ -10,6 +10,7 @@ import {huntLimit,huntTarget,nextHuntTarget,huntLevel,nextHuntGate,huntRoom,accr
 import {atlas,loadArt,loadForms,avatar,cell} from './actors.js';
 import {formSheets} from './forms.js';
 import {paint,paintMap,prepareEffects,prepareSpirits,laneScenery} from './render.js';
+import {damageScale} from './damage-art.js';
 import {loadChief} from './duel-art.js';
 import {foeSheet} from './foes.js';
 import {chiefStance,keeperStance} from './stances.js';
@@ -430,7 +431,14 @@ function hud(){
   const sweep=g.sweep?.count>=10&&g.time-g.sweep.at<.96?g.sweep.count:0;
   const counter=$('combo'),burst=counter.lastElementChild;
   counter.hidden=!combo;burst.hidden=!sweep;
-  if(combo)write(counter.firstElementChild,String(combo));
+  const count=counter.firstElementChild;
+  if(combo&&count.textContent!==String(combo)){
+    write(count,String(combo));
+    if(!g.reducedMotion){
+      count.getAnimations?.().forEach(a=>a.cancel());
+      count.animate?.([{transform:'scale(1.22)',color:'#ffffec'},{transform:'scale(1)'}],{duration:165,easing:'ease-out'});
+    }
+  }
   if(sweep)write(burst,sweep+'명 격파!');
   if(g.time>=announcement)write($('callout'),'');
   orderSpells();
@@ -574,13 +582,13 @@ function menuAvatar(){
   else loadArt([key]).then(draw).catch(()=>{face.hidden=true});
 }
 function gameMenu(){
-  const option=(cmd,label,path)=>`<button role="switch" data-do="${cmd}" aria-label="${label}">
-    <svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>${label}<span aria-hidden="true"></span></button>`;
+  const option=(cmd,label,path,note='')=>`<button role="switch" data-do="${cmd}" aria-label="${label}"${note?' aria-description="'+note+'"':''}>
+    <svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>${note?'<div>'+label+'<small>'+note+'</small></div>':label}<span aria-hidden="true"></span></button>`;
   show('menu','게임 메뉴',menuProfile(true)+
     '<div class="menuOptions">'+
     option('audio:music','배경음악','<path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/>')+
     option('audio:effects','효과음','<path d="M3 9h4l5-5v16l-5-5H3ZM16 9q3 3 0 6m3-9q6 6 0 12"/>')+
-    option('display:damageNumbers','피해량 표시','<path d="M2 14l5-5-2-6 7 4 6-5-1 7 5 3-6 2-1 7-4-6-6 5 2-6Z"/>')+
+    option('display:damageNumbers','피해량 표시','<path d="M2 14l5-5-2-6 7 4 6-5-1 7 5 3-6 2-1 7-4-6-6 5 2-6Z"/>','적에게 준 피해 ×'+damageScale.toLocaleString('ko-KR'))+
     option('display:screenShake','흔들림·굴절','<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 8l-1 4 1 4m18-8 1 4-1 4m-10 1h2"/>')+
     option('display:showHints','지령 안내','<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01"/>')+
     (canExpand?option('fullscreen','전체 화면','<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>'):'')+

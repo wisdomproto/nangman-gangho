@@ -201,12 +201,13 @@ export class Battle{
         f.txt=String(Number(f.txt)+Number(txt));f.duration=this.time-f.at+.47;f.recent=this.time;
         if(burst)f.suns++;
         if(style==='crit')f.style=style;
-        return;
+        return f;
       }
       let y=p.y-lift;
       if(this.info.crowd&&!this.preview&&Math.abs(p.x-this.hero.x)<70&&Math.abs(y-this.hero.y)<110)
         y=Math.min(y,this.hero.y-(this.p.ride===4?86:112));
-      p.label=this.visual('text',p,.54,{txt,style,dx:drift*.34,y,recent:this.time,suns:burst?1:0});
+      p.label=this.visual('text',p,.54,{txt,style,dx:drift*.34,y,recent:this.time,suns:burst?1:0,boss:p.boss});
+      return p.label;
     }else this.visual('text',p,.59,{txt,style,dx:drift,x:p.x+(player?side*51:0),y:p.y-lift});
   }
   damage(e,power,type=0,impact=null){
@@ -225,7 +226,8 @@ export class Battle{
       onContact(this,e,type,power);
       this.sound('impact',type,e.x-this.hero.x);
     }
-    this.text(e,String(raw),dot?'burn':shock?'shock':crit||type===4?'crit':'normal',undefined,impact?.sunIndex!==undefined);
+    const label=this.text(e,String(raw),dot?'burn':shock?'shock':crit||type===4?'crit':'normal',undefined,impact?.sunIndex!==undefined);
+    if(crit)label.critical=true;
     if(e.boss&&e.hp<=e.max*.54&&!this.second){
       this.second=true;e.next=this.time+.35;
       if(e.chief)this.lane.turn=0;
@@ -245,6 +247,12 @@ export class Battle{
       }else if(!this.arena)this.notify(this.name+' 격노!',.9);
     }
     if(e.hp>0)return;
+    // A phase change can rescue a boss. Celebrate only a confirmed defeat,
+    // keeping the running total when a flurry lands the last hit.
+    if(!e.ore){
+      label.finishAt=this.time;
+      label.duration=this.time-label.at+(e.boss?.74:.68);
+    }
     if(e.home)e.camp.live--;
     this.kills++;this.combo=this.time-this.chain<2.2?this.combo+1:1;this.chain=this.time;
     if(!this.preview&&!this.trial){

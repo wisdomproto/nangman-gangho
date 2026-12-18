@@ -5,6 +5,7 @@ import {fresh} from './progress.js';
 import {laneClear,remaining} from './challenge.js';
 import {wavefronts} from './shockwave.js';
 import {strikeAge} from './reactions.js';
+import {damageText} from './damage-art.js';
 
 const dt=1/120;
 const waves=g=>wavefronts(g,0,0,3000,2500);
@@ -87,6 +88,8 @@ test('A last-tick boss kill locks the score before the pause and slow motion',()
     g.lane.finish=g.time+1.5*dt;
     g.event(0,()=>g.damage(g.boss,1e6,-1));tick(g);
     assert.equal(g.state,'clear');
+    assert.equal(g.boss.label.finishAt,g.time);
+    assert.equal(g.boss.label.boss,true);
     const score=remaining(g),at=g.time;
     assert.ok(score>0&&score<dt);
     tick(g,18);
@@ -104,8 +107,31 @@ test('The final boss phase change and ordinary wave clear never trigger the fini
   const {g}=gate(false,99);
   g.damage(g.boss,1e12,4);tick(g,14);
   assert.ok(g.ally&&g.boss.hp>0);assert.equal(g.state,'fight');
+  assert.equal(g.boss.label.finishAt,undefined);
   assert.ok(!g.fx.some(f=>f.type==='finisher'));
   const ordinary=new Battle(fresh(),undefined,undefined,true);
   ordinary.finishLane();tick(ordinary,18);
   assert.ok(ordinary.time>.14);assert.ok(!ordinary.fx.some(f=>f.type==='finisher'));
+});
+
+test('Outgoing labels scale only at display time and carry at Korean unit boundaries',()=>{
+  for(const [raw,label] of [[1,'1,000'],[73,'73,000'],[9999,'9,999,000'],[10000,'1,000만'],
+    [99999,'9,999만'],[100000,'1억'],[115000,'1.15억'],[999999999,'9,999억'],[1e9,'1조']]){
+    assert.equal(damageText(raw),label);
+  }
+});
+
+test('A flurry counts once, pops again on defeat, and keeps the unscaled total',()=>{
+  const {g,e}=field(-1,75);
+  e.hp=e.max=73;
+  g.damage(e,25,3,{sunIndex:0});
+  const hit=e.label;
+  assert.equal(hit.recent,0);assert.equal(hit.finishAt,undefined);assert.equal(e.hp,48);
+  g.time=.12;g.status.crit=1;g.status.critPower=2;
+  g.damage(e,24,3,{sunIndex:1});
+  assert.equal(e.label,hit);assert.equal(hit.finishAt,.12);assert.ok(hit.duration>.75);
+  assert.equal(hit.suns,2);assert.equal(hit.txt,'73');assert.ok(hit.critical);
+  assert.equal(e.hp,0);assert.equal(g.kills,1);assert.equal(g.combo,1);
+  g.text(g.hero,'−12','bad');g.text(g.hero,'+2','heal');
+  assert.deepEqual(g.fx.slice(-2).map(f=>[f.txt,f.recent]),[['−12',undefined],['+2',undefined]]);
 });

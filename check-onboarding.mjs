@@ -135,6 +135,57 @@ test('early play and already earned rewards survive the guide reorder',()=>{
   assert.equal(claim(old,'main',0),false);
 });
 
+test('guided actions lead back to the field reward but prior completions do not lock the field',()=>{
+  const p=fresh();
+  record(p,'kill',20);claim(p,'main',0);
+  p.xp=levelXP(p);
+  assert.equal(tip(p,'character'),'[data-menu="levelUp"]');
+  assert.ok(levelUp(p));
+  assert.equal(tip(p,'character'),'#close');
+  assert.equal(tip(p),'');
+  assert.equal(tip(p,'','','0',{walked:true,summoning:true}),'');
+  assert.equal(tip(p,'','','0',{walked:true}),'#taskPay');
+  p.showHints=false;
+  assert.equal(tip(p,'','','0',{walked:true}),'');
+});
+
+test('an optional reminder still works during equipment comparison and respects the guide switch',()=>{
+  const p=fresh();
+  Object.assign(p.activities,{index:221,journey:{event:'points',cursor:80,goal:49}});
+  p.level=50;p.growth=[10,10,10,10,7,0];
+  p.summon.pending={slot:0,id:8};
+  const before=structuredClone(p),mode={requested:true};
+  assert.equal(mainJob(p).n,222);
+  assert.equal(tip(p,'character','','1'),'');
+  assert.equal(tip(p,'character','','1',mode),'[data-menu^="point:"]');
+  assert.match(guideCopy(p,mainJob(p),'point:4')[1],/49점/);
+  assert.deepEqual(p,before);
+  p.showHints=false;
+  assert.equal(tip(p,'character','','1',mode),'');
+});
+
+test('repeat orders use the actual stat, forge slot and enhancement payment',()=>{
+  const p=fresh();
+  p.ore=30;p.coins=999;p.insight=3;
+  const mode={requested:true};
+  const order=(event,slot)=>{p.activities.journey={event,cursor:84,slot,goal:1}};
+  order('train',3);
+  assert.equal(tip(p,'character','','0',mode),'[data-menu="train:3"]');
+  order('forge',1);p.forge[0]=3;p.ore=forgeFee(p,1);
+  assert.equal(tip(p,'gear','forge','0',mode),'[data-menu="strike"]');
+  assert.match(guideCopy(p,mainJob(p),'strike')[0],/방어구/);
+  order('mastery');
+  assert.equal(tip(p,'book','art','0',mode),'[data-menu^="upgrade:"]');
+  p.pages[12]=12;
+  assert.match(guideCopy(p,mainJob(p),'upgrade:12')[1],/비급 2권/);
+  order('draw');p.stones=drawCost;
+  assert.equal(tip(p,'shop','','0',mode),'[data-menu="autoDraw"]');
+  assert.equal(tip(p,'shop','','0',{...mode,summoning:true}),'');
+  p.summon.pending={slot:0,id:1};
+  assert.equal(tip(p,'shop','','0',mode),'');
+  assert.match(guideCopy(p,mainJob(p),'shop')[1],/Lv.10에 자동 승급/);
+});
+
 test('level guidance uses the actual wallet even with unclaimed hunt XP',()=>{
   const p=lesson(0);
   p.huntLoot.xp=levelXP(p);

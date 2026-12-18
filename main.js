@@ -2,7 +2,7 @@ import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
 import {save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,spare,growthState,reward,menuAlerts,canDraw,fee,trainingMax,forgeIndex,forgeAlerts} from './progress.js';
 import {createScreenWake} from './screen-wake.js';
 import {mainJob,resetPeriods,listJobs,readyQuest,readyXPQuest} from './economy.js';
-import {activities,createOnboarding} from './activities.js';
+import {activities,createOnboarding,forgeTarget} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards} from './menus.js';
 import {huntLimit,huntTarget,nextHuntTarget,huntLevel,nextHuntGate,huntRoom,accrueHunt,collectHunt,canCollect,slotLevels,openSlots} from './progress.js';
@@ -31,8 +31,7 @@ const menus=createMenus({p,show,refresh,sound,say,exit:close,
     repeatDemo=()=>{silenceArts();demoTick=practice(i,variant);demoTick(0)};
     repeatDemo();
   }});
-// Let a running summon and its equipment decisions finish before a guide takes focus.
-const onboarding=createOnboarding(view,p,()=>({active:!!battle&&!battle.lane&&!menus.summoning,modal}),stopInput);
+const onboarding=createOnboarding(view,p,()=>({active:!!battle&&!battle.lane,modal,summoning:menus.summoning}),stopInput);
 const events=activities({p,show,save,refresh,sound,say,view,launch:d=>{
   announcement=0;battle.begin(true,true,d);close();
 }});
@@ -564,7 +563,7 @@ function gameMenu(){
     option('audio:effects','효과음','<path d="M3 9h4l5-5v16l-5-5H3ZM16 9q3 3 0 6m3-9q6 6 0 12"/>')+
     option('display:damageNumbers','피해량 표시','<path d="M2 14l5-5-2-6 7 4 6-5-1 7 5 3-6 2-1 7-4-6-6 5 2-6Z"/>')+
     option('display:screenShake','흔들림·굴절','<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 8l-1 4 1 4m18-8 1 4-1 4m-10 1h2"/>')+
-    option('display:showHints','초보자 안내','<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01"/>')+
+    option('display:showHints','지령 안내','<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01"/>')+
     (canExpand?option('fullscreen','전체 화면','<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>'):'')+
     option('display:keepAwake','자동 사냥 중 화면 유지','<circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/>')+
     '</div><p id="fullscreenHint" class="hint" role="status"'+(canExpand||installed||!touchScreen?' hidden':'')+
@@ -831,6 +830,12 @@ function command(key){
   }
 }
 $('start').onclick=()=>enter();$('fitting').onclick=()=>enter(true);
+for(const [id,page] of [['summonLevel','rates'],['summonSettings','drawOptions']]){
+  $(id).onclick=()=>{
+    if(!battle||modal||battle.lane)return;
+    sound('ui');menus.home('shop',page);
+  };
+}
 $('shop').onclick=()=>{
   if(!battle||modal||battle.lane)return;
   if(menus.stopSummon()){sound('ui');say('자동 소환 중지');return}
@@ -863,6 +868,7 @@ $('guide').onclick=()=>{
     guideLock=performance.now()+450;
     return;
   }
+  onboarding.request(mainJob(p));
   followGuide();
 };
 $('growthTip').onclick=()=>{if(battle&&!modal)followGuide($('growthTip').dataset.route)};
@@ -880,14 +886,17 @@ function followGuide(route){
   if(route==='daily')return events.jobs('daily');
   if(route==='jobs')return events.jobs();
   if(route==='shop')return menus.home('shop');
-  if(route==='char')return menus.home('character');
+  if(route==='char'){
+    if(mission&&job.slot!=null&&p.coins<fee(p,job.slot)&&canCollect(p.huntLoot))return openChest();
+    return menus.home('character');
+  }
   if(route==='gear')return menus.home('gear');
   if(route==='loadout')return menus.home('book');
   if(route==='points'){menus.home('character');menus.command('char:1');return}
-  if(route==='arts')return menus.direct(nextLesson(p));
+  if(route==='arts')return menus.direct((mission?nextLesson(p,true):undefined)??nextLesson(p));
   if(route==='book')return menus.direct(rankedArts(p).find(id=>requirements(p,id).ready));
   if(route==='forge'||route==='armor'){
-    const index=route==='armor'?1:mission&&!job.lesson&&job.slot!=null?job.slot:forgeIndex(0,p.wear[0]);
+    const index=route==='armor'?1:forgeTarget(p,mission?job:null);
     menus.home('gear');menus.command('forge:'+index);return;
   }
   if(route==='stage')return challenge();

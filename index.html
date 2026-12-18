@@ -137,6 +137,16 @@
           </svg>
           <span>도전하기<small id="targetStage"></small></span>
         </button>
+        <div id="summonTools" role="group" aria-label="장비 소환 관리">
+          <button id="summonLevel" aria-label="소환 레벨과 확률" aria-haspopup="dialog">
+            <span>소환 Lv.1</span><i aria-hidden="true"></i>
+          </button>
+          <button id="summonSettings" aria-label="자동 소환 설정" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round">
+              <g id="drawCogIcon"><path d="M10 2h4l.7 3 2 .9 2.7-1.3 2.1 3.6-2.2 2v3.6l2.2 2-2.1 3.6-2.7-1.3-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.3-2.1-3.6 2.2-2v-3.6l-2.2-2 2.1-3.6 2.7 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.5"/></g>
+            </svg>
+          </button>
+        </div>
         <button id="shop" aria-label="장비 소환">
           <span class="summonOrb" aria-hidden="true"><i class="crystal"></i></span>
           <span class="summonText">장비 소환<small></small></span>
@@ -182,6 +192,7 @@
             <span>소하 사저</span>
           </div>
           <div class="guideCopy"><strong></strong><p></p></div>
+          <button id="guideDismiss" aria-label="지령 안내 닫기" hidden>×</button>
         </div>
         <div class="touchPoint" aria-hidden="true">
           <svg viewBox="0 0 72 88">

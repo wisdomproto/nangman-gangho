@@ -1,6 +1,6 @@
 import {resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claim,claimAll,offers,available,rewardTicket,trials,dungeon,complete,dailyKeys} from './economy.js';
 import {canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarget,
-  forgeNames,forgeOdds,growthNames,growthRate,powerNames,rankedArts,assigned} from './progress.js';
+  forgeNames,forgeOdds,forgeState,growthNames,growthRate,growthState,powerNames,rankedArts,assigned,requirements,drawProgress} from './progress.js';
 import {books} from './codex.js';
 import {timeLimit} from './challenge.js';
 import {adSource,presentRewarded} from './rewarded.js';
@@ -310,17 +310,20 @@ export {activities};
 // First-time field and menu guidance.
 const nav=name=>'#nav [data-pane="'+name+'"]';
 const command=name=>'[data-menu="'+name+'"]';
-const section={draw:'shop',level:'character',attack:'character',health:'character',points:'character',
-  stage:'',forge:'gear',arts:'book',loadout:'book',gold:'world',xp:'world'};
+const section={draw:'shop',level:'character',attack:'character',health:'character',train:'character',points:'character',
+  stage:'',forge:'gear',wear:'gear',arts:'book',loadout:'book',mastery:'book',gold:'world',xp:'world'};
+export const forgeTarget=(p,job)=>!job?.lesson&&job?.slot!=null?job.slot:forgeIndex(0,p.wear[0]);
 
 // Only point at actions the player can take. All taps still go through the
 // regular controls, including their costs, confirmations and disabled states.
-export function firstStep(p,job,modal='',detail='',branch='0'){
-  if(!p.showHints||!firstMission(p,job))return '';
+export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,walked=false,summoning=false}={}){
+  if(!p.showHints||(!requested&&!firstMission(p,job)))return '';
+  // Keep the stop button usable and let an unattended run keep drawing.
+  if(!modal&&summoning)return '';
   const {event,goal,count,slot}=job,home=section[event];
   const done=count>=goal,trial=event==='gold'||event==='xp';
   if(done){
-    if(!modal)return job.tutorial?'':'#taskPay';
+    if(!modal)return !job.tutorial||walked?'#taskPay':'';
     if(modal!==home&&!(trial&&modal==='dungeons'))return '';
     if(detail)return ['forge','art','learnable'].includes(detail)?'.popupClose':'';
     return '#close';
@@ -329,6 +332,7 @@ export function firstStep(p,job,modal='',detail='',branch='0'){
     if(!modal)return '#huntChest';
     return modal==='hunt'?'#takeHunt':modal===home&&!detail?'#close':'';
   }
+  if(event==='level'&&modal==='jobs'&&requested)return '[data-do^="claimAll:"]';
   if(event==='kill'||(event==='level'&&p.xp<levelXP(p)))return !modal&&!p.auto?'#auto':'';
   if(event==='stage')return !modal&&!p.challengeTaught?'#challenge':'';
   if(trial){
@@ -340,12 +344,13 @@ export function firstStep(p,job,modal='',detail='',branch='0'){
     if(!modal)return '#huntChest';
     return modal==='hunt'?'#takeHunt':modal===home&&!detail?'#close':'';
   }
-  if(event==='draw'&&p.stones<drawCost)return '';
+  // During a run the same field control stops summoning or opens a comparison.
+  if(event==='draw'&&(summoning||p.summon.pending||p.stones<drawCost))return '';
   if(event==='loadout'&&modal==='book'&&!detail){
     const id=rankedArts(p).find(i=>!assigned(p,i));
     return id===undefined?'':command('equip:'+id);
   }
-  if(event==='forge'&&p.ore<forgeFee(p,forgeIndex(0,p.wear[0])))return '';
+  if(event==='forge'&&!forgeState(p).ready&&p.ore<forgeFee(p,forgeTarget(p,job)))return '';
   // Guide the player to a free lesson, including newly unlocked starter arts.
   if(event==='arts'){
     const id=nextLesson(p,true);
@@ -356,15 +361,19 @@ export function firstStep(p,job,modal='',detail='',branch='0'){
   if(!modal)return event==='draw'?'#shop':home?nav(home):'';
   if(modal!==home)return '';
   if(detail){
-    if(event==='forge'&&detail==='forge')return command('strike');
+    if(event==='forge'&&detail==='forge')return command(forgeState(p).ready?'breakForge':'strike');
+    if(event==='mastery'&&detail==='art')return '[data-menu^="upgrade:"]';
     return '';
   }
   switch(event){
     case 'draw':return command('autoDraw');
     case 'level':return command(branch==='3'?'char:0':'levelUp');
-    case 'attack':case 'health':return command(branch==='0'?'train:'+slot:'char:0');
-    case 'points':return branch==='1'?'[data-menu^="point:"]':command('char:1');
-    case 'forge':return command('forge:'+forgeIndex(0,p.wear[0]));
+    case 'attack':case 'health':case 'train':return command(branch==='0'?'train:'+slot:'char:0');
+    case 'points':
+      if(branch!=='1')return command('char:1');
+      return growthState(p).ready?command('advanceGrowth'):'[data-menu^="point:"]';
+    case 'forge':return command('forge:'+forgeTarget(p,job));
+    case 'wear':return command('best');
     default:return '';
   }
 }
@@ -374,8 +383,8 @@ export function firstStep(p,job,modal='',detail='',branch='0'){
 export function guideCopy(p,job,key){
   const {event,count,goal}=job;
   const [action,arg]=key.split(':'),i=Number(arg);
-  const weapon=forgeIndex(0,p.wear[0]);
-  const stat=event==='health'?'체력':'공격력';
+  const part=forgeTarget(p,job);
+  const stat=powerNames[job.slot??0];
   const trial=event==='gold'?'황금전':'연무탑';
   switch(action){
     case 'guide':
@@ -387,7 +396,10 @@ export function guideCopy(p,job,key){
       ['전리품을 열어 봐요','수련에 필요한 금화가 모였어요.\n상자를 열어 보상을 확인해요.'];
     case 'takeHunt':return event==='level'?['경험치 +'+fmt(p.huntLoot.xp),'보상을 받고 캐릭터에서\n레벨을 올려요.']:
       ['금화 +'+fmt(p.huntLoot.coins)+'냥','상자에서 금화를 꺼내면\n능력치 수련에 쓸 수 있어요.'];
-    case 'shop':return ['장비 소환','지령을 깨고 모은 소환석으로\n장비를 뽑아 볼까요?'];
+    case 'shop':{
+      const {level,next}=drawProgress(p);
+      return ['장비 소환 Lv.'+level,(next?'연우 Lv.'+next+'에 자동 승급해요.':'최고 소환 레벨이에요.')+'\n톱니에서 비교 조건을 정해요.'];
+    }
     case 'autoDraw':return ['자동 소환','장비마다 소환석 '+fmt(drawCost)+'개를 써요.\n전장에서 소환 중지를 눌러 멈춰요.'];
     case 'character':
       if(event==='level')return ['레벨을 올릴 시간이에요','적을 잡으면 경험치가 바로 쌓여요.\n캐릭터에서 직접 레벨을 올려요.'];
@@ -395,6 +407,7 @@ export function guideCopy(p,job,key){
       return [stat+' 수련','캐릭터에서 금화를 쓰면\n'+stat+'을 높일 수 있어요.'];
     case 'levelUp':return ['레벨업   Lv.'+p.level+' → Lv.'+(p.level+1),
       '레벨을 올리면 성장점을 받아요.\n경험치 '+fmt(levelXP(p))+' 소모  ·  성장점 +1'];
+    case 'claimAll':return ['경험치 받기','완료한 임무의 보상을 모아 받아요.\n경험치는 레벨업에 쓸 수 있어요.'];
     case 'char':return event==='level'?['수련 탭','수련 탭에서 모은 경험치로\n레벨을 올릴 수 있어요.']
       :i===1?['성장 탭','여기서 성장점을 투자해요.\n이번엔 힘을 키워 볼까요?']
       :['수련 탭','여기에서 금화로 '+stat+'을 높여요.'];
@@ -405,16 +418,24 @@ export function guideCopy(p,job,key){
       return [growthNames[i]+'에 1점 투자',powerNames[i]+' 보너스 '+bonus(p.growth[i])+' → '+bonus(p.growth[i]+1)+'\n'+
         (goal-count===1?'한 번 더 투자하면 지령 완료예요.':'이번 목표는 성장점 '+goal+'점 투자예요.')];
     }
+    case 'advanceGrowth':return ['성장 승급','육각형을 다 채웠어요. 무료로 승급하면\n성장점을 더 투자할 수 있어요.'];
     case 'challenge':return ['관문 돌파 · 제한 시간 '+timeLimit+'초','적을 모두 잡으면 다음 관문이 열려요.\n관문에서는 경험치를 바로 얻어요.'];
     case 'gear':return ['무기 강화','관문에서 얻은 강화석으로\n무기의 공격력을 높여 봐요.'];
-    case 'forge':case 'forgeSlot':return ['무기 강화','착용 중인 무기 종류를 골라요.\n같은 종류로 바꿔도 강화는 유지돼요.'];
-    case 'strike':return [forgeNames[weapon]+' 강화   +'+p.forge[weapon]+' → +'+(p.forge[weapon]+1),
-      '강화석 '+forgeFee(p,weapon)+'개를 써요.\n이번 강화 성공 확률은 '+forgeOdds(p,weapon)+'%예요.'];
+    case 'best':return ['자동 장착','추천 장비를 한꺼번에 장착해요.\n기존 장비는 가방에 남아요.'];
+    case 'forge':case 'forgeSlot':return [forgeNames[part]+' 강화','지령에 표시된 종류를 골라요.\n같은 종류로 바꿔도 강화는 유지돼요.'];
+    case 'strike':return [forgeNames[part]+' 강화   +'+p.forge[part]+' → +'+(p.forge[part]+1),
+      '강화석 '+forgeFee(p,part)+'개를 써요.\n이번 강화 성공 확률은 '+forgeOdds(p,part)+'%예요.'];
+    case 'breakForge':return ['장비 강화 돌파','재료 없이 돌파할 수 있어요.\n모든 부위의 강화 한도가 올라요.'];
     case 'book':return event==='loadout'?['무공 편성','방금 배운 무공을 빈칸에 넣으면\n전투에서 쓸 수 있어요.']:
       ['새 무공을 배워요','레벨과 장비 등 조건을 갖추면\n여기서 새 무공을 익힐 수 있어요.'];
     case 'equip':return [books[i].name+' 장착','+를 누르면 빈칸에 들어가요.\n전투에서 바로 써 봐요.'];
     case 'detail':return [books[i].name,'빨간 점이 뜨면 무공을 배우거나\n강화할 수 있어요.'];
     case 'learnNow':return [books[i].name+' 습득','먼저 무공을 익혀요.\n전투에 쓰려면 직접 장착해요.'];
+    case 'upgrade':{
+      const {need,left}=requirements(p,i);
+      const cost=[need>left?'비급 '+(need-left)+'권':'',left?'수련점 '+left+'점':''].filter(Boolean).join(' · ');
+      return [books[i].name+' 강화',cost+' 소모\n무공을 한 단계 강화해요.'];
+    }
     case 'world':return [trial+' 도전',event==='gold'?'수련에 쓸 금화가 필요하면\n강호에서 황금전을 찾아보세요.'
       :'강호에 있는 연무탑에서\n경험치를 많이 얻을 수 있어요.'];
     case 'dungeons':return [trial+' 입장','던전에서 '+trial+'을 찾아요.\n소탕할 때만 열쇠를 써요.'];
@@ -431,7 +452,7 @@ export function guideCopy(p,job,key){
         return ['전리품이 왔어요','창을 닫고 전리품 상자에서\n수련에 쓸 금화를 꺼내요.'];
       }
       if(event==='draw')return ['장비 소환 성공!',p.summon.pending?'하단에서 다시 비교할 수 있어요.\n창을 닫고 지령 보상을 받아요.':'창을 닫고 전장 오른쪽에서\n지령 보상을 받아요.'];
-      if(action==='back'&&event==='forge')return [forgeNames[weapon]+' 강화 성공!','같은 종류의 새 무기를 장착해도\n강화 수치는 유지돼요.'];
+      if(action==='back'&&event==='forge')return [forgeNames[part]+' 강화 성공!','같은 종류의 장비로 바꿔도\n강화 수치는 유지돼요.'];
       return [job.name+(event==='level'||job.slot!=null?' 달성!':' 완료!'),'창을 닫고 전장 오른쪽에서\n지령 보상을 받아요.'];
   }
   return [job.name,'밝게 표시된 곳을 눌러요.'];
@@ -439,14 +460,21 @@ export function guideCopy(p,job,key){
 
 export function createOnboarding(view,p,state,stopInput){
   const hand=view.querySelector('#guideHand'),panel=view.querySelector('#panel');
-  const hint=view.querySelector('#taskHint');
+  const hint=view.querySelector('#taskHint'),order=view.querySelector('#guide');
+  const dismiss=hand.querySelector('#guideDismiss');
   const speech=hand.querySelector('#guideSpeech'),title=speech.querySelector('strong'),copy=speech.querySelector('p');
   const field=view.querySelector('#battle');
-  let pending=false,last='',target=null;
+  let pending=false,last='',target=null,walked=0,requested=0;
   const stop=()=>{
     target?.removeAttribute('aria-describedby');
     target=null;hand.hidden=true;
   };
+  // Returning players opt in for one order by tapping it. Do not replay the
+  // mandatory tutorial, or block other actions while showing a reminder.
+  function request(job){
+    requested=p.showHints&&(!firstMission(p,job)||state().summoning)?job.n:0;
+    schedule();
+  }
   // Keep the real button's click handler as the only place that spends,
   // awards or navigates. A tap on the painted glove forwards a single click.
   function guard(e){
@@ -454,7 +482,24 @@ export function createOnboarding(view,p,state,stopInput){
     if(!target.isConnected||target.disabled||target.closest('[hidden],[inert]')){
       stop();schedule();return;
     }
-    if(e.type==='click'&&target.contains(e.target))return;
+    // A first draw must still let the player inspect odds and change filters
+    // before committing any stones.
+    if((target.id==='shop'||target.dataset.menu==='autoDraw')&&
+       e.target.closest('#summonTools button,.shopTools [data-menu]'))return;
+    if(requested){
+      if(e.type!=='click'||target.contains(e.target))return;
+      if(e.target.closest('.touchPoint')){
+        e.stopImmediatePropagation();e.preventDefault();target.click();return;
+      }
+      requested=0;stop();
+      if(speech.contains(e.target)){e.stopImmediatePropagation();e.preventDefault()}
+      return;
+    }
+    if(e.type==='click'&&target.contains(e.target)){
+      const job=mainJob(p);
+      if(job.tutorial&&job.count<job.goal)walked=job.n;
+      return;
+    }
     // Suppress drag and hold-to-train while teaching a single tap.
     e.stopImmediatePropagation();
     if(e.type!=='pointerdown')e.preventDefault();
@@ -465,6 +510,10 @@ export function createOnboarding(view,p,state,stopInput){
   }
   window.addEventListener('keydown',e=>{
     if(!target||e.metaKey||e.ctrlKey||e.altKey)return;
+    if(requested){
+      if(e.code==='Escape'){e.stopImmediatePropagation();e.preventDefault();requested=0;stop()}
+      return;
+    }
     e.stopImmediatePropagation();
     if(!['Tab','Enter','Space'].includes(e.code))return;
     e.preventDefault();
@@ -509,14 +558,16 @@ export function createOnboarding(view,p,state,stopInput){
   }
   function update(){
     pending=false;
-    const {active,modal}=state();
-    if(!active||!p.showHints){hint.hidden=true;stop();return}
+    const {active,modal,summoning}=state();
+    if(!active||!p.showHints){requested=0;hint.hidden=true;stop();return}
     const job=mainJob(p),dialog=view.querySelector('.itemVeil');
+    if(!modal||requested!==job.n||job.count>=job.goal)requested=0;
     const waiting=job.event==='level'&&firstMission(p,job)&&job.count<job.goal&&p.xp<levelXP(p);
     hint.hidden=!waiting;
     if(waiting)hint.textContent=!huntRoom(p)&&p.huntLoot.xp?'전리품 경험치 받기\n'+(canCollect(p.huntLoot)?'상자를 열어 보세요':fmt(huntTarget(p)-p.huntLoot.kills)+'명 더 처치'):
       '적을 잡으면 바로 획득\n경험치 '+fmt(p.xp)+' / '+fmt(levelXP(p));
-    const selector=firstStep(p,job,modal,dialog?.dataset.detail,panel.dataset.branch);
+    const selector=firstStep(p,job,modal,dialog?.dataset.detail,panel.dataset.branch,
+      {requested:!!requested,walked:walked===job.n,summoning});
     const fx=view.querySelector('.menuFx,.artResult,.questPrize');
     if(fx){
       observer.observe(fx.parentElement,{childList:true});
@@ -525,8 +576,8 @@ export function createOnboarding(view,p,state,stopInput){
     const root=dialog||view;
     let el=selector&&root.querySelector(selector);
     if(selector===command('strike')){
-      const weapon=root.querySelector(command('forgeSlot:'+forgeIndex(0,p.wear[0])));
-      if(weapon?.getAttribute('aria-pressed')==='false')el=weapon;
+      const part=root.querySelector(command('forgeSlot:'+forgeTarget(p,job)));
+      if(part?.getAttribute('aria-pressed')==='false')el=part;
     }
     // After a lesson the player may equip, replace another art or simply leave.
     if(job.event==='arts'&&dialog?.dataset.detail==='art'&&dialog.querySelector('[data-menu^="equip:"]')){
@@ -555,6 +606,8 @@ export function createOnboarding(view,p,state,stopInput){
     hand.style.setProperty('--touch-y',py*100+'%');
     hand.style.setProperty('--tilt',(point?81:(above?149:28)*(right?1:-1))+'deg');
     hand.classList.toggle('onClaim',pay);
+    hand.classList.toggle('onRequest',!!requested);
+    dismiss.hidden=!requested;
     if(target!==button){
       if(!target)stopInput();
       target?.removeAttribute('aria-describedby');
@@ -578,9 +631,18 @@ export function createOnboarding(view,p,state,stopInput){
   view.addEventListener('transitionend',e=>{if(e.propertyName==='scale')schedule()});
   document.fonts.ready.then(schedule);
   function sync(job){
-    const key=[state().active,job.n,job.count>=job.goal,p.auto,canCollect(p.huntLoot),p.xp>=levelXP(p),p.showHints,
+    const {active,summoning}=state();
+    const blocked=job.event==='draw'?summoning||!!p.summon.pending||p.stones<drawCost:
+      job.event==='forge'?p.ore<forgeFee(p,forgeTarget(p,job)):
+      job.route==='char'&&job.slot!=null&&p.coins<fee(p,job.slot)&&!canCollect(p.huntLoot);
+    const key=[active,summoning,blocked,job.n,job.count>=job.goal,p.auto,canCollect(p.huntLoot),p.xp>=levelXP(p),p.showHints,
       hint.hidden?0:p.xp,hint.hidden||!p.huntLoot.xp?0:p.huntLoot.kills].join('/');
-    if(key!==last){last=key;schedule()}
+    if(key!==last){
+      last=key;
+      order.classList.toggle('withHint',p.showHints&&!!section[job.event]&&job.count<job.goal&&!blocked&&
+        (job.event!=='level'||p.xp>=levelXP(p)));
+      schedule();
+    }
   }
-  return {schedule,sync};
+  return {schedule,sync,request};
 }

@@ -267,13 +267,15 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     slot=change.slot??slot;
     route=next;render(0);
   }
-  function home(section){
+  function home(section,shortcut=''){
     reset();dir=0;scene=0;
     if(section==='character')attribute=-1;
     if(section==='book'&&mainJob(p).event==='arts')bookView=0;
     if(section==='gear'){slot=0;ally=p.friend;mount=p.ride}
     navigate(({character:'char:0',gear:'armory',book:'library',shop:'market',profile:'profile'})[section]);
-    if(section==='shop'&&p.summon.pending)navigate('compare');
+    // Field shortcuts return directly to the field without resolving a pending drop.
+    if(section==='shop'&&shortcut)navigate(shortcut,true);
+    else if(section==='shop'&&p.summon.pending)navigate('compare');
   }
   function previous(){
     const last=stack.pop();
@@ -927,11 +929,22 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   }
   const auto=createAutoSummon(p);
   const shopButton=view.querySelector('#shop'),burst=view.querySelector('#drawBurst');
+  const levelButton=view.querySelector('#summonLevel');
+  levelButton.addEventListener('animationend',()=>levelButton.classList.remove('raised'));
   const normalButton=shopButton.innerHTML;
   const stone=n=>`<span class="cash"><i class="crystal"></i>${fmt(n)}</span>`;
   const signed=n=>(n>0?'+':'')+fmt(n);
-  let elapsed=0,navState='';
+  let elapsed=0,navState='',heroLevel=0,summonLevel=0;
   function summonBadge(){
+    if(heroLevel!==p.level){
+      const {level,next}=drawProgress(p);
+      levelButton.querySelector('span').textContent='소환 Lv.'+level;
+      levelButton.style.setProperty('--progress',(next?100*p.level/next:100)+'%');
+      levelButton.title='장비 소환 Lv.'+level+' · '+(next?'연우 Lv.'+next+'에 자동 승급':'최고 레벨')+' · 확률 보기';
+      levelButton.setAttribute('aria-label',levelButton.title);
+      levelButton.classList.toggle('raised',summonLevel>0&&level>summonLevel);
+      heroLevel=p.level;summonLevel=level;
+    }
     const r=p.summon.pending,run=auto.run;
     const state=r?'pending':run?.active?'running':'';
     const key=r?[state,r.slot,r.id,p.wear,p.forge,p.level,p.rank,p.training,p.growth,p.path,p.friend,p.options].join('/'):
@@ -998,7 +1011,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const req=target?requirements(p,id):null;
     const r=p.summon.pending,run=auto.run;
     const settings=`<svg width="27" height="27" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round">
-      <path d="M10 2h4l.7 3 2 .9 2.7-1.3 2.1 3.6-2.2 2v3.6l2.2 2-2.1 3.6-2.7-1.3-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.3-2.1-3.6 2.2-2v-3.6l-2.2-2 2.1-3.6 2.7 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.5"/></svg>`;
+      <use href="#drawCogIcon"/></svg>`;
     const top=`<div class="shopTools">${btn('rates','소환 Lv.'+level+' · 확률 ›','rateLink')}
       <button data-do="supply" aria-label="소환석 받기">${stone(p.stones)}<b>＋</b></button>
       ${btn('drawOptions',settings+'설정','drawCog')}</div>`;
@@ -1007,7 +1020,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const detail=target?btn('returnArt:'+id,gearIcon(req.slot,req.item??req.grade)+(req.equipment?'조건 달성 · 무공으로':'습득 조건 보기')+' ›','goalLink'):'';
     const status=run?`<div class="runReport">${fmt(run.count)}회 · 보관 ${fmt(run.kept)} · 판매 ${fmt(run.sold)}　+${fmt(run.gold)}냥 · 경험치 +${fmt(run.xp)}</div>`:'';
     const meter=`<div class="summonSummary"><div><strong>장비 소환</strong>${detail}</div>
-      <div class="summonMeter"><b>연우 Lv.${p.level}</b>${next?bar(p.level,next):bar(1,1)}<span>${next?'Lv.'+next+'에 소환 Lv.'+(level+1):'최고 레벨'}</span></div>
+      <div class="summonMeter"><b>연우 Lv.${p.level}</b>${next?bar(p.level,next):bar(1,1)}<span>${next?'Lv.'+next+'에 소환 Lv.'+(level+1)+' 자동 승급':'최고 레벨'}</span></div>
       <small>${untilStudy}회 뒤 수련점 +1</small>${status}</div>`;
     const autoLabel=run?.active?'자동 소환 중지':canDraw(p)?'자동 소환 시작':'소환석 부족';
     const buttons=r?row(go('compare','장비 비교  ›',true,'green notify')):
@@ -1038,7 +1051,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         head('따로 확인할 추가 능력','고급 이상')+statsList+
         toggle('sets','착용 세트의 새 부위')+toggle('sell','조건 미달 장비 자동 판매'))+
       note('조건 하나만 맞아도 멈춰요. 전투력이나 등급이 오르면 꼭 확인해요. 처음 얻는 장비와 무공 재료는 자동 판매에서 제외해요.'),
-      row(go('back','설정 완료',true,'secondary')+(auto.run?.active?go('stopDraw','자동 소환 중지'):go('autoDraw','자동 소환 시작',canDraw(p)))),'drawOptions');
+      row(go('back','설정 완료',true,'secondary')+(s.pending?go('compare','장비 비교',true,'green notify'):
+        auto.run?.active?go('stopDraw','자동 소환 중지'):go('autoDraw','자동 소환 시작',canDraw(p)))),'drawOptions');
   }
   function compare(){
     const r=p.summon.pending;
@@ -1065,7 +1079,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     screen('shop','장비 비교',top,change+detail,row(buttons),'drawCompare');
   }
   function rates(level){
-    const {level:current,untilStudy}=drawProgress(p);
+    const {level:current,next:required,untilStudy}=drawProgress(p);
     if(!level)level=current;
     const next=level<maxDrawLevel?level+1:null;
     const rows=grades.map((name,i)=>{
@@ -1078,10 +1092,13 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const turn=d=>btn('seeRate:'+(level+d),d<0?'‹':'›','rateStep',level+d>0&&level+d<=maxDrawLevel);
     const heading=`<div class="rateHeader">${turn(-1)}<div>장비 소환 Lv.${level}
       <small>${level===current?'현재 레벨':'미리보기 · 현재 Lv.'+current}</small></div>${turn(1)}</div>`;
-    const step=level===maxDrawLevel?'최고 레벨':'연우 Lv.'+summonLevels[level]+'에 소환 Lv.'+(level+1)+' 자동 달성';
-    screen('shop','소환 확률',heading,
+    const step=next?'연우 Lv.'+summonLevels[level]+'에 소환 Lv.'+next+' 자동 승급':'소환 최고 레벨';
+    const progress=level===current?
+      head('연우 Lv.'+p.level,step)+(required?bar(p.level,required):''):
+      head('연우 Lv.'+summonLevels[level-1]+'부터',step);
+    screen('shop','소환 레벨과 확률',heading,
+      progress+
       `<div class="rates${next?'':' finalRates'}"><b>등급</b><b>Lv.${level}</b>${next?'<b>다음 Lv.'+next+'</b>':''}${rows.join('')}</div>`+
-      note('연우 Lv.'+summonLevels[level-1]+'부터 · '+step)+
       note('무기 · 방어구 · 옥패 · 반지 각 25%<br>같은 부위와 등급 안에서 세 종류가 나올 확률은 각각 1/3이에요.'),
       head('누적 소환 '+fmt(p.draws)+'회',untilStudy+'회 뒤 수련점 +1'));
   }
@@ -1116,7 +1133,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
           const slot=opensSlot(p)?' · '+openSlots(p)+'번 무공 칸 열림':'';
           commit(unlocked?'':'연우 Lv.'+p.level+' 달성! · 성장점 +1'+slot);
           if(unlocked)navigate('learnable');
-          if(drawLevel(p)>oldLevel)info('장비 소환 Lv.'+drawLevel(p)+' 달성!'+(slot||' · 상위 등급 확률 상승'));
+          if(drawLevel(p)>oldLevel)info('소환 레벨 상승! Lv.'+oldLevel+' → Lv.'+drawLevel(p)+(slot||' · 상위 등급 확률 상승'));
         }
         return;
       }
@@ -1296,7 +1313,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         elapsed=0;exit();summonBadge();say('자동 소환 시작 · 소환 중지를 누르면 멈춰요');
         return;
       }
-      case 'compare':if(p.summon.pending)navigate('compare');return;
+      case 'compare':if(p.summon.pending)navigate('compare',route==='drawOptions');return;
       case 'decide':{
         const r=p.summon.pending;
         if(!r||route!=='compare')return;
@@ -1323,6 +1340,6 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   }
   back.onclick=previous;
   return {home,direct,sync,reset,command,previous,examResult,summonBadge,tickSummon,stopSummon,
-    get summoning(){return !!(auto.run?.active||p.summon.pending)}
+    get summoning(){return !!auto.run?.active}
   };
 }

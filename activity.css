@@ -118,6 +118,7 @@
 #guide small{font-size:19px;color:#ffe8b5}
 #orderNumber{grid-column:1/-1;display:flex;align-items:center;gap:7px;font-size:15px;color:#ffdc89}
 #orderNumber:after{content:'';flex:1;height:2px;background:linear-gradient(90deg,#ffdf8c80,transparent)}
+#guide.withHint:not(.pay) #orderNumber:after{content:'안내 ›';height:auto;background:none;color:#fff3c7;text-align:right}
 #guide.pay #orderNumber{color:#fff4b2}
 #taskCount{text-align:right;font-variant-numeric:tabular-nums}
 .taskProgress{grid-column:1/-1;height:8px;border-radius:5px;background:#291518;box-shadow:0 1px #ffdf9b63;overflow:hidden}
@@ -155,6 +156,10 @@
 .menuOpen #guide,.onRoad #guide{display:none}
 #guideHand{position:absolute;z-index:60;pointer-events:none;box-shadow:0 0 0 220vmax #160d1ca8}
 #guideHand *{pointer-events:none}
+#guideHand.onRequest{box-shadow:0 0 0 220vmax #160d1c60}
+#guideHand.onRequest #guideSpeech{pointer-events:auto;cursor:pointer;padding-right:45px}
+#guideHand.onRequest #guideDismiss{pointer-events:auto;position:absolute;top:0;right:0;width:48px;height:48px;
+ font-size:32px;line-height:1;color:#803e24;text-shadow:0 2px #fff}
 #guideHand:before{content:'';position:absolute;inset:-3px;border-radius:inherit;
   border:3px solid #fffbb6;box-shadow:0 0 0 2px #ff9817,inset 0 0 9px #ffe53d,0 0 17px 5px #ffea58b8}
 #guideHand.onClaim:before{inset:-2px;border:2px solid #ffe681;box-shadow:0 0 14px 3px #ffbd37bf}
@@ -943,6 +948,21 @@
 /* Shared equipment pool and the bottom-right in-combat draw control. */
 #battle{--drawBottom:119px;--drawRight:var(--right)}
 .portrait #battle{--drawBottom:187px;--drawRight:21px}
+#summonTools{position:absolute;right:calc(var(--drawRight) + 178px);bottom:calc(var(--drawBottom) + 4px);
+ display:flex;gap:8px;align-items:center}
+#view:is(.menuOpen,.onRoad) #summonTools{display:none}
+#summonTools button{border:3px solid #492439;background:linear-gradient(#425c8b,#253958 52%,#172644);
+ color:#ffedb5;height:60px;box-shadow:inset 0 0 0 2px #f5c873,inset 0 6px #fff3,0 3px #392036,0 5px 5px #29182760;
+ display:flex;align-items:center;justify-content:center}
+#summonLevel{width:99px;border-radius:19px;flex-direction:column;gap:4px;font-size:19px;line-height:1.1;white-space:nowrap;text-shadow:0 2px #231735}
+#summonLevel i{width:75px;height:8px;border-radius:6px;box-shadow:0 0 0 2px #15142a;
+ background:linear-gradient(90deg,#7ef9d4 var(--progress,0%),#566181 0)}
+#summonSettings{width:60px;border-radius:50%}
+#summonSettings svg{width:33px;height:33px;filter:drop-shadow(0 2px 0 #251628)}
+@media(prefers-reduced-motion:no-preference){
+ #summonLevel.raised{animation:drawRank .65s 2 ease-in-out}
+ @keyframes drawRank{50%{scale:1.1;filter:brightness(1.45) drop-shadow(0 0 8px #ffdb4b)}}
+}
 #shop{position:absolute;right:var(--drawRight);bottom:var(--drawBottom);width:168px;height:68px;
  display:flex;align-items:center;gap:4px;padding:2px 7px 2px 1px;border-radius:39px 15px 15px 39px;
  border:3px solid #43203c;background:linear-gradient(#83dbff,#2880d8 45%,#19448f);
@@ -965,10 +985,9 @@
 #shop .drawDrop{margin:0 2px;animation:drawPulse .85s ease-in-out infinite alternate}
 #shop .drawDrop .glyph,.flyingGear .glyph{height:56px;width:56px;border:4px solid var(--rim);border-radius:14px;box-shadow:0 0 0 2px #4f2822,0 2px 12px 3px #fff78d}
 #shop .drawDrop .jewel,.flyingGear .jewel{background-image:url('/murim/art/vault.webp');background-size:605% 605%;background-position:var(--x) var(--y);background-repeat:no-repeat}
-#drawBurst{position:absolute;right:calc(var(--drawRight) + 174px);bottom:calc(var(--drawBottom) + 11px);display:flex;
+#drawBurst{position:absolute;right:calc(var(--drawRight) + 180px);bottom:calc(var(--drawBottom) + 77px);display:flex;
  flex-direction:row-reverse;pointer-events:none;--step:52px}
 #drawBurst:has(:nth-child(5)){--step:36px}
-.portrait #drawBurst:has(:nth-child(4)){--lift:33px;bottom:calc(var(--drawBottom) + 44px)}
 .flyingGear{width:var(--step);display:grid;justify-items:center;animation:drawFly .64s var(--delay) ease-out both}
 .flyingGear .glyph{width:calc(var(--step) - 5px);height:calc(var(--step) - 5px);border-width:3px;border-radius:10px;
  box-shadow:0 0 0 2px #4f2822,0 0 13px var(--rim)}
@@ -976,7 +995,7 @@
 @keyframes summonSpin{to{rotate:1turn}}
 @keyframes summonFlash{0%,100%{scale:.92}22%{scale:1.12;filter:brightness(1.65) drop-shadow(0 0 9px #bbffff)}}
 @keyframes drawFly{
- 0%{opacity:0;transform:translate(calc(68px + var(--order) * var(--step)),var(--lift,0px)) scale(.3) rotate(20deg)}
+ 0%{opacity:0;transform:translate(calc(68px + var(--order) * var(--step)),66px) scale(.3) rotate(20deg)}
  27%{opacity:1;transform:translateY(-32px) scale(1.08);filter:brightness(1.36)}
  56%{opacity:1;transform:translateY(-39px)}
  100%{opacity:0;transform:translateY(-69px) scale(.86)}

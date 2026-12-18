@@ -65,12 +65,18 @@ function digits(tint){
   return sheet;
 }
 
+// Only a rolled critical earns the large lettering, including on a kill.
+export function damageSize(f){
+  if(!f.critical)return f.style==='burn'?18:20;
+  if(f.finishAt==null)return 31;
+  return f.boss?47:39;
+}
+
 function typeset(f){
   const finish=f.finishAt!=null;
-  const tint=finish?(f.boss?'boss':'finish'):f.suns>1?'crit':f.style;
+  const tint=finish?(f.boss?'boss':'finish'):f.style;
   const sheet=digits(tint),prev=runs.get(f);
   if(prev?.sheet===sheet&&prev.txt===f.txt)return prev;
-  const large=finish||f.critical||tint==='crit';
   const main=damageText(Number(f.txt),f.roll)+(f.critical?'!':'');
   const text=main+(f.suns>1?f.suns+'타':'');
   const chars=[];
@@ -83,19 +89,20 @@ function typeset(f){
     chars.push({index,x:width+advance/2,scale});
     width+=advance;
   }
-  const run={sheet,chars,width,large,txt:f.txt,row:prev?.row,offset:prev?.offset};
+  const run={sheet,chars,width,txt:f.txt,row:prev?.row,offset:prev?.offset};
   runs.set(f,run);
   return run;
 }
 
 function draw(c,f,run,t,x,y,size,reduced){
-  const {chars,width,large,sheet}=run,age=t-f.recent,finish=f.finishAt!=null;
+  const {chars,width,sheet}=run,age=t-f.recent,finish=f.finishAt!=null;
+  const sparks=f.critical&&!reduced&&age<.36;
   const k=unit(age/.19),pop=reduced?0:Math.sin(Math.PI*ease(k));
-  const scale=size/em*(1+pop*(finish?.27:large?.2:.1));
+  const scale=size/em*(1+pop*(f.critical?(finish?.27:.2):.05));
   c.save();
-  c.globalAlpha=unit((f.at+f.duration-t)/.19);
-  c.transform(scale,-scale*(large?.075:.035),-scale*.14,scale,x,y);
-  if(large&&!reduced&&age<.36){
+  c.globalAlpha=unit((f.at+f.duration-t)/.19)*(f.critical?1:.90);
+  c.transform(scale,-scale*(f.critical?.075:.035),-scale*.14,scale,x,y);
+  if(sparks){
     const phase=age/.36;
     frames(c,'impact-wisp',0,phase*5,0,0,width*1.8,190,.92*(1-phase));
     burstArt(c,'gold',-width*.46,-19,finish?175:114,phase,.98);
@@ -103,30 +110,30 @@ function draw(c,f,run,t,x,y,size,reduced){
   for(let i=0;i<chars.length;i++){
     const glyph=chars[i],s=cell*glyph.scale;
     const beat=unit((age-.009*i)/.12);
-    const lift=reduced?0:(large?11:5)*Math.sin(beat*Math.PI);
+    const lift=reduced?0:(f.critical?11:5)*Math.sin(beat*Math.PI);
     c.drawImage(sheet.canvas,glyph.index*cell,0,cell,cell,
       glyph.x-width*.5-s*.5,24-(cell*.5+24)*glyph.scale-lift,s,s);
   }
-  if(large&&!reduced&&age<.36){
+  if(sparks){
     burstArt(c,'gold',width*.45,-36,finish?87:68,(age-.056)/.30,.98);
   }
   c.restore();
 }
 
-const priority=f=>(f.boss?8:0)+(f.finishAt!=null?4:0)+(f.critical?2:0)+(f.style==='burn'?0:1);
+const priority=f=>(f.boss?8:0)+(f.critical?4:0)+(f.finishAt!=null?2:0)+(f.style==='burn'?0:1);
 export function drawDamage(c,hits,g,{x,y,vw,vh},scale){
   const {time:t,hero,reducedMotion:reduced}=g,crowd=g.info.crowd&&!g.preview;
+  const dense=hits.length>=8;
   hits.sort((a,b)=>priority(b)-priority(a));
   const placed=[];
   for(const f of hits){
     const run=typeset(f),finish=f.finishAt!=null;
     if(run.hidden)continue;
-    const size=(finish?(f.boss?47:f.critical?39:35):run.large?31:f.style==='burn'?21:25);
-    const emSize=Math.min(size*scale*(crowd&&!f.boss?.88:1),vw*.42*em/run.width);
+    const emSize=Math.min(damageSize(f)*scale*(crowd&&!f.boss?.88:1),vw*.42*em/run.width);
     const base=t-f.at;
     const rise=reduced?8:ease(base/.48)*33+base*15+(finish?ease((t-f.finishAt)/.35)*15:0);
-    const half=(run.width+23)*emSize/em*(finish?.64:run.large?.60:.55);
-    const h=emSize*(run.large?1.24:1.1);
+    const half=(run.width+23)*emSize/em*(f.critical?(finish?.64:.60):.55);
+    const h=emSize*(f.critical?1.24:1.1);
     const anchor=f.y-(crowd?8:0);
     // Route rising hits from below around the hero's face. Lock the side
     // on contact so the label won't follow the player as they run away.
@@ -143,9 +150,11 @@ export function drawDamage(c,hits,g,{x,y,vw,vh},scale){
     if(cy-h/2>y+vh||anchor<y-h/2)continue;
     // Pick a lane once per impact. Never jump to another row or reappear
     // mid-flight when the player moves and nearby numbers come and go.
-    const padding=run.placed?-h*.24:3;
+    // Leave gaps for the spell art instead of filling the freed space
+    // with more rows of smaller numbers during a large area attack.
+    const padding=run.placed?-h*.24:dense?26*scale:3;
     while(placed.some(a=>Math.abs(cx-a.x)<a.half+half+padding&&Math.abs(cy-a.y)<(a.h+h)/2+padding)){
-      if(run.placed||row===2||cy===top){run.hidden=true;break}
+      if(run.placed||row>=(dense?1:2)||cy===top){run.hidden=true;break}
       cy=Math.max(top,cy-spacing);row++;
     }
     if(run.hidden)continue;

@@ -5,7 +5,7 @@ import {fresh} from './progress.js';
 import {laneClear,remaining} from './challenge.js';
 import {wavefronts} from './shockwave.js';
 import {strikeAge} from './reactions.js';
-import {damageText} from './damage-art.js';
+import {damageSize,damageText} from './damage-art.js';
 
 const dt=1/120;
 const waves=g=>wavefronts(g,0,0,3000,2500);
@@ -146,6 +146,28 @@ test('Equal hits get stable individual digits without changing HP or consuming e
   assert.equal(damageText(999999999,.9999),'9,999억');
 });
 
+test('Only critical hits get large digits, including on dragons, overlapping suns and boss kills',()=>{
+  const {g,e}=field(-1,75);
+  g.damage(e,20,4);
+  assert.equal(e.label.style,'normal');
+  assert.equal(damageSize(e.label),20);
+  e.hp=40;
+  g.damage(e,20,3,{sunIndex:0});
+  g.damage(e,20,3,{sunIndex:1});
+  assert.equal(e.label.suns,2);
+  assert.equal(e.label.finishAt,0);
+  assert.equal(damageSize(e.label),20);
+  for(const crit of [0,1]){
+    const {g:b}=gate();
+    b.status.crit=crit;
+    b.damage(b.boss,1,4);
+    assert.equal(damageSize(b.boss.label),crit?31:20);
+    b.damage(b.boss,1e6,4);
+    assert.equal(b.boss.label.finishAt,b.time);
+    assert.equal(damageSize(b.boss.label),crit?47:20);
+  }
+});
+
 test('A flurry counts once, pops again on defeat, and keeps the unscaled total',()=>{
   const {g,e}=field(-1,75);
   e.hp=e.max=73;
@@ -156,6 +178,7 @@ test('A flurry counts once, pops again on defeat, and keeps the unscaled total',
   g.damage(e,24,3,{sunIndex:1});
   assert.equal(e.label,hit);assert.equal(hit.finishAt,.12);assert.ok(hit.duration>.75);
   assert.equal(hit.suns,2);assert.equal(hit.txt,'73');assert.ok(hit.critical);
+  assert.equal(damageSize(hit),39);
   assert.equal(e.hp,0);assert.equal(g.kills,1);assert.equal(g.combo,1);
   g.text(g.hero,'−12','bad');g.text(g.hero,'+2','heal');
   assert.deepEqual(g.fx.slice(-2).map(f=>[f.txt,f.recent]),[['−12',undefined],['+2',undefined]]);

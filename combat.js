@@ -227,7 +227,7 @@ export class Battle{
       onContact(this,e,type,power);
       this.sound('impact',type,e.x-this.hero.x);
     }
-    const label=this.text(e,String(raw),dot?'burn':shock?'shock':crit||type===4?'crit':'normal',undefined,impact?.sunIndex!==undefined);
+    const label=this.text(e,String(raw),dot?'burn':shock?'shock':crit?'crit':'normal',undefined,impact?.sunIndex!==undefined);
     if(crit)label.critical=true;
     if(e.boss&&e.hp<=e.max*.54&&!this.second){
       this.second=true;e.next=this.time+.35;
@@ -252,7 +252,7 @@ export class Battle{
     // keeping the running total when a flurry lands the last hit.
     if(!e.ore){
       label.finishAt=this.time;
-      label.duration=this.time-label.at+(e.boss?.74:.68);
+      if(label.critical)label.duration=this.time-label.at+(e.boss?.74:.68);
     }
     if(e.home)e.camp.live--;
     this.kills++;this.combo=this.time-this.chain<2.2?this.combo+1:1;this.chain=this.time;

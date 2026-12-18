@@ -1,5 +1,10 @@
 // Atlas order is permanent: four actors (8 poses) and four matching 6-frame skills per court.
-export const raidFiles=kind=>kind==='xp'?['raiders-xp','raid-arts-xp','jade-dive']:['raiders-'+kind,'raid-arts-'+kind];
+export function raidFiles(kind){
+  const files=['raiders-'+kind,'raid-arts-'+kind];
+  if(kind==='xp')files.push('jade-dive','stance-tower');
+  if(kind==='gold'||kind==='chase')files.push('stance-'+kind);
+  return files;
+}
 function roster(kind,rows){
   const [sheet,art]=raidFiles(kind);
   return rows.map(([name,skill,height,color,cue,hint],row)=>({kind,sheet,art,row,name,skill,height,color,cue,hint}));

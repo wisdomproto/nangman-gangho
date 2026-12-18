@@ -12,6 +12,7 @@ import {formSheets} from './forms.js';
 import {paint,paintMap,prepareEffects,prepareSpirits,laneScenery} from './render.js';
 import {loadChief} from './duel-art.js';
 import {foeSheet} from './foes.js';
+import {chiefStance,keeperStance} from './stances.js';
 import {foeArt} from './keepers.js';
 import {lossReport,lossChoices,defeatBody} from './defeat.js';
 import {drawPassage} from './passage.js';
@@ -678,6 +679,7 @@ function crossGate(arrive,fast=false){
     // Only keep the current battlefield decoded on memory-constrained phones.
     for(let i=0;i<acts.length;i++)if(i!==stageOf(p).map){
       delete atlas[foeSheet(i)];delete atlas[foeArt(i)];
+      delete atlas[chiefStance(i)];delete atlas[keeperStance(i)];
     }
   }).catch(()=>say('전장 그림을 불러오지 못해 기본 모습으로 진행해요.'));
   close();
@@ -719,7 +721,7 @@ function challenge(viaGate=false){
     loadArt([foeSheet(next),foeArt(next)]).catch(()=>{});
   }
   if(stage===10)loadChief(map).then(prepareSpirits).catch(()=>say('두목 그림을 불러오지 못해 기본 모습으로 진행해요.'));
-  if(stage===5&&map===7)loadArt(['gate-beasts']).catch(()=>{});
+  if(stage===5)loadArt(map===7?[keeperStance(map),'gate-beasts']:[keeperStance(map)]).catch(()=>{});
   battle.begin(true,true,null,viaGate?.84:undefined);close();
 }
 function returnField(message){

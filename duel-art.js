@@ -1,5 +1,6 @@
 import {atlas,loadArt} from './actors.js';
 import {duelPosition} from './duel.js';
+import {masterStance,chiefStance,duelStance,drawStance} from './stances.js';
 import {chiefColors as aura} from './chiefs.js';
 import {cel,flap,rushSpirit,streamers} from './spirit-flight.js';
 import {cutMotion} from './technique-effects.js';
@@ -13,7 +14,7 @@ const colors=['','#83f7ff','#ffb649','#ea8bff'];
 const ink=['','#1564cf','#d72608','#7c0bbd'];
 export const duelSheets=['duel-1','duel-2','duel-3','duel-spirits'];
 export function loadDuel(path){
-  return loadArt([duelSheets[path-1],duelSheets[3]]);
+  return loadArt([duelSheets[path-1],duelSheets[3],masterStance(path)]);
 }
 
 export const chiefSheets=[['chief-a','chief-fx-a'],['chief-b','chief-fx-b']];
@@ -21,7 +22,7 @@ const beastRows={4:0,6:1,7:2,9:3};
 const chiefFragments=['gold','ice','gold','plum','violet','ice','jade','ice','violet','fire'];
 const mentorFragments=[null,'ice','fire','violet'];
 export function loadChief(map){
-  const files=chiefSheets[map<5?0:1];
+  const files=[...chiefSheets[map<5?0:1],chiefStance(map)];
   return loadArt(map in beastRows?[...files,'gate-beasts']:files);
 }
 
@@ -103,6 +104,9 @@ function sprite(c,path,size,row,frame,dir,opacity=1){
 // The leap goes up and down on one continuous arc. Hold only the weapon
 // pose at the apex. The rest of the body is never suspended in space.
 export function masterPose(a,t){
+  const stance=duelStance(a,t,atlas);
+  if(stance)return stance;
+  // Keep the original six-column motion while a new sheet is in flight.
   const wind=a.impact-a.at,u=unit((t-a.at)/wind),age=t-a.impact;
   let row=a.art.row,k=u,dt=age;
   if(a.rush){
@@ -141,6 +145,10 @@ export function masterPose(a,t){
 
 export function masterBody(c,e,dir,m,size=e.size){
   if(m){c.translate(m.x*dir,0);c.rotate(m.lean*dir)}
+  if(m?.sheet){
+    drawStance(c,atlas,m,size,dir);
+    return true;
+  }
   if(e.chief){
     const frame=m?.frame??(e.moving?[1,2,1,0][Math.floor(e.stride*4)%4]:0);
     return chiefSprite(c,e.chief.map,size,frame,dir);
@@ -295,6 +303,7 @@ const palms=[null,
   [[43,66],[50,107],[27,117],[57,106],[80,115],[92,108]]
 ];
 function chargeOrigin(e,a,pose,k){
+  if(pose.hand)return [pose.hand[0]*e.size/100,pose.hand[1]*e.size/100];
   if(e.chief){
     const open=ease((k-.75)/.24);
     return [e.size*(.20+.26*open),e.size*(.70-.27*open)];
@@ -314,8 +323,8 @@ export function windMaster(c,e,t,reduced,decal){
       const p=duelPosition(a,past),m=masterPose(a,past);
       if(Math.hypot(p.x-e.x,m.air-pose.air)<9)continue;
       c.save();c.translate(p.x,p.y-m.air);
-      if(e.chief)chiefSprite(c,a.map,e.size,m.frame,p.dir,.26-i*.052);
-      else sprite(c,path,e.size,m.row,m.frame,p.dir,.26-i*.052);
+      c.globalAlpha*=.26-i*.052;
+      masterBody(c,e,p.dir,m);
       c.restore();
     }
   }
@@ -399,7 +408,11 @@ export function duelStrike(c,z,t,reduced,decal,sheet){
     c.save();c.translate(-dir*(clone*.55+109*lunge),-9-48*lunge);
     const alpha=.68*unit(k*3)*fade;
     const frame=pre?Math.floor(4*k):u<.24?4:5;
-    if(a.map!=null)chiefSprite(c,a.map,clone,frame,dir,alpha);
+    const pose=duelStance(a,t,atlas);
+    if(pose?.sheet){
+      c.globalAlpha*=alpha;
+      masterBody(c,z.boss,dir,pose,clone);
+    }else if(a.map!=null)chiefSprite(c,a.map,clone,frame,dir,alpha);
     else sprite(c,path,clone,3,frame,dir,alpha);
     c.restore();
   }

@@ -1,3 +1,6 @@
+import {atlas} from './actors.js';
+import {regionalStance,drawStance} from './stances.js';
+
 // One transparent sheet per chapter. Rows are melee, ranged, heavy, gate 5.
 // The art is aligned at the feet, with eight transparent pixels below them.
 const heights=[
@@ -38,9 +41,15 @@ export function foeFrame(e,t){
   return e.kind===1&&dt>.47?0:7;
 }
 export function drawFoe(c,img,e,t){
-  const frame=foeFrame(e,t),row=e.raider?.row??(e.boss?3:e.kind);
+  const m=regionalStance(e,t,atlas);
+  const frame=m?.idle?0:foeFrame(e,t),row=e.raider?.row??(e.boss?3:e.kind);
   const w=img.width/8,h=img.height/4,s=e.size/(e.raider?.height??heights[e.region][row]);
   const side=Math.cos(e.angle)<0?-1:1;
+  if(m?.sheet){
+    c.save();c.translate(m.x*side,-m.air);c.rotate(m.lean*side);
+    drawStance(c,atlas,m,e.size,side);
+    c.restore();return;
+  }
   let shift=0,lift=0,lean=0;
   if(frame>=5&&e.cast){
     const at=release(e,t),u=Math.min(1,(t-e.cast.at)/(at-e.cast.at)),dt=t-at;

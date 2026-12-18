@@ -159,6 +159,7 @@ import {acts,skins,enemies} from '../../codex.js';
 import {fresh} from '../../progress.js';
 import {atlas,loadArt,shadow} from '../../actors.js';
 import {drawFoe,foeFrame,foeSheet,foeNames} from '../../foes.js';
+import {keeperStance} from '../../stances.js';
 import {lossReport,lossChoices,defeatBody} from '../../defeat.js';
 import {trials,dungeon} from '../../economy.js';
 import {foePreview,raidPreview} from '../../foe-preview.js';
@@ -357,6 +358,7 @@ async function display(){
     $('warning').textContent='공격 준비 중…';
     const assets=trial?[...raidFiles(court),court==='mine'||court==='chase'?'expeditions':'arenas',
       'expedition-items','arena-arts','forces','impacts']:[foeSheet(region),foeArt(region),'highways','horizons'];
+    if(!trial&&move>=3)assets.push(keeperStance(region));
     if(!trial&&region===4)assets.push('wingbeats');
     if(!trial&&region===7)assets.push('gate-beasts');
     await loadArt([...assets,...impactArt,'young','cast','omens','objects']);

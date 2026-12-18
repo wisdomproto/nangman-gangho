@@ -32,6 +32,8 @@ button[aria-pressed=true],#pause{background:linear-gradient(#fff1b5,#f9b960);col
 #tiers button{padding:0;min-height:36px}
 .stage{position:relative;overflow:hidden;background:#2c2034;border-radius:17px;border:2px solid #c48b56;box-shadow:0 7px 18px #07060b70}
 canvas{display:block;width:100%;height:auto}
+.stage.motion{background:linear-gradient(#fff3d4e6,#eab878dc),url('/murim/art/courtyard.webp') center/cover}
+#motion{padding:0 10px;min-height:30px;font-size:14px;white-space:nowrap}
 #notice{position:absolute;top:46%;width:100%;text-align:center;color:#ffe390}
 #badge{position:absolute;left:12px;top:11px;padding:5px 10px;border-radius:6px;background:#1b1225da;color:#ffe3a2;font-size:15px}
 .chief #badge{top:auto;bottom:8px;left:auto;right:8px}
@@ -75,7 +77,7 @@ p{font:14px/1.5 system-ui;color:#d3bcd1;margin-top:12px;word-break:keep-all}
 <canvas id="scene" width="1120" height="718" aria-label="일대일 대련 시연"></canvas>
 <span id="notice">시연을 준비하고 있어요</span><span id="badge" hidden></span>
 </div>
-<div class="scrub"><input type="range" aria-label="시연 시간" step="0.00833333" value="0" min="0" max="3" id="scrub"><output id="time">0.00초</output></div>
+<div class="scrub"><button id="motion" aria-pressed="false">동작 확대</button><input type="range" aria-label="시연 시간" step="0.00833333" value="0" min="0" max="3" id="scrub"><output id="time">0.00초</output></div>
 <div class="controls"><button id="pause">멈춤</button><button id="restart">다시</button><button id="speed">1배속</button><button id="hit">타격점</button><button id="audio" aria-pressed="false">소리 끔</button></div>
 <div class="row"><h2 id="title">무공</h2><div id="stats"></div></div>
 <div id="arts" role="group" aria-label="무공 목록"></div>
@@ -89,7 +91,8 @@ import {fresh,prepareExam} from '../../progress.js';
 import {schools,exams} from '../../career.js';
 import {Battle} from '../../combat.js';
 import {castDuel} from '../../duel.js';
-import {duelSheets,chiefSheets,chiefPortrait} from '../../duel-art.js';
+import {duelSheets,chiefSheets,chiefPortrait,masterBody,masterPose} from '../../duel-art.js';
+import {chiefStance,masterStance} from '../../stances.js';
 import {acts} from '../../codex.js';
 import {chapterBoss} from '../../chiefs.js';
 import {laneClear} from '../../challenge.js';
@@ -100,7 +103,8 @@ const choice=(key,max,fallback)=>{const v=Number(qs.get(key));return Number.isIn
 const boss=choice('boss',10,0);
 let path=choice('path',3,1),rank=boss||choice('rank',exams.length,9),selected,arts;
 let phase=choice('phase',2,1);
-let game,cast,playing=true,ready=false,audio=false,speed=1,prev=0;
+let motion=qs.get('motion')==='1';
+let game,cast,playing=true,ready=false,audio=false,speed=motion?.25:1,prev=0;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const profile=fresh();
 profile.auto=false;profile.level=200;profile.damageNumbers=true;
@@ -129,13 +133,28 @@ function launch(mute=false){
   g.boss.next=Infinity;
   range.max=cast.last+1.1;
 }
+function closeUp(g){
+  const e=g.boss,m=e.cast?masterPose(e.cast,g.time):null;
+  const c=canvas.getContext('2d'),s=canvas.height*.59/e.size;
+  const air=m?.air??0;
+  c.save();c.setTransform(1,0,0,1,0,0);
+  c.clearRect(0,0,canvas.width,canvas.height);
+  // The camera follows the ascent, leaving room for raised weapons.
+  c.translate(canvas.width/2,canvas.height*.84+Math.max(0,air*s-canvas.height*.10));
+  c.scale(s,s);
+  c.fillStyle='#552c2050';c.beginPath();
+  c.ellipse(0,0,e.size*.36,e.size*.064,0,0,Math.PI*2);c.fill();
+  c.translate(0,-air);
+  masterBody(c,e,Math.cos(e.angle)<0?-1:1,m);c.restore();
+}
 function show(){
   const g=game;
   const w=560,h=w*canvas.height/canvas.width;
   const shake=reduced?0:g.shake*.57;
   const view={x:455-w/2+Math.sin(g.time*174)*shake,y:1000-h*.68+Math.cos(g.time*151)*shake,vw:w,vh:h};
   g.boss.moving=false;
-  paint(canvas,null,g,canvas.width,canvas.height,view);
+  if(motion)closeUp(g);
+  else paint(canvas,null,g,canvas.width,canvas.height,view);
   range.value=g.time;$('time').textContent=g.time.toFixed(2)+'초';
   const n=cast.beats.filter(b=>g.time>=b).length;
   $('badge').textContent=(boss?rank+'-10  '+g.name:rank+'단계')+' · '+(n===0?'준비':g.time>cast.last+.25?'마무리':n+'차 판정');
@@ -156,7 +175,7 @@ function choose(i){
   const who=boss?game.name:schools[path].mentor;
   $('stats').textContent=who+' · '+cast.beats.length+'회 판정 · 첫 판정 '+cast.impact.toFixed(2)+'초';
   const params=boss?'?boss='+rank+'&phase='+phase:'?path='+path+'&rank='+rank;
-  history.replaceState(null,'',params+'&move='+(selected+1));
+  history.replaceState(null,'',params+'&move='+(selected+1)+(motion?'&motion=1':''));
   show();toggle(true);
 }
 function selectTier(initial=false){
@@ -178,6 +197,19 @@ function loop(now){
   }
   requestAnimationFrame(loop);
 }
+function updateMode(){
+  press($('motion'),motion);
+  canvas.parentElement.classList.toggle('motion',motion);
+  $('speed').textContent=speed+'배속';
+}
+$('motion').onclick=()=>{
+  motion=!motion;updateMode();
+  const url=new URL(location.href);
+  if(motion)url.searchParams.set('motion','1');else url.searchParams.delete('motion');
+  history.replaceState(null,'',url);
+  if(ready)show();
+};
+updateMode();
 $('pause').onclick=()=>toggle(!playing);
 $('restart').onclick=()=>{if(ready)choose(selected)};
 $('hit').onclick=()=>{if(ready)seek(cast.beats.find(t=>t>game.time+.002)??cast.beats[0])};
@@ -191,7 +223,8 @@ try{
     $('teacher').setAttribute('aria-label','전투 단계');
     $('tiers').setAttribute('aria-label','10관 두목 선택');
   }
-  await loadArt([...impactArt,...(boss?chiefSheets.flat():duelSheets),'young','cast','omens','highways','horizons','objects','groundA','groundB','groundC',
+  const poses=boss?acts.map((_,i)=>chiefStance(i)):[1,2,3].map(masterStance);
+  await loadArt([...poses,...impactArt,...(boss?chiefSheets.flat():duelSheets),'young','cast','omens','highways','horizons','objects','groundA','groundB','groundC',
     'forces','ultimates','impacts','qi','fissure','glacier','thunder','gate-beasts','twin-spirits','wingbeats'],
     (n,total)=>$('notice').textContent='무공 준비 중　'+Math.round(n*100/total)+'%');
   prepareSpirits();

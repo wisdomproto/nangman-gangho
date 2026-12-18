@@ -135,8 +135,11 @@ export function keeperStrike(c,z,t,reduced){
   }
   if(!z.hit){
     if(style==='shot'||style==='lob'){
-      const f=unit((k-.15)/.85);
-      projectile(c,img,a.map,z.ox,z.oy-54,x,y-25,f,(style==='lob'?118:99)*(.4+.6*ease(k/.19)),reduced,style==='lob'?109:0,row);
+      if(t<z.launch)return;
+      const f=z.launch==null?unit((k-.15)/.85):unit((t-z.launch)/(z.impact-z.launch));
+      const py=z.launch==null?z.oy-54:z.oy;
+      const grow=z.launch==null?k/.19:f/.22;
+      projectile(c,img,a.map,z.ox,py,x,y-25,f,(style==='lob'?118:99)*(.4+.6*ease(grow)),reduced,style==='lob'?109:0,row);
     }else if(style==='rain'){
       const v=1-k*k;
       stamp(c,img,1,k*4,x-74*dir*v,y-27-205*v,114,114,unit(k*4),Math.atan2(205,dir*74));

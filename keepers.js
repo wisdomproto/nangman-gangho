@@ -102,6 +102,17 @@ export function castKeeper(g,e){
       dash(0,sx,through,0);dash(.41,through,limit(x-dir*98),0);hit(.89,0,0,70,3,'spin');break;
   }
   a.last=a.beats.at(-1);a.until=a.last+.34;
+  // Only shots thrown by the keeper need an earlier hand motion. Bats
+  // and spores start beside the target. Two coins leave on one gesture.
+  for(const z of zones){
+    if(z.style!=='lob'&&!(z.style==='shot'&&map===1))continue;
+    z.launch=z.impact-Math.min(.52,(impact-at)*.53);
+    z.ox=sx+dir*e.size*(map===3?.28:.43);
+    z.oy=sy-e.size*(map===2?.54:.42);
+  }
+  if(zones[0].launch!=null){
+    a.gestures=a.beats.map(time=>zones.find(z=>z.impact===time)?.launch??time);
+  }
   // Simultaneous side hits share the hero's existing invulnerability window.
   // Spread a combo's damage over its independent windows to avoid burst deaths.
   let windows=0,guard=-Infinity;

@@ -536,6 +536,136 @@
     "sha256": "b27c0f11772ad7932abba6d60fedbe95ab1bb133ddc3baf238ba023e03866325",
     "versioned": true
   },
+  "stance-chase.webp": {
+    "bytes": 126568,
+    "sha256": "ca4af4b6fbacef14cce7ce7b9e899209d8b5ded3cd6f017a373b9ec23f8b9148",
+    "versioned": true
+  },
+  "stance-chief-1.webp": {
+    "bytes": 214290,
+    "sha256": "0db39a41906a184bbbbad939fa6a93e5ea74748bfd671071c8fadfdd47805b6f",
+    "versioned": true
+  },
+  "stance-chief-10.webp": {
+    "bytes": 570406,
+    "sha256": "c7f04553302cbc1d44e00f528141076a6e8f7ca5dbd475bc4f113f4c028aeecd",
+    "versioned": true
+  },
+  "stance-chief-2.webp": {
+    "bytes": 210966,
+    "sha256": "75de43ee3fa4f1a4c5dbf512bd0dcfcd9b8475be704bf3f90f9ca962780ab0da",
+    "versioned": true
+  },
+  "stance-chief-3.webp": {
+    "bytes": 206880,
+    "sha256": "22f478fbef56a058a720c772866d0355057e73349989d0eb5ea6914d089b590e",
+    "versioned": true
+  },
+  "stance-chief-4.webp": {
+    "bytes": 237610,
+    "sha256": "57ea2dd13e59c616bbc173c223989b336a5a93584408fa5478400cd43a0becee",
+    "versioned": true
+  },
+  "stance-chief-5.webp": {
+    "bytes": 394250,
+    "sha256": "13ed49c87d02e471ca3e24069c51d431cfa80a21016e59c00e3260735f3dfee9",
+    "versioned": true
+  },
+  "stance-chief-6.webp": {
+    "bytes": 529308,
+    "sha256": "8b857a380908327c9b8700d9c4a22fe2314fe3b901032efa599f1bbd3cc6a64d",
+    "versioned": true
+  },
+  "stance-chief-7.webp": {
+    "bytes": 526546,
+    "sha256": "f110d8b36e8cc596a70226b1763d00071ecdb29bbc88deb3757907a85e06dc15",
+    "versioned": true
+  },
+  "stance-chief-8.webp": {
+    "bytes": 520716,
+    "sha256": "29e97fdcf9c3592546638d4bd5337650bbbf0d8bb420c77330d31b949a6f9d04",
+    "versioned": true
+  },
+  "stance-chief-9.webp": {
+    "bytes": 499692,
+    "sha256": "30ccb40e90cc939a4f082dff3c3cc6425613dac57ecab6e5d0113b709b14d535",
+    "versioned": true
+  },
+  "stance-gold.webp": {
+    "bytes": 130130,
+    "sha256": "99a651ee3f50176b7c832ec769be2a8f0584bf3f4cfff26c6ead80228bb9ccdf",
+    "versioned": true
+  },
+  "stance-keeper-1.webp": {
+    "bytes": 114094,
+    "sha256": "8010890ef358e177671e5646c4151dd9756e1e3fed5fc6e52a506811eabcda90",
+    "versioned": true
+  },
+  "stance-keeper-10.webp": {
+    "bytes": 123474,
+    "sha256": "a1ae6289b60be399f9558ce57b1ed67a474f1722ce640edd4d97eb8d0817a957",
+    "versioned": true
+  },
+  "stance-keeper-2.webp": {
+    "bytes": 121870,
+    "sha256": "adb6197d2b45ff3e57b61027dbe7e1e4c8d9c43c3e49420a1ea40b29afe0701d",
+    "versioned": true
+  },
+  "stance-keeper-3.webp": {
+    "bytes": 125064,
+    "sha256": "f9003643e3e60fb02d16a9eb15f4f3110247dc99f6ef050495e005ee43160be3",
+    "versioned": true
+  },
+  "stance-keeper-4.webp": {
+    "bytes": 118586,
+    "sha256": "aa8c755ca98b47e7ccfb3e3680bd278a2cbb86d81b91ba49981bc168dc645893",
+    "versioned": true
+  },
+  "stance-keeper-5.webp": {
+    "bytes": 129162,
+    "sha256": "b1835c1076dd8b97b578f816e99fed201539c73d52571dc8eea7df9a79fc0291",
+    "versioned": true
+  },
+  "stance-keeper-6.webp": {
+    "bytes": 122728,
+    "sha256": "31b337715eb7c3d9dd32f5eee5f80df44a8589563b5a365867b3485eab49f97c",
+    "versioned": true
+  },
+  "stance-keeper-7.webp": {
+    "bytes": 145404,
+    "sha256": "84a54214b76557bf2d6158d4202027033a562e8e5b4ee66dd4737e293a8e0381",
+    "versioned": true
+  },
+  "stance-keeper-8.webp": {
+    "bytes": 127326,
+    "sha256": "7a0b22fd008cf5d9ef764b334cd95cc4f45ac253efb335748df3cbcb203c2dfd",
+    "versioned": true
+  },
+  "stance-keeper-9.webp": {
+    "bytes": 132584,
+    "sha256": "d144654330c4fe8ff9c89668ca8f5b4c8555509eb4a77bfdb620b78ed3d82fdf",
+    "versioned": true
+  },
+  "stance-master-1.webp": {
+    "bytes": 480372,
+    "sha256": "09ff8046edc3ff51a768f64fdd812b53b84b24056b70608d5a9efaa682924711",
+    "versioned": true
+  },
+  "stance-master-2.webp": {
+    "bytes": 527872,
+    "sha256": "6f05948c89dbcfdfa8af609340c0fb412746093813f926cca73ba992fb1b5dc9",
+    "versioned": true
+  },
+  "stance-master-3.webp": {
+    "bytes": 409466,
+    "sha256": "f1e4340dadf0a644eb043331bd9beb304a3c33a4d17a6cc82c73443e1b343cc2",
+    "versioned": true
+  },
+  "stance-tower.webp": {
+    "bytes": 501152,
+    "sha256": "0a6d329a40f4e5f6db70ffab2a096dfd716b434fcded040269db16556b6ae746",
+    "versioned": true
+  },
   "stomp-jade.webp": {
     "bytes": 727336,
     "sha256": "b5e571f553ef3465044f9203ee0d6f2b34019f6eb6fb391fc844e3178bafbf34"

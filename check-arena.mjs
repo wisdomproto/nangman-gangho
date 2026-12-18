@@ -184,7 +184,9 @@ test('All 16 dungeon actors animate from the right row, damaging only their targ
     }
   }
   assert.equal(skills.size,16);
-  assert.equal(sheets.size,9);
+  // Four actor and four attack sheets, the phoenix dive and three
+  // dungeon stance sheets (tower, gold vault and bandit leader).
+  assert.equal(sheets.size,12);
 });
 test('Every attack yields to its dungeon defence, including airborne weapons',()=>{
   for(const [kind,rows] of Object.entries(raiders))for(const {row,name} of rows){

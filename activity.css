@@ -783,7 +783,7 @@
 #view:is(.compact,:not(.portrait)) #panel .market .pin{padding-top:4px}
 
 #turnDevice{display:none}
-@media (orientation:portrait){
+@media (orientation:landscape){
   .appMode #turnDevice{display:grid;place-items:center;position:fixed;inset:0;z-index:500;background:#312137;color:#ffe6a6;font-size:22px}
 }
 #prologue{position:absolute;inset:0;z-index:200;background:#190f20;color:white}
@@ -803,11 +803,19 @@
 .portrait #bonuses{left:var(--left);top:98px;font-size:15px}
 #view.portrait.boosted #xpGain{top:151px}
 #view.portrait.boosted #combo{top:181px}
-.spot{position:relative;overflow:hidden;border:3px solid #713b24;border-radius:18px;margin:6px auto 12px;max-width:460px}
-.spot canvas{display:block;width:100%}
-.spot b{position:absolute;inset:auto 0 0;background:linear-gradient(transparent,#24091bee);color:#fff0b2;padding:21px 0 8px;
-  font:26px Jua;text-shadow:0 2px 3px #27122c}
-#view:not(.portrait) .spot{max-width:370px}
+#view #overlay:has(video.spot){padding:0;background:#100d20;z-index:110}
+#view #panel:has(video.spot){height:100%;width:100%;max-height:none;border:0;padding:0;background:none;box-shadow:none}
+#panel:has(video.spot) #heading{display:none}
+#panel:has(video.spot) #content{height:100%;padding:0;overflow:hidden}
+#panel .activity:has(video.spot){height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;
+ gap:8px;color:white;padding:0 18px 20px;background:linear-gradient(transparent 75%,#150c24ed 90%)}
+video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:-1}
+.spotTop{position:absolute;top:16px;left:16px;right:16px;display:flex;align-items:center;justify-content:space-between}
+.spotTop>*{font-size:19px;border:1px solid #fff8;border-radius:22px;padding:10px 16px;background:#17102ac9;color:#fff}
+#panel .spot~strong{color:#ffec99;font-size:24px;text-shadow:0 2px 4px #291630}
+#panel .spot~#adText{color:white;font-size:18px}
+#panel .spot~.taskBar{width:90%;margin:0;height:9px}
+#panel .spot~button{color:white;background:#2a1f37cb;border:2px solid #fff9;box-shadow:none;border-radius:28px;font-size:19px;min-height:45px;padding:6px 22px}
 #panel[data-pane=watch] .taskBar{margin:6px auto 14px}
 #panel[data-pane=watch] p{margin:4px}
 #view .lossActions .bonusAd{grid-column:1/-1;font-size:20px;min-height:42px}
@@ -1055,18 +1063,23 @@
 
 /* Shared equipment pool and the bottom-right in-combat draw control. */
 #battle{--drawBottom:119px;--drawRight:var(--right)}
-.portrait #battle{--drawBottom:187px;--drawRight:21px}
-#summonTools{position:absolute;right:calc(var(--drawRight) + 178px);bottom:calc(var(--drawBottom) + 4px);
- display:flex;gap:8px;align-items:center}
+.portrait #battle{--drawBottom:227px;--drawRight:21px}
+#summonTools{position:absolute;right:var(--drawRight);bottom:181px;
+ display:flex;align-items:center;width:168px;justify-content:space-between}
+#view.portrait #challenge{bottom:310px}
+#adRewards{position:absolute;bottom:190px;left:166px;display:grid;justify-items:center;color:#fff4c5;font-size:18px;
+ paint-order:stroke;-webkit-text-stroke:4px #512418;text-shadow:0 2px #512418}
+#adRewards svg{width:44px;height:44px}
+#view:is(.menuOpen,.onRoad) #adRewards{display:none}
 #view:is(.menuOpen,.onRoad) #summonTools{display:none}
 #summonTools button{border:3px solid #492439;background:linear-gradient(#425c8b,#253958 52%,#172644);
- color:#ffedb5;height:60px;box-shadow:inset 0 0 0 2px #f5c873,inset 0 6px #fff3,0 3px #392036,0 5px 5px #29182760;
+ color:#ffedb5;height:39px;box-shadow:inset 0 0 0 2px #f5c873,inset 0 6px #fff3,0 3px #392036,0 5px 5px #29182760;
  display:flex;align-items:center;justify-content:center}
-#summonLevel{width:99px;border-radius:19px;flex-direction:column;gap:4px;font-size:19px;line-height:1.1;white-space:nowrap;text-shadow:0 2px #231735}
-#summonLevel i{width:75px;height:8px;border-radius:6px;box-shadow:0 0 0 2px #15142a;
+#summonLevel{width:68px;border-radius:20px;flex-direction:column;gap:2px;font-size:17px;line-height:1.1;white-space:nowrap;text-shadow:0 2px #231735}
+#summonLevel i{width:43px;height:4px;border-radius:6px;box-shadow:0 0 0 2px #15142a;
  background:linear-gradient(90deg,#7ef9d4 var(--progress,0%),#566181 0)}
-#summonSettings{width:60px;border-radius:50%}
-#summonSettings svg{width:33px;height:33px;filter:drop-shadow(0 2px 0 #251628)}
+#summonSettings{width:40px;border-radius:50%}
+#summonSettings svg{width:23px;height:23px;filter:drop-shadow(0 2px 0 #251628)}
 @media(prefers-reduced-motion:no-preference){
  #summonLevel.raised{animation:drawRank .65s 2 ease-in-out}
  @keyframes drawRank{50%{scale:1.1;filter:brightness(1.45) drop-shadow(0 0 8px #ffdb4b)}}

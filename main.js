@@ -4,7 +4,7 @@ import {createScreenWake} from './screen-wake.js';
 import {prologue} from './cinema.js';
 import {adSource} from './rewarded.js';
 import {mainJob,available,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
-import {activities,createOnboarding,forgeTarget} from './activities.js';
+import {adIcon,activities,createOnboarding,forgeTarget} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards} from './menus.js';
 import {huntLimit,huntTarget,nextHuntTarget,huntLevel,nextHuntGate,huntRoom,accrueHunt,collectHunt,canCollect,slotLevels,openSlots} from './progress.js';
@@ -41,7 +41,7 @@ const menus=createMenus({p,show,refresh,sound,say,exit:close,
   }});
 const onboarding=createOnboarding(view,p,()=>({active:!!battle&&!battle.lane,modal,summoning:menus.summoning}),stopInput);
 let raidRequest=0;
-const events=activities({p,show,save,refresh,sound,say,view,launch:async d=>{
+const events=activities({p,show,save,refresh,sound,say,view,adAudio:active=>switchAudio(active?{...p,sound:false}:p),launch:async d=>{
   // Wait outside the battle clock. Leaving the menu cancels a pending entry.
   const request=++raidRequest,files=raidFiles(d.kind);
   if(files.some(name=>!atlas[name])){
@@ -68,16 +68,18 @@ function syncScreenWake(){
 }
 const keys=new Set();
 const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
-const phonePreview=new URLSearchParams(location.search).has('portrait');
 const touchScreen=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
 const installed=matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches||navigator.standalone;
 const appMode=installed||new URLSearchParams(location.search).get('app')==='1';
-if(appMode){
+function lockPortrait(){
+  if(appMode||touchScreen)screen.orientation?.lock?.('portrait').catch(()=>{});
+}
+if(appMode||touchScreen){
   document.body.classList.add('appMode');
   const turn=document.createElement('div');
-  turn.id='turnDevice';turn.textContent='기기를 가로로 돌려 주세요';
+  turn.id='turnDevice';turn.textContent='기기를 세로로 돌려 주세요';
   document.body.append(turn);
-  screen.orientation?.lock?.('landscape').catch(()=>{});
+  lockPortrait();
 }
 const root=document.documentElement;
 const canExpand=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
@@ -127,7 +129,7 @@ function resize(){
   const useVisual=vp&&Math.abs(vp.scale-1)<.01;
   const width=useVisual?vp.width:innerWidth,vh=useVisual?vp.height:innerHeight;
   if(!width||!vh)return;
-  const frame=phonePreview&&!touchScreen&&Math.min(width,vh)>540;
+  const frame=width>=vh;
   const vw=frame?Math.min(width,Math.round(vh*390/844)):width;
   const css=getComputedStyle(root);
   const edges=['top','right','bottom','left'];
@@ -176,7 +178,7 @@ window.addEventListener('resize',scheduleResize);
 window.visualViewport?.addEventListener('resize',scheduleResize);
 window.addEventListener('pageshow',scheduleResize);
 for(const name of ['fullscreenchange','webkitfullscreenchange']){
-  document.addEventListener(name,()=>{updateExpand();scheduleResize()});
+  document.addEventListener(name,()=>{if(expanded())lockPortrait();updateExpand();scheduleResize()});
 }
 for(let i=0;i<17;i++){
   const el=document.createElement('i');
@@ -905,7 +907,7 @@ function command(key){
       if(modal==='defeat')close();
       events.command(key);break;
     case 'jobs':case 'supply':case 'claim':case 'claimAll':case 'trial':case 'sweep':
-    case 'offer':case 'extraKey':case 'watch':case 'skip':case 'climb':case 'trialInfo':events.command(key);break;
+    case 'offer':case 'extraKey':case 'watch':case 'adMute':case 'skip':case 'climb':case 'trialInfo':events.command(key);break;
     case 'map':openMap();break;
     case 'journal':journal();break;
     case 'read':read(i);break;
@@ -926,6 +928,8 @@ for(const [id,page] of [['summonLevel','rates'],['summonSettings','drawOptions']
     sound('ui');menus.home('shop',page);
   };
 }
+$('adRewards').insertAdjacentHTML('afterbegin',adIcon);
+$('adRewards').onclick=()=>{if(battle&&!modal&&!battle.lane)command('supply')};
 $('shop').onclick=()=>{
   if(!battle||modal||battle.lane)return;
   if(menus.stopSummon()){sound('ui');say('자동 소환 중지');return}
@@ -1116,7 +1120,7 @@ async function enter(fitting=false){
   // Fullscreen and audio both need the original tap, before any network wait.
   if(!fitting){
     if(touchScreen&&!triedImmersive&&!installed&&!expanded())void toggleFullscreen();
-    if(appMode)screen.orientation?.lock?.('landscape').catch(()=>{});
+    lockPortrait();
     scoreFor(null);switchAudio(p);
   }
   const skin=skins[p.skin].id,forms=formSheets(p.skin);

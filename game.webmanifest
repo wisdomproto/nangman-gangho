@@ -6,7 +6,7 @@
   "start_url": "/murim/?app=1",
   "scope": "/murim/",
   "display": "fullscreen",
-  "orientation": "landscape",
+  "orientation": "portrait",
   "background_color": "#432940",
   "theme_color": "#432940",
   "icons": [

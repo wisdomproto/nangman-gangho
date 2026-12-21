@@ -11,10 +11,11 @@ const types = {
   '.webp': 'image/webp',
   '.webmanifest': 'application/manifest+json',
   '.mp3': 'audio/mpeg',
+  '.mp4': 'video/mp4',
   '.ttf': 'font/ttf',
   '.txt': 'text/plain; charset=utf-8'
 };
-const routes = new Map();
+const routes = new Map([['/murim/media/cloud-stable.mp4','media/cloud-stable.mp4']]);
 for (const url of ['/', '/murim', '/murim/', '/murim/index.html']) {
   routes.set(url, 'index.html');
 }
@@ -45,6 +46,19 @@ http.createServer((request, response) => {
     const cache = {'Cache-Control': 'no-cache', 'ETag': etag};
     const tags = request.headers['if-none-match']?.split(/,\s*/);
     if (tags?.includes(etag) || tags?.includes('*')) return response.writeHead(304, cache).end();
+    if(file.endsWith('.mp4')){
+      cache['Accept-Ranges']='bytes';
+      const range=/^bytes=(\d+)-(\d*)$/.exec(request.headers.range||'');
+      if(range){
+        const start=Number(range[1]),end=range[2]?Math.min(+range[2],info.size-1):info.size-1;
+        if(start>end)return response.writeHead(416,{'Content-Range':'bytes */'+info.size}).end();
+        response.writeHead(206,{...cache,'Content-Type':'video/mp4','Content-Length':end-start+1,
+          'Content-Range':'bytes '+start+'-'+end+'/'+info.size});
+        if(request.method==='HEAD')return response.end();
+        fs.createReadStream(full,{start,end}).on('error',()=>response.destroy()).pipe(response);
+        return;
+      }
+    }
     response.writeHead(200, {
       ...cache,
       'Content-Type': types[path.extname(file)],

@@ -26,14 +26,6 @@ function petals(c,t){
     c.restore();
   }
 }
-export function drawSpot(canvas,k,skin){
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const t=reduced?1.6:k*4;
-  const c=stage(canvas,1,t*410);
-  run(c,skin,2,110+t*96,194,1.96,t,Math.max(0,Math.sin((t-1.1)*3.5))*29);
-  petals(c,t);
-  canvas.nextElementSibling.textContent=k<.45?'산길도 한달음에!':'구름마방 · 오늘은 내가 천리마';
-}
 
 const unit=n=>Math.min(1,Math.max(0,n));
 const ease=n=>unit(n)**2*(3-2*unit(n));

@@ -3,18 +3,18 @@ import assert from 'node:assert/strict';
 import {fresh,gain,collectHunt,huntRoom} from './progress.js';
 import {available,rewardTicket} from './economy.js';
 import {remaining,reviveGate} from './challenge.js';
-import {presentRewarded} from './rewarded.js';
+import {adSource,presentRewarded} from './rewarded.js';
 import {activities} from './activities.js';
 
 test('A failed ad save or a cancelled watch leaves the daily limit and wallet untouched',()=>{
-  let tick,canSave=false;
+  let canSave=false;
+  const video=mockVideo();
   const p=fresh(),stones=p.stones;
   const element={style:{}};
-  globalThis.document={hidden:false,getElementById:()=>element};
-  globalThis.window={document,location:{hostname:'127.0.0.1'},
-    requestAnimationFrame(fn){tick=fn;return 1},cancelAnimationFrame(){}};
-  const events=activities({p,save:()=>canSave,show(){},refresh(){},sound(){},view:{querySelector:()=>null}});
-  const finish=()=>{for(let n=1;n<45;n++)tick(n*100)};
+  globalThis.document=Object.assign(new EventTarget(),{hidden:false,getElementById:()=>element});
+  globalThis.window={document,location:{hostname:'127.0.0.1'}};
+  const events=activities({p,save:()=>canSave,show(){},refresh(){},sound(){},view:{querySelector:s=>s==='video.spot'?video:null}});
+  const finish=()=>video.complete();
   events.command('watch:stones');
   events.command('skip');finish();
   assert.equal(available(p,'stones'),5);
@@ -79,19 +79,27 @@ test('A single gate revive keeps enemies and wave for both timeout and death',()
   }
 });
 
-test('Local promo counts visible frames only and cancels without a grant',()=>{
-  let tick,grants=0;
-  const host={location:{hostname:'localhost'},document:{hidden:true},
-    requestAnimationFrame:fn=>{tick=fn;return 1},cancelAnimationFrame(){}};
-  const ended=[];
-  const start=()=>presentRewarded('stones',{progress(){},grant(){grants++;return true},finish:s=>ended.push(s)},host);
+function mockVideo(){
+  return Object.assign(new EventTarget(),{duration:12,currentTime:0,paused:true,
+    async play(){this.paused=false},pause(){this.paused=true},
+    complete(){this.currentTime=this.duration;this.ended=true;this.dispatchEvent(new Event('ended'))}});
+}
+test('demo video pauses in background and pays only once at playback end',()=>{
+  const host={location:{hostname:'nangman-gangho.pages.dev'},document:new EventTarget()};
+  assert.equal(adSource('stones',host),'test');
+  assert.equal(adSource('stones',{...host,ganghoAdUnits:{}}),'off');
+  let grants=0;
+  const ended=[],video=mockVideo();
+  const start=()=>presentRewarded('stones',{video,progress(){},grant(){grants++;return true},finish:s=>ended.push(s)},host);
   const cancel=start();
-  for(let t=100;t<=5000;t+=100)tick(t);
-  assert.equal(grants,0);
-  cancel();tick(5100);
-  assert.deepEqual(ended,['skipped']);
-  host.document.hidden=false;start();
-  for(let t=100;t<=4500;t+=100)tick(t);
+  assert.equal(video.paused,false);
+  host.document.hidden=true;host.document.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(video.paused,true);
+  host.document.hidden=false;host.document.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(video.paused,false);
+  cancel();video.complete();assert.equal(grants,0);
+  start();video.dispatchEvent(new Event('error'));assert.equal(grants,0);
+  start();video.complete();video.complete();
   assert.equal(grants,1);
-  assert.deepEqual(ended,['skipped','granted']);
+  assert.deepEqual(ended,['skipped','unavailable','granted']);
 });

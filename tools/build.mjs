@@ -55,7 +55,8 @@ for (const [name,text] of files) {
   }
   await writeFile(new URL('murim/' + name, dist), out);
 }
-for (const name of ['Jua-Regular.ttf','OFL.txt','skills.mp3','bamboo.mp3','summit.mp3','pass.mp3','riding.mp3']) {
+await mkdir(new URL('murim/media/',dist),{recursive:true});
+for (const name of ['media/cloud-stable.mp4','Jua-Regular.ttf','OFL.txt','skills.mp3','bamboo.mp3','summit.mp3','pass.mp3','riding.mp3']) {
   await copyFile(new URL(name, root), new URL('murim/' + name, dist));
 }
 const worker = await readFile(new URL('pages-worker.mjs', import.meta.url), 'utf8');

@@ -966,7 +966,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   function summonBadge(){
     if(heroLevel!==p.level){
       const {level,next}=drawProgress(p);
-      levelButton.querySelector('span').textContent='소환 Lv.'+level;
+      levelButton.querySelector('span').textContent='Lv.'+level;
       levelButton.style.setProperty('--progress',(next?100*p.level/next:100)+'%');
       levelButton.title='장비 소환 Lv.'+level+' · '+(next?'연우 Lv.'+next+'에 자동 승급':'최고 레벨')+' · 확률 보기';
       levelButton.setAttribute('aria-label',levelButton.title);

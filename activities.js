@@ -3,7 +3,6 @@ import {canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarge
   forgeNames,forgeOdds,forgeState,growthNames,growthRate,growthState,powerNames,rankedArts,assigned,requirements,drawProgress} from './progress.js';
 import {books} from './codex.js';
 import {timeLimit} from './challenge.js';
-import {drawSpot} from './cinema.js';
 import {adSource,presentRewarded} from './rewarded.js';
 import {playReveal} from './menu-effects.js';
 
@@ -14,7 +13,7 @@ const btn=(cmd,label,enabled=true,cls='green')=>`<button data-do="${cmd}" class=
 const icon=type=>`<i class="drop ${type==='xp'?'experience':type}"></i>`;
 const trialLoot=(d,n)=>d.kind==='gold'?fmt(n)+'냥':d.reward+' '+fmt(n)+(d.kind==='xp'?'':'개');
 // A striped clapper and a play triangle stay readable at phone scale.
-const adIcon=`<svg class="adClip" viewBox="0 0 48 48" aria-hidden="true">
+export const adIcon=`<svg class="adClip" viewBox="0 0 48 48" aria-hidden="true">
   <rect x="4" y="15" width="40" height="29" rx="6" fill="#182b54" stroke="#fff3cf" stroke-width="3"/>
   <path d="M18.5 23.5Q18.5 21 21 22L33 29Q35 30.5 33 32L21 39Q18.5 40 18.5 37Z" fill="#fffdf3"/>
   <g transform="rotate(-10 5 18)"><rect x="3" y="8" width="41" height="11" rx="3" fill="#24345e" stroke="#fff3cf" stroke-width="2.5"/>
@@ -76,7 +75,7 @@ function showPayout(view,reward,all,order){
       {duration:350,delay:1050+i*70});
   });
 }
-function activities({p,show,save,refresh,launch,sound,say,view}){
+function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
   let cancel=null,dungeonOrigin='';
   let climbKind='',countdown=null;
   function book(mode,html,message='',{key=mode,tabs='',footer=''}={}){
@@ -172,7 +171,7 @@ function activities({p,show,save,refresh,launch,sound,say,view}){
     }).join('');
     const ad=listJobs(p,'daily').find(j=>j.event==='ad');
     book('supply',`<div class="jobScene"><span>객잔의 선물</span></div>
-      <p>${adSource('stones')==='test'?'로컬 테스트 · 실제 광고는 재생되지 않아요.':'원하는 보상을 골라 광고를 시청하세요.'}</p>
+      <p>${adSource('stones')==='test'?'테스트 광고 · 구름마방 영상 12초':'원하는 보상을 골라 광고를 시청하세요.'}</p>
       ${rows}<p>처치 보너스는 남은 시간에 더해지고 사냥 경험치 한도는 유지돼요. 매일 자정에 횟수가 충전돼요.</p>`+
       btn('jobs:daily','일일 임무 · 광고 2회 시청 시 소환석 '+fmt(ad.stones)+' '+(ad.paid?'✓':'›'),true,''),message);
   }
@@ -184,7 +183,7 @@ function activities({p,show,save,refresh,launch,sound,say,view}){
     if(offers[id]?.context||!available(p,id))return backToList();
     const test=adSource(id)==='test';
     show('offer','광고 보상',`<div class="activity"><div class="jobScene"><span>${offers[id].label}</span></div>
-      <p>${test?'테스트 광고를 4초간':'광고를 끝까지'} 시청하면 보상이 지급돼요.<br>${id==='training'&&!huntRoom(p)?'현재 사냥 한도에 도달해 처치 경험치를 받을 수 없어요.<br>':''}
+      <p>${test?'테스트 영상을 12초간':'광고를 끝까지'} 시청하면 보상이 지급돼요.<br>${id==='training'&&!huntRoom(p)?'현재 사냥 한도에 도달해 처치 경험치를 받을 수 없어요.<br>':''}
       중간에 닫으면 보상과 횟수 모두 그대로예요.</p>
       <div class="travel">${btn(fromDungeon?'dungeons:'+id:'supply','취소',true,'')}${btn('watch:'+id,test?'테스트 시청':'광고 시청')}</div></div>`);
   }
@@ -197,17 +196,26 @@ function activities({p,show,save,refresh,launch,sound,say,view}){
     let failed=false;
     const test=adSource(id)==='test';
     show('watch',test?'테스트 광고 · 구름마방':'광고를 불러오는 중',`<div class="activity">
-      ${test?'<div class="spot"><canvas width="600" height="250"></canvas><b></b></div>':''}
+      ${test?'<video class="spot" playsinline disablepictureinpicture disableremoteplayback aria-label="구름마방 테스트 광고"></video><div class="spotTop"><span>테스트 광고</span><button data-do="adMute"></button></div>':''}
       <strong>${offers[id].label}</strong>
-      <p id="adText">${test?'4초 남음':'잠시만 기다려 주세요.'}</p>
+      <p id="adText">${test?'영상 준비 중…':'잠시만 기다려 주세요.'}</p>
       <div class="taskBar"><span id="adClock"></span></div>
       ${btn('skip','보상 없이 닫기',true,'')}</div>`,false);
-    const spot=view.querySelector('.spot canvas');
+    const video=test?view.querySelector('video.spot'):null;
+    if(video){
+      adAudio?.(true);
+      video.muted=!p.sound;
+      const mute=view.querySelector('[data-do="adMute"]');
+      if(mute){
+        video.onvolumechange=()=>{mute.textContent=video.muted?'소리 켜기':'소리 끄기'};
+        video.onvolumechange();
+      }
+    }
     const stop=presentRewarded(id,{
-      progress:k=>{
-        if(spot)drawSpot(spot,k,p.skin);
+      video,
+      progress:(k,left)=>{
         document.getElementById('adClock').style.width=k*100+'%';
-        document.getElementById('adText').textContent=Math.ceil((1-k)*4)+'초 남음';
+        document.getElementById('adText').textContent=left+'초 남음';
       },
       grant:()=>{
         if(!ticket.grant())return false;
@@ -217,6 +225,7 @@ function activities({p,show,save,refresh,launch,sound,say,view}){
       },
       finish:status=>{
         ticket.close();cancel=null;
+        if(video)adAudio?.(false);
         if(status==='granted'){
           sound('up');
           if(context)return context.success();
@@ -250,7 +259,14 @@ function activities({p,show,save,refresh,launch,sound,say,view}){
   }
   function command(cmd){
     const [op,key,index]=cmd.split(':');
-    if(cancel){if(op==='skip')cancel();return}
+    if(cancel){
+      if(op==='skip')cancel();
+      if(op==='adMute'){
+        const video=view.querySelector('video.spot');
+        if(video)video.muted=!video.muted;
+      }
+      return;
+    }
     if(op==='jobs')jobs(key);
     if(op==='dungeons')return dungeons('',key);
     if(op==='trialInfo'&&Object.hasOwn(trials,key))return trialInfo(key);

@@ -3,9 +3,10 @@
   "short_name": "낭만강호",
   "lang": "ko",
   "id": "/murim/",
-  "start_url": "/murim/",
+  "start_url": "/murim/?app=1",
   "scope": "/murim/",
   "display": "fullscreen",
+  "orientation": "landscape",
   "background_color": "#432940",
   "theme_color": "#432940",
   "icons": [

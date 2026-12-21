@@ -91,11 +91,11 @@ export const steeds=['뭉게구름','복돼지','꼬마 청룡','밤톨이','걸
 // Clearing stage 5 reveals the next clue. Stage 10 resolves the local conflict.
 export const acts=[
   {name:'매화 산문',title:'빈 찜통',map:'courtyard',mid:'산적 너굴',boss:'흑풍채 두목',ally:'연우',prop:[0,3,2],
-    start:'사저가 아침 만두를 쪄 놓고 사라졌다. 비급도 없어졌다는데, 찜통 바닥에 웬 글씨가…',
-    clue:'“막내야, 만두 열 개를 세어 봐.” 아홉 개뿐인데? 하나는 대나무 잎에 싸 놓았네.',
+    start:'비급을 들고 사라진 소하 사저가 청죽림으로 오라는 쪽지를 남겼다. 산문을 막은 흑풍채 두목부터 찾아내자.',
+    clue:'저 너굴이 허리춤에 달린 건… 사저의 매화 매듭이잖아! 두목에게서 받아 왔다고?',
     end:'네 사저가 직접 마교에 비급을 건넸다! 안 믿기면 청죽림 나루의 뱃사공에게 물어봐라.'},
   {name:'청죽림',title:'열 번째 만두',map:'bamboo',mid:'대숲의 망꾼',boss:'독안 뱃사공',prop:[1,2,3],
-    start:'찜통에 남은 대나무 잎을 펼치니 열 번째 만두 대신 나루터로 가는 약도가 나왔다.',
+    start:'청죽림 나루에 다다르자 배 한 척이 떠났다. 빈 선착장에 아직 따뜻한 열 번째 만두가 놓여 있다.',
     clue:'나루의 배마다 사저가 매어 준 매듭이 걸려 있다. 매듭코가 전부 거꾸로다. 위험하단 신호다.',
     end:'소매에 매화를 수놓은 여자가 맞아. 아이들 열을 태워 먼저 보냈지. 용문객잔으로 말이야.'},
   {name:'용문객잔',title:'외상 장부',map:'tales',tile:0,mid:'객잔의 식객',boss:'철퇴 장궤',prop:[4,7,5],
@@ -145,7 +145,9 @@ export const enemies=[
 export const grades=['일반','고급','희귀','영웅','전설','신화'];
 
 export const gearGrade=id=>id%grades.length;
-export const gearLine=id=>Math.floor(id/grades.length);
+export const gearSeries=id=>Math.floor(id/grades.length);
+export const gearLine=id=>gearSeries(id)%3;
+export const variantOffset=3*grades.length;
 export const forgeIndex=(s,id)=>s||[0,4,5][gearLine(id)];
 
 // Keep all eight saved positions in every preset. A locked position in an
@@ -191,7 +193,9 @@ export const rankedArts=p=>studyOrder.filter(id=>p.owned[id]).sort((a,b)=>
 export function requirements(p,i){
   const [,lv,slot,grade,stage,prior]=syllabus[i],progress=bookProgress(p,i);
   const {level,have,left}=progress;
-  const item=lessonGear[i],advanced=item!==undefined;
+  const base=lessonGear[i],advanced=base!==undefined;
+  const spare=id=>p.bag[slot][id]>Number(p.wear[slot]===id);
+  const item=advanced&&!spare(base)&&spare(base+variantOffset)?base+variantOffset:base;
   const copies=advanced?p.bag[slot][item]-Number(p.wear[slot]===item):0;
   const equipment=advanced?copies>0:p.bag[slot].some((n,id)=>n>0&&gearGrade(id)>=grade);
   const reached=cleared(p)>=stage,trained=prior===undefined||!!p.owned[prior];

@@ -1,8 +1,47 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {drawCost,claim,listJobs,record} from './economy.js';
-import {fresh,save,restore,resetProgress,draw,drawLevel,drawProgress,maxDrawLevel,levelXP,levelUp,stats,
+import {gear,gearBonus,forgeIndex,combine,learn,reward,fresh,save,restore,resetProgress,draw,drawLevel,drawProgress,maxDrawLevel,levelXP,levelUp,stats,
   menuAlerts,canDraw,studyOrder,requirements,rollGrade,drawOdds,gradeOpensAt,createAutoSummon,resolveDraw,compareDraw,setDrawPreference} from './progress.js';
+
+test('all 144 drops, shared weapon upgrades, old inventories and matching materials',t=>{
+  const p=fresh();
+  p.level=200;p.stones=144*drawCost;
+  p.bag=p.bag.map(row=>row.slice(0,18));
+  p.bag[0][17]=2;p.wear[0]=17;
+  save(p);
+  const x=restore();
+  assert.equal(x.wear[0],17);
+  x.bag.forEach((row,s)=>{
+    assert.deepEqual(row.slice(0,18),p.bag[s]);
+    assert.deepEqual(row.slice(18),Array(18).fill(0));
+  });
+  let seq=[];
+  t.mock.method(Math,'random',()=>seq.shift()??0);
+  for(const [s,row] of gear.entries())for(const [id,name] of row.entries()){
+    const g=id%6;
+    const below=Array.from({length:g},(_,i)=>drawOdds(10,i)).reduce((a,b)=>a+b,0);
+    seq=[s/4,below+drawOdds(10,g)/2,(Math.floor(id/6)+.5)/6];
+    const [drop]=draw(x,1);
+    assert.deepEqual([drop.slot,drop.id,drop.text],[s,id,name]);
+    assert.equal(forgeIndex(s,id),forgeIndex(s,id%18));
+  }
+  assert.equal(new Set([1,7,13,19,25,31].map(i=>gearBonus(i).stat)).size,6);
+  for(const id of [18,24,30]){
+    const a=fresh();a.bag[0][id]=3;
+    assert.equal(combine(a),1);assert.equal(a.bag[0][id+1],1);
+  }
+  const a=fresh();a.level=175;a.step=94;a.owned[47]=1;a.pages[4]=1;
+  const {slot,item}=requirements(a,4);
+  a.wear[slot]=item;a.bag[slot][item]=1;a.bag[slot][item+18]=1;
+  assert.equal(requirements(a,4).item,item+18);
+  assert.ok(learn(a,4,'materials'));
+  assert.equal(a.bag[slot][item],1);assert.equal(a.bag[slot][item+18],0);
+  for(const [i,step] of [2,5,8].entries()){
+    const run=fresh();run.step=step;reward(run);
+    assert.equal(run.bag[(step+1)%4][18+i*6],1);
+  }
+});
 
 const memory=new Map();
 globalThis.localStorage={getItem:key=>memory.get(key),setItem:(key,value)=>memory.set(key,value)};
@@ -175,10 +214,10 @@ test('first copies, spare art materials, watched slots and sale opt-out survive 
   p.summon.sets=false;
   let seq=[];
   t.mock.method(Math,'random',()=>seq.shift()??0);
-  seq=[0,0,.4];
+  seq=[0,0,.2];
   assert.equal(draw(p,1,'auto')[0].action,'keep');
   assert.equal(p.bag[0][6],1);
-  seq=[0,0,.4];
+  seq=[0,0,.2];
   assert.equal(draw(p,1,'auto')[0].action,'sell');
   assert.equal(p.bag[0][6],1);
   p.summon.watch=2;seq=[.5,0,0];
@@ -194,7 +233,7 @@ test('first copies, spare art materials, watched slots and sale opt-out survive 
   p.wear[slot]=item;p.bag[slot][item]=1;
   p.level=200;
   const below=Array.from({length:item%6},(_,g)=>drawOdds(10,g)).reduce((a,b)=>a+b,0);
-  seq=[slot/4,below+drawOdds(10,item%6)/2,Math.floor(item/6)/3];
+  seq=[slot/4,below+drawOdds(10,item%6)/2,Math.floor(item/6)/6];
   const [drop]=draw(p,1,'auto');
   assert.equal(drop.id,item);assert.equal(drop.action,'keep');assert.equal(p.bag[slot][item],2);
 });
@@ -265,7 +304,7 @@ test('a six-item batch charges only real drops and stops on a natural legendary 
 test('same jade and weaker armor skip the comparison, stale saves keep the paid item once',t=>{
   const p=fresh();p.level=51;p.wear=[14,3,2,3];p.wear.forEach((id,s)=>p.bag[s][id]=1);
   const auto=createAutoSummon(p);
-  const seq=[.25,.975,.4, .5,.975,0, .5,.975,0, .25,.975,.4];
+  const seq=[.25,.975,.2, .5,.975,0, .5,.975,0, .25,.975,.2];
   t.mock.method(Math,'random',()=>seq.shift());
   assert.ok(compareDraw(p,{slot:1,id:8}).difference<0);
   assert.ok(auto.start());
@@ -309,7 +348,7 @@ test('keeping or selling continues the original run only until its last draw',t=
     assert.equal(auto.decide('sell'),false);
   }
   assert.equal(auto.step(),undefined);
-  assert.equal(p.draws,3);assert.equal(p.coins,520);assert.equal(p.bag[1][6],2);
+  assert.equal(p.draws,3);assert.equal(p.coins,520);assert.equal(p.bag[1][12],2);
 });
 
 test('manual, reloaded and explicitly stopped comparisons never resume a run',t=>{

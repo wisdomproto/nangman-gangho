@@ -44,7 +44,7 @@ export function lossChoices(p,report){
   const character=level?['char','캐릭터 레벨 올리기']:
     tabs[2]?['rank','경지 돌파하기']:
     growthState(p).ready?['points','성장 단계 승급하기']:
-    spare(p)>0?['points','남은 성장점 '+spare(p)+'점 투자']:
+    spare(p)>0?['points','남은 성장 포인트 '+spare(p)+'점 투자']:
     readyXPQuest(p)?['questXP','임무 경험치 받기']:
     p.training[slot]<trainingMax[slot]&&p.coins>=fee(p,slot)?['char',hurt?'체력 수련하기':'공격력 수련하기']:
     report.kind==='gold'||p.training[slot]>=trainingMax[slot]?['dungeons:xp','연무탑에서 경험치 얻기','world']:

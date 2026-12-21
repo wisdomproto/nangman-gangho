@@ -193,6 +193,18 @@ function resolve(g){
     return true;
   });
 }
+export function reviveGate(g){
+  if(!g.lane||g.trial||g.state!=='lost'||g.lane.revived)return false;
+  const lane=g.lane;
+  lane.revived=true;
+  lane.finish=g.time+lane.frozen+remaining(g)+10;
+  lane.span+=10;
+  delete lane.stop;
+  g.hero.hp=g.status.max;g.hero.guard=g.time+2;
+  g.state='fight';g.reason='';g.hold=0;
+  return true;
+}
+
 function remaining(g){
   return clamp(g.lane.finish-(g.lane.stop??g.time)-g.lane.frozen,0,g.lane.span);
 }

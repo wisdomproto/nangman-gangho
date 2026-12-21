@@ -105,7 +105,7 @@ const totalArtLevel=p=>p.owned.reduce((sum,_,i)=>sum+tier(p,i),0);
 const upgrades=p=>totalArtLevel(p)-p.owned.filter(Boolean).length;
 const lessonTypes={
   level:['캐릭터 Lv.',p=>p.level,'char'],attack:['공격 수련 Lv.',p=>p.training[0],'char'],
-  health:['체력 수련 Lv.',p=>p.training[1],'char'],points:['성장점 투자',invested,'points'],
+  health:['체력 수련 Lv.',p=>p.training[1],'char'],points:['능력치 성장',invested,'points'],
   forge:['무기 강화 +',p=>Math.max(p.forge[0],p.forge[4]||0,p.forge[5]||0),'forge'],arts:['무공 습득',p=>p.owned.filter(Boolean).length,'arts'],
   stage:['관문 돌파',p=>(p.round-1)*100+p.step+Number(p.won),'stage'],
   gold:['황금전',p=>p.activities.best.gold,'dungeons'],xp:['연무탑',p=>p.activities.best.xp,'dungeons']
@@ -251,7 +251,7 @@ function orderJob(p,n){
   if(event==='mastery')return job('무공 강화','book',upgrades(p));
   if(event==='train')return job(powerNames[slot]+' 수련','char',p.training[slot]);
   if(event==='level')return job('캐릭터 Lv.'+goal,'char',p.level);
-  if(event==='points')return job('성장점 투자','points',invested(p));
+  if(event==='points')return job('능력치 성장','points',invested(p));
   if(event==='forge')return job(forgeNames[slot]+' 강화 +'+goal,'forge',p.forge[slot]);
   if(event==='kill')return job('적 '+goal+'명 처치','field');
 }
@@ -276,7 +276,7 @@ function continuingJob(p,n){
   switch(event){
     case 'train':return job(powerNames[slot]+' 수련','char',500,p.training[slot]);
     case 'level':return job('캐릭터 Lv.'+goal,'char',700,p.level);
-    case 'points':return job('성장점 투자','points',500,invested(p));
+    case 'points':return job('능력치 성장','points',500,invested(p));
     case 'draw':return job('장비 '+goal+'회 소환','shop',500);
     case 'forge':return job(forgeNames[slot]+' 강화 +'+goal,'forge',1000,p.forge[slot]);
     case 'stage':return job('관문 1개 돌파','stage',1000,progress,600+bonus*60);
@@ -297,8 +297,12 @@ const trials={
 };
 const trialFields=fn=>Object.fromEntries(Object.keys(trials).map(k=>[k,fn(trials[k])]));
 const offers={
-  stones:{label:'소환석 '+adStones.toLocaleString('ko-KR')+'개',limit:2,amount:adStones},
-  ...trialFields(t=>({label:t.name+' 열쇠 1개',limit:1}))
+  stones:{label:'소환석 '+adStones.toLocaleString('ko-KR')+'개',limit:5,amount:adStones,icon:'crystal'},
+  fortune:{label:'처치 금화 2배 · 30분',limit:3,icon:'gold'},
+  training:{label:'처치 경험치 5배 · 30분',limit:1,icon:'xp'},
+  double:{label:'전리품 2배',limit:3,context:true},
+  revive:{label:'관문 부활',limit:5,context:true},
+  ...trialFields(t=>({label:t.name+' 열쇠 1개',limit:2,icon:t.icon}))
 };
 function ledger(){
   return {keys:trialFields(()=>dailyKeys),best:trialFields(()=>0),index:0,progress:0,repeat:period(0)};
@@ -431,7 +435,8 @@ function available(p,id,time=Date.now()){
   return Math.max(0,offers[id].limit-(a.views[id]||0));
 }
 // Each ticket is bound to this day and offer. Duplicate grant callbacks cannot pay twice.
-function rewardTicket(p,id,time=Date.now()){
+function rewardTicket(p,id,time=Date.now(),context=false){
+  if(offers[id]?.context&&!context)return null;
   if(!available(p,id,time))return null;
   const a=p.activities,day=a.daily.id,sequence=a.views[id]||0;
   let closed=false;
@@ -442,7 +447,9 @@ function rewardTicket(p,id,time=Date.now()){
       closed=true;
       if(!available(p,id,t)||day!==a.daily.id||(a.views[id]||0)!==sequence)return false;
       a.views[id]=sequence+1;
-      if(id==='stones')p.stones+=offers.stones.amount;else a.keys[id]++;
+      if(id==='stones')p.stones+=offers.stones.amount;
+      else if(id==='fortune'||id==='training')a[id]=Math.max(t,a[id]||0)+1800000;
+      else if(Object.hasOwn(trials,id))a.keys[id]++;
       record(p,'ad',1,t);
       return true;
     }

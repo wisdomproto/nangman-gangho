@@ -13,9 +13,24 @@
     "bytes": 470862,
     "sha256": "1dbddeb33c18f9886cf5425f94eb518c60f72bd4ea73541cf3232478387f5b72"
   },
+  "armory-crane.webp": {
+    "bytes": 480684,
+    "sha256": "d5c25a09526d2c282af0bc5a57395798b0358960c2760c940664e2d77a8f28e3",
+    "versioned": true
+  },
   "armory-fist.webp": {
     "bytes": 504836,
     "sha256": "9d7b88ab4ecd608613857db3190697bf5a677eccb1be6605d94dbdc3222c7668"
+  },
+  "armory-lotus.webp": {
+    "bytes": 487002,
+    "sha256": "4180482a358e91c9ec8cd6582c0895f5ee199cc6ff867bfa87dd5de85715e22e",
+    "versioned": true
+  },
+  "armory-tiger.webp": {
+    "bytes": 524150,
+    "sha256": "63fa975dd151af49db50c22ea29c556eb4690bfcb0737bda50a0091ece38639a",
+    "versioned": true
   },
   "arsenal.webp": {
     "bytes": 448320,

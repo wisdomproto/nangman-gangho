@@ -36,6 +36,9 @@ test('Gangho shows one ad and one free challenge per dungeon with no global cont
   rewardTicket(p,'chase').grant();
   ui.dungeons();
   assert.equal(p.activities.keys.chase,3);
+  rewardTicket(p,'chase').grant();
+  ui.dungeons();
+  assert.equal(p.activities.keys.chase,4);
   assert.equal((screen.html.match(/오늘 완료<\/span>/g)||[]).length,1);
   assert.match(screen.html,/흑풍채 광고 오늘 완료" disabled/);
 });

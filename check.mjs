@@ -317,12 +317,12 @@ assert.ok(new Battle(second).mobs[0].max>new Battle(fresh()).mobs[0].max);
 // The original six IDs retain their meaning. Grade comparisons must never
 // promote an ordinary accessory just because it belongs to the third family.
 {
-  assert.equal(new Set(catalog.flat()).size,72);
+  assert.equal(new Set(catalog.flat()).size,144);
   const p=fresh();
   for(const slot of catalog.keys()){
-    assert.equal(p.bag[slot].length,18);
+    assert.equal(p.bag[slot].length,36);
     for(const [i,id] of gearOrder.entries()){
-      assert.equal(gearGrade(id),Math.floor(i/3));
+      assert.equal(gearGrade(id),Math.floor(i/6));
       assert.equal(gearLine(id),i%3);
       assert.equal(gearPercent(slot,id,p),gearPercent(slot,gearGrade(id),p));
       assert.equal(canFuse(id,3),gearGrade(id)!==5);
@@ -339,7 +339,7 @@ assert.ok(new Battle(second).mobs[0].max>new Battle(fresh()).mobs[0].max);
   assert.equal(p.wear[0],8);
   assert.equal(sets([12,8,4,15]).pair,3);
   assert.equal(sets([12,8,4,15]).full,0);
-  assert.equal(new Set(gearOrder.map(setName)).size,18);
+  assert.equal(new Set(gearOrder.map(setName)).size,36);
   for(const id of gearOrder){
     const other=(id+6)%18;
     assert.equal(gearGrade(id),gearGrade(other));
@@ -364,7 +364,7 @@ assert.ok(new Battle(second).mobs[0].max>new Battle(fresh()).mobs[0].max);
   const copy=fresh(),random=Math.random;
   try{
     for(const family of [0,1,2]){
-      Math.random=()=>.1+family/3;
+      Math.random=()=>.1+family/6;
       const [r]=draw(copy,1);
       assert.equal(gearLine(r.id),family);assert.equal(gearGrade(r.id),r.grade);
       assert.equal(r.text,catalog[r.slot][r.id]);assert.ok(copy.bag[r.slot][r.id]);
@@ -437,7 +437,7 @@ console.log('Sword retargeting, manual cast, four enemy impacts and evasion OK')
   const x=restore();
   assert.equal(cleared(x),50);assert.equal(x.ore,170);
   assert.deepEqual(x.bag.slice(0,3).map(row=>row.slice(0,6)),old.bag);
-  assert.ok(x.bag.every(row=>row.length===18&&row.slice(6).every(n=>!n)));
+  assert.ok(x.bag.every(row=>row.length===36&&row.slice(6).every(n=>!n)));
   assert.deepEqual(x.wear,[2,0,3,0]);assert.deepEqual(deck(x),[0,1,2,3,4,7,12,13]);
   assert.equal(x.autoArts[0],false);assert.deepEqual(x.autoArts.slice(5),Array(techniques.length-5).fill(true));assert.equal(x.coins,6200);
   assert.ok(enhance(x,0));assert.equal(x.ore,166);

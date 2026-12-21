@@ -1,7 +1,9 @@
 import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
-import {save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,reward,menuAlerts,fee} from './progress.js';
+import {friends,ranks,save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,reward,menuAlerts,fee} from './progress.js';
 import {createScreenWake} from './screen-wake.js';
-import {mainJob,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
+import {prologue} from './cinema.js';
+import {adSource} from './rewarded.js';
+import {mainJob,available,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
 import {activities,createOnboarding,forgeTarget} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards} from './menus.js';
@@ -17,7 +19,7 @@ import {chiefStance,keeperStance} from './stances.js';
 import {foeArt} from './keepers.js';
 import {lossReport,lossChoices,defeatBody} from './defeat.js';
 import {drawPassage} from './passage.js';
-import {remaining,timeLimit,hasGuard} from './challenge.js';
+import {reviveGate,remaining,timeLimit,hasGuard} from './challenge.js';
 import {arenaAction,arenaReady} from './arena.js';
 import {raidFiles,raiders} from './raiders.js';
 import {Battle} from './combat.js';
@@ -69,6 +71,14 @@ const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
 const phonePreview=new URLSearchParams(location.search).has('portrait');
 const touchScreen=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
 const installed=matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches||navigator.standalone;
+const appMode=installed||new URLSearchParams(location.search).get('app')==='1';
+if(appMode){
+  document.body.classList.add('appMode');
+  const turn=document.createElement('div');
+  turn.id='turnDevice';turn.textContent='기기를 가로로 돌려 주세요';
+  document.body.append(turn);
+  screen.orientation?.lock?.('landscape').catch(()=>{});
+}
 const root=document.documentElement;
 const canExpand=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
 const expanded=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
@@ -351,11 +361,21 @@ function updateChest(){
 }
 function openChest(){
   if(!battle||modal||battle.lane||!canCollect(accrueHunt(p)))return;
-  sound('ui');lastChest=null;
+  sound('ui');showChest();
+}
+function bonusButton(id,label){
+  const left=available(p,id);
+  if(!left||adSource(id)==='off')return '';
+  return '<button class="go bonusAd" data-do="'+id+'">▶ 광고 · '+label+' ('+left+'회)</button>';
+}
+function showChest(){
+  lastChest=null;
   show('hunt','전리품 보상',`<div class="huntScene"><div>기본 전장 · <strong id="huntKills"></strong></div>
     <span><i id="huntFill"></i></span></div><div id="huntItems"></div>
     <p id="huntStatus"></p><p>수령 후 적 ${nextHuntTarget(p).toLocaleString('ko-KR')}명을 처치하면 다음 상자가 열려요.</p>
-    <button class="go green" data-do="takeHunt" id="takeHunt">모두 받기</button>
+    ${adSource('double')!=='off'&&available(p,'double')?'<small>2배 수령 시에도 경험치는 사냥 한도까지만 받아요.</small>':''}
+    <div class="huntChoices"><button class="go green" data-do="takeHunt" id="takeHunt">모두 받기</button>
+    ${bonusButton('double','2배 받기')}</div>
     <div id="huntError" role="alert" hidden>저장 공간을 확인해 주세요. 전리품은 상자에 남아 있어요.</div>`);
   $('battle').inert=$('system').inert=true;
   updateChest();$('close').focus({preventScroll:true});
@@ -382,6 +402,11 @@ function hud(){
   write($('gold'),p.coins.toLocaleString('ko-KR'));
   write($('stones'),p.stones.toLocaleString('ko-KR'));
   const day=resetPeriods(p).daily.id;
+  const now=Date.now(),bonuses=$('bonuses');
+  const boosts=[['fortune','금화 ×2'],['training','경험치 ×5']].filter(([key])=>p.activities[key]>now);
+  bonuses.hidden=!boosts.length;
+  view.classList.toggle('boosted',!!boosts.length);
+  write(bonuses,boosts.map(([key,name])=>name+' '+Math.ceil((p.activities[key]-now)/60000)+'분').join('\n'));
   if(p.kills!==lastHunt||day!==lastDay||p.level!==lastLevel){
     lastHunt=p.kills;lastDay=day;lastLevel=p.level;
     markQuests();
@@ -471,7 +496,10 @@ function show(mode,title,body,canClose=true){
 }
 function close(){
   raidRequest++;
-  if(modal==='defeat')$('battle').inert=$('system').inert=false;
+  if(modal==='defeat'){
+    if(battle?.state==='lost')battle.begin(true);
+    $('battle').inert=$('system').inert=false;
+  }
   if(modal==='trialClear'&&!battle?.arena)events.stopClimb();
   const fromMenu=modal==='menu'||modal==='reset';
   if(modal==='hunt'){
@@ -748,6 +776,12 @@ function next(){
   }
   const {map,act,stage}=battle.info;
   const loot=reward(p),time=(battle.lane.span-remaining(battle)).toFixed(1);
+  const clearedNow=map*10+stage;
+  const ally=p.round===1&&friends.find(([, ,gate])=>gate===clearedNow);
+  const unlocks=[
+    ally&&('장비 → 동료 · '+ally[0]+' 동행 가능 ('+ally[1]+')'),
+    p.round===1&&ranks.includes(clearedNow)&&'캐릭터 → 돌파 · 공격력과 체력 +4%'
+  ].filter(Boolean).join('<br>');
   battle.state='settled';
   if(p.step===99)p.won=true;else p.step++;
   save(p);
@@ -762,14 +796,14 @@ function next(){
   if(stage%5===0){
     const who=stage===5?'연우':map===5?'소하 사저':map===9?'마교주 단천악':act.boss;
     scene((map+1)+'-'+stage+' · '+battle.name+' 격파',who,stage===5?act.clue:act.end,
-      p.won?'마지막 이야기':'계속하기',proceed,time+'초 · 획득 보상',loot);
+      p.won?'마지막 이야기':'계속하기',proceed,time+'초 · 획득 보상'+(unlocks?'<br>'+unlocks:''),loot);
   }else if(p.continuous){
     proceed();
   }
   else{
     show('victory',(map+1)+'-'+stage+' 관문 돌파',
       `<div class="finishTime">${time}<small>초</small></div>`+
-      hint(`${act.name} · ${battle.kills}명 처치`)+rewardCards(loot)+
+      hint(`${act.name} · ${battle.kills}명 처치`)+rewardCards(loot)+(unlocks?hint(unlocks):'')+
       foot(action('field','기본 전장')+action('challenge','다음 관 도전','green')),false);
   }
 }
@@ -781,8 +815,15 @@ function lost(){
     returnField();menus.examResult(trial,message);return;
   }
   const report=lossReport(battle);
-  events.stopClimb();silenceArts();returnField();sound('defeat');
+  events.stopClimb();silenceArts();
+  if(trial)returnField();
+  sound('defeat');showLoss(report);
+}
+function showLoss(report){
   show('defeat',report.heading,defeatBody(report,p.skin,lossChoices(p,report)));
+  if(report.kind==='gate'&&!battle.lane.revived){
+    content.querySelector('.lossActions').insertAdjacentHTML('afterbegin',bonusButton('revive','부활 +10초'));
+  }
   $('battle').inert=$('system').inert=true;
   $('close').focus({preventScroll:true});
 }
@@ -805,6 +846,28 @@ function command(key){
   if(op==='audio'){changeAudio(value);return}
   if(op!=='claim'&&op!=='claimAll')sound('ui');
   switch(op){
+    case 'double':{
+      if(modal!=='hunt'||!canCollect(p.huntLoot))return;
+      events.watch('double',{
+        pay:next=>collectHunt(next,Date.now(),true),
+        back:message=>{showChest();$('huntError').hidden=false;write($('huntError'),message)},
+        success:()=>{
+          $('battle').inert=$('system').inert=false;
+          close();say('전리품 2배 수령 · 사냥 경험치 한도 적용',2);
+        }
+      });break;
+    }
+    case 'revive':{
+      if(modal!=='defeat'||!battle.lane||battle.trial||battle.lane.revived||battle.state!=='lost')return;
+      const report=lossReport(battle);
+      events.watch('revive',{
+        back:message=>{showLoss(report);say(message,2)},
+        success:()=>{
+          reviveGate(battle);$('battle').inert=$('system').inert=false;
+          close();say('부활 · 무적 2초 · 제한 시간 +10초',2);
+        }
+      });break;
+    }
     case 'takeHunt':{
       if(modal!=='hunt')return;
       const loot=collectHunt(p);
@@ -974,6 +1037,10 @@ window.addEventListener('keydown',e=>{
     }
     return;
   }
+  if(modal==='prologue'){
+    if(e.code==='Escape')$('prologue').querySelector('button').click();
+    return;
+  }
   if(e.repeat||!$('loading').hidden)return;
   if(e.code==='Escape'){if(modal){if(!$('close').hidden){if(growthModes.includes(modal))menus.previous();else dismiss()}}else if(battle)pause();return}
   if(modal){if(modal==='story'&&e.code==='Enter'){e.preventDefault();command('advance')}return}
@@ -1049,10 +1116,12 @@ async function enter(fitting=false){
   // Fullscreen and audio both need the original tap, before any network wait.
   if(!fitting){
     if(touchScreen&&!triedImmersive&&!installed&&!expanded())void toggleFullscreen();
+    if(appMode)screen.orientation?.lock?.('landscape').catch(()=>{});
     scoreFor(null);switchAudio(p);
   }
   const skin=skins[p.skin].id,forms=formSheets(p.skin);
   const list=fitting?[...skins.map(s=>s.id),'mounts']:ready?forms:[skin,...battleArt,...forms,'passgate','arenas','arena-arts','expeditions','expedition-items'];
+  if(!fitting&&new URLSearchParams(location.search).has('intro'))list.push(foeSheet(0));
   if(!fitting)list.push(foeSheet(stageOf(p).map),foeArt(stageOf(p).map),'defeat');
   if(!ready||list.some(key=>!atlas[key])){
     const label=fitting?'의상 준비 중':'전장 준비 중';
@@ -1095,7 +1164,15 @@ async function enter(fitting=false){
     loading.hidden=true;cover.classList.remove('busy');
     $('system').hidden=$('welcome').inert=false;
   }
-  if(fitting)wardrobe('dress');else start();
+  if(fitting)return wardrobe('dress');
+  const replay=new URLSearchParams(location.search).has('intro');
+  if(replay||(!p.introSeen&&!p.read.includes(0)&&!p.step&&!p.kills&&!motionPreference.matches)){
+    modal='prologue';$('system').inert=cover.inert=true;
+    prologue(view,p,sound,()=>{
+      modal='';$('system').inert=cover.inert=false;
+      p.introSeen=true;save(p);start();
+    });
+  }else start();
 }
 updateStart();$('start').disabled=false;$('fitting').disabled=false;
 requestAnimationFrame(loop);

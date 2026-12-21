@@ -10,7 +10,7 @@ import {loadForms,avatar,cell} from './actors.js';
 import {loadDuel} from './duel-art.js';
 import {prepareSpirits} from './render.js';
 import {save,stats,tier,deck,activeDeck,openSlots,slotLevels,assigned,put,learn,levelXP,levelUp,huntLevel,nextHuntGate,huntRoom,xpBonus,xpPerArt,studyOrder,syllabus,bookGroups,artGrade,rankedArts,requirements,nextLesson,
- parts,gear,gearOrder,gearLine,gearGrade,gearBonus,canFuse,gearNames,gearPercent,setName,setSkill,sets,grades,equip,best,recommended,combine,fusionPlan,salvage,salvageValue,
+ parts,gear,gearOrder,gearSeries,variantOffset,gearLine,gearGrade,gearBonus,canFuse,gearNames,gearPercent,setName,setSkill,sets,grades,equip,best,recommended,combine,fusionPlan,salvage,salvageValue,
  forgeFee,forgeOdds,enhance,optionFee,optionTables,optionLevel,optionGrade,paths,ranks,titles,friends,cleared,fee,spare,train,roll,selectOptions,
  forgeIndex,forgeStep,forgeNames,forgeState,forgeDisplay,forgeValue,advanceForge,forgeAlerts,gearAlert,
  powerNames,trainingRate,trainingMax,canDraw,drawProgress,drawLevel,summonLevels,maxDrawLevel,drawCost,drawOdds,gradeOpensAt,
@@ -27,8 +27,8 @@ function artIcon(id,slotTag=null){
 }
 const jewel=i=>`<span class="glyph jewel${i===12?' ore':''}" style="--x:${i%6*20}%;--y:${[55.4,75.6,97.9][Math.floor(i/6)]}%"></span>`;
 const gearIcon=(s,id)=>{
-  const line=gearLine(id),grade=gearGrade(id);
-  if(line)return `<span class="glyph gearArt ${line===1?'blade':'fist'}" style="background-position:${grade*20}% ${s*100/3}%"></span>`;
+  const line=gearSeries(id),grade=gearGrade(id);
+  if(line)return `<span class="glyph gearArt ${['','blade','fist','crane','tiger','lotus'][line]}" style="background-position:${grade*20}% ${s*100/3}%"></span>`;
   return s===3?jewel(grade):`<span class="glyph arsenal" style="background-position:${grade*20}% ${s*50}%"></span>`;
 };
 
@@ -106,7 +106,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   let fused=null,attribute=-1,beforeAscent=null;
   let branch=0,bookView=0,portraitAt=-1,mount=p.ride,skin=p.skin,ally=p.friend,viewing=false;
   const dialogs=new Set(['gear','sets','art','source','rates','drawOptions','compare','forge','forgeHelp','merge',
-    'ascended','exam','examEnd','examHelp','promoted','optionRates','fused','salvage','salvaged','collection','legacy','place','choose','learnable']);
+    'guideInfo','ascended','exam','examEnd','examHelp','promoted','optionRates','fused','salvage','salvaged','collection','legacy','place','choose','learnable']);
   const isDialog=key=>dialogs.has(key.split(':')[0]);
   const view=document.getElementById('view');
   // The drill buttons are replaced every time a level is paid for. Capture a
@@ -121,7 +121,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   }
   function insideDrill(){
     const button=body.querySelector('[data-menu="'+press.key+'"]:enabled');
-    if(!button||route!=='char:0'||document.hidden||dialog||body.inert)return false;
+    if(!button||route!==(press.growth?'char:1':'char:0')||document.hidden||dialog||body.inert)return false;
     const r=button.getBoundingClientRect();
     return press.x>=r.left&&press.x<=r.right&&press.y>=r.top&&press.y<=r.bottom;
   }
@@ -130,20 +130,20 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     if(!press.count){
       try{body.setPointerCapture(press.id)}catch{return stopDrill()}
     }
-    const {index}=press;
-    if(!train(p,index))return stopDrill();
+    const {index,growth}=press;
+    if(growth?index!==attribute||!investGrowth(p,index):!train(p,index))return stopDrill();
     press.count++;
-    commit(powerNames[index]+' Lv.'+p.training[index]+'  ·  연속 수련 '+press.count+'회');
+    commit(growth?growthNames[index]+' +'+press.count:powerNames[index]+' Lv.'+p.training[index]+'  ·  연속 수련 '+press.count+'회');
     if(!insideDrill())return stopDrill();
     body.querySelector('[data-menu="'+press.key+'"]').classList.add('trainingHeld');
     press.timeout=setTimeout(repeatDrill,press.count<5?175:93);
   }
   body.addEventListener('pointerdown',e=>{
-    const button=e.target.closest('button[data-menu^="train:"]:enabled');
+    const button=e.target.closest('button[data-menu^="train:"]:enabled,button[data-menu^="point:"]:enabled');
     if(!button||!e.isPrimary||e.button!==0)return;
     stopDrill();
     const key=button.dataset.menu;
-    press={key,index:Number(key.slice(6)),id:e.pointerId,x:e.clientX,y:e.clientY,count:0,timeout:setTimeout(repeatDrill,380)};
+    press={key,growth:key.startsWith('point:'),index:Number(key.slice(6)),id:e.pointerId,x:e.clientX,y:e.clientY,count:0,timeout:setTimeout(repeatDrill,380)};
   });
   window.addEventListener('pointermove',e=>{
     if(e.pointerId!==press?.id)return;
@@ -231,7 +231,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     if(stamp===key)return;
     stamp=key;
     const xp=levelXP(p),bindings={coins:fmt(p.coins)+'냥',xp:fmt(p.xp)+' / '+fmt(xp),
-      levelHint:p.xp>=xp?'성장점 +1':!huntRoom(p)?(p.level<huntLevel(p)?'전리품 확인':'사냥 한도 도달'):fmt(xp-p.xp)+' 부족',spare:spare(p)+'점',ore:fmt(p.ore)+'개'};
+      levelHint:p.xp>=xp?'성장 포인트 +1':!huntRoom(p)?(p.level<huntLevel(p)?'전리품 확인':'사냥 한도 도달'):fmt(xp-p.xp)+' 부족',spare:spare(p)+'점',ore:fmt(p.ore)+'개'};
     const strike=route==='forge'&&active().querySelector('[data-menu="strike"]');
     if(strike){
       const available=forgeAlerts(p).available[slot];
@@ -325,6 +325,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       case 'exam':examIntro();break;
       case 'examEnd':examEnd();break;
       case 'examHelp':examHelp();break;
+      case 'guideInfo':guideInfo(which);break;
       case 'promoted':showAscent(true);break;
       case 'refund':refundDialog();break;
       case 'profile':profile();break;
@@ -345,7 +346,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       case 'library':library();break;
       case 'learnable':{
         const ids=studyOrder.filter(id=>syllabus[id][1]===p.level&&!p.owned[id]&&requirements(p,id).ready);
-        screen('character','새 무공 습득 가능',head('연우 Lv.'+p.level+' 달성',opensSlot(p)?openSlots(p)+'번 무공 칸 열림':'성장점 +1'),
+        screen('character','새 무공 습득 가능',head('연우 Lv.'+p.level+' 달성',opensSlot(p)?openSlots(p)+'번 무공 칸 열림':'성장 포인트 +1'),
           ids.map(id=>btn('detail:'+id,artBanner(p,id),'artLink')).join(''),row(go('back','나중에 배우기',true,'secondary')));
         break;
       }
@@ -375,11 +376,39 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       note('모아 둔 경험치와 전리품 경험치도 사냥 한도에 포함돼요.<br>한도에 도달하면 임무와 연무탑에서 경험치를 얻어요.'),
       row(go('dress','의상 바꾸기',true,'')+go('char:0','수련하러 가기')));
   }
+  function helpLink(id,title){
+    return '<button class="forgeHelp" data-menu="guideInfo:'+id+'" aria-label="'+title+' 도움말">?</button>';
+  }
+  function guideInfo(id){
+    const next=ranks[p.rank+1],{total,filled}=growthState(p);
+    const data={
+      growth:['성장',head('성장 포인트 '+spare(p)+' 보유','다음 승급까지 '+(total-filled)+'점'),
+        '캐릭터 레벨을 직접 올릴 때마다 성장 포인트를 하나 얻어요. 육각형에서 능력치를 고르고 올리기를 누르세요.',
+        '초반에는 힘으로 공격력을 높이고, 자주 쓰러지면 근골로 체력을 보강해 보세요.',
+        '여섯 곳을 10점씩 채우고 승급하면 공격력과 체력에 각각 10%가 더해져요. 투자한 능력치는 유지돼요.',
+        '무료 초기화는 성장 포인트를 모두 돌려주고 성장 승급도 되돌려요. 금화 수련과 경지는 유지돼요.'],
+      realm:['경지 돌파',head(titles[p.rank],next?oneBased(next)+' 돌파 → '+titles[p.rank+1]:'최고 경지'),
+        '필요한 관문을 깨면 경지 돌파를 누르세요. 비용 없이 단계마다 공격력과 체력에 각각 4%가 더해져요.',
+        '삼류 무사부터 추가 능력치 5줄이 열려요. 이류 무사가 되면 옵션 수치와 S등급 확률이 올라요.',
+        '옵션 변경은 40냥부터 시작해요. 남길 줄을 눌러 잠그면 한 줄마다 20냥이 추가돼요. 열려 있는 줄만 바뀌어요.'],
+      friend:['동료',head('현재 동행',friends[p.friend][0]),
+        '관문을 깨면 동료가 합류해요. 얼굴을 고르고 동행하기를 누르세요. 함께 다니는 한 명의 효과만 적용돼요.',
+        block(friends.slice(1).map(([name,effect,gate])=>line(oneBased(gate)+' · '+name,effect)).join('')),
+        '공격이 부족하면 너굴이, 생존이 어렵다면 산돼지를 골라 보세요. 무료로 바꿀 수 있어요.'],
+      mount:['탈것',head('현재 이동 방식',steeds[p.ride]),
+        '처음부터 모든 탈것을 무료로 탈 수 있어요. 원하는 모습을 고르고 탑승 적용을 누르세요.',
+        '탈것은 이동할 때 보이는 모습을 바꿔요. 이동 속도나 전투력은 그대로예요.',
+        '걸어가기를 고르고 내리기를 누르면 다시 걸어 다녀요. 속도를 높이려면 캐릭터에서 이동 속도를 수련하세요.']
+    };
+    const [name,summary,...lines]=data[id];
+    screen(['mount','friend'].includes(id)?'gear':'character',name+' 안내',summary,
+      lines.map(text=>text.startsWith('<')?text:block(note(text))).join(''),row(go('back','확인')));
+  }
   function dress(ride){
     const names=ride?steeds:skins.map(x=>x.name),idx=ride?mount:skin;
-    const worn=ride?p.ride:p.skin,stage=`<div class="gallery">${face(ride?'steed':'outfit','','animated')}<h3>${names[idx]}</h3></div>`;
+    const worn=ride?p.ride:p.skin,stage=`<div class="gallery">${face(ride?'steed':'outfit','','animated')}<h3>${names[idx]} ${ride?helpLink('mount','탈것'):''}</h3></div>`;
     const choices=`<div class="showGrid">${names.map((name,i)=>pick('try:'+i,face(ride?'mount':'skin',i)+name,i===idx,i===worn?'isOn':'')).join('')}</div>`;
-    screen(ride?'gear':'profile',ride?'탈것':'의상',stage,choices+row(go('outfit',idx===worn?'사용 중':ride?(idx===4?'내리기':'탑승 적용'):'의상 적용',idx!==worn)),ride?gearTabs(2):'');
+    screen(ride?'gear':'profile',ride?'탈것':'의상',stage,(ride?note('무료로 갈아탈 수 있어요. 이동 속도와 전투력은 그대로예요.'):'')+choices+row(go('outfit',idx===worn?'사용 중':ride?(idx===4?'내리기':'탑승 적용'):'의상 적용',idx!==worn)),ride?gearTabs(2):'');
   }
   function character(i){
     const s=stats(p);
@@ -426,40 +455,39 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       }).join('')}</div>`;
     const value=n=>powerText(selected,growthRate[selected]*(p.growth[selected]+n));
     const amountButtons=limit?
-      go('point:'+selected,left?'1점 투자':'성장점 부족',amount>0,amount?'green notify':'green')+
-      (amount>1?go('pointMax:'+selected,amount+'점 투자',true,''):''):
+      go('point:'+selected,left?growthNames[selected]+' 올리기':'포인트 부족',amount>0,amount?'green notify':'green'):
       go('attribute:'+levels.findIndex(n=>n<growthCap),'다음 능력치 ›',!ready,left?'secondary notify':'secondary');
     const side=ready?
       `<strong>육각형 완성</strong><small>성장 ${stage} → ${stage+1}단계</small>
         <span>공격력 · 체력</span><b>+${bonus}% → +${bonus+growthBonus}%</b>
-        ${go('advanceGrowth','성장 승급',true,'notify')}<small>성장점 소모 없음</small>`:
+        ${go('advanceGrowth','성장 승급',true,'notify')}<small>포인트 소모 없음</small>`:
       `<strong>${growthNames[selected]} Lv.${levels[selected]}</strong>
         <span>${powerNames[selected]} · 누적</span><b>${value(0)}${limit?' → '+value(1):''}</b>
-        <small>${!limit?'이번 단계 최대치':left?'1점당 '+powerText(selected,growthRate[selected]):'레벨업 시 1점 획득'}</small>
+        <small>${!limit?'이번 단계 최대치':left?'1포인트당 '+powerText(selected,growthRate[selected]):'레벨업 시 +1'}</small>
         ${amountButtons}`;
-    const heading=head('성장 '+stage+'단계',chip(14,'남은 성장점 '+fmt(left)+'점'));
+    const heading=head('성장 '+stage+'단계 '+helpLink('growth','성장'),chip(14,'성장 포인트 '+fmt(left)));
     return heading+`<div class="growthBoard${ready?' complete':''}">${chart}<div class="growthDetail">${side}</div></div>`+
       `<div class="growthFoot"><span>승급 보너스 · 공격력과 체력 +${bonus}%</span>${btn('refund','무료 초기화','subtle',p.growth.some(Boolean))}</div>`+
-      note(ready?'승급 후에도 투자한 능력치는 모두 유지돼요.':'원하는 능력치를 누르세요. 여섯 곳을 10점씩 채우면 승급해요.')+
+      note(ready?'승급 후에도 투자한 능력치는 모두 유지돼요.':'레벨업마다 1포인트 · 버튼을 길게 누르면 연속으로 올려요.')+
       (carry?note('이전 버전에서 투자한 '+fmt(carry)+'점의 효과도 유지 중이에요. 다음 단계에 순서대로 표시돼요.'):'');
   }
   function refundDialog(){
     const {stage,bonus}=growthState(p),spent=p.growth.reduce((s,n)=>s+n,0);
-    screen('character','성장점 초기화','',block(head('투자한 성장점 전부 회수',spent+'점')+
+    screen('character','성장 포인트 초기화','',block(head('투자한 성장 포인트 전부 회수',spent+'점')+
       line('성장 단계',stage+'단계 → 1단계')+line('승급 보너스','+'+bonus+'% → 0%')+
-      line('남은 성장점',spare(p)+'점 → '+(spare(p)+spent)+'점'))+
+      line('남은 성장 포인트',spare(p)+'점 → '+(spare(p)+spent)+'점'))+
       note('투자한 능력치와 성장 승급을 초기화해요. 캐릭터 레벨, 금화 수련과 경지 돌파는 유지돼요.'),
       row(go('back','취소',true,'secondary')+go('confirmRefund','무료 초기화',true,'releaseArt')));
   }
   const gradeSeal=letter=>`<b class="gradeSeal grade-${letter}" aria-label="${letter}등급">${letter}</b>`;
   function elevation(){
     const after=ranks[p.rank+1],ready=cleared(p)>=after,level=optionLevel(p);
-    return head(titles[p.rank]+' · 공격력과 체력 +'+p.rank*4+'%',go('ascend',!after?'최고 경지':ready?'경지 돌파':oneBased(after)+' 돌파 필요',ready,ready?'green notify':'green'))+
+    return head(titles[p.rank]+' '+helpLink('realm','경지 돌파')+' · 공격력과 체력 +'+p.rank*4+'%',go('ascend',!after?'최고 경지':ready?'경지 돌파':oneBased(after)+' 돌파 필요',ready,ready?'green notify':'green'))+
       (p.rank?head('돌파 옵션 Lv.'+level+btn('optionRates:'+level,'등급 확률','rateLink'),tabRow('option',presetNames,p.optionPage,'presets')):'')+
       `<div class="optList">${p.options.map((v,i)=>btn('lock:'+i,
         (p.rank?gradeSeal(optionGrade(p,i)):'')+jewel(6+i)+powerNames[i]+'<strong>'+powerText(i,v)+'</strong><span>'+(p.locks[i]?'잠금':'열림')+'</span>',p.locks[i]?'keep':'',!!p.rank)).join('')}</div>`+
       (p.rank?row(p.locks.every(Boolean)?go('roll','잠금을 풀어 주세요',false):paid('roll',chip(16,'옵션 변경')+cash(optionFee(p)),optionFee(p),'go'))+
-        note('지킬 옵션을 눌러 잠그세요. 잠금 한 줄마다 변경 비용이 20냥 늘어요.'):note('첫 돌파로 다섯 줄의 옵션을 얻어요.'));
+        note('지킬 옵션을 눌러 잠그세요. 잠금 한 줄마다 변경 비용이 20냥 늘어요.'):note('관문을 깨고 무료 돌파 · 공격력과 체력 +4%, 추가 능력치 5줄 개방'));
   }
   function optionRates(level){
     const levels=[1,2].map(n=>pick('optionRates:'+n,'Lv.'+n+(n===optionLevel(p)?' · 현재':''),level===n)).join('');
@@ -492,14 +520,14 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   }
   function careerStrip(){
     return `<div class="careerStrip">${btn('profile',face('face')+`Lv.${p.level}　${pathTitle(p)} ›`)}
-      <span>${p.path?paths[p.path][1]:'첫 사부 격파 시 전직'}</span>${btn('examHelp','?','examHelp')}</div>`;
+      <span>${p.path?paths[p.path][1]:'사부 1명 격파 → 첫 전직'}</span>${btn('examHelp','?','examHelp')}</div>`;
   }
   function examHelp(){
     const bonus=careerBonus(p,gearLine(p.wear[0]));
     screen('character','전직 안내',head('전직 시험','승급 '+p.career.rank+' / '+lastRank),
       block(line('모든 무기','공격력 · 체력 +'+bonus.common+'%')+
         line(gear[0][p.wear[0]]+' 계열','공격력 · 체력 +'+bonus.weapon+'%'))+
-      note('60초 동안 사부와 일대일로 겨뤄요. 단계가 오를 때마다 사부의 무공이 하나씩 늘어나요.')+
+      note('레벨과 관문 조건을 채우고 시험에 도전하세요. 60초 동안 사부와 일대일로 겨뤄요. 시험용 무기는 종료 후 원래 장비로 돌아와요. 단계가 오를 때마다 사부의 무공이 하나씩 늘어나요.')+
       note('사부를 이기면 해당 계열로 전직할 수 있어요. 첫 직업은 자동으로 적용되고, 이후에는 계열을 눌러 바꿀 수 있어요.')+
       note('세 계열을 모두 통과한 뒤 승급하면 공격력과 체력이 30%씩 올라요. 시험 보너스는 누적되고 직업 효과는 선택한 하나만 적용돼요.'),
       row(go('back','확인')));
@@ -641,7 +669,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const next=p.wear.slice();next[s]=g;
     const n=gear[s][g],{stat,value}=gearBonus(g);
     const title=`<div class="inspect">${equipBox(s,g)}<div><small>${grades[gearGrade(g)]} · ${forgeNames[index]} · ${amount?'보유 '+amount+'개':'미보유'}</small>
-      <h3>${n}</h3>${quality(s,g,p)}${value?'　'+powerNames[stat]+' '+powerText(stat,value):''}</div></div>`;
+      <h3>${n}</h3>${quality(s,g,p)}${value?'<br>추가 '+powerNames[stat]+' '+powerText(stat,value):''}</div></div>`;
     const before=stats(p).strength,after=stats({...p,wear:next}).strength;
     const detail=setContents(g,s)+`<div class="gearDiff">전투력　${fmt(before)}${!worn?` <b class="${after<before?'negative':''}">→ ${fmt(after)}</b>`:''}</div>`;
     const smith=forgeAlerts(p);
@@ -776,8 +804,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   function partner(){
     const [name,effect,need]=friends[ally],ready=cleared(p)>=need;
     const list=`<div class="showGrid">${friends.map(([n],i)=>pick('ally:'+i,face('friend',i)+n,i===ally,p.friend===i?'isOn':'')).join('')}</div>`;
-    screen('gear','동료',`<div class="landscape">${face('friend',ally)}<div><h3>${name}</h3>${effect}</div></div>`,
-      list+row(go('allySet',ready?(ally===p.friend?'동행 중':ally?'동행하기':'혼자 다니기'):oneBased(need)+' 돌파 필요',ready&&ally!==p.friend))+note('동행 중인 한 명의 능력치가 전투에 적용돼요.'),gearTabs(1));
+    screen('gear','동료',`<div class="landscape">${face('friend',ally)}<div><h3>${name} ${helpLink('friend','동료')}</h3>${effect}</div></div>`,
+      list+row(go('allySet',ready?(ally===p.friend?'동행 중':ally?'동행하기':'혼자 다니기'):oneBased(need)+' 돌파 필요',ready&&ally!==p.friend))+note('관문을 깨면 합류해요. 동행 중인 한 명의 효과만 적용돼요.'),gearTabs(1));
   }
 
   function formation(moving=-1,target=-1){
@@ -925,7 +953,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       path('inventory:'+s,gearIcon(s,p.wear[s]),'보유 장비',parts[s]+' 목록 확인')+
       (grade?path('merge',gearIcon(s,id-1),'장비 합성',gear[s][id-1]+' 3개로 '+gear[s][id]+' 1개'):'');
     screen('book',name+' 획득처',intro,guide,
-      note(advanced?'같은 장비의 여분 1개가 필요해요. 착용 중인 1개는 제외돼요.':'조건에 맞는 장비를 보유하면 돼요. 배우고 나서도 남아요.'));
+      note(advanced?gear[s][item%variantOffset]+' 또는 '+gear[s][item%variantOffset+variantOffset]+' 여분 1개를 사용해요. 착용 중인 장비는 제외돼요.':'조건에 맞는 장비를 보유하면 돼요. 배우고 나서도 남아요.'));
   }
   const auto=createAutoSummon(p);
   const shopButton=view.querySelector('#shop'),burst=view.querySelector('#drawBurst');
@@ -1042,7 +1070,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       return [i,`<span class="grade${i}">${name}</span>`+(locked?'<small>Lv.'+unlock+'</small>':''),locked];
     }),s.grade);
     const partsList=choices('watch',[-1,0,1,2,3].map(i=>[i,parts[i]||'없음']),s.watch);
-    const statsList=choices('stat',[-1,2,4,5].map(i=>[i,powerNames[i]||'없음']),s.stat);
+    const statsList=choices('stat',[-1,0,1,2,3,4,5].map(i=>[i,powerNames[i]||'없음']),s.stat);
     const toggle=(op,text)=>btn('drawPref:'+op+':'+Number(!s[op]),text+'<b>'+(s[op]?'켬':'끔')+'</b>','drawToggle '+(s[op]?'on':''));
     screen('shop','자동 소환 설정',head('자동 소환 설정',stone(p.stones)),
       block(head('한 번에 소환','장비 1개당 '+stone(drawCost))+batches)+
@@ -1064,7 +1092,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       const {stat,value}=gearBonus(item);
       return `<div class="drawCard${newItem?' found':''}"><b>${newItem?'새 장비':'착용 중'}</b>${equipBox(s,item)}
         <strong>${gear[s][item]}</strong><small>${grades[gearGrade(item)]} · ${setName(item)} 세트</small>
-        <div>${quality(s,item,p)}</div><small>${value?powerNames[stat]+' '+powerText(stat,value):'추가 능력 없음'}</small></div>`;
+        <div>${quality(s,item,p)}</div><small>${value?'추가 '+powerNames[stat]+' '+powerText(stat,value):'추가 능력 없음'}</small></div>`;
     };
     const change=`<div class="drawPair">${card(worn,false)}${card(id,true)}</div>`;
     const setChanges=[...new Set([worn,id])].map(piece=>{
@@ -1099,7 +1127,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     screen('shop','소환 레벨과 확률',heading,
       progress+
       `<div class="rates${next?'':' finalRates'}"><b>등급</b><b>Lv.${level}</b>${next?'<b>다음 Lv.'+next+'</b>':''}${rows.join('')}</div>`+
-      note('무기 · 방어구 · 옥패 · 반지 각 25%<br>같은 부위와 등급 안에서 세 종류가 나올 확률은 각각 1/3이에요.'),
+      note('무기 · 방어구 · 옥패 · 반지 각 25%<br>같은 부위와 등급 안에서 여섯 종류가 나올 확률은 각각 1/6이에요.'),
       head('누적 소환 '+fmt(p.draws)+'회',untilStudy+'회 뒤 수련점 +1'));
   }
   function commit(text,rebuild=true){
@@ -1131,7 +1159,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         if(levelUp(p)){
           const unlocked=studyOrder.some(id=>syllabus[id][1]===p.level&&!p.owned[id]&&requirements(p,id).ready);
           const slot=opensSlot(p)?' · '+openSlots(p)+'번 무공 칸 열림':'';
-          commit(unlocked?'':'연우 Lv.'+p.level+' 달성! · 성장점 +1'+slot);
+          commit(p.level===2?'전직 시험 개방 · 캐릭터 → 전직에서 사부에게 도전하세요':unlocked?'':'연우 Lv.'+p.level+' 달성! · 성장 포인트 +1'+slot);
           if(unlocked)navigate('learnable');
           if(drawLevel(p)>oldLevel)info('소환 레벨 상승! Lv.'+oldLevel+' → Lv.'+drawLevel(p)+(slot||' · 상위 등급 확률 상승'));
         }
@@ -1143,9 +1171,9 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         return;
       }
       case 'attribute':attribute=i;render(0);return;
-      case 'point':case 'pointMax':{
+      case 'point':{
         if(route!=='char:1'||i!==attribute)return;
-        const amount=investGrowth(p,i,op==='pointMax');
+        const amount=investGrowth(p,i);
         if(amount){
           const {ready,levels}=growthState(p);
           commit(ready?'여섯 능력치 완성 · 승급 가능':growthNames[i]+' +'+amount+' · '+levels[i]+'/'+growthCap);
@@ -1161,7 +1189,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         return;
       case 'refund':if(p.growth.some(Boolean))navigate('refund');return;
       case 'confirmRefund':
-        if(route==='refund'){refundGrowth(p);attribute=-1;previous();commit('성장점을 모두 돌려받았어요')}
+        if(route==='refund'){refundGrowth(p);attribute=-1;previous();commit('성장 포인트를 모두 돌려받았어요')}
         return;
       case 'ascend':
         if(cleared(p)>=ranks[p.rank+1]){
@@ -1186,7 +1214,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       case 'examPath':
         if(i>=1&&i<=3){jobPath=i;render()}
         return;
-      case 'examHelp':navigate(key);return;
+      case 'guideInfo':case 'examHelp':navigate(key);return;
       case 'exam':
         if(examState(p,jobPath,jobTier)?.open)navigate('exam');
         return;

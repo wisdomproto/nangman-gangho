@@ -3,6 +3,7 @@ import {canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarge
   forgeNames,forgeOdds,forgeState,growthNames,growthRate,growthState,powerNames,rankedArts,assigned,requirements,drawProgress} from './progress.js';
 import {books} from './codex.js';
 import {timeLimit} from './challenge.js';
+import {drawSpot} from './cinema.js';
 import {adSource,presentRewarded} from './rewarded.js';
 import {playReveal} from './menu-effects.js';
 
@@ -85,7 +86,6 @@ function activities({p,show,save,refresh,launch,sound,say,view}){
       ${wallet}${tabs}<div class="activityList" data-list="${key}">${html}</div>
       ${message?`<div class="payout" role="status">${message}</div>`:''}${footer}</div>`);
   }
-  function commit(){const saved=save(p);refresh();sound('up');return saved}
   function jobs(key,message=''){
     const time=Date.now();
     const lists=Object.fromEntries(Object.keys(modes).map(k=>[k,listJobs(p,k,time)]));
@@ -157,23 +157,23 @@ function activities({p,show,save,refresh,launch,sound,say,view}){
       <div class="focusLine"><span>${d.level}층 첫 돌파</span><span>${trialLoot(d,d.first)}</span></div>
       ${previous?`<div class="focusLine"><span>${best}층 소탕</span><span>${trialLoot(d,previous.amount)}</span></div>`:''}
       <p>새 층은 무료로 도전해요. 한 번 돌파하면 열쇠 1개로 가장 높이 깬 층의 보상을 바로 받을 수 있어요.</p>
-      <p>열쇠는 던전마다 매일 자정 ${dailyKeys}개로 초기화돼요.<br>광고를 보면 하루에 1개 더 받을 수 있어요.</p>
+      <p>열쇠는 던전마다 매일 자정 ${dailyKeys}개로 초기화돼요.<br>광고 1회당 1개씩, 하루에 2개까지 더 받을 수 있어요.</p>
       <div class="foot">${btn('dungeons:'+kind,'던전 목록',true,'')}${btn('trial:'+kind,d.level+'층 무료 도전')}</div>
     </div>`);
   }
   function supply(message=''){
     resetPeriods(p);
-    const rows=Object.entries(offers).map(([id,o])=>{
+    const rows=Object.entries(offers).filter(([,o])=>!o.context).map(([id,o])=>{
       const left=available(p,id),off=adSource(id)==='off';
       return `<div class="job supply">
-        ${icon(id==='stones'?'crystal':trials[id].icon)}
-        <div><strong>${o.label}</strong><small>오늘 ${left} / ${o.limit}회 남음</small></div>
+        ${icon(o.icon)}
+        <div><strong>${o.label}</strong><small>오늘 ${left} / ${o.limit}회 남음${p.activities[id]>Date.now()?' · '+Math.ceil((p.activities[id]-Date.now())/60000)+'분 적용 중':''}</small></div>
         ${btn('offer:'+id,adIcon+(off?'준비 중':left?'광고 보기':'마감'),!off&&left)}</div>`;
     }).join('');
     const ad=listJobs(p,'daily').find(j=>j.event==='ad');
     book('supply',`<div class="jobScene"><span>객잔의 선물</span></div>
       <p>${adSource('stones')==='test'?'로컬 테스트 · 실제 광고는 재생되지 않아요.':'원하는 보상을 골라 광고를 시청하세요.'}</p>
-      ${rows}<p>매일 자정에 충전돼요. 광고를 건너뛰어도 전투와 기본 보상은 그대로예요.</p>`+
+      ${rows}<p>처치 보너스는 남은 시간에 더해지고 사냥 경험치 한도는 유지돼요. 매일 자정에 횟수가 충전돼요.</p>`+
       btn('jobs:daily','일일 임무 · 광고 2회 시청 시 소환석 '+fmt(ad.stones)+' '+(ad.paid?'✓':'›'),true,''),message);
   }
   function backToList(message=''){
@@ -181,34 +181,48 @@ function activities({p,show,save,refresh,launch,sound,say,view}){
   }
   function offer(id,fromDungeon=false){
     dungeonOrigin=fromDungeon?id:'';
-    if(!available(p,id))return backToList();
+    if(offers[id]?.context||!available(p,id))return backToList();
     const test=adSource(id)==='test';
     show('offer','광고 보상',`<div class="activity"><div class="jobScene"><span>${offers[id].label}</span></div>
-      <p>${test?'테스트 광고를 4초간':'광고를 끝까지'} 시청하면 ${offers[id].label}를 받아요.<br>
+      <p>${test?'테스트 광고를 4초간':'광고를 끝까지'} 시청하면 보상이 지급돼요.<br>${id==='training'&&!huntRoom(p)?'현재 사냥 한도에 도달해 처치 경험치를 받을 수 없어요.<br>':''}
       중간에 닫으면 보상과 횟수 모두 그대로예요.</p>
       <div class="travel">${btn(fromDungeon?'dungeons:'+id:'supply','취소',true,'')}${btn('watch:'+id,test?'테스트 시청':'광고 시청')}</div></div>`);
   }
-  function watch(id){
-    const ticket=rewardTicket(p,id);
-    if(!ticket)return backToList('사용 가능한 횟수를 확인해 주세요.');
+  function watch(id,context){
+    if(cancel||!offers[id]||!!offers[id].context!==!!context)return;
+    const back=context?.back||backToList;
+    const next={...p,activities:structuredClone(p.activities),huntLoot:{...p.huntLoot}};
+    const ticket=rewardTicket(next,id,Date.now(),!!context);
+    if(!ticket)return back('오늘 횟수를 모두 사용했어요.');
+    let failed=false;
     const test=adSource(id)==='test';
-    show('watch',test?'광고 보상 테스트':'광고를 불러오는 중',`<div class="activity">
-      <div class="jobScene wait"><span>${offers[id].label}</span></div>
+    show('watch',test?'테스트 광고 · 구름마방':'광고를 불러오는 중',`<div class="activity">
+      ${test?'<div class="spot"><canvas width="600" height="250"></canvas><b></b></div>':''}
+      <strong>${offers[id].label}</strong>
       <p id="adText">${test?'4초 남음':'잠시만 기다려 주세요.'}</p>
       <div class="taskBar"><span id="adClock"></span></div>
-      ${btn('skip','닫기',true,'')}</div>`,false);
+      ${btn('skip','보상 없이 닫기',true,'')}</div>`,false);
+    const spot=view.querySelector('.spot canvas');
     const stop=presentRewarded(id,{
       progress:k=>{
+        if(spot)drawSpot(spot,k,p.skin);
         document.getElementById('adClock').style.width=k*100+'%';
         document.getElementById('adText').textContent=Math.ceil((1-k)*4)+'초 남음';
       },
       grant:()=>{
         if(!ticket.grant())return false;
-        commit();return true;
+        // Persist the view and its payout as a single save, including a doubled chest.
+        if(!(context?.pay?context.pay(next):save(next))){failed=true;return false}
+        Object.assign(p,next);return true;
       },
       finish:status=>{
         ticket.close();cancel=null;
-        backToList({granted:offers[id].label+' 지급 완료',skipped:'시청을 취소했어요. 횟수는 그대로예요.',
+        if(status==='granted'){
+          sound('up');
+          if(context)return context.success();
+          refresh();
+        }
+        back(failed?'저장 실패 · 횟수를 사용하지 않았어요.':{granted:offers[id].label+' 지급 완료',skipped:'시청을 취소했어요. 횟수는 그대로예요.',
           expired:'보상 기간이 바뀌었어요. 다시 확인해 주세요.',unavailable:'지금은 광고를 불러올 수 없어요. 횟수는 그대로예요.'}[status]);
       }
     });
@@ -306,7 +320,7 @@ function activities({p,show,save,refresh,launch,sound,say,view}){
     }
   }
   function stopClimb(){climbKind='';countdown=null}
-  return {jobs,result,command,dungeons,backToList,tickClear,stopClimb,claimMain:()=>receive('main',0,true)};
+  return {jobs,result,command,dungeons,watch,backToList,tickClear,stopClimb,claimMain:()=>receive('main',0,true)};
 }
 
 export {activities};
@@ -407,22 +421,22 @@ export function guideCopy(p,job,key){
     case 'autoDraw':return ['자동 소환','장비마다 소환석 '+fmt(drawCost)+'개를 써요.\n전장에서 소환 중지를 눌러 멈춰요.'];
     case 'character':
       if(event==='level')return ['레벨을 올릴 시간이에요','적을 잡으면 경험치가 바로 쌓여요.\n캐릭터에서 직접 레벨을 올려요.'];
-      if(event==='points')return ['성장점이 생겼어요','레벨을 올릴 때마다 성장점을 받아요.\n캐릭터에서 능력치를 키워 봐요.'];
+      if(event==='points')return ['성장 포인트가 생겼어요','레벨을 올릴 때마다 성장 포인트를 받아요.\n캐릭터에서 능력치를 키워 봐요.'];
       return [stat+' 수련','캐릭터에서 금화를 쓰면\n'+stat+'을 높일 수 있어요.'];
     case 'levelUp':return ['레벨업   Lv.'+p.level+' → Lv.'+(p.level+1),
-      '레벨을 올리면 성장점을 받아요.\n경험치 '+fmt(levelXP(p))+' 소모  ·  성장점 +1'];
+      '레벨을 올리면 성장 포인트를 받아요.\n경험치 '+fmt(levelXP(p))+' 소모  ·  성장 포인트 +1'];
     case 'claimAll':return ['경험치 받기','완료한 임무의 보상을 모아 받아요.\n경험치는 레벨업에 쓸 수 있어요.'];
     case 'char':return event==='level'?['수련 탭','수련 탭에서 모은 경험치로\n레벨을 올릴 수 있어요.']
-      :i===1?['성장 탭','여기서 성장점을 투자해요.\n이번엔 힘을 키워 볼까요?']
+      :i===1?['성장 탭','여기서 성장 포인트를 투자해요.\n이번엔 힘을 키워 볼까요?']
       :['수련 탭','여기에서 금화로 '+stat+'을 높여요.'];
     case 'train':return [powerNames[i]+' 수련   Lv.'+p.training[i]+' → Lv.'+(p.training[i]+1),
       '금화 '+fmt(fee(p,i))+'냥으로 한 단계 올려요.\n'+(goal-count===1?'이번 수련으로 지령이 끝나요.':'이번 목표는 수련 Lv.'+goal+'이에요.')];
     case 'point':{
       const bonus=n=>'+'+n*growthRate[i]+([3,4].includes(i)?'%p':'%');
       return [growthNames[i]+'에 1점 투자',powerNames[i]+' 보너스 '+bonus(p.growth[i])+' → '+bonus(p.growth[i]+1)+'\n'+
-        (goal-count===1?'한 번 더 투자하면 지령 완료예요.':'이번 목표는 성장점 '+goal+'점 투자예요.')];
+        (goal-count===1?'한 번 더 투자하면 지령 완료예요.':'이번 목표는 성장 포인트 '+goal+'점 투자예요.')];
     }
-    case 'advanceGrowth':return ['성장 승급','육각형을 다 채웠어요. 무료로 승급하면\n성장점을 더 투자할 수 있어요.'];
+    case 'advanceGrowth':return ['성장 승급','육각형을 다 채웠어요. 무료로 승급하면\n성장 포인트를 더 투자할 수 있어요.'];
     case 'challenge':return ['관문 돌파 · 제한 시간 '+timeLimit+'초','적을 모두 잡으면 다음 관문이 열려요.\n관문에서는 경험치를 바로 얻어요.'];
     case 'gear':return ['무기 강화','관문에서 얻은 강화석으로\n무기의 공격력을 높여 봐요.'];
     case 'best':return ['자동 장착','추천 장비를 한꺼번에 장착해요.\n기존 장비는 가방에 남아요.'];

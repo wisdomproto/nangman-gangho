@@ -2,27 +2,34 @@ import {emptyCareer,restoreCareer,paths,examState,careerRun,careerBonus,cleared,
 export {paths,cleared};
 export {nextHuntGate} from './codex.js';
 import {ledger,resetPeriods,record,drawCost,forgeFee,levelXP,convertLegacyXP,migrateOrders} from './economy.js';
-import {grades,gearGrade,gearLine,forgeIndex,openSlots,deck,assigned,syllabus,studyOrder,teachings,lessonGear,requirements,huntLevel,
+import {grades,gearGrade,gearSeries,variantOffset,gearLine,forgeIndex,openSlots,deck,assigned,syllabus,studyOrder,teachings,lessonGear,requirements,huntLevel,
   acts,books,techniques,isSupport,parts,powerNames,trainingMax,forgeMax,forgeNames,forgeState,forgeStep,forgeStages} from './codex.js';
-export {grades,gearGrade,gearLine,forgeIndex,slotLevels,openSlots,deck,activeDeck,assigned,bookProgress,bookGroups,syllabus,teachings,studyOrder,artGrade,rankedArts,requirements,nextLesson,huntLevel} from './codex.js';
+export {grades,gearGrade,gearSeries,variantOffset,gearLine,forgeIndex,slotLevels,openSlots,deck,activeDeck,assigned,bookProgress,bookGroups,syllabus,teachings,studyOrder,artGrade,rankedArts,requirements,nextLesson,huntLevel} from './codex.js';
 import {tier,bookProgress} from './masters.js';
 export {parts,powerNames,trainingMax,forgeMax,forgeNames,forgeState,forgeStep,drawCost,forgeFee,tier};
 
 // IDs 0–5 are the original items. Each additional family occupies six IDs
 // in the same order, so saved equipment never changes its meaning.
+// Append after the original 18 IDs so inventory and pending draws stay valid.
+const extraSets=[
+  ['운학',5],['취우',1],['청학',2],['월영',3],['금우',0],['단학',2],
+  ['맹호',0],['벽호',4],['뇌호',2],['자전',0],['천뢰',3],['적뢰',4],
+  ['연심',1],['청련',4],['빙련',5],['묘련',1],['금강',4],['겁화',0]
+];
+const extraNames=(...suffix)=>extraSets.map(([name],i)=>name+suffix[gearSeries(i)]);
 export const gear=[
   ['목검','청강검','금사검','현철검','의천검','천룡검',
     '환도','청월도','빙하도','귀영도','용아도','홍련도',
-    '가죽권갑','비취권갑','서리권갑','흑옥권갑','금룡권갑','적호권갑'],
+    '가죽권갑','비취권갑','서리권갑','흑옥권갑','금룡권갑','적호권갑',...extraNames('검','도','권갑')],
   ['수련복','청운포','연위갑','묵룡갑','천잠의','불멸갑',
     '철편갑','청린갑','은하갑','야차갑','황금갑','염제갑',
-    '행자포','죽림포','설화포','자련포','금익포','천봉포'],
+    '행자포','죽림포','설화포','자련포','금익포','천봉포',...extraNames('도포','전갑','법의')],
   ['동환','백옥패','비취환','용린패','봉황옥','천명주',
     '죽문패','청화패','쌍어패','백호패','일륜패','홍봉패',
-    '석영주','취옥주','빙심주','자운주','금룡주','적염주'],
+    '석영주','취옥주','빙심주','자운주','금룡주','적염주',...extraNames('옥패','호패','연주')],
   ['동가락지','청옥지환','창해지환','자하금환','금봉지환','염룡지환',
     '철인환','죽인환','해인환','월인환','제왕인환','봉인환',
-    '깃털반지','연화반지','파도반지','월광반지','천익반지','불새반지']
+    '깃털반지','연화반지','파도반지','월광반지','천익반지','불새반지',...extraNames('지환','인환','반지')]
 ];
 export const forgePart=i=>i<4?i:0;
 export function forgeDisplay(p,i){
@@ -35,7 +42,8 @@ export const gearOrder=gear[0].map((_,id)=>id).sort((a,b)=>gearGrade(a)-gearGrad
 export const canFuse=(id,count)=>count>=3&&gearGrade(id)<grades.length-1;
 export function gearBonus(id){
   const grade=gearGrade(id);
-  return [{stat:2,value:grade*2},{stat:4,value:Math.ceil(grade/2)},{stat:5,value:grade*2}][gearLine(id)];
+  return [{stat:2,value:grade*2},{stat:4,value:Math.ceil(grade/2)},{stat:5,value:grade*2},
+    {stat:3,value:Math.ceil(grade/2)},{stat:0,value:grade},{stat:1,value:grade*2}][gearSeries(id)];
 }
 export const saveKey='gangho-journey-v1';
 const empty=n=>Array(n).fill(0);
@@ -310,7 +318,7 @@ export const gearPercent=(i,id,p)=>[18,16,6,10][i]*gearGrade(id)+(p?forgeValue(p
 const setData=[
   ['수련',1],['청운',5],['비룡',2],['자하',0],['봉황',1],['천명',0],
   ['철혈',1],['청린',4],['빙혼',2],['귀영',3],['일륜',0],['홍련',2],
-  ['나한',4],['죽림',5],['설화',3],['자련',1],['금룡',2],['천익',0]
+  ['나한',4],['죽림',5],['설화',3],['자련',1],['금룡',2],['천익',0],...extraSets
 ];
 export const setName=id=>setData[id][0];
 export function setSkill(id,wear){
@@ -482,7 +490,7 @@ function validPreference(p,key,value){
     case 'grade':return Number.isInteger(value)&&!!grades[value]&&gradeOpensAt(value)<=drawLevel(p);
     case 'batch':return batchUnlock[drawBatches.indexOf(value)]<=drawLevel(p);
     case 'watch':return value===-1||Number.isInteger(value)&&!!parts[value];
-    case 'stat':return [-1,2,4,5].includes(value);
+    case 'stat':return [-1,0,1,2,3,4,5].includes(value);
     case 'sets':case 'sell':return typeof value==='boolean';
     default:return false;
   }
@@ -565,7 +573,7 @@ function autoChoice(p,r){
   if(shouldCompare(p,r))return 'compare';
   if(first||!s.sell)return 'keep';
   const spare=p.bag[slot][id]-Number(p.wear[slot]===id);
-  if(!spare&&lessonGear.some((item,i)=>item===id&&!p.owned[i]&&syllabus[i][2]===slot))return 'keep';
+  if(!spare&&lessonGear.some((item,i)=>item===id%variantOffset&&!p.owned[i]&&syllabus[i][2]===slot))return 'keep';
   return 'sell';
 }
 function rollEquipment(p,mode){
@@ -573,7 +581,7 @@ function rollEquipment(p,mode){
   if(study)p.insight++;
   const slot=Math.floor(Math.random()*parts.length);
   const grade=rollGrade(lv);
-  const id=grade+Math.floor(Math.random()*3)*grades.length;
+  const id=grade+Math.floor(Math.random()*(gear[slot].length/grades.length))*grades.length;
   const r={text:gear[slot][id],slot,id,grade,first:!p.bag[slot][id],study};
   r.action=mode==='auto'?autoChoice(p,r):mode==='compare'&&id===p.wear[slot]?'keep':mode;
   if(r.action==='compare')p.summon.pending={slot,id};
@@ -712,10 +720,14 @@ export function chestXP(p){
   return Math.max(2+Math.min(10,Math.floor(cleared(p)/10)),Math.floor(levelXP({level})*.015));
 }
 export const canCollect=h=>h.target>0&&h.kills>=h.target&&!!(h.coins||h.xp||h.ore||h.stones);
-export function collectHunt(p,now=Date.now()){
+export function collectHunt(p,now=Date.now(),double=false){
   const h=accrueHunt(p,now);
   if(!canCollect(h))return null;
   const loot={coins:h.coins,xp:h.xp,ore:h.ore,stones:h.stones};
+  if(double){
+    loot.coins*=2;loot.ore*=2;loot.stones*=2;
+    loot.xp+=Math.min(h.xp,huntRoom(p));
+  }
   // Persist both halves of the transfer together. Keep partial timed drops.
   const next={...p,huntLoot:{...emptyHunt(),at:Math.max(now,h.at),carry:(h.elapsed+h.carry)%600000}};
   for(const key of Object.keys(loot))next[key]+=loot[key];
@@ -733,11 +745,12 @@ export function gain(p,elite,field=false,now=Date.now()){
     wallet.target??=nextHuntTarget(p);
     p.fieldKills++;
     wallet.kills++;
-    if(p.fieldKills%30===0){wallet.ore++;wallet.coins+=30}
+    if(p.fieldKills%30===0)wallet.ore++;
   }
-  wallet.coins+=elite?37:2;
+  const goldRate=p.activities.fortune>now?2:1;
+  wallet.coins+=((elite?37:2)+(field&&p.fieldKills%30===0?30:0))*goldRate;
   // Field and gate kills share one XP balance, including fractional art bonuses.
-  const units=huntXP[Math.floor(p.step/10)]*(elite?10:1)*(100+xpBonus(p))+p.xpRemainder;
+  const units=huntXP[Math.floor(p.step/10)]*(elite?10:1)*(100+xpBonus(p))*(p.activities.training>now?5:1)+p.xpRemainder;
   const room=huntRoom(p),earned=Math.min(room,Math.floor(units/100));
   p.xp+=earned;
   if(room)p.xpRemainder=earned===room?0:units%100;
@@ -754,9 +767,9 @@ export function reward(p){
   const {stage,map}=stageOf(p);
   const bonus=stage%5===0,id=(map+stage)%4;
   const grade=Math.min(4,(bonus?1:0)+Math.floor((map+Math.random()*3)/5));
-  // Ordinary clears build a consistent set of fusion materials. Alternate
-  // the special families on boss maps so both drop during a full journey.
-  const item=grade+(bonus?1+map%2:0)*grades.length;
+  // Keep boss rewards and rotate the new sets through regular gates.
+  const series=bonus?1+map%2:stage%3===0?3+(map+stage/3-1)%3:0;
+  const item=grade+series*grades.length;
   p.bag[id][item]++;
   const loot=[{kind:'gear',slot:id,id:item,qty:1}];
   const give=(kind,qty)=>{p[kind]+=qty;loot.push({kind,qty})};

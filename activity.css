@@ -500,7 +500,7 @@
 .partTabs i{position:absolute;font-style:normal;top:-6px;right:4px;color:#85fe47;font-size:27px;
  -webkit-text-stroke:3px #184626;paint-order:stroke}
 .partTabs .glyph{width:34px;height:34px;filter:saturate(.45) sepia(.25);border-radius:9px}
-.stock{display:grid;grid-template-columns:repeat(5,1fr);gap:8px 4px;padding:3px 0 6px;--icon:70px}
+.stock{display:grid;grid-template-columns:repeat(6,1fr);gap:8px 3px;padding:3px 0 6px;--icon:62px}
 .piece{display:grid;place-items:center;padding:1px}
 .stockArt{display:block;position:relative;line-height:1}
 .stockArt .glyph{height:var(--icon);width:var(--icon);border:3px solid var(--rim,#ebcfac);
@@ -516,6 +516,9 @@
 .smallAction .glyph{width:37px;height:37px;border-radius:50%;box-shadow:0 2px 2px #7a482bb0}
 .glyph.gearArt{background-size:600% 400%;background-repeat:no-repeat}
 .gearArt.blade{background-image:url('/murim/art/armory-blade.webp')}
+.gearArt.crane{background-image:url('/murim/art/armory-crane.webp')}
+.gearArt.tiger{background-image:url('/murim/art/armory-tiger.webp')}
+.gearArt.lotus{background-image:url('/murim/art/armory-lotus.webp')}
 .gearArt.fist{background-image:url('/murim/art/armory-fist.webp')}
 #view .dojo .ore{filter:hue-rotate(66deg) saturate(1.2)}
 #view .dojo .shelf .jobnote{margin-block:5px}
@@ -526,7 +529,7 @@
 #view:is(.compact,:not(.portrait)) .equipment .rack .standItem .glyph{width:69px;height:69px}
 #view:is(.compact,:not(.portrait)) .equipment .seals{left:28%;bottom:10px}
 #view:is(.compact,:not(.portrait)) .equipment .rack .wearAuto{left:75%;bottom:10px}
-#view.compact .stock{--icon:68px}
+#view.compact .stock{--icon:60px}
 #view.short .stock{--icon:60px}
 #view.compact .equipment .pin{padding-top:7px}
 
@@ -779,6 +782,45 @@
 #view:is(.compact,:not(.portrait)) #panel .market .rail .barActions{padding-inline:0}
 #view:is(.compact,:not(.portrait)) #panel .market .pin{padding-top:4px}
 
+#turnDevice{display:none}
+@media (orientation:portrait){
+  .appMode #turnDevice{display:grid;place-items:center;position:fixed;inset:0;z-index:500;background:#312137;color:#ffe6a6;font-size:22px}
+}
+#prologue{position:absolute;inset:0;z-index:200;background:#190f20;color:white}
+#prologue canvas{width:100%;height:100%}
+#prologue div{position:absolute;inset:0;display:flex;align-items:center;justify-content:end;flex-direction:column;
+  padding:0 12px calc(24px + var(--edge-bottom));gap:8px;text-align:center;pointer-events:none;
+  background:linear-gradient(#170b23ab,transparent 22%,transparent 48%,#1b0b20f7 96%);text-shadow:0 3px 4px #190713}
+#prologue small{font-size:21px;color:#ffda8c;letter-spacing:3px}
+#prologue strong{font-size:29px;line-height:1.25;white-space:pre-line;font-weight:400;word-break:keep-all}
+#prologue button{position:absolute;top:calc(18px + var(--edge-top));right:calc(24px + var(--edge-right));color:#ffefc8;
+  border:2px solid #ffe7a580;background:#231020ad;border-radius:40px;padding:11px 20px;font-size:21px}
+#prologue i{position:absolute;left:0;bottom:0;height:4px;background:#ffca6c;width:100%;transform-origin:left}
+.portrait #prologue strong{font-size:27px}
+.portrait #prologue div{padding-bottom:11%}
+#bonuses{position:absolute;top:98px;left:calc(var(--left) + 234px);white-space:pre;line-height:1.3;background:#291321ce;
+  color:#ffdf82;border-radius:10px;padding:3px 8px;font-size:16px}
+.portrait #bonuses{left:var(--left);top:98px;font-size:15px}
+#view.portrait.boosted #xpGain{top:151px}
+#view.portrait.boosted #combo{top:181px}
+.spot{position:relative;overflow:hidden;border:3px solid #713b24;border-radius:18px;margin:6px auto 12px;max-width:460px}
+.spot canvas{display:block;width:100%}
+.spot b{position:absolute;inset:auto 0 0;background:linear-gradient(transparent,#24091bee);color:#fff0b2;padding:21px 0 8px;
+  font:26px Jua;text-shadow:0 2px 3px #27122c}
+#view:not(.portrait) .spot{max-width:370px}
+#panel[data-pane=watch] .taskBar{margin:6px auto 14px}
+#panel[data-pane=watch] p{margin:4px}
+#view .lossActions .bonusAd{grid-column:1/-1;font-size:20px;min-height:42px}
+#view:not(.portrait) .lossActions:has(.bonusAd){margin:0;gap:8px}
+#view:not(.portrait) .lossActions:has(.bonusAd) button{min-height:43px;font-size:20px}
+#view:not(.portrait) .lossChoices:has(+ .lossActions .bonusAd) button{padding-block:3px}
+#view.menuOpen #bonuses{display:none}
+#view.portrait .dojo .gallery:has(.forgeHelp) .doll{height:136px;width:142px}
+.huntChoices{display:flex;align-items:stretch;gap:10px;justify-content:center;margin:12px 0 8px}
+#view .huntChoices #takeHunt{margin:0}
+#view #takeHunt:has(+ .bonusAd){width:38%;font-size:22px}
+#view .huntChoices .bonusAd{padding-inline:8px}
+#view #takeHunt+.bonusAd{min-height:58px;font-size:20px;vertical-align:baseline}
 /* The field chest stays separate from the quest payout and the wallet. */
 #huntChest{position:absolute;left:var(--left);top:174px;display:grid;justify-items:center;gap:0;min-width:84px;
  color:#fffbd2;font-size:19px;line-height:1.1;text-shadow:0 2px #301911;isolation:isolate}
@@ -1091,6 +1133,7 @@
 #view:is(.compact,:not(.portrait)) #panel .market .autoStart small{font-size:16px}
 #view .itemVeil .drawOptions .paper+.paper{margin-top:10px}
 .drawOptions .drawChoices{display:flex;gap:6px;align-items:stretch;padding:4px 0}
+.drawOptions .drawChoices:has(>button:nth-child(7)){display:grid;grid-template-columns:repeat(4,1fr)}
 .drawOptions .drawChoices button,.drawToggle{padding:6px 1px;border-radius:12px;min-height:47px;
  color:#784322;background:#ffedc5;box-shadow:0 2px #cfa265;border:2px solid #dea365;flex:1;font-size:18px;line-height:1.15}
 .drawOptions .drawChoices button[aria-pressed=true]{color:#fff4c8;background:linear-gradient(#187c68,#095049);

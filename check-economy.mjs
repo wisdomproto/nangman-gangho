@@ -55,7 +55,7 @@ const mon=Date.parse('2030-01-07T00:00:00+09:00'),hour=3600e3,day=24*hour;
   assert.equal(x.level,155);
   assert.equal(x.activities.repeat.counts.kill,7);
   assert.equal(x.activities.repeat.claimed.kill,9);
-  assert.equal(available(x,'stones',mon),2);
+  assert.equal(available(x,'stones',mon),5);
   assert.equal(readyQuest(x,mon),undefined);
   assert.deepEqual(claimAll(x,mon),{count:0,gold:0,xp:0,stones:0});
   assert.deepEqual(x,single);
@@ -148,18 +148,23 @@ assert.equal(t.grant(mon),true);
 assert.equal(t.grant(mon),false);assert.equal(other.grant(mon),false);
 assert.equal(p.stones,start+1000);
 assert.equal(rewardTicket(p,'stones',mon).grant(mon),true);
+assert.equal(available(p,'stones',mon),3);
+for(let i=0;i<3;i++)assert.ok(rewardTicket(p,'stones',mon).grant(mon));
 assert.equal(available(p,'stones',mon),0);
 assert.equal(rewardTicket(p,'stones',mon),null);
 const daily=listJobs(p,'daily',mon),ad=daily.findIndex(j=>j.event==='ad');
 assert.equal(claim(p,'daily',ad,mon).stones,1000);
 assert.equal(claim(p,'daily',ad,mon),false);
-assert.equal(p.stones,start+3000);
-assert.equal(available(p,'gold',mon+hour),1);
+assert.equal(p.stones,start+6000);
+assert.equal(available(p,'gold',mon+hour),2);
 assert.equal(rewardTicket(p,'gold',mon).grant(mon),true);
 assert.equal(a.keys.gold,3);
+assert.equal(available(p,'gold',mon),1);
+assert.ok(rewardTicket(p,'gold',mon).grant(mon));
+assert.equal(a.keys.gold,4);
 assert.equal(available(p,'gold',mon),0);
 assert.equal(available(p,'gold',mon),0);
-assert.equal(available(p,'stones',mon+day),2);
+assert.equal(available(p,'stones',mon+day),5);
 assert.equal(a.keys.gold,2);
 assert.equal(listJobs(p,'daily',mon+day)[ad].count,0);
 record(p,'kill',2500,mon+day);
@@ -167,7 +172,7 @@ assert.ok(claim(p,'weekly',0,mon+day*6));
 assert.equal(claim(p,'weekly',0,mon+day*6),false);
 assert.equal(listJobs(p,'weekly',mon+day*7)[0].paid,false);
 assert.equal(listJobs(p,'weekly',mon+day*7)[0].count,0);
-assert.equal(available(p,'gold',mon+day*7),1);
+assert.equal(available(p,'gold',mon+day*7),2);
 assert.equal(a.keys.gold,2);
 {
   const x=fresh(),a=x.activities;
@@ -304,7 +309,7 @@ for(const scenario of ['deny','unsupported','cancel','empty','skipped','granted'
       assert.equal(p.ore,ore+reward);
       assert.equal(p.bag[slot][id],1);assert.equal(p.wear[slot],id);
     }
-    assert.equal(salvage(p,4,0),0);assert.equal(salvage(p,0,18),0);
+    assert.equal(salvage(p,4,0),0);assert.equal(salvage(p,0,36),0);
     assert.deepEqual(restore().bag,p.bag);assert.equal(restore().ore,p.ore);
     p.bag[1][1]=3;const old=structuredClone(p);
     globalThis.localStorage.setItem=()=>{throw Error('quota')};
@@ -314,4 +319,4 @@ for(const scenario of ['deny','unsupported','cancel','empty','skipped','granted'
     else delete globalThis.localStorage;
   }
 }
-console.log('Seoul rollover, repeating claims, ad events, caps, key accounting, dungeons and 72 spare-item checks OK');
+console.log('Seoul rollover, repeating claims, ad events, caps, key accounting, dungeons and 144 spare-item checks OK');

@@ -134,7 +134,8 @@ export function createGifts({p,show,close,refresh,sound,say,events,view}){
     last=token;
     const ready=readyGifts(p,now),w=p.gifts.wanted;
     badge.classList.toggle('notify',ready.length>0);
-    badge.querySelector('span').textContent=w.end>now?clock(w.end-now):'선물';
+    const label=badge.querySelector('span'),text=w.end>now?clock(w.end-now):'선물';
+    if(label.textContent!==text)label.textContent=text;
     const counter=view.querySelector('#wantedClock');
     if(counter)counter.textContent=w.end>now?clock(w.end-now)+' 남음':'오늘 의뢰 종료';
   }

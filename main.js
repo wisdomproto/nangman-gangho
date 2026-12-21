@@ -3,6 +3,7 @@ import {friends,ranks,save,restore,resetProgress,stageOf,levelXP,deck,requiremen
 import {createScreenWake} from './screen-wake.js';
 import {prologue} from './cinema.js';
 import {createGifts} from './gift-ui.js';
+import {fieldResolution,fieldPixels} from './field-resolution.js';
 import {returnToField} from './gifts.js';
 import {adSource} from './rewarded.js';
 import {mainJob,available,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
@@ -116,12 +117,18 @@ async function toggleFullscreen(){
 }
 // Keep combat on its fixed clock. A portrait menu covers the lower battlefield
 // completely, so allocate and draw only the exposed strip plus its round corners.
-let fieldHeight=0,layoutDirty=true;
+let fieldHeight=0,layoutDirty=true,fieldWidth=0,cssW,cssH,tier=0;
+const sampleField=fieldResolution();
+function sizeField(){
+  [fieldWidth,fieldHeight]=fieldPixels(cssW,cssH,devicePixelRatio,tier);
+  layoutDirty=true;
+}
 function fieldLayout(browsing){
   battle.peek=portrait&&browsing?h-panel.offsetHeight-98-edgeBottom:0;
   battle.dock=!portrait&&browsing?panel.offsetWidth+25+edgeRight:0;
   const fraction=battle.peek?Math.min(1,(battle.peek+28)/h):1;
   const pixels=Math.round(fieldHeight*fraction);
+  if(canvas.width!==fieldWidth)canvas.width=fieldWidth;
   if(canvas.height!==pixels)canvas.height=pixels;
   canvas.style.height=fraction*100+'%';
   layoutDirty=false;
@@ -157,8 +164,7 @@ function resize(){
   Object.assign(screenEl.style,{width:vw+'px',height:vh+'px',left:Math.floor((width-vw)/2)+'px'});
   Object.assign(view.style,{width:w+'px',height:h+'px',transform:'scale('+scale+')'});
   onboarding.schedule();
-  const dpr=Math.min(devicePixelRatio,2.5,2480/Math.max(vw,vh));
-  canvas.width=Math.round(vw*dpr);fieldHeight=Math.round(vh*dpr);canvas.height=fieldHeight;layoutDirty=true;
+  cssW=vw;cssH=vh;sizeField();
   view.style.setProperty('--logo',uiHeight*(portrait?.26:.58)+'px');
   view.style.setProperty('--fall',h*1.3+'px');
   $('map').width=portrait?170:212;$('map').height=portrait?202:128;
@@ -189,6 +195,7 @@ for(let i=0;i<17;i++){
   $('petals').append(el);
 }
 function write(el,str){if(el.textContent!==str)el.textContent=str}
+function setHidden(el,hidden){if(el.hidden!==hidden)el.hidden=hidden}
 function say(text,length=1.6){
   if(!battle)return;
   $('callout').textContent=text;announcement=battle.time+length;
@@ -347,7 +354,7 @@ let lastChest='';
 function updateChest(){
   const h=accrueHunt(p),ready=canCollect(h);
   const chest=$('huntChest');
-  chest.hidden=!ready;
+  setHidden(chest,!ready);
   write($('huntCount'),h.kills.toLocaleString('ko-KR')+'명');
   chest.classList.toggle('notify',ready);
 
@@ -409,7 +416,7 @@ function hud(){
   const day=resetPeriods(p).daily.id;
   const now=Date.now(),bonuses=$('bonuses');
   const boosts=[['fortune','금화 ×2'],['training','경험치 ×5']].filter(([key])=>p.activities[key]>now);
-  bonuses.hidden=!boosts.length;
+  setHidden(bonuses,!boosts.length);
   view.classList.toggle('boosted',!!boosts.length);
   write(bonuses,boosts.map(([key,name])=>name+' '+Math.ceil((p.activities[key]-now)/60000)+'분').join('\n'));
   if(p.kills!==lastHunt||day!==lastDay||p.level!==lastLevel){
@@ -417,7 +424,7 @@ function hud(){
     markQuests();
   }
   const job=mainJob(p),ready=job.count>=job.goal;
-  $('xpRoute').hidden=job.event!=='level'||ready||canLevel||!hasQuestXP;
+  setHidden($('xpRoute'),job.event!=='level'||ready||canLevel||!hasQuestXP);
   if(job.n!==shownJob||job.count!==shownCount){
     shownJob=job.n;shownCount=job.count;
     write($('orderNumber'),'지령 '+job.n);
@@ -460,7 +467,7 @@ function hud(){
   const combo=g.combo>1&&g.time-g.chain<=2.15?g.combo:0;
   const sweep=g.sweep?.count>=10&&g.time-g.sweep.at<.96?g.sweep.count:0;
   const counter=$('combo'),burst=counter.lastElementChild;
-  counter.hidden=!combo;burst.hidden=!sweep;
+  setHidden(counter,!combo);setHidden(burst,!sweep);
   const count=counter.firstElementChild;
   if(combo&&count.textContent!==String(combo)){
     write(count,String(combo));
@@ -1092,6 +1099,8 @@ function loop(now){
     if(modal==='gifts')presents.tick();
     if(modal==='hunt'&&now-hudAt>200){updateChest();hudAt=now}
     const live=combatLive(),browsing=live&&!!modal;
+    const nextTier=sampleField(!modal&&!layoutDirty?dt:0);
+    if(nextTier!==tier){tier=nextTier;sizeField()}
     let advanced=false;
     if(live){
       accum+=dt;

@@ -1195,3 +1195,74 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
  #shop .summonOrb:after,#shop .summonOrb .crystal,#shop .drawDrop,.flyingGear,.drawCard.found .slotArt{animation:none!important}
  .flyingGear{translate:0 -43px}
 }
+
+/* Daily gifts and arrival sequence */
+#gifts{position:absolute;top:252px;left:var(--left);display:grid;place-items:center;width:76px;color:#fff6b7;font-size:20px;
+ text-shadow:0 2px #632009;paint-order:stroke;-webkit-text-stroke:4px #632009}
+#gifts i{width:55px;height:55px;background:url('/murim/art/badges.webp') 0 100%/400% 400%;filter:drop-shadow(0 3px 2px #4b19086b)}
+#gifts.notify:after{right:2px;top:0}
+#view:is(.onRoad,.menuOpen) #gifts{display:none}
+#panel[data-pane=gifts]{width:min(475px,98%);background:linear-gradient(#fff7dc,#ffdf9e);padding:15px 15px 13px}
+#panel[data-pane=gifts] #heading{font-size:28px;margin-bottom:13px}
+.giftHall{height:135px;display:grid;place-items:end center;padding:10px;border:3px solid #8e4220;border-radius:18px;
+ font-size:21px;color:#fff6be;text-shadow:0 2px 2px #301327;
+ background:linear-gradient(transparent 45%,#240b1bee),url('/murim/art/vault.webp') center top/100% auto}
+.giftHall.rookie,.giftHall.tasks{background-image:linear-gradient(transparent 53%,#320e10f5),url('/murim/art/wide.webp');background-position:50% 46%}
+.giftHall.wanted{background-image:linear-gradient(transparent 40%,#320e10f5),url('/murim/art/wide.webp');background-position:50% 40%}
+.giftLinks{display:grid;gap:8px;margin:14px 0}
+.giftLinks button,.giftLine,.giftMilestones>div,.giftDays>div,.giftTabs button{background:#fff6d8;color:#5b2816;border:2px solid #d6995a;box-shadow:0 2px #ae6b37;border-radius:13px}
+.giftLinks button,.giftLine{display:flex;align-items:center;justify-content:space-between;padding:12px 15px;font-size:21px;text-align:left}
+.giftLinks button{min-height:61px}
+.giftLinks b,.giftLine small{font-size:17px;color:#925536;font-weight:400}
+.giftLinks .available b{background:#127457;color:white;padding:6px 12px;border-radius:20px}
+.giftLinks .available{background:linear-gradient(120deg,#fff9d8,#fede87)}
+.giftDays{display:grid;grid-template-columns:repeat(3,1fr) 1.42fr;gap:8px;margin:16px 1px}
+.giftDays>div{display:grid;position:relative;place-items:center;align-content:center;gap:3px;height:132px;font-size:18px}
+.giftDays>div:last-child{grid-column:4;grid-row:1/3;height:auto;background:linear-gradient(#ffefac,#ffb338);color:#7b250e;font-size:25px;border-color:#cb6022}
+.giftDays>div.today{border-color:#007866;box-shadow:0 0 0 2px #56d68c,inset 0 0 14px #ffc457;background-color:#ebffdb}
+.giftDays em{position:absolute;top:-10px;right:-5px;font-style:normal;font-size:15px;color:white;border-radius:15px;background:#078363;padding:2px 6px}
+.miniLoot{display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:19px;color:#633418}
+.miniLoot i{width:31px;height:31px;display:block}
+.miniLoot .lotusPoint{background:url('/murim/art/vault.webp') 40% 98%/606% 606%;border-radius:50%}
+.giftDays .miniLoot{display:flex;flex-direction:column}
+.giftDays .miniLoot i{width:48px;height:48px;filter:drop-shadow(0 3px 2px #74351461)}
+.giftDays>div:last-child i{width:84px;height:84px}
+.giftDays>div:last-child .miniLoot{font-size:24px}
+.giftDays .stamped .miniLoot,.giftLine.paid{opacity:.56}
+.giftDays .stamped b{position:absolute;color:#006242;border:4px solid;border-radius:50%;font:bold 34px/48px Arial;width:56px;background:#fffc;transform:rotate(-12deg)}
+#panel .giftNote{font-size:18px;color:#6f3b21;margin:14px 3px;line-height:1.35}
+.giftControls,.giftTabs,.giftMilestones{display:flex;justify-content:center;gap:9px}
+#panel .giftControls button{flex:1;min-height:60px}
+.giftBack{margin-top:8px;min-height:44px;padding:6px 18px;color:#7b4526;font-size:19px}
+.giftLine{margin:9px 0;padding:10px;font-size:19px;gap:8px}
+.giftLine>div:last-child{text-align:right;flex:none}
+.giftLine .miniLoot+.miniLoot{margin-left:8px}
+.giftLine small{display:block;line-height:1.3;margin-top:3px}
+.giftLine>div:last-child small{color:#007658}
+.giftTabs{margin:14px 0}
+.giftTabs button{flex:1;position:relative;font-size:19px;height:44px}
+.giftTabs button[aria-pressed=true]{background:#804023;color:white}
+.giftMilestones>div{display:grid;flex:1;justify-items:center;padding:7px 1px;gap:4px;font-size:17px}
+.giftMilestones .miniLoot{font-size:16px}
+.giftReveal{isolation:isolate;overflow:hidden;border-radius:20px;background:radial-gradient(#ffc456,#963313 47%,#40122e 85%);position:relative;padding:47px 0 32px;color:#fff5bb;display:grid;justify-items:center;gap:20px}
+.giftReveal strong{font-size:46px;color:#fff8b2;text-shadow:0 4px #9b3012,0 0 20px #ffe859}
+.giftReveal span{font-size:21px}
+.giftReveal .rewardCards{width:96%;margin:0;background:#371123b5;border:1px solid #ffd877;max-width:97%}
+.giftReveal .rewardTile{flex-basis:81px}
+.giftReveal .drop-ore .glyph,.rewardCards .drop-ore .glyph{background:#303165 url('/murim/art/expedition-items.webp') 0 0/200% 200%}
+.giftReveal .rewardTile span{font-size:17px}
+.giftRays,.giftReveal>i{position:absolute;left:50%;top:50%;z-index:-1}
+.giftRays{width:670px;height:670px;translate:-50% -50%;background:repeating-conic-gradient(#ffe17650 0deg,transparent 10deg 18deg);mask-image:radial-gradient(black,transparent 69%)}
+.giftReveal>i{height:13px;width:7px;opacity:0;background:#fff7a0}
+.giftReveal>i:nth-child(3n){background:#ff9784}
+@media(prefers-reduced-motion:no-preference){
+ .giftRays{animation:giftTurn 10s linear infinite}
+ .giftReveal>i{animation:giftSpark 1.4s ease-out var(--delay) backwards}
+ .giftReveal strong{animation:giftStamp .48s cubic-bezier(.16,.9,.36,1.36) backwards}
+ .giftReveal .rewardTile{animation:giftStamp .38s calc(.15s + .09s * var(--order)) backwards}
+ .giftDays .today i{animation:giftBob 1.7s ease-in-out infinite}
+ @keyframes giftTurn{to{rotate:360deg}}
+ @keyframes giftSpark{0%{opacity:0;transform:rotate(var(--angle)) translateY(-5px)}22%,61%{opacity:1}100%{opacity:0;transform:translateY(60px) rotate(var(--angle)) translateY(calc(-1 * var(--range))) rotate(390deg)}}
+ @keyframes giftStamp{from{opacity:0;transform:translateY(18px) scale(.35);filter:brightness(3)}}
+ @keyframes giftBob{50%{translate:0 -4px;filter:drop-shadow(0 3px 6px #efa62e)}}
+}

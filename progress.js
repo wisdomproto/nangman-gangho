@@ -690,7 +690,7 @@ export function createAutoSummon(p){
 // nor delaying a level-up can restart the same stage's hunting allowance.
 export function huntRoom(p){
   const limit=huntLevel(p);
-  let room=-p.xp-p.huntLoot.xp;
+  let room=-p.xp-p.huntLoot.xp-(p.gifts?.away.xp||0);
   for(let level=p.level;level<limit;level++)room+=levelXP({level});
   return Math.max(0,room);
 }
@@ -739,6 +739,8 @@ export function collectHunt(p,now=Date.now(),double=false){
 const huntXP=[2,2,3,4,6,7,8,8,9,10];
 export function gain(p,elite,field=false,now=Date.now()){
   p.kills++;record(p,'kill',1,now);
+  const wanted=p.gifts?.wanted;
+  if(wanted&&now<wanted.end&&wanted.kills<700)wanted.kills++;
   const wallet=field?accrueHunt(p,now):p;
   if(field){
     // The first field kill fixes the goal until collection, even across

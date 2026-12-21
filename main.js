@@ -2,6 +2,8 @@ import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
 import {friends,ranks,save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,reward,menuAlerts,fee} from './progress.js';
 import {createScreenWake} from './screen-wake.js';
 import {prologue} from './cinema.js';
+import {createGifts} from './gift-ui.js';
+import {returnToField} from './gifts.js';
 import {adSource} from './rewarded.js';
 import {mainJob,available,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
 import {adIcon,activities,createOnboarding,forgeTarget} from './activities.js';
@@ -56,6 +58,7 @@ const events=activities({p,show,save,refresh,sound,say,view,adAudio:active=>swit
   }
   announcement=0;battle.begin(true,true,d);close();
 }});
+const presents=createGifts({p,show,close,refresh,sound,say,events,view});
 const growthModes=['character','profile','book','gear','shop'];
 const combatLive=()=>!modal||growthModes.includes(modal);
 const screenWake=createScreenWake(navigator.wakeLock,active=>{
@@ -446,7 +449,7 @@ function hud(){
   write($('location'),arena?(vault?'금고 방어':task||g.name):g.trial?g.trial.name:danger?g.name:act.name);
   $('chapter').classList.toggle('danger',danger);
   const left=g.total-g.kills;
-  if(!lane)updateChest();
+  if(!lane){updateChest();presents.tick()}
   onboarding.sync(job);
   const held=p.huntLoot.kills,target=huntTarget(p);
   const done=task?g.kills+g.mobs.reduce((n,e)=>n+1-Math.max(0,e.hp/e.max),0):0;
@@ -652,6 +655,7 @@ function confirmReset(){
   location.reload();
 }
 function dismiss(){
+  if(modal==='gifts')return presents.dismiss();
   if(modal==='reset')gameMenu();
   else if(modal==='trialInfo'||modal==='offer')events.backToList();
   else if(modal==='book'&&['place','choose'].includes(panel.dataset.page))menus.previous();
@@ -830,20 +834,21 @@ function showLoss(report){
   $('close').focus({preventScroll:true});
 }
 function start(){
-  accrueHunt(p);
+  returnToField(p);save(p);
   sound('ui');cover.hidden=true;$('battle').hidden=false;$('pause').hidden=false;
   // Hunting can continue behind a manual. Only the visible demonstration
   // contributes skill sounds while its page is open.
   battle=new Battle(p,say,(...cue)=>{if(!modal)sound(...cue)});
   updateExpand();
   battle.reducedMotion=motionPreference.matches;
-  if(p.won)ending();else introduce();
+  presents.welcome(()=>{if(p.won)ending();else introduce()});
 }
 function goHome(){
   menus.stopSummon();
   save(p);switchAudio({...p,sound:false});battle=null;close();cover.hidden=false;$('battle').hidden=true;$('pause').hidden=true;updateExpand();
 }
 function command(key){
+  if(modal==='gifts'&&key.startsWith('gift:'))return presents.command(key);
   const [op,value]=key.split(':'),i=Number(value);
   if(op==='audio'){changeAudio(value);return}
   if(op!=='claim'&&op!=='claimAll')sound('ui');
@@ -955,6 +960,7 @@ $('profile').onclick=()=>menus.home('profile');
 $('pause').onclick=pause;
 $('openMap').onclick=openMap;
 $('huntChest').onclick=openChest;
+$('gifts').onclick=()=>{if(battle&&!modal&&!battle.lane)presents.home()};
 let shownJob=0,shownCount=-1,guideLock=0,lastHunt=-1,lastDay=-1,lastLevel=-1;
 $('guide').onclick=()=>{
   if(!battle||modal||battle.lane||performance.now()<guideLock)return;
@@ -1063,7 +1069,13 @@ window.addEventListener('keyup',e=>{if(keys.delete(e.code))steer()});
 window.addEventListener('blur',stopInput);
 document.addEventListener('visibilitychange',()=>{
   syncScreenWake();
-  lastTime=performance.now();accum=0;stopInput();if(document.hidden)save(p);
+  lastTime=performance.now();accum=0;stopInput();
+  if(document.hidden){if(battle)accrueHunt(p);save(p)}
+  else if(battle&&!battle.lane&&!modal){
+    const at=p.huntLoot.at;
+    returnToField(p);save(p);
+    if(at&&Date.now()-at>=60000)presents.welcome(close);
+  }
 });
 window.addEventListener('pagehide',()=>{menus.stopSummon();screenWake.set(false);save(p)});
 window.addEventListener('pageshow',syncScreenWake);
@@ -1077,6 +1089,7 @@ function loop(now){
   if(battle&&!document.hidden){
     menus.tickSummon(dt,!modal&&!battle.lane&&$('guideHand').hidden);
     if(modal==='trialClear')events.tickClear(dt);
+    if(modal==='gifts')presents.tick();
     if(modal==='hunt'&&now-hudAt>200){updateChest();hudAt=now}
     const live=combatLive(),browsing=live&&!!modal;
     let advanced=false;

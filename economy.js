@@ -49,7 +49,7 @@ const gateXP={25:1800,30:4000,35:12000,40:28000,45:42000,50:54000,55:62000,
 
 // Each Korean game day has its own sweep allowance, even after several days away.
 export const dailyKeys=2;
-const dayAt=t=>Math.floor((t+9*3600000)/86400000);
+export const dayAt=t=>Math.floor((t+9*3600000)/86400000);
 const period=id=>({id,counts:{},claimed:{}});
 const regular=['daily','weekly','repeat'];
 const jobs={
@@ -301,6 +301,7 @@ const offers={
   fortune:{label:'처치 금화 2배 · 30분',limit:3,icon:'gold'},
   training:{label:'처치 경험치 5배 · 30분',limit:1,icon:'xp'},
   double:{label:'전리품 2배',limit:3,context:true},
+  bounty:{label:'현상금 2배',limit:3,context:true},
   revive:{label:'관문 부활',limit:5,context:true},
   ...trialFields(t=>({label:t.name+' 열쇠 1개',limit:2,icon:t.icon}))
 };

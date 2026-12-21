@@ -133,7 +133,7 @@ test('both save formats preserve the highest unlocked tier and the real ten-draw
 
 test('auto draw stops inside a batch before charging for the next piece and never auto-equips',t=>{
   const p=fresh();
-  p.level=125;p.summon.batch=6;p.summon.grade=5;
+  p.level=125;p.summon.batch=6;p.summon.grade=5;p.summon.fusion=false;
   // Two ordinary duplicates, then an upgrade above the worn item but below the filter.
   let k=0;
   t.mock.method(Math,'random',()=>k++===7?.8:0);
@@ -191,7 +191,7 @@ test('daily stones fund 30 continuous rolls with study points but no forced comp
 test('old limits are discarded and stones claimed during a run carry it past 100 rolls',t=>{
   t.mock.method(Math,'random',()=>0);
   for(const limit of [10,30,100,0]){
-    const old=fresh();old.stones=1049;old.summon.limit=limit;old.summon.watch=2;
+    const old=fresh();old.stones=1049;delete old.summon.fusion;old.summon.limit=limit;old.summon.watch=2;
     assert.ok(save(old));
     const p=restore(),auto=createAutoSummon(p);
     assert.equal('limit' in p.summon,false);assert.equal(p.summon.watch,2);
@@ -201,9 +201,43 @@ test('old limits are discarded and stones claimed during a run carry it past 100
       assert.equal(auto.step(),i===104?'end':'running');
     }
     assert.equal(p.stones,49);assert.equal(p.draws,105);
-    assert.equal(auto.run.gold,2100);assert.equal(p.insight,10);
+    assert.equal(p.summon.fusion,true);assert.equal(p.bag[0][0],3);
+    assert.equal(auto.run.gold,2060);assert.equal(p.insight,10);
     assert.equal(auto.resume(),false);assert.deepEqual(restore(),p);
   }
+});
+
+test('fusion priority counts equipped copies within a batch and restocks after merging',t=>{
+  t.mock.method(Math,'random',()=>0);
+  const p=fresh();p.level=125;p.stones=18*drawCost;
+  assert.ok(setDrawPreference(p,'batch',6));
+  const auto=createAutoSummon(p);
+  assert.ok(auto.start());assert.equal(auto.step(),'running');
+  assert.deepEqual(auto.run.drops.map(r=>r.action),['keep','keep','sell','sell','sell','sell']);
+  assert.equal(p.bag[0][0],3);assert.equal(auto.run.gold,80);
+  assert.equal(combine(p),1);assert.equal(p.bag[0][0],0);
+  // The other three starting pieces would request a set comparison.
+  assert.ok(setDrawPreference(p,'sets',false));
+  assert.equal(auto.step(),'running');
+  assert.deepEqual(auto.run.drops.map(r=>r.action),['keep','keep','keep','sell','sell','sell']);
+  assert.equal(p.bag[0][0],3);assert.equal(p.bag[0][1],1);
+  assert.ok(setDrawPreference(p,'sell',false));
+  assert.equal(auto.step(),'end');assert.equal(p.bag[0][0],9);
+  assert.equal(auto.run.sold,7);assert.deepEqual(restore(),p);
+});
+
+test('fusion priority is persisted and only affects future automatic sales',t=>{
+  t.mock.method(Math,'random',()=>0);
+  const p=fresh();
+  assert.equal(setDrawPreference(p,'fusion',1),false);
+  assert.ok(setDrawPreference(p,'fusion',false));
+  const x=restore();assert.equal(x.summon.fusion,false);
+  assert.equal(draw(x,1,'auto')[0].action,'sell');
+  assert.ok(setDrawPreference(x,'fusion',true));
+  assert.equal(draw(x,1,'auto')[0].action,'keep');
+  assert.ok(setDrawPreference(x,'fusion',false));
+  assert.equal(draw(x,1,'auto')[0].action,'sell');
+  assert.equal(x.bag[0][0],2);
 });
 
 test('first copies, spare art materials, watched slots and sale opt-out survive filtering',t=>{
@@ -211,7 +245,7 @@ test('first copies, spare art materials, watched slots and sale opt-out survive 
   // A high-end loadout makes the low-grade test drops weaker.
   p.wear=[5,5,5,5];p.bag.forEach(row=>row[5]=1);
   p.summon.grade=5;
-  p.summon.sets=false;
+  p.summon.sets=false;p.summon.fusion=false;
   let seq=[];
   t.mock.method(Math,'random',()=>seq.shift()??0);
   seq=[0,0,.2];
@@ -275,6 +309,7 @@ test('a matching set or bonus can pause a weaker drop, and disabled filters allo
   assert.ok(auto.decide('sell'));
   assert.equal(p.coins,540);assert.equal(p.bag[0][1],1);
   assert.ok(setDrawPreference(p,'stat',-1));
+  assert.ok(setDrawPreference(p,'fusion',false));
   assert.equal(auto.run.active,true);assert.equal(auto.step(),'running');
   assert.equal(auto.run.sold,2);assert.equal(auto.run.kept,1);
   assert.equal(p.coins,580);assert.equal(p.bag[0][1],1);
@@ -290,7 +325,7 @@ test('a six-item batch charges only real drops and stops on a natural legendary 
   assert.ok(auto.start());assert.equal(auto.step(),'compare');
   assert.equal(write.mock.callCount(),1);
   assert.equal(p.stones,150);assert.equal(p.draws,10);
-  assert.deepEqual(auto.run.drops.map(d=>d.action),['sell','sell','compare']);
+  assert.deepEqual(auto.run.drops.map(d=>d.action),['keep','keep','compare']);
   assert.equal(p.insight,1);assert.equal(p.activities.daily.counts.draw,3);
   assert.equal(p.summon.pending.id,4);
   assert.deepEqual(restore(),p);

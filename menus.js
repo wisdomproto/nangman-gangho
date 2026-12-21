@@ -1077,8 +1077,11 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       block(head('같은 등급끼리 비교',grades[s.grade]+' 이상')+grade+
         head('따로 확인할 부위','등급 무관')+partsList+
         head('따로 확인할 추가 능력','고급 이상')+statsList+
-        toggle('sets','착용 세트의 새 부위')+toggle('sell','조건 미달 장비 자동 판매'))+
-      note('착용 중인 장비와 똑같으면 건너뛰어요. 등급이나 전투력이 오르면 항상 비교해요. 낮은 등급도 관심 조건에 맞으면 비교해요. 첫 장비와 무공 재료는 자동 판매하지 않아요.'),
+        toggle('sets','착용 세트의 새 부위')+toggle('sell','조건 미달 장비 자동 판매')+
+        toggle('fusion','합성 우선 · 같은 장비 3개 보관'))+
+      note((!s.sell?'자동 판매를 끄면 비교 대상 외의 장비는 모두 보관해요.':
+        s.fusion?'착용 중인 1개를 포함해 같은 장비는 4개째부터 자동 판매해요.':'첫 장비와 필요한 무공 재료만 남기고 중복 장비를 자동 판매해요.')+
+        '<br>등급이나 전투력이 오르거나 관심 조건에 맞으면 먼저 비교해요. 착용 중인 장비와 같으면 비교를 건너뛰어요.'),
       row(go('back','설정 완료',true,'secondary')+(s.pending?go('compare','장비 비교',true,'green notify'):
         auto.run?.active?go('stopDraw','자동 소환 중지'):go('autoDraw','자동 소환 시작',canDraw(p)))),'drawOptions');
   }
@@ -1330,7 +1333,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       case 'drawPref':{
         if(route!=='drawOptions')return;
         if(p.summon[a]===j)return;
-        const value=a==='sets'||a==='sell'?!!j:j;
+        const value=typeof p.summon[a]==='boolean'?!!j:j;
         if(!setDrawPreference(p,a,value)){info('설정을 저장할 수 없어요');return}
         render();return;
       }

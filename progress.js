@@ -458,7 +458,7 @@ export const maxDrawLevel=summonLevels.length;
 export const drawLevel=p=>Math.max(p.summon.floor,summonLevels.findLastIndex(lv=>lv<=p.level)+1);
 export const drawBatches=[1,2,4,6];
 export const batchUnlock=[1,3,5,8];
-const defaultSummon=()=>({floor:1,pending:null,grade:2,batch:1,watch:-1,stat:-1,sets:true,sell:true});
+const defaultSummon=()=>({floor:1,pending:null,grade:2,batch:1,watch:-1,stat:-1,sets:true,sell:true,fusion:true});
 function restoreSummon(p,prior){
   const count=n=>Number.isSafeInteger(n)&&n>0?n:0;
   const s=p.summon=defaultSummon(),old=prior.summon;
@@ -478,7 +478,7 @@ function restoreSummon(p,prior){
   if(!old)return;
   if(count(old.floor)<=maxDrawLevel)s.floor=count(old.floor)||1;
   // Retire the old per-run limit even on devices that saved a non-default cap.
-  for(const key of ['grade','batch','watch','stat','sets','sell']){
+  for(const key of ['grade','batch','watch','stat','sets','sell','fusion']){
     if(validPreference(p,key,old[key]))s[key]=old[key];
   }
   const r=old.pending;
@@ -491,7 +491,7 @@ function validPreference(p,key,value){
     case 'batch':return batchUnlock[drawBatches.indexOf(value)]<=drawLevel(p);
     case 'watch':return value===-1||Number.isInteger(value)&&!!parts[value];
     case 'stat':return [-1,0,1,2,3,4,5].includes(value);
-    case 'sets':case 'sell':return typeof value==='boolean';
+    case 'sets':case 'sell':case 'fusion':return typeof value==='boolean';
     default:return false;
   }
 }
@@ -571,7 +571,8 @@ function storeObsoleteDrop(p){
 function autoChoice(p,r){
   const {slot,id,first}=r,s=p.summon;
   if(shouldCompare(p,r))return 'compare';
-  if(first||!s.sell)return 'keep';
+  // Bag counts include the equipped copy and earlier drops in this batch.
+  if(first||!s.sell||(s.fusion&&p.bag[slot][id]<3))return 'keep';
   const spare=p.bag[slot][id]-Number(p.wear[slot]===id);
   if(!spare&&lessonGear.some((item,i)=>item===id%variantOffset&&!p.owned[i]&&syllabus[i][2]===slot))return 'keep';
   return 'sell';

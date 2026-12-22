@@ -94,9 +94,37 @@ function typeset(f){
   return run;
 }
 
-function draw(c,f,run,t,x,y,size,reduced){
+// Reuse complete labels across frames. Slots have fixed ownership tokens so a
+// recycled slot can never show another target's damage. No hit objects retained.
+const slots=[],limit=40;
+let cursor=0;
+function lineImage(run){
+  // Evicted labels finish on the glyph sheet instead of evicting the next
+  // live label every frame when a volley exceeds the pool.
+  if(run.slot)return run.slot.owner===run;
+  if(run.width+cell>576)return false;
+  const index=cursor++%limit;
+  if(!slots[index]){
+    const bitmap=document.createElement('canvas');
+    bitmap.width=384;bitmap.height=64;
+    const ctx=bitmap.getContext('2d');
+    ctx.scale(2/3,2/3);
+    slots[index]={ctx,bitmap};
+  }
+  const slot=slots[index],{ctx}=slot;
+  slot.owner=run;run.slot=slot;
+  run.span=Math.ceil((run.width+cell)*2/3);
+  ctx.clearRect(0,0,576,cell);
+  for(const glyph of run.chars){
+    const s=cell*glyph.scale;
+    ctx.drawImage(run.sheet.canvas,glyph.index*cell,0,cell,cell,
+      glyph.x+(cell-s)/2,72*(1-glyph.scale),s,s);
+  }
+  return true;
+}
+function draw(c,f,run,t,x,y,size,reduced,dense){
   const {chars,width,sheet}=run,age=t-f.recent,finish=f.finishAt!=null;
-  const sparks=f.critical&&!reduced&&age<.36;
+  const sparks=f.critical&&!reduced&&age<.36&&!run.simple;
   const k=unit(age/.19),pop=reduced?0:Math.sin(Math.PI*ease(k));
   const scale=size/em*(1+pop*(f.critical?(finish?.27:.2):.05));
   c.save();
@@ -107,7 +135,11 @@ function draw(c,f,run,t,x,y,size,reduced){
     frames(c,'impact-wisp',0,phase*5,0,0,width*1.8,190,.92*(1-phase));
     burstArt(c,'gold',-width*.46,-19,finish?175:114,phase,.98);
   }
-  for(let i=0;i<chars.length;i++){
+  const settled=reduced||age>=.12+.009*(chars.length-1);
+  if((settled||run.simple||dense&&!f.critical)&&lineImage(run)){
+    const lift=settled?0:(f.critical?11:5)*Math.sin(unit(age/.15)*Math.PI);
+    c.drawImage(run.slot.bitmap,0,0,run.span,64,-(width+cell)/2,-cell/2-lift,run.span*1.5,cell);
+  }else for(let i=0;i<chars.length;i++){
     const glyph=chars[i],s=cell*glyph.scale;
     const beat=unit((age-.009*i)/.12);
     const lift=reduced?0:(f.critical?11:5)*Math.sin(beat*Math.PI);
@@ -126,6 +158,7 @@ export function drawDamage(c,hits,g,{x,y,vw,vh},scale){
   const dense=hits.length>=8;
   hits.sort((a,b)=>priority(b)-priority(a));
   const placed=[];
+  let accents=0;
   for(const f of hits){
     const run=typeset(f),finish=f.finishAt!=null;
     if(run.hidden)continue;
@@ -158,8 +191,14 @@ export function drawDamage(c,hits,g,{x,y,vw,vh},scale){
       cy=Math.max(top,cy-spacing);row++;
     }
     if(run.hidden)continue;
+    // Keep the full spark sequence on bosses and the first four visible
+    // criticals. Lock the choice so particles never start mid-flight.
+    if(f.critical&&!reduced&&t-f.recent<.36){
+      run.simple??=!f.boss&&accents>=4;
+      if(!run.simple)accents++;
+    }
     run.row=row;run.placed=true;
     placed.push({x:cx,y:cy,half,h});
-    draw(c,f,run,t,cx,cy,emSize,reduced);
+    draw(c,f,run,t,cx,cy,emSize,reduced,dense);
   }
 }

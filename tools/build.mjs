@@ -62,5 +62,5 @@ for (const name of ['media/cloud-stable.mp4','Jua-Regular.ttf','OFL.txt','skills
 const worker = await readFile(new URL('pages-worker.mjs', import.meta.url), 'utf8');
 const config = 'const art = ' + JSON.stringify(art) + ', artKeys = ' + JSON.stringify(artKeys) + ';\n';
 await writeFile(new URL('_worker.js', dist), config + worker);
-await writeFile(new URL('_routes.json', dist), JSON.stringify({version:1, include:[base + '*'], exclude:[]}));
+await writeFile(new URL('_routes.json', dist), JSON.stringify({version:1, include:[base + '*','/murim/api/feedback'], exclude:[]}));
 console.log('Built', js.size, 'game modules with', Object.keys(versions).length, 'R2 images.');

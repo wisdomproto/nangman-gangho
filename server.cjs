@@ -29,7 +29,27 @@ for (const name of fs.readdirSync(__dirname)) {
   }
 }
 
-http.createServer((request, response) => {
+const inbox=path.join(require('node:os').homedir(),'.nangman-gangho','feedback');
+const localInbox={
+  async put(key,body){
+    await fs.promises.mkdir(inbox,{recursive:true});
+    const file=path.join(inbox,path.basename(key));
+    try{await fs.promises.writeFile(file,body,{flag:'wx'});return true}
+    catch(error){if(error.code==='EEXIST')return null;throw error}
+  }
+};
+http.createServer(async (request, response) => {
+  if(request.url.split('?')[0]==='/murim/api/feedback'){
+    try{
+      const worker=(await import('./tools/pages-worker.mjs')).default;
+      const req=new Request('http://'+request.headers.host+request.url,{
+        method:request.method,headers:request.headers,
+        ...(request.method==='POST'?{body:request,duplex:'half'}:{})
+      });
+      const result=await worker.fetch(req,{GAME_ART:localInbox});
+      return response.writeHead(result.status,Object.fromEntries(result.headers)).end();
+    }catch{return response.writeHead(500).end()}
+  }
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     response.writeHead(405, {Allow: 'GET, HEAD'}).end();
     return;

@@ -3,6 +3,7 @@ import {friends,ranks,save,restore,resetProgress,stageOf,levelXP,deck,requiremen
 import {createScreenWake} from './screen-wake.js';
 import {prologue} from './cinema.js';
 import {createGifts} from './gift-ui.js';
+import {setupFeedback} from './feedback.js';
 import {fieldResolution,fieldPixels} from './field-resolution.js';
 import {returnToField} from './gifts.js';
 import {adSource} from './rewarded.js';
@@ -720,6 +721,14 @@ function ending(){
 }
 const gateButton=$('passage'),gateCanvas=gateButton.querySelector('canvas');
 let passage=null;
+const note=setupFeedback(()=>{
+  if(!battle||passage||modal&&!growthModes.includes(modal))return;
+  stopInput();
+  const {map,stage,act}=battle.info;
+  const place=battle.trial?battle.trial.name+' '+battle.trial.level+'층':
+    (map+1)+'-'+stage+' '+act.name+(battle.lane?' 도전':' 사냥');
+  return p.round+'회차 · '+place+' · Lv.'+p.level+(modal?' · '+$('heading').textContent:'');
+});
 function crossGate(arrive,fast=false){
   if(passage)return;
   const info=stageOf(p),reduced=motionPreference.matches;
@@ -1048,6 +1057,7 @@ function steer(){
   battle.input={x:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),y:down('KeyS','ArrowDown')-down('KeyW','ArrowUp')};
 }
 window.addEventListener('keydown',e=>{
+  if(note.open||e.target===$('feedback')&&['Enter','Space'].includes(e.code))return;
   if(passage){
     if(['Enter','Space','Escape'].includes(e.code)){
       e.preventDefault();if(!e.repeat)advancePassage(performance.now(),true);
@@ -1087,6 +1097,7 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('pagehide',()=>{menus.stopSummon();screenWake.set(false);save(p)});
 window.addEventListener('pageshow',syncScreenWake);
 function loop(now){
+  if(note.open){lastTime=now;requestAnimationFrame(loop);return}
   if(passage){advancePassage(now);requestAnimationFrame(loop);return}
   // Allow a slow field frame to catch up without changing the fixed tick or
   // advancing the game through a suspended tab. Trials keep their real deadline.

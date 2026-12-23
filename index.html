@@ -186,6 +186,9 @@
           <div id="flash" role="status" hidden></div>
         </div>
       </section>
+      <button id="feedback" aria-haspopup="dialog" aria-label="테스트 의견 남기기">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 5h22v17H16l-8 6v-6H5zM10 11h12m-12 5h8"/></svg>의견
+      </button>
       <div id="guideHand" hidden>
         <div id="guideSpeech" role="status" aria-live="polite" aria-atomic="true">
           <div class="guidePortrait" aria-hidden="true">
@@ -214,5 +217,15 @@
       </div>
     </div>
   </main>
+  <dialog id="note" aria-labelledby="noteTitle">
+    <form id="noteForm">
+      <strong id="noteTitle">테스트 의견 남기기</strong>
+      <p id="noteScene"></p>
+      <textarea id="noteText" maxlength="1000" rows="5" autofocus required aria-label="의견 내용" placeholder="어떤 점을 고치면 좋을까요?"></textarea>
+      <small>위 게임 정보와 의견이 서버로 전송돼요. 개인정보는 적지 마세요.</small>
+      <p role="status" id="noteStatus"></p>
+      <footer><button type="button" id="noteClose">닫기</button><button id="noteSend" disabled>보내기</button></footer>
+    </form>
+  </dialog>
 </body>
 </html>

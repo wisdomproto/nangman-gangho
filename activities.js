@@ -512,7 +512,7 @@ export function createOnboarding(view,p,state,stopInput){
   // Keep the real button's click handler as the only place that spends,
   // awards or navigates. A tap on the painted glove forwards a single click.
   function guard(e){
-    if(!target)return;
+    if(!target||e.target.closest('#feedback'))return;
     if(!target.isConnected||target.disabled||target.closest('[hidden],[inert]')){
       stop();schedule();return;
     }
@@ -543,7 +543,7 @@ export function createOnboarding(view,p,state,stopInput){
     view.addEventListener(name,guard,{capture:true,passive:false});
   }
   window.addEventListener('keydown',e=>{
-    if(!target||e.metaKey||e.ctrlKey||e.altKey)return;
+    if(!target||e.metaKey||e.ctrlKey||e.altKey||e.target.closest?.('#note,#feedback'))return;
     if(requested){
       if(e.code==='Escape'){e.stopImmediatePropagation();e.preventDefault();requested=0;stop()}
       return;

@@ -44,9 +44,40 @@ async function stage(request, bucket, hash) {
   return reply(file ? 201 : 204);
 }
 
+// Write-only test inbox. Never expose a bucket listing or an object read.
+const sends=new Map();
+async function feedback(request,bucket){
+  if(request.method!=='POST')return reply(405,{Allow:'POST'});
+  if(request.headers.get('Origin')!==new URL(request.url).origin)return reply(403);
+  if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json')return reply(415);
+  const bytes=Number(request.headers.get('Content-Length'));
+  if(!Number.isInteger(bytes)||bytes<1||bytes>8192)return reply(413);
+  let data;
+  try{data=await request.json()}catch{return reply(400)}
+  const {id,message,scene,version}=data||{};
+  if(typeof id!=='string'||!/^([a-f0-9]{32})$/.test(id)||
+     typeof message!=='string'||!message.trim()||message.length>1000||
+     typeof scene!=='string'||scene.length>120||
+     typeof version!=='string'||!/^(local|[a-f0-9]{7,40})$/.test(version))return reply(400);
+  const client=request.headers.get('CF-Connecting-IP'),now=Date.now();
+  if(client){
+    if(now-(sends.get(client)||0)<2000)return reply(429);
+    if(sends.size>=1024)sends.delete(sends.keys().next().value);
+    sends.set(client,now);
+  }
+  const body=JSON.stringify({received:new Date(now).toISOString(),scene,version,message:message.trim()},null,2);
+  try{
+    const result=await bucket.put('feedback/'+id+'.json',body,{
+      onlyIf:new Headers({'If-None-Match':'*'}),httpMetadata:{contentType:'application/json'}
+    });
+    return reply(result?201:204);
+  }catch{return reply(503)}
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if(url.pathname==='/murim/api/feedback')return feedback(request,env.GAME_ART);
     const prefix = '/murim/art/';
     if (!url.pathname.startsWith(prefix)) return env.ASSETS.fetch(request);
     const name = url.pathname.slice(prefix.length);

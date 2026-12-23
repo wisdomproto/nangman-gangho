@@ -1,7 +1,12 @@
 // The three stereo loops and the mono skill bank have independent controls.
 // Each 1.5 s slot holds a release and a contact. See tools/skill_audio.py.
 let audio,music,bed,mix,effects,enabled=false,withMusic=true,withEffects=true;
-let loading,bank,sequence=0;
+let loading,bank,giftCue,sequence=0;
+function loadGift(){
+  return giftCue??=fetch('/murim/gift.mp3')
+    .then(r=>{if(!r.ok)throw Error();return r.arrayBuffer()})
+    .then(raw=>audio.decodeAudioData(raw)).catch(()=>{giftCue=null;return null});
+}
 const voices=new Set(),recent=new Map();
 const windup=[
   [58,[1,27,36,42,43,48,53]],       // suspended steel
@@ -88,6 +93,7 @@ export function switchAudio(p){
   }
   if(!audio)return;
   if(enabled&&withEffects&&!bank){
+    loadGift();
     bank=preloadCues().then(raw=>raw&&audio.decodeAudioData(raw)).catch(()=>null);
     bank.then(data=>{if(!data){bank=null;loading=null}});
   }
@@ -139,6 +145,16 @@ function chime(t,frequencies){
 export function sound(name,id=-1,arg=0){
   if(!audio||!enabled||!withEffects||document.hidden)return;
   const t=audio.currentTime;
+  if(name==='gift'){
+    loadGift().then(data=>{
+      if(!enabled||!withEffects||document.hidden||audio.currentTime-t>.5)return;
+      if(!data)return sound('quest');
+      const node=audio.createBufferSource(),gain=audio.createGain();
+      node.buffer=data;gain.gain.value=.58;
+      node.connect(gain).connect(effects);node.start();
+    });
+    return;
+  }
   if(name==='passage'){sample(54,false,.23,.8,-.3);chime(t,[440,659,880]);return}
   if(name==='quest'){chime(t,[587,880,1175,1480]);chime(t+.32,[1175,1760]);return}
   if(name==='gate'){sample(48,true,.21,.92,0);chime(t,[880,1175,1760]);return}

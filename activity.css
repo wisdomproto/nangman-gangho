@@ -389,7 +389,10 @@
 .trialPrize .experience{font-size:12px}
 #view .trialBar .go{font-size:21px;min-width:139px;padding-inline:9px;min-height:54px}
 #view .trialBar .sweep{min-width:107px;flex-direction:column;gap:1px;font-size:19px;line-height:1.05;padding:3px 7px 6px}
-.trialBar .sweep small{font-size:16px;color:#733315}
+.trialBar .sweep small{display:flex;align-items:center;font-size:15px;color:#733315;white-space:nowrap}
+.sweep .trialKey{width:18px;height:18px;filter:none}
+#view .trialBar .tryFloor{flex-direction:column;gap:1px;line-height:1.05;padding-block:3px 6px;min-width:118px}
+.tryFloor small{font-size:16px;color:#104936}
 .trialToast{position:absolute;inset:0 0 77px;display:flex;align-items:center;justify-content:center;
   background:#1b152bea;color:#ffedb3;font-size:21px;line-height:1.35;padding:6px 12px;pointer-events:none}
 @media(prefers-reduced-motion:no-preference){
@@ -1200,7 +1203,9 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 #gifts{position:absolute;top:252px;left:var(--left);display:grid;place-items:center;width:76px;color:#fff6b7;font-size:20px;
  text-shadow:0 2px #632009;paint-order:stroke;-webkit-text-stroke:4px #632009}
 #gifts i{width:55px;height:55px;background:url('/murim/art/badges.webp') 0 100%/400% 400%;filter:drop-shadow(0 3px 2px #4b19086b)}
-#gifts.notify:after{right:2px;top:0}
+#gifts.notify:after{content:attr(data-ready);display:grid;place-items:center;right:0;top:-4px;width:23px;height:23px;z-index:2;
+ font:18px/1 Jua,sans-serif;color:white;-webkit-text-stroke:0;text-shadow:0 1px #850f08;
+ background:linear-gradient(#ff6550,#df130d);border:2px solid #fff7d8;box-shadow:0 0 0 2px #7b2516,0 3px 5px #53170988}
 #view:is(.onRoad,.menuOpen) #gifts{display:none}
 #panel[data-pane=gifts]{width:min(475px,98%);background:linear-gradient(#fff7dc,#ffdf9e);padding:15px 15px 13px}
 #panel[data-pane=gifts] #heading{font-size:28px;margin-bottom:13px}
@@ -1215,7 +1220,8 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 .giftLinks button{min-height:61px}
 .giftLinks b,.giftLine small{font-size:17px;color:#925536;font-weight:400}
 .giftLinks .available b{background:#127457;color:white;padding:6px 12px;border-radius:20px}
-.giftLinks .available{background:linear-gradient(120deg,#fff9d8,#fede87)}
+.giftLinks .available{position:relative;background:linear-gradient(120deg,#fff9d8,#fede87)}
+.giftLinks .available.notify:after{right:-4px;top:-4px}
 .giftDays{display:grid;grid-template-columns:repeat(3,1fr) 1.42fr;gap:8px;margin:16px 1px}
 .giftDays>div{display:grid;position:relative;place-items:center;align-content:center;gap:3px;height:132px;font-size:18px}
 .giftDays>div:last-child{grid-column:4;grid-row:1/3;height:auto;background:linear-gradient(#ffefac,#ffb338);color:#7b250e;font-size:25px;border-color:#cb6022}

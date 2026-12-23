@@ -28,7 +28,12 @@ const chapterTargets=[
 ];
 // One front-line guard per wave at a mountain pass. Keep the rest of the
 // crowd fragile enough for a well placed area attack.
-const guards={24:49400,26:46000,36:102000,49:234000,53:283000,56:495000,64:795000};
+const guards={
+  24:49400,26:46000,28:37000,
+  32:51000,34:68000,36:102000,38:96000,
+  42:117000,44:145000,46:162000,48:188000,49:234000,
+  52:205000,53:283000,56:495000,64:795000
+};
 export const hasGuard=step=>!!guards[step+1];
 export function challengeStats(step,round=1){
   const chapter=Math.floor(step/10),stage=step%10+1;

@@ -46,7 +46,7 @@ export function createGifts({p,show,close,refresh,sound,say,events,view}){
     open('강호 선물',`<div class="giftHall">찬란한 강호의 하루</div><div class="giftLinks">`+
       Object.entries(gifts).map(([id,name])=>{
         const status=ready.includes(id)?'받기 ›':id==='wanted'?(w.end>Date.now()?'진행 중':w.end?'종료':'시작하기 ›'):'보기 ›';
-        return `<button data-do="gift:open:${id}" class="${ready.includes(id)?'available':''}">${name}<b>${status}</b></button>`;
+        return `<button data-do="gift:open:${id}" class="${ready.includes(id)?'available notify':''}">${name}<b>${status}</b></button>`;
       }).join('')+'</div><p class="giftNote">매일 한국 시간 자정에 새 하루가 시작돼요.</p>');
   }
   function detail(key,dayIndex){
@@ -97,7 +97,7 @@ export function createGifts({p,show,close,refresh,sound,say,events,view}){
     if(after)advance();else home();
   }
   function celebrate(loot){
-    receipt=true;last='';refresh();sound('goldClear');
+    receipt=true;last='';refresh();sound('gift');
     const sparks=Array.from({length:24},(_,i)=>`<i style="--angle:${i*15}deg;--range:${118+i%4*29}px;--delay:${i%5*36}ms"></i>`).join('');
     open('수령 완료',`<div class="giftReveal"><div class="giftRays"></div>${sparks}
       <strong>선물 획득</strong>${rewardCards(items(loot))}<span>${gifts[page]}</span></div>
@@ -128,12 +128,18 @@ export function createGifts({p,show,close,refresh,sound,say,events,view}){
     if(!loot)return detail(page);
     celebrate(loot);
   }
+  let kills=-1,draws=-1,step=-1;
   function tick(){
     const now=Date.now(),token=Math.floor(now/1000);
-    if(last===token)return;
-    last=token;
+    if(last===token&&kills===p.kills&&draws===p.draws&&step===p.step)return;
+    last=token;kills=p.kills;draws=p.draws;step=p.step;
     const ready=readyGifts(p,now),w=p.gifts.wanted;
-    badge.classList.toggle('notify',ready.length>0);
+    const count=String(ready.length);
+    if(badge.dataset.ready!==count){
+      badge.dataset.ready=count;
+      badge.classList.toggle('notify',ready.length>0);
+      badge.setAttribute('aria-label',ready.length?'선물 · 수령 가능 '+count+'종':'선물');
+    }
     const label=badge.querySelector('span'),text=w.end>now?clock(w.end-now):'선물';
     if(label.textContent!==text)label.textContent=text;
     const counter=view.querySelector('#wantedClock');

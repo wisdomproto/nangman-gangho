@@ -13,7 +13,7 @@ function seed(t){
 
 test('an elite replaces one enemy at each pass without changing the wave or field population',t=>{
   seed(t);
-  const passes=[24,26,36,49,53,56,64];
+  const passes=[24,26,28,32,34,36,38,42,44,46,48,49,52,53,56,64];
   for(let step=0;step<100;step++){
     const p=fresh();p.step=step;
     const g=new Battle(p,undefined,undefined,true);

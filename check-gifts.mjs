@@ -2,9 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fresh,restore,accrueHunt,collectHunt,huntRoom,gain,huntLimit} from './progress.js';
 import {giftState,returnToField,readyGifts,giftPage,startBounty,takeGifts} from './gifts.js';
+import {createGifts} from './gift-ui.js';
 const day=86400000,t=Date.parse('2026-12-01T00:01:00+09:00');
 let data;
 globalThis.localStorage={setItem(k,v){data=v},getItem(){return data}};
+test('field and list flag claimable gifts immediately and a claim plays its own cue',ctx=>{
+  ctx.mock.method(Date,'now',()=>t);
+  const p=fresh(),label={},sounds=[];
+  const badge={dataset:{},setAttribute(){},querySelector:()=>label,
+    classList:{toggle(key,on){badge[key]=on}}};
+  const nodes={'#gifts':badge,'#system':{},'#battle':{}};
+  let html='';
+  const ui=createGifts({p,view:{querySelector:key=>nodes[key]},
+    show:(mode,title,body)=>{html=body},sound:key=>sounds.push(key),refresh:()=>ui.tick()});
+  for(const key of readyGifts(p,t))takeGifts(p,key,t);
+  ui.tick();assert.equal(badge.notify,false);
+  p.kills=30;ui.tick();assert.equal(badge.notify,true);
+  assert.equal(badge.dataset.ready,'1');
+  ui.home();assert.match(html,/gift:open:tasks" class="available notify"/);
+  ui.command('gift:open:tasks');ui.command('gift:claim');ui.dismiss();
+  assert.deepEqual(sounds,['gift']);assert.equal(badge.notify,false);
+});
 test('first login, repeat visits, midnight, missed days and cycle rollover',()=>{
   const p=fresh();
   assert.deepEqual(readyGifts(p,t),['rookie','weekly','mail']);

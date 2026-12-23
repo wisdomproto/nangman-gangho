@@ -118,7 +118,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       const amount=best?dungeon(kind,best).amount:0;
       const sweep=best?`<button class="go sweep" data-do="sweep:${kind}" ${keys?'':'disabled'}
         aria-label="${d.name} ${best}층 소탕 · 열쇠 1개 · ${trialLoot(d,amount)}">
-        ${best}층 소탕<small>+${fmt(amount)}</small></button>`:'';
+        ${best}층 소탕<small>${keys?keyIcon+'1개 · +'+fmt(amount):'열쇠 부족'}</small></button>`:'';
       const status=kind===focus&&message?`<div class="trialToast" role="status">${message}</div>`:'';
       return `<section class="chamber chamber-${kind}" aria-label="${d.name}">
         <div class="gate">
@@ -132,10 +132,10 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
         </div>
         <div class="trialBar">
           <span class="trialPrize">${icon(d.icon)}<span><small>${d.hard?'강적 ':''}첫 돌파 · ${d.reward}</small>${fmt(d.first)}${kind==='gold'?'냥':''}</span></span>
-          ${sweep}${btn('trial:'+kind,d.level+'층 무료 도전')}
+          ${sweep}${btn('trial:'+kind,d.level+'층 도전<small>재도전도 무료</small>',true,'green tryFloor')}
         </div>${status}</section>`;
     }).join('');
-    const footer=`<div class="trialFoot"><span>소탕 시 열쇠 1개 사용 · 매일 ${dailyKeys}개 충전</span>
+    const footer=`<div class="trialFoot"><span>깬 층 소탕에만 열쇠 1개 사용<br>매일 자정 던전별 ${dailyKeys}개로 초기화</span>
       <button data-do="world"><i class="navIcon"></i>전장 지도 ›</button></div>`;
     book('dungeons',html,'',{footer});
     if(!Object.hasOwn(trials,focus))return;
@@ -155,7 +155,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       <p>${d.help}</p>${danger}
       <div class="focusLine"><span>${d.level}층 첫 돌파</span><span>${trialLoot(d,d.first)}</span></div>
       ${previous?`<div class="focusLine"><span>${best}층 소탕</span><span>${trialLoot(d,previous.amount)}</span></div>`:''}
-      <p>새 층은 무료로 도전해요. 한 번 돌파하면 열쇠 1개로 가장 높이 깬 층의 보상을 바로 받을 수 있어요.</p>
+      <p>${d.level}층은 성공할 때까지 무료예요. 첫 돌파 보상은 한 번만 받아요. 열쇠 1개로 가장 높이 깬 층을 소탕하면 전투 없이 소탕 보상을 받아요.</p>
       <p>열쇠는 던전마다 매일 자정 ${dailyKeys}개로 초기화돼요.<br>광고 1회당 1개씩, 하루에 2개까지 더 받을 수 있어요.</p>
       <div class="foot">${btn('dungeons:'+kind,'던전 목록',true,'')}${btn('trial:'+kind,d.level+'층 무료 도전')}</div>
     </div>`);
@@ -292,7 +292,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       if(!amount)return dungeons('',key);
       if(!save(next))return dungeons('저장 공간이 부족해 열쇠를 사용하지 않았어요.',key);
       Object.assign(p,next);refresh();sound('up');
-      dungeons('소탕 완료 · '+trialLoot(dungeon(key,next.activities.best[key]),amount)+' 획득',key);
+      dungeons('소탕 완료 · '+trialLoot(dungeon(key,next.activities.best[key]),amount)+' 획득 · 열쇠 −1',key);
     }
   }
   function result(d,arena,elapsed){
@@ -304,7 +304,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       (arena.mine?'낙석 격파 ':arena.chase?'포박 ':'받아치기 ')+arena.counters+'회';
     const left=p.activities.keys[d.kind];
     const auto=climbKind===d.kind&&saved;
-    const next=btn((auto?'climb:':'trial:')+d.kind,(d.level+1)+'층 '+(auto?'시작 · 3초':'도전'));
+    const next=btn((auto?'climb:':'trial:')+d.kind,(d.level+1)+'층 '+(auto?'시작 · 3초':'무료 도전'));
     const continuous=!auto&&saved?btn('climb:'+d.kind,'연속 도전',true,''):'';
     const reward=d.reward+' +'+fmt(amount)+(v?'냥':'');
     show('trialClear',d.name+' · '+d.level+'층',

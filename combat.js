@@ -8,7 +8,7 @@ import {launchBlades,guideBlade} from './seeker.js';
 import {startBlink,stepBlink} from './blink.js';
 import {onContact,shatter,updateElements} from './elements.js';
 import {castArt,stepArt,canPursue} from './technique-effects.js';
-import {artScale} from './masters.js';
+import {artScale,specialty} from './masters.js';
 import {stats,examProfile,gain,stageOf,assigned,activeDeck} from './progress.js';
 import {react,contact,playerRecoil,displace} from './reactions.js';
 import {openField,replenish,patrol,navigate,recover} from './hunt.js';
@@ -214,6 +214,7 @@ export class Battle{
   damage(e,power,type=0,impact=null){
     if(!e||e.hp<=0||this.time<e.seal)return;
     const dot=impact?.periodic;
+    if(!dot)power*=specialty(type,e.boss);
     if(e.boss&&this.arena?.broken>this.time)power*=1.65;
     if(e.bound>this.time)power*=1.45;
     if(!dot&&this.trial?.kind==='career'&&this.trial.path===1&&techniques[type]?.category==='검법')power*=1.5;
@@ -475,7 +476,7 @@ export class Battle{
     const roaming=this.hunt&&this.p.auto&&!controlled&&!this.preview;
     let closest,score=1e9;
     // navigate() already finds a live target for automatic field combat.
-    if(!roaming)for(const e of this.mobs){
+    if(!roaming||h.state?.id===54)for(const e of this.mobs){
       const d=dist(h,e)-(e===this.pursuit?18:0)+(this.arena?.vault?dist(e,this.arena.vault)*.72:0);
       if(e.hp>0&&d<score){closest=e;score=d}
     }
@@ -488,7 +489,7 @@ export class Battle{
       if(act.auto&&(controlled||!this.p.auto||!this.p.autoArts[blinkId]||!assigned(this.p,blinkId)))act.stop=true;
       stepBlink(this,act);return;
     }
-    if(act&&this.time>=act.at+act.wind+(act.hold||.21))h.state=null;
+    if(act&&this.time>=act.at+act.wind+(act.id===54?techniques[54].span:act.hold||.21))h.state=null;
     if(h.state?.hold){
       h.moving=false;
       if((act.id===2||act.id===4||act.id===26||act.id===48)&&this.time<=act.at+act.wind){
@@ -501,6 +502,9 @@ export class Battle{
       const d=h.dash,k=unit((this.time-d.at)/(d.span||.177));
       Object.assign(h,around(d,d.a,(d.reach??171)*(1-(1-k)**2)));h.angle=d.a;
       if(k>=1)h.dash=null;
+    }else if(h.state?.id===54&&(controlled||this.p.auto&&closest)){
+      const dir=controlled?Math.atan2(aim.y,aim.x):angle(h,closest);
+      if(controlled||dist(h,closest)>32)Object.assign(h,around(h,dir,this.status.speed*dt*1.15));
     }else if(roaming){
       const steer=navigate(this,dt);
       if(steer){

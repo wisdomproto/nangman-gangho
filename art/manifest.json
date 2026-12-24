@@ -278,6 +278,11 @@
     "bytes": 384586,
     "sha256": "c83e7362adcf30d396c0a12150029092bae4fc29de3e6f88a2e14ffea7ce3a95"
   },
+  "frost-wing.webp": {
+    "bytes": 307878,
+    "sha256": "cfd9a9fd81170d233c172032844d9459c6400df94bb0e4abf27c9e432ade0a2d",
+    "versioned": true
+  },
   "gate-beasts.webp": {
     "bytes": 286156,
     "sha256": "f2fbb60697c0edacd2662ef9447f7dc61e7ad446b055da319d3527d5af4dced7",
@@ -522,6 +527,11 @@
     "bytes": 142412,
     "sha256": "10236602ba1eb23cb56684cd26581a544daf53c5ce374e14ceed403036608904"
   },
+  "silk-bell.webp": {
+    "bytes": 327776,
+    "sha256": "7ad97d26bbae927de3471fb8fbb049ac060fa5798fe15a8c6203ad30d1a6c59c",
+    "versioned": true
+  },
   "slam-jade.webp": {
     "bytes": 600484,
     "sha256": "893b2edfe37d016e60aa73fb1d1b8854e4058681d527441c41c91b2d1ae9393e"
@@ -705,6 +715,11 @@
   "sword-aura.webp": {
     "bytes": 219808,
     "sha256": "e3bf33820c8cd6b85b76c6bea89557851fe9d9cfdc2d9f9c1dc8b6287c70d630"
+  },
+  "sword-dance.webp": {
+    "bytes": 259166,
+    "sha256": "4150ac85acf0bfe1f0de707a636608c21ea6a366d33ef39cb54aab81dc0114f1",
+    "versioned": true
   },
   "swords.webp": {
     "bytes": 121592,

@@ -49,9 +49,9 @@ for (const id of books.keys()){
 
 if(process.argv.includes('--json'))console.log(JSON.stringify(results));
 else console.table(results);
-assert.equal(results.length,54);
-for(const [id,n,power] of [[0,20,225],[1,30,1218],[2,25,1164],[3,25,674],[4,45,1660],[15,12,130],
-   [26,7,315],[30,4,243],[32,8,378],[41,26,722],[44,26,1142],[48,45,3010],[49,35,4530],[50,35,5214],[51,35,5440],[52,3,237],[53,31,5754]]){
+assert.equal(results.length,55);
+for(const [id,n,power] of [[0,20,225],[1,30,1218],[2,25,1164],[3,25,674],[4,45,1660],[15,12,155],
+   [26,7,315],[30,4,243],[32,8,454],[41,26,722],[44,26,1142],[48,45,3010],[49,35,4530],[50,35,6258],[51,35,5440],[52,3,237],[53,31,6910],[54,8,448]]){
   assert.equal(results[id].hit,n);
   assert.equal(results[id].primary,power);
 }
@@ -118,10 +118,33 @@ for(const start of branches){
   lengths.push(rank+1);
 }
 assert.deepEqual(lengths.sort(),[9,9,9,9,9,9]);assert.equal(visited.size,54);
+assert.deepEqual(syllabus[54],[3,36,0,1,23,24]);
+{
+  const p=fresh();p.level=36;p.step=23;p.bag[0][1]=1;
+  assert.ok(!requirements(p,54).ready);
+  p.owned[24]=1;assert.ok(learn(p,54));
+  const g=new Battle(p),h=g.hero;
+  g.preview=true;g.mobs=[];g.status.crit=0;g.status.attack=1;
+  const target=g.spawn({x:h.x+135,y:h.y},0,false,10);
+  target.hp=target.max=1e6;target.next=Infinity;
+  const start=h.x;
+  g.cast(54,target);
+  for(let i=0;i<90;i++)g.tick(1/120);
+  const spin=g.fx.find(f=>f.type==='rite'&&f.id===54);
+  assert.ok(h.x>start+50&&Math.abs(spin.x-h.x)<4);
+  assert.ok(target.hp<target.max&&g.hold===0);
+  for(const boss of [false,true]){
+    const e=g.spawn({x:h.x+32,y:h.y},0,boss,10);
+    e.hp=e.max=10000;
+    for(const [id,n] of [[14,boss?130:100],[54,boss?100:120],[12,100]]){
+      const hp=e.hp;g.damage(e,100,id);assert.equal(hp-e.hp,n);
+    }
+  }
+}
 // A manual's fixed grade is independent of its training and equipment cost.
 {
   const p=fresh(),order=studyOrder.slice();
-  assert.deepEqual(grades.map((_,g)=>order.filter(id=>artGrade(id)===g).length),[6,6,13,10,12,7]);
+  assert.deepEqual(grades.map((_,g)=>order.filter(id=>artGrade(id)===g).length),[6,6,14,10,12,7]);
   assert.equal(grades[artGrade(12)],'일반');
   assert.equal(grades[artGrade(2)],'전설');
   assert.equal(grades[artGrade(4)],'신화');
@@ -183,4 +206,4 @@ for(const id of [30,38,39,51]){
  assert.equal(p.pages[12],1);assert.equal(p.insight,12);assert.equal(p.coins,500);
  p.owned[13]=2;p.insight=1;assert.ok(learn(p,13,'insight'));assert.equal(p.pages[13],0);assert.equal(p.owned[13],3);
 }
-if(!process.argv.includes('--json'))console.log('54 casts, hit windows, homing and all six paths OK');
+if(!process.argv.includes('--json'))console.log('55 casts, hit windows, homing and all six paths OK');

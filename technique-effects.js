@@ -23,7 +23,7 @@ const colors=['#55efff','#ffc74b','#ff5926','#ff6bc2','#52faff','#ff9532',
  '#23dfff','#b048ff','#ffe62c','#ff76da','#5aff92','#ffcf4f',
  '#84adff','#ff6930','#6aeaff','#acff34','#3af8cf','#ffb31c',
  '#c778ff','#6ecfff','#ff4912','#ff4380','#b170ff','#48ef98',
- '#afdfff','#ff793f','#ff4389','#ffc856','#62ecff','#b39aff'];
+ '#afdfff','#ff793f','#ff4389','#ffc856','#62ecff','#b39aff','#60ffff'];
 export const tint=id=>colors[id-18];
 export const sheets=Array.from({length:6},(_,i)=>'master'+(i+1));
 export const spiritSheet='spirit-motion';
@@ -76,7 +76,7 @@ export function stepArt(g,f){
 
 export function castArt(g,id,target){
   const art=techniques[id],h=g.hero,dir=angle(h,target),wave=g.lane?.group;
-  const act=g.stance(id,target,dir,art.wind,id===34?art.span:Math.max(.20,art.hold));
+  const act=g.stance(id,target,dir,art.wind,id===34||id===54?art.span:Math.max(.20,art.hold));
   if(id===34)h.combo=act;
   const base=art.power*artScale(id,g.status.points[id]),r=art.radius;
   const bank=new Map();
@@ -151,6 +151,10 @@ export function castArt(g,id,target){
     const end=offset(start,a,art.range+74);
     g.sound('cast',id,a);
     switch(id){
+      case 54:
+        show(h,size*1.13,art.span,{follow:h});
+        pulses(art.hits,art.span/art.hits,j=>later(.09,()=>disc(point(h),r,{last:j===art.hits-1})));
+        break;
       case 18:
         stream(hand,end,.32,r,.36,()=>stream(end,h,.38,r,.36));break;
       case 19:
@@ -206,7 +210,7 @@ export function castArt(g,id,target){
           const at=point(center);
           const rad=r*(id===25?.6+.4*k:1);
           burst(at,rad*(id===47?1.3:2),period+.29,{sequence:j,period,follow:id===47?h:null});
-          later(.087,()=>{
+          later(id===25?.19:.087,()=>{
             const pull=id===31&&!last;
             const hits=disc(at,rad,{pull,last});
             if(hits&&id===31)heal(.02);
@@ -273,17 +277,17 @@ export function castArt(g,id,target){
         });break;
       }
       case 27:
-        g.visual('frost',p,.76,{size,under:true});
-        burst(p,size,.79);later(.105,()=>disc(p,r,{lock:.78}));break;
+        burst(p,size,.79);later(.24,()=>disc(p,r,{lock:.78}));break;
       case 28:
-        show(offset(start,a,103),426,.58);
-        for(const sign of [-1,1]){
+        show(offset(start,a,103),476,.58,{dir:a});
+        later(.204,()=>{for(const sign of [-1,1]){
           const center=offset(offset(start,a,102),side,sign*84);
           disc(center,r*.63,{dir:a});
-        }break;
+        }});break;
       case 29:{
-        const bell=()=>{burst(h,size,.48);disc(h,r)};
-        bell();h.guard=Math.max(h.guard,g.time+1.2);h.shieldUntil=g.time+1.2;
+        const shell=show(h,size,art.span,{follow:h});
+        const bell=()=>{shell.breakAt=g.time-act.releaseAt;disc(point(h),r)};
+        disc(point(h),r);h.guard=Math.max(h.guard,g.time+1.2);h.shieldUntil=g.time+1.2;
         h.counter={until:g.time+1.2,ring:bell};break;
       }
       case 33:

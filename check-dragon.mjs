@@ -42,7 +42,7 @@ for(let d=0;d<8;d++){
   assert.equal(f.at,h.state.releaseAt);assert.equal(pose().frame,1);
   assert.ok(f.progress>0&&f.progress<.1);
   tick(34);assert.equal(hits.length,0);
-  tick(6);
+  while(!hits.length&&g.time<.7)tick();
   assert.equal(f.progress,1);assert.equal(hits.length,2);
   assert.equal(f.team.length,3);
   assert.ok(hits.every(hit=>hit.id===4&&hit.t===f.biteAt&&hit.at.x===f.x&&hit.at.y===f.y));
@@ -59,9 +59,9 @@ for(let d=0;d<8;d++){
   assert.ok(bite.spine.length>20);
   assert.ok(bite.spine.some(j=>j.y>12)&&bite.spine.some(j=>j.y< -12));
   assert.ok(bite.spine.every(j=>Number.isFinite(j.x+j.y+j.z+j.r+j.a)));
-  // Rendering twice, including during a hit stop, must not advance the tail.
+  // Rendering twice without advancing the clock must not move the tail.
   const pathLength=f.path.length;
-  tick(2);assert.equal(f.path.length,pathLength);
+  assert.equal(g.hold,0);assert.equal(f.path.length,pathLength);
   assert.deepEqual(dragonPose(f,g.time),bite);
   const late=along(542);
   tick(448);

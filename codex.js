@@ -174,6 +174,8 @@ for(const [path,nodes] of studyPaths.entries()){
     syllabus[id]=[rank,level,slot,[0,0,1,1,2,2,3,3,4][rank],stage,nodes[rank-1]?.[0]];
   }
 }
+// Optional sword branch. Existing sword progression keeps its prerequisites.
+syllabus[54]=[3,36,0,1,23,24];
 export const teachings=syllabus.map(row=>row[4]);
 // Advanced manuals use a named piece. The three weapon schools use different families.
 export const lessonGear=[];

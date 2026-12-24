@@ -205,7 +205,7 @@ console.log('Growth caps, manual promotions, old allocations, reset and fusion p
   assert.ok(!damageZone(z,{x:80,y:1050,r:17}));
   assert.ok(!damageZone(z,{x:15,y:1000,r:17}));
 }
-console.log('Repeating field, 30 s deadline, defeat, eight slots, all 54 casts and dodge zones OK');
+console.log('Repeating field, 30 s deadline, defeat, eight slots, all 55 casts and dodge zones OK');
 
 const realTime=Date.now;
 let campaignTime=Date.parse('2031-01-06T10:00:00+09:00');
@@ -357,9 +357,9 @@ assert.ok(new Battle(second).mobs[0].max>new Battle(fresh()).mobs[0].max);
   assert.equal(p.bag[1][17],7);
   save(p);assert.deepEqual(restore(),p);
   const levels=studyOrder.map(id=>requirements(p,id).lv);
-  assert.equal(new Set(studyOrder).size,54);
+  assert.equal(new Set(studyOrder).size,55);
   assert.deepEqual(levels,[...levels].sort((a,b)=>a-b));
-  assert.equal(levels.filter(lv=>lv<=40).length,18);
+  assert.equal(levels.filter(lv=>lv<=40).length,19);
   assert.deepEqual([2,3,1,4,51].map(i=>requirements(p,i).lv),[152,160,165,175,200]);
   const copy=fresh(),random=Math.random;
   try{
@@ -548,7 +548,7 @@ console.log('Migration, economy, enchants, equipment, presets and learning OK');
   assert.ok(clearedGroups>15&&maxX-minX>750&&maxY-minY>750);
   assert.ok(moved>90*120*.12&&moved<90*120*.75,'Alternate between travelling and fighting');
   assert.equal(x.level,42);assert.ok(x.xp<levelXP(x));assert.equal(g.kills,x.fieldKills);
-  assert.equal(x.xp,Math.floor(g.kills*8*(100+xpBonus(x))/100));
+  assert.equal(x.xp,Math.floor(g.kills*12*(100+xpBonus(x))/100));
   assert.ok(x.fieldKills>g.startCount);assert.equal(x.step,65);
   g.input={x:hero.x>900?-1:1,y:0};step(g,30);assert.equal(hunt.focus,null);
   g.input.x=0;step(g,180);assert.ok(hunt.focus);
@@ -561,7 +561,7 @@ for(const id of [4,5,2]){
   e.hp=e.max=10000;g.cooldown=Infinity;
   g.damage(e,1,id,{origin:{x:840,y:1140}});
   assert.ok(g.fx.some(f=>f.type==='contact'&&f.kind===id));assert.ok(lamps(g).length);
-  if(id===4){step(g,7);assert.equal(g.time,0);step(g,26);assert.ok(recoilPose(e,g.time).up>45)}
+  if(id===4){step(g,7);assert.ok(g.time>0);step(g,19);assert.ok(recoilPose(e,g.time).up>45)}
   step(g,60);
   assert.ok(Math.abs(e.x-({4:1063,5:868,2:940})[id])<.001);
   assert.equal(e.y,1140);assert.equal(recoilPose(e,g.time).up,0);
@@ -644,8 +644,8 @@ console.log('Camp clear, stationary charge, complete volley, follow-through and 
   const x=restore();
   assert.deepEqual(deck(x),p.decks[1]);
   assert.deepEqual(x.decks[0],p.decks[0]);assert.deepEqual(x.decks[2],[1,0,12,13,null,null,null,null]);
-  assert.deepEqual(x.owned,[...p.owned,0,0,1,1,...Array(40).fill(0)]);assert.deepEqual(x.pages,[...p.pages,...Array(44).fill(0)]);
-  assert.deepEqual(x.autoArts,[...p.autoArts,...Array(44).fill(true)]);
+  assert.deepEqual(x.owned,[...p.owned,0,0,1,1,...Array(41).fill(0)]);assert.deepEqual(x.pages,[...p.pages,...Array(45).fill(0)]);
+  assert.deepEqual(x.autoArts,[...p.autoArts,...Array(45).fill(true)]);
   put(x,0,1);x.autoArts[blinkId]=false;save(x);assert.deepEqual(restore(),x);
 }
 // Last public 18-art save, including a manually muted player and three full decks.
@@ -664,7 +664,7 @@ console.log('Camp clear, stationary charge, complete volley, follow-through and 
   assert.ok(x.screenShake&&x.damageNumbers);
   for(const k of ['owned','pages','autoArts']){
     assert.deepEqual(x[k].slice(0,18),old[k]);
-    assert.deepEqual(x[k].slice(18),Array(36).fill(k==='autoArts'?true:0));
+    assert.deepEqual(x[k].slice(18),Array(37).fill(k==='autoArts'?true:0));
   }
   // Only explicit learning changes the count and a full preset never loses a slot.
   assert.ok(learn(x,18));assert.deepEqual(x.decks,old.decks);

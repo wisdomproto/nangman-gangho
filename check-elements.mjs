@@ -39,7 +39,7 @@ function field(){
   g.visual=(...args)=>{const item=visual(...args);effects.push(item);return item};
   g.request(dashId);
   advance(336);
-  assert.equal(log.length,48);assert.equal(target.max-target.hp,48*86);
+  assert.equal(log.length,48);assert.equal(target.max-target.hp,48*Math.round(86*1.3));
   assert.equal(fan.blades.length,48);
   assert.equal(new Set(fan.blades.slice(36).map(s=>s.at)).size,3);
   assert.ok(fan.done);

@@ -592,6 +592,7 @@
 .spar .hear[aria-pressed=true]::before{background:#79ffcf;box-shadow:0 0 6px #88ffc1}
 .glyph:is(.g58,.g59,.g56,.g49,.g50,.g33){background-image:url('/murim/art/element-icons.webp');background-size:300% 200%}
 .glyph.g58{background-position:0 0}
+.glyph.g60{background-image:url('/murim/art/sword-dance.webp');background-size:400% 400%;background-position:100% 0}
 .glyph.g59{background-position:50% 0}
 .glyph.g56{background-position:100% 0}
 .glyph.g49{background-position:0 100%}
@@ -733,8 +734,9 @@
 #view .gradeKey .rankTag{flex:1;text-align:center;padding:5px 2px;font-size:17px}
 #view .manuals .bookTools{min-height:48px;gap:5px}
 #view .manuals .bookOrder{gap:0;border-radius:12px;background:#cb8c4a;box-shadow:0 1px #844323}
-#view .bookOrder .pickTab{flex:auto;min-height:36px;padding:3px 10px;white-space:nowrap;font-size:17px;
+#view .bookOrder .pickTab{flex:auto;min-height:36px;padding:3px 7px;white-space:nowrap;font-size:17px;
   background:#fff0cc;border:2px solid #bf7c40;border-radius:12px 0 0 12px;box-shadow:none}
+#view .bookOrder .pickTab:not(:first-child):not(:last-child){border-radius:0}
 #view .bookOrder .pickTab:last-child{border-radius:0 12px 12px 0}
 #view .bookOrder .pickTab[aria-pressed=true]{color:#fff7ce;background:linear-gradient(#aa6035,#77391e);border-color:#6d321c;text-shadow:0 2px #50200f}
 #view:not(.portrait) .manuals .formation{padding:5px 8px 9px}

@@ -36,7 +36,7 @@ function stop(g,duration,shake){
   if(g.reducedMotion)return;
   g.shake=Math.max(g.shake,shake);
   if(duration&&g.time>=g.nextStop){
-    g.hold=duration;g.nextStop=g.time+.255;
+    g.hold=duration;g.nextStop=g.time+.5;
   }
 }
 function contact(g,where,id,dir,lift,scale=1,index=0){
@@ -68,7 +68,7 @@ function react(g,e,id,crit,impact,lift){
   if(id===3&&!finish){distance=26;up=13;stun=.18}
   if(finish&&finishers.has(id)){
     distance=22+Math.floor((id-18)/6)*9;up=distance*.53;stun=.19;
-    stop(g,id>=41?.035:.013,id>=41?3.5:1.8);
+    stop(g,e.boss&&id>=41?.018:0,id>=41?3.5:1.8);
   }
   if(impact?.pull)distance=-Math.min(72,Math.hypot(e.x-origin.x,e.y-origin.y)*.45);
   const swirl=id===40&&impact?.pull;
@@ -90,7 +90,7 @@ function react(g,e,id,crit,impact,lift){
   }
   const end=finish&&(id===1||id===6||id===blinkId);
   if(impact?.glance)stop(g,0,1.3);
-  else stop(g,end?.033:b.freeze,end?2.2:b.shake);
+  else stop(g,e.boss&&finish?Math.min(.018,end?.033:b.freeze):0,end?2.2:b.shake);
   const flash=contact(g,e,id,dir,lift+(impact?.raise??0),(crit?1.17:1)*(e.boss?1.27:1),impact?.index);
   if(impact?.tap){
     flash.tap=true;

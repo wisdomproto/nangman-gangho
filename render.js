@@ -35,7 +35,8 @@ const lit={};
 function prepareSheet(img,n){
   const count=n,rows=img==='dragon-hunt'?3:img==='qi'||sheets.includes(img)?6:['ultimates','meridians','impacts','resonance'].includes(img)?5:4;
 
-  const soften=img===spiritSheet||rows>=5||['blink','seeker','glacier','thunder','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst','arena-arts'].includes(img);
+  const painted=['frost-wing','silk-bell','sword-dance'].includes(img);
+  const soften=painted||img===spiritSheet||rows>=5||['blink','seeker','glacier','thunder','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst','arena-arts'].includes(img);
   const emblem=img.startsWith('chief-fx-');
   const src=atlas[img],el=document.createElement('canvas');
   el.width=src.width;el.height=src.height;
@@ -76,6 +77,12 @@ function prepareSheet(img,n){
     }
     // Retain the shadows of the vortex on pale snow. The darkest edges
     // have enough opacity to keep adjacent strands distinct in motion.
+    if(painted){
+      p[i+3]=Math.min(255,(max-12)*2.05)*feather;
+      const gain=1+.45*(1-max/255);
+      for(let j=0;j<3;j++)p[i+j]*=gain;
+      continue;
+    }
     if(img==='wind-core'){
       p[i+3]=Math.min(240,(max-9)*3.6)*feather;continue;
     }
@@ -125,7 +132,7 @@ function prepareSunBurst(source){
 export async function prepareEffects(onProgress){
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)prepareRefraction();
   const special={'gold-dragon':prepareDragon,prism:preparePrism};
-  const release=['glacier','thunder','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst',spiritSheet,...sheets];
+  const release=['frost-wing','silk-bell','sword-dance','glacier','thunder','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst',spiritSheet,...sheets];
   if(atlas['arena-arts'])release.push('arena-arts');
   const steps=['particles',...Object.keys(special),'forces','ultimates','meridians','impacts','resonance','qi','blink','seeker',...release];
   let frame=performance.now();
@@ -147,7 +154,7 @@ export async function prepareEffects(onProgress){
 }
 export function decal(c,x,y,w,h,img,n,row,f,alpha=1,anchor=.5){
   const {sheet:src,count,rows,rate}=lit[img]||prepareSheet(img,n);
-  const fr=rate?Math.round(clamp(f,0,15)*rate):img==='wind-core'?f:clamp(f,0,count-1);
+  const fr=rate?Math.round(clamp(f,0,15)*rate):img==='wind-core'||img==='sword-dance'||img==='silk-bell'||img==='frost-wing'?f:clamp(f,0,count-1);
   const ix=Math.floor(fr),blend=fr-ix;
   const cw=src.width/n,ch=src.height/rows;
   c.save();
@@ -581,7 +588,34 @@ function rite(c,f,age,u,reduced){
     flyingArt(c,f,age,k,reduced);
     return;
   }
-  if(id===28){drawSpirit(c,f,age,u,decal,reduced);return}
+  if(id===54){
+    const beat=age*40,fade=unit(age*18)*unit((1-u)*10);
+    decal(c,0,-13,size,size,'sword-dance',4,0,beat%16,fade);
+    if(!reduced)decal(c,0,7,size*.8,size*.64,'sword-dance',4,0,(beat+6)%16,.46*fade);
+    return;
+  }
+  if(id===28){
+    c.rotate(dir+Math.PI/2);
+    decal(c,0,0,size,size,'frost-wing',4,0,u*7,unit((1-u)*6));
+    return;
+  }
+  if(id===27){
+    decal(c,0,-size*.07,size*1.06,size*1.06,'frost-wing',4,2,u*7,unit((1-u)*5));
+    return;
+  }
+  if(id===25){
+    c.scale(Math.cos(dir)<0?-1:1,1);
+    decal(c,(u-.32)*size*.21,-9,size*1.22,size,'silk-bell',4,0,u*7,unit((1-u)*5));
+    return;
+  }
+  if(id===29){
+    const crack=age-(f.breakAt??1.2);
+    if(crack>=.36)return;
+    const frame=crack>=0?3+crack*4/.36:Math.min(3,age*14);
+    const alpha=crack>=0?unit((.36-crack)*6):.55+.09*Math.cos(age*14);
+    decal(c,0,-32,size*.83,size*.83,'silk-bell',4,2,frame,alpha);
+    return;
+  }
   if(id===35||id===42)return verticalHit(c,f,age,u,reduced);
   if(id===36&&f.burst)return starBlade(c,f,age,u,reduced);
   if(id===37&&f.burst){

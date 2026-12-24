@@ -736,7 +736,7 @@ export function collectHunt(p,now=Date.now(),double=false){
   Object.assign(p,next);
   return loot;
 }
-const huntXP=[2,2,3,4,6,7,8,8,9,10];
+const huntXP=[2,2,3,4,6,9,12,15,19,24];
 export function gain(p,elite,field=false,now=Date.now()){
   p.kills++;record(p,'kill',1,now);
   const wanted=p.gifts?.wanted;

@@ -47,7 +47,8 @@ const table=[
  ['천마군림','마공','지면 연쇄 분화',820,8,11.1,465,144,.33,.38,3.03,'발을 구르면 여섯 갈래 균열이 세 차례 폭발하며 뻗어가요. 불길이 균열을 타고 돌아와 발을 구른 자리에서 한 번 더 크게 터져요.'],
  ['용호합격','기공','추적 합격',1360,4,12,504,324,.32,.57,3.16,'청룡은 하늘에서, 백호는 지상에서 두목을 우선 노려 네 번 덮쳐요. 마지막 폭발은 더 넓은 범위를 휩쓸어요.'],
  ['섬전보','신법','번개 돌파',112,2,4.45,310,57,.10,0,.66,'적을 꿰뚫고 돌진해요. 이동한 길을 따라 전류가 한 번 더 흘러요.'],
- ['구천뇌옥','진법','낙뢰 결계',578,9,11,458,235,.29,.45,3.02,'여섯 줄기 낙뢰가 적을 에워싸며 결계를 좁혀요. 중심부에 벼락이 세 번 더 내리치며 마지막 일격은 바깥까지 퍼져요.']
+ ['구천뇌옥','진법','낙뢰 결계',578,9,11,458,235,.29,.45,3.02,'여섯 줄기 낙뢰가 적을 에워싸며 결계를 좁혀요. 중심부에 벼락이 세 번 더 내리치며 마지막 일격은 바깥까지 퍼져요.'],
+ ['회풍검무','검법','이동 회전 베기',53,8,6.3,203,166,.11,0,1.6,'이동하면서 쌍색 검기를 휘둘러 주변을 여덟 번 베어요. 방향을 직접 조종할 수 있어요.']
 ];
 export const advanced=table.map(([name,category,style,power,hits,cd,range,radius,wind,hold,span,note],i)=>
   ({name,category,style,power,hits,cd,range,radius,wind,hold,span,note,icon:i+24}));
@@ -69,6 +70,11 @@ const rates=[];
 for(const path of studyPaths)path.forEach(([id],rank)=>rates[id]=trainingByRank[rank]);
 for(let id=5;id<=9;id++)rates[id]=.18;
 // Preserve the existing solar blast and dragon multipliers.
+rates[54]=trainingByRank[3];
+const duels=new Set([14,20,26,30,34,38,42,46,48,51]);
+const sweeps=new Set([15,21,25,27,28,32,37,40,43,45,50,53,54]);
+export const artRole=id=>duels.has(id)?'두목':sweeps.has(id)?'소탕':'';
+export const specialty=(id,boss)=>boss?(duels.has(id)?1.3:1):(sweeps.has(id)?1.2:1);
 rates[3]=.30;rates[4]=.35;
 export const artRate=id=>rates[id]??0;
 export const artScale=(id,lv)=>1+Math.max(0,lv-1)*artRate(id);

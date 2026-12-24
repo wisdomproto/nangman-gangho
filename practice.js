@@ -5,7 +5,7 @@ import {blinkId,seekerId,techniques,sunStats,isSupport} from './codex.js';
 import {artScale} from './masters.js';
 import {seeking,sheets,spiritSheet} from './technique-effects.js';
 
-export const battleArt=[...impactArt,'ink-blades','tiger-leap','wingbeats','twin-spirits','body-arts','young','jade','lord','mounts','foes','cast','objects','badges','vault','arsenal','navigation','courtyard','groundA','groundB','groundC','forces','gold-dragon','dragon-hunt','dragon-palm','dragon-burst','nine-suns','solar-burst','hostile','night','snowgate','summit','bamboo','tales','fort','horizons','highways','ultimates','omens','ascension','meridians','impacts','resonance','qi','blink','seeker','slam-peak','fissure','glacier','thunder','sword-aura','whirlwind','wind-core','wind-kick','meridian-rays','prism',spiritSheet,...sheets];
+export const battleArt=[...impactArt,'frost-wing','silk-bell','sword-dance','ink-blades','tiger-leap','wingbeats','twin-spirits','body-arts','young','jade','lord','mounts','foes','cast','objects','badges','vault','arsenal','navigation','courtyard','groundA','groundB','groundC','forces','gold-dragon','dragon-hunt','dragon-palm','dragon-burst','nine-suns','solar-burst','hostile','night','snowgate','summit','bamboo','tales','fort','horizons','highways','ultimates','omens','ascension','meridians','impacts','resonance','qi','blink','seeker','slam-peak','fissure','glacier','thunder','sword-aura','whirlwind','wind-core','wind-kick','meridian-rays','prism',spiritSheet,...sheets];
 
 // Run actual attacks in a private sparring match. Its experience, loot, skill
 // timers and opponents never enter the saved campaign.
@@ -111,6 +111,10 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false){
       for(const e of g.mobs){e.wake=g.time+.18;e.speed=142;e.hp=e.max=hp}
       if(variant===1)g.mobs[0].hp=g.mobs[0].max=1;
     }
+    if(id===54&&!box.solo){
+      g.input.x=1;
+      g.event(1.18,()=>{g.input.x=0});
+    }
     const primary=g.mobs[0];
     g.cast(id,primary);g.cooldown=Infinity;
     if(!boss&&homing&&variant===1){
@@ -125,7 +129,7 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false){
   reset();
   const art=techniques[id];
   const linger=id===3?2.45:id===44?2.65:[37,45,49,50].includes(id)?art.span+1.86:1.8;
-  const cycle=box.solo?art.wind+(id===blinkId?.91:id===34?.86:art.hold||.34)+.14:
+  const cycle=box.solo?art.wind+(id===blinkId?.91:id===34?.86:id===54?art.span:art.hold||.34)+.14:
     Math.max(linger,(art.span||0)+art.wind+.52);
   function play(dt){
     if(elapsed>=cycle)reset();

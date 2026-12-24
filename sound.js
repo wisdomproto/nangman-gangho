@@ -187,7 +187,7 @@ export function sound(name,id=-1,arg=0){
   const n=previous&&interval<.48?previous.n+1:0;
   recent.set(key,{at:t,n});
   const pitch=[1,1.06,.952,1.123,.91,1.04][n%6];
-  const slot=id<0?53:id>=52?id+10:id;
+  const slot=id<0?53:id===54?0:id>=52?id+10:id;
   if(name==='swordEnd'){
     sample(41,true,.42,1.08,0);sample(48,true,.32,.79,0);return;
   }

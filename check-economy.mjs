@@ -88,7 +88,7 @@ const mon=Date.parse('2030-01-07T00:00:00+09:00'),hour=3600e3,day=24*hour;
   const x=fresh();x.level=200;x.round=2;x.step=23;x.owned.fill(1);
   const need=levelXP(x);
   for(let i=0;i<300;i++)gain(x,false,true,mon);
-  const fieldXP=300*3*208/100;
+  const fieldXP=300*3*210/100;
   assert.equal(x.xp,fieldXP);assert.ok(x.xp<need/100);
   assert.equal(x.huntLoot.xp,0);
   assert.equal(readyXPQuest(x,mon),'daily');

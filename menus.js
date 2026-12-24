@@ -1,5 +1,5 @@
 import {books,techniques,skins,steeds,isSupport,seekerId,fingerRay,sixSwords,sunStats} from './codex.js';
-import {studyPaths,schoolNames,artScale,artRate} from './masters.js';
+import {artRole,specialty,studyPaths,schoolNames,artScale,artRate} from './masters.js';
 import {statusText} from './elements.js';
 import {mainJob} from './economy.js';
 import {growthCap,growthRate,growthNames,growthBonus,growthState,investGrowth,advanceGrowth,refundGrowth,characterAlerts} from './progress.js';
@@ -828,9 +828,15 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     }).join('');
     return `<div class="formation${moving>=0?' placing':''}">${barTop}<div class="deckGrid">${cells}</div></div>`;
   }
+  const bookTabs=['전체','보유','두목','소탕'];
+  function bookList(){
+    if(bookView===0)return studyOrder;
+    if(bookView===1)return rankedArts(p);
+    return studyOrder.filter(id=>artRole(id)===bookTabs[bookView])
+      .sort((a,b)=>Number(!!p.owned[b])-Number(!!p.owned[a]));
+  }
   function scrolls(pos=-1){
-    const ranked=pos>=0||bookView===1;
-    const ids=ranked?rankedArts(p):studyOrder;
+    const ids=pos>=0?rankedArts(p):bookList();
     const slots=activeDeck(p);
     const items=ids.map(i=>{
       const b=books[i];
@@ -851,11 +857,11 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     return `<div class="scrolls">${items}</div>`;
   }
   function legacy(){
-    const track=studyPaths[branch],known=track.filter(([id])=>p.owned[id]).length;
+    const track=branch===0?[...studyPaths[0].slice(0,3),[54,syllabus[54][1]],...studyPaths[0].slice(3)]:studyPaths[branch],known=track.filter(([id])=>p.owned[id]).length;
     const paths=track.map(([id,lv],step)=>{
       const r=requirements(p,id),has=p.owned[id],b=books[id];
       const label=has?'습득 완료':r.ready?'습득 가능':!r.reached?oneBased(r.stage)+' 돌파':!r.trained?'선행 필요':p.level<lv?'레벨 필요':'장비 필요';
-      return btn('detail:'+id,`<b>Lv.${lv}</b>${artIcon(id)}<span aria-label="${b.name}">${bookGroups[step]} · ${b.kind}<small>${techniques[id].style||'지속 효과'}</small></span><em>${label}</em>`,
+      return btn('detail:'+id,`<b>Lv.${lv}</b>${artIcon(id)}<span aria-label="${b.name}">${bookGroups[syllabus[id][0]]} · ${b.kind}<small>${techniques[id].style||'지속 효과'}</small></span><em>${label}</em>`,
         'lesson '+(has?'learned':r.ready?'available':'later'));
     }).join('');
     const owned=p.owned.filter(Boolean).length;
@@ -872,9 +878,9 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   function library(){
     const n=p.owned.filter(Boolean).length,job=mainJob(p);
     const title=job.event==='mastery'?'무공 레벨 합계 '+job.count+' / '+job.goal:'무공 · Lv.'+p.level;
-    const hiddenLesson=bookView===1&&nextLesson(p)!==undefined;
+    const hiddenLesson=bookView!==0&&nextLesson(p)!==undefined;
     const tools=`<div class="subhead bookTools"><strong>습득 ${n} / ${books.length}</strong>
-      ${tabRow('bookView',['전체','보유 등급순'],bookView,'bookOrder',[hiddenLesson])}${chip(14,'수련점 '+p.insight)}</div>`;
+      ${tabRow('bookView',bookTabs,bookView,'bookOrder',[hiddenLesson])}${chip(14,'수련점 '+p.insight)}</div>`;
     screen('book',title,formation()+tools,scrolls(),'','manuals');
   }
   function place(i){
@@ -933,6 +939,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         p.level<lv?go('char:0','캐릭터 레벨 올리기'):!equipment?go('source:'+i,'장비 획득처 보기'):go('exitBook','비급 얻으러 가기');
     }
     const manual=loop+block(line((isSupport(i)&&!is?'편성 시 ':'')+art(i,Math.max(1,level)+plus),metric)+
+      (artRole(i)?line(artRole(i)==='두목'?'두목 특화':'일반 적 특화','피해 +'+Math.round((specialty(i,artRole(i)==='두목')-1)*100)+'%'):'')+
       (!isSupport(i)?line('강화당 기본 위력 +'+Math.round(100*artRate(i))+'%',level?'다음 '+art(i,level+1):'습득 Lv.'+lv):'')+
       (i>=18||i===4?line('준비 '+a.wind+'초 · 연출 약 '+a.span+'초',i===30?'최대 '+a.hits+'발':'사거리 '+a.range):'')+
       `<p>${a.style?`<b class="artStyle">${a.style}</b> · `:''}${a.note}${sun?' (최대 '+sun.heal+' 회복)':''}</p>`+
@@ -1290,7 +1297,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         dir=0;scene=0;navigate('art:'+i);return;
       case 'adjacent':{
         const current=Number(route.split(':')[1]);
-        const ids=bookView&&stack.at(-1)?.route==='library'&&p.owned[current]?rankedArts(p):studyOrder;
+        const list=bookList();
+        const ids=stack.at(-1)?.route==='library'&&list.includes(current)?list:studyOrder;
         const index=ids.indexOf(current);
         dir=0;scene=0;navigate('art:'+ids[(index+i+ids.length)%ids.length],true);return;
       }

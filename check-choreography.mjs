@@ -19,11 +19,11 @@ function scene(id){
 }
 
 test('every cast changes drawings and only sword attacks use a blade',()=>{
-  const blades=new Set([0,1,10,12,15,18,24,42]);
+  const blades=new Set([0,1,10,12,15,18,24,42,54]);
   for(const [id,book] of books.entries()){
     const {g,h}=scene(id),frames=new Set();
     let armed=false;
-    for(let i=0;i<190;i++){
+    for(let i=0;i<(id===54?220:190);i++){
       const m=castMotion(h,g.time);
       if(h.state)assert.ok(m,book.name);
       if(m){

@@ -118,6 +118,10 @@ export function castMotion(h,t){
   if(!h.state&&elapsed>=(id===34?.196:.149))return null;
   const after=t-(act.releaseAt??at+wind);
   const time=after<0?after/wind:after;
+  if(id===54){
+    const turn=Math.max(0,after)*2.5;
+    return {frame:after<0?4:5,facing:dir+turn*Math.PI*2,x:0,y:-3*Math.sin(turn*Math.PI*2)**2,tilt:.09*Math.cos(turn*Math.PI*2)};
+  }
   if(tracks[id])return track(tracks[id],dir,time);
   if(combinations[id])return combo(act,dir,time,elapsed);
   if(id===34)return kicks(act,dir,elapsed);

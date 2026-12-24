@@ -44,13 +44,19 @@ const missionRates={
   weekly:{kill:4,stage:5,xp:7},
   repeat:{kill:.1,stage:1,xp:1}
 };
-const gateXP={25:1800,30:4000,35:12000,40:28000,45:42000,50:54000,55:62000,
-  60:85000,70:220000,80:1500000,90:18500000,100:55000000};
+// First-clear XP is independent of the current order. Spread the budget
+// over gates 1–9 so it helps defeat the boss. Gates 5 and 10 pay double.
+const chapterXP=[0,14400,72000,156000,864000,6600000,8880000,8400000,30000000,139200000];
+export function gateXP(step){
+  const stage=(step-1)%10+1;
+  return (chapterXP[Math.floor((step-1)/10)]||0)/12*(stage%5===0?2:1);
+}
 
 // Each Korean game day has its own sweep allowance, even after several days away.
 export const dailyKeys=2;
 export const dayAt=t=>Math.floor((t+9*3600000)/86400000);
 const period=id=>({id,counts:{},claimed:{}});
+const dailyKillBonuses=10;
 const regular=['daily','weekly','repeat'];
 const jobs={
   daily:[
@@ -230,7 +236,7 @@ function nextOrder(p,cursor,previous){
     const stones=boss?1500:stage?1000:task.event==='draw'?1000:500;
     const gold=stage?300+chapter*60:task.event==='kill'?500+chapter*80:
       intro&&['level','points','forge'].includes(task.event)?240:0;
-    const xp=stage?(gateXP[task.goal]||0):task.event==='kill'?Math.floor(missionXP(p.level)/4):0;
+    const xp=task.event==='kill'?Math.floor(missionXP(p.level)/4):0;
     return {...task,cursor,stones,gold,xp};
   }
 }
@@ -296,7 +302,29 @@ const trials={
     goal:'광맥 4개 채굴',help:'광맥 수호령이 부른 낙석을 망치로 쳐내면 모든 광맥에 파편이 튀어요.'}
 };
 const trialFields=fn=>Object.fromEntries(Object.keys(trials).map(k=>[k,fn(trials[k])]));
+// Chapter 4's boss introduces the first expedition requirement. The
+// remaining chapters each require another day and a deeper tower clear.
+const towerGoals=[0,4,6,9,11,14,16,18];
+function requiredSeals(p){
+  if(p.round!==1||p.won)return 0;
+  return p.step<39?0:p.step===39?1:Math.floor(p.step/10)-2;
+}
+export function campaignGate(p){
+  const a=p.activities,d=a.daily,need=requiredSeals(p);
+  const missions=Math.min(2,Object.keys(d?.claimed||{}).length);
+  const dungeon=!!d?.counts.dungeon,today=!!d?.seal;
+  const seals=a.seals||0,tower=a.best.xp,goal=towerGoals[need];
+  return {need,seals,missions,dungeon,today,tower,goal,locked:seals<need||tower<goal};
+}
+function awardSeal(a){
+  const d=a.daily;
+  if(!d.seal&&a.seals<7&&d.counts.dungeon&&Object.keys(d.claimed).length>=2){
+    d.seal=true;
+    a.seals++;
+  }
+}
 const offers={
+  seal:{label:'강호패 1개',limit:1,icon:'xp'},
   stones:{label:'소환석 '+adStones.toLocaleString('ko-KR')+'개',limit:5,amount:adStones,icon:'crystal'},
   fortune:{label:'처치 금화 2배 · 30분',limit:3,icon:'gold'},
   training:{label:'처치 경험치 5배 · 30분',limit:1,icon:'xp'},
@@ -306,7 +334,7 @@ const offers={
   ...trialFields(t=>({label:t.name+' 열쇠 1개',limit:2,icon:t.icon}))
 };
 function ledger(){
-  return {keys:trialFields(()=>dailyKeys),best:trialFields(()=>0),index:0,progress:0,repeat:period(0)};
+  return {seals:0,keys:trialFields(()=>dailyKeys),best:trialFields(()=>0),index:0,progress:0,repeat:period(0)};
 }
 export function migrateOrders(p){
   const a=p.activities;
@@ -327,6 +355,8 @@ export function migrateOrders(p){
 }
 function resetPeriods(p,time=Date.now()){
   const a=p.activities,day=dayAt(time),week=Math.floor((day+3)/7);
+  // Older saves may already be inside a chapter.
+  a.seals??=requiredSeals(p);
   // Add newly opened dungeons without refilling a spent allowance on older saves.
   for(const key in trials){
     a.best[key]??=0;
@@ -351,7 +381,7 @@ function mainJob(p){
     const name=event==='stage'?Math.ceil(goal/10)+'-'+(goal%10||10)+' 돌파':
       route==='dungeons'?title+' '+goal+'층':event==='arts'||event==='points'?title:title+goal;
     const slot=event==='attack'||event==='forge'?0:event==='health'?1:undefined;
-    const xp=event==='stage'?gateXP[goal]||0:0;
+    const xp=0;
     return {event,goal,stones,gold,xp,name,route,n,slot,lesson:true,count:Math.min(goal,current(p))};
   }
   const [event,base,stones,gold]=guides[a.index%guides.length];
@@ -372,6 +402,7 @@ function record(p,event,n=1,time=Date.now()){
   // Permanent objectives read the live stat directly. Only actions need a counter.
   if(!['kill','draw','stage','dungeon'].includes(event))return;
   const job=a.journey||mainJob(p);
+  if(event==='dungeon')awardSeal(a);
   if(!job.lesson&&event===job.event)a.progress=Math.min(job.goal,a.progress+n);
 }
 function listJobs(p,key,time=Date.now()){
@@ -380,7 +411,7 @@ function listJobs(p,key,time=Date.now()){
   const bucket=a[key];
   const bonus=missionXP(p.level);
   return (jobs[key]||[]).map(([event,name,goal,stones,gold=0,base=0])=>({
-    event,name,goal,stones,gold,xp:bucket.paidXP?.[event]??(base+Math.floor(bonus*(missionRates[key][event]||0))),
+    event,name,goal,stones,gold,xp:key==='repeat'&&event==='kill'&&a.daily.killBonuses>=dailyKillBonuses?0:bucket.paidXP?.[event]??(base+Math.floor(bonus*(missionRates[key][event]||0))),
     count:bucket.counts[event]||0,paid:key!=='repeat'&&!!bucket.claimed[event],
     n:key==='repeat'?(bucket.claimed[event]||0)+1:0
   }));
@@ -413,8 +444,15 @@ function payJob(p,key,job,times){
     b.claimed[job.event]=(b.claimed[job.event]||0)+times;
     if(key==='repeat')b.counts[job.event]-=job.goal*times;
     else (b.paidXP??={})[job.event]=job.xp;
+    if(key==='daily')awardSeal(p.activities);
   }
-  p.coins+=(job.gold||0)*times;p.xp+=(job.xp||0)*times;p.stones+=job.stones*times;
+  let paid=times;
+  if(key==='repeat'&&job.event==='kill'){
+    const d=p.activities.daily;
+    paid=Math.min(times,dailyKillBonuses-(d.killBonuses||0));
+    d.killBonuses=(d.killBonuses||0)+paid;
+  }
+  p.coins+=(job.gold||0)*times;p.xp+=(job.xp||0)*paid;p.stones+=job.stones*times;
 }
 export function claimAll(p,time=Date.now()){
   const {coins,xp,stones}=p;
@@ -433,6 +471,7 @@ export function claimAll(p,time=Date.now()){
 function available(p,id,time=Date.now()){
   const a=resetPeriods(p,time);
   if(!Object.hasOwn(offers,id))return 0;
+  if(id==='seal'&&(!a.daily.seal||a.seals>=7||p.round!==1||p.won))return 0;
   return Math.max(0,offers[id].limit-(a.views[id]||0));
 }
 // Each ticket is bound to this day and offer. Duplicate grant callbacks cannot pay twice.
@@ -448,7 +487,8 @@ function rewardTicket(p,id,time=Date.now(),context=false){
       closed=true;
       if(!available(p,id,t)||day!==a.daily.id||(a.views[id]||0)!==sequence)return false;
       a.views[id]=sequence+1;
-      if(id==='stones')p.stones+=offers.stones.amount;
+      if(id==='seal')a.seals++;
+      else if(id==='stones')p.stones+=offers.stones.amount;
       else if(id==='fortune'||id==='training')a[id]=Math.max(t,a[id]||0)+1800000;
       else if(Object.hasOwn(trials,id))a.keys[id]++;
       record(p,'ad',1,t);
@@ -477,7 +517,7 @@ function dungeon(kind,level){
   // level. Keep the higher floors worth revisiting as costs rise again.
   const late=Math.max(0,level-11);
   const amount=[475,1050,2200,4700,10500,22000,43000,72000,106000][n]??
-    106000+36500*(level-9)+1200*(level-10)**3+14000*late**2+5000*late**3;
+    106000+36500*(level-9)+1200*(level-10)**3+14000*late**2+5000*late**3+95000*Math.max(0,level-13)**2;
   return {...t,kind,level,amount,first:amount*2,hp:.54*(1+n*.72)**3.6,attack:.62*(1+.45*n)**2.26};
 }
 // Only repeating a cleared floor spends a key. First clears must be in order.

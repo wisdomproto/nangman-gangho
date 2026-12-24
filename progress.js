@@ -1,7 +1,7 @@
 import {emptyCareer,restoreCareer,paths,examState,careerRun,careerBonus,cleared,hasSeal} from './career.js';
 export {paths,cleared};
 export {nextHuntGate} from './codex.js';
-import {ledger,resetPeriods,record,drawCost,forgeFee,levelXP,convertLegacyXP,migrateOrders} from './economy.js';
+import {ledger,resetPeriods,record,drawCost,forgeFee,levelXP,gateXP,convertLegacyXP,migrateOrders} from './economy.js';
 import {grades,gearGrade,gearSeries,variantOffset,gearLine,forgeIndex,openSlots,deck,assigned,syllabus,studyOrder,teachings,lessonGear,requirements,huntLevel,
   acts,books,techniques,isSupport,parts,powerNames,trainingMax,forgeMax,forgeNames,forgeState,forgeStep,forgeStages} from './codex.js';
 export {grades,gearGrade,gearSeries,variantOffset,gearLine,forgeIndex,slotLevels,openSlots,deck,activeDeck,assigned,bookProgress,bookGroups,syllabus,teachings,studyOrder,artGrade,rankedArts,requirements,nextLesson,huntLevel} from './codex.js';
@@ -108,6 +108,9 @@ export function restore(){
         else Object.assign(job,{event:'stage',goal:cleared(p)+1});
       }
     }
+    // Preserve an already-earned legacy reward, but never pay a future one twice.
+    const pending=p.activities.journey;
+    if(pending?.event==='stage'&&pending.xp&&pending.goal>cleared(p))pending.xp=0;
     p.career=restoreCareer(prior);
     delete p.pathSeen;
     delete p.autoWear;
@@ -780,6 +783,10 @@ export function reward(p){
   give('coins',bonus?150:38);
   if(bonus)give('insight',1);
   const step=cleared(p)+1,lesson=teachings.indexOf(step);
+  if(!p.won&&step>(p.lastGateXP||0)&&gateXP(step)){
+    give('xp',gateXP(step));
+    p.lastGateXP=step;
+  }
   record(p,'stage');
   // A clear unlocks the lesson in the library. Only materials can drop here.
   if(lesson>=0?syllabus[lesson][0]>0:stage%2===0){

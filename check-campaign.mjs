@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {fresh,reward,restore,save} from './progress.js';
+import {campaignGate,resetPeriods,claim,claimAll,record,complete,rewardTicket,gateXP,listJobs} from './economy.js';
+
+const day=86400000,start=Date.parse('2031-01-06T10:00:00+09:00');
+function missions(p,t){
+  record(p,'kill',100,t);
+  record(p,'train',1,t);
+  claimAll(p,t);
+}
+test('a first clear pays XP regardless of the order, including an upgrade from an old save',()=>{
+  let data;
+  globalThis.localStorage={setItem:(_,s)=>data=s,getItem:()=>data};
+  for(const event of ['stage','train']){
+    const old=fresh();old.step=89;
+    old.activities.journey={event,slot:0,cursor:49,goal:90,xp:event==='stage'?18500000:0,stones:500};
+    save(old);
+    const p=restore();
+    const drops=reward(p);
+    assert.equal(drops.find(d=>d.kind==='xp').qty,gateXP(90));
+    assert.ok(gateXP(90)>0);
+    save(p);
+    const copy=restore();
+    assert.ok(!reward(copy).some(d=>d.kind==='xp'));
+    copy.step++;
+    if(event==='stage')assert.equal(claim(copy,'main',0).xp,0);
+    assert.equal(copy.xp,gateXP(90));
+  }
+  const p=fresh();p.step=90;
+  p.activities.journey={event:'stage',cursor:49,goal:90,xp:18500000,stones:500};
+  save(p);
+  assert.equal(claim(restore(),'main',0).xp,18500000);
+  p.round=2;
+  assert.ok(!reward(p).some(d=>d.kind==='xp'));
+});
+test('daily credit needs two receipts and a dungeon in either order, without skipping the tower',()=>{
+  for(const ads of [false,true]){
+    const p=fresh();p.step=90;
+    for(let i=0;i<(ads?4:7);i++){
+      const t=start+i*day;
+      resetPeriods(p,t);
+      assert.equal(rewardTicket(p,'seal',t),null);
+      if(i%2)missions(p,t);
+      assert.ok(complete(p,'gold',1,i>0,t));
+      if(!(i%2))missions(p,t);
+      const count=p.activities.seals;
+      assert.ok(complete(p,'gold',1,true,t));
+      assert.equal(p.activities.seals,count);
+      assert.ok(campaignGate(p).today);
+      if(ads&&i<3){
+        const skip=rewardTicket(p,'seal',t);skip.close();assert.ok(!skip.grant(t));
+        const ad=rewardTicket(p,'seal',t);
+        assert.ok(ad.grant(t));assert.ok(!ad.grant(t));
+        assert.equal(rewardTicket(p,'seal',t),null);
+      }
+      assert.equal(p.activities.seals,Math.min(7,(i+1)*(ads?2:1)));
+      assert.ok(campaignGate(p).locked);
+    }
+    const last=start+7*day;
+    for(let n=1;n<=18;n++)assert.ok(complete(p,'xp',n,false,last));
+    assert.ok(!campaignGate(p).locked);
+    assert.equal(rewardTicket(p,'seal',last),null);
+  }
+});
+test('one day of grinding cannot replace tomorrow, even when claiming all at once',()=>{
+  const p=fresh();p.step=40;p.level=85;
+  record(p,'kill',300*100,start);
+  claim(p,'daily',0,start);claim(p,'weekly',0,start);
+  const job=listJobs(p,'repeat',start)[0];
+  assert.ok(job.xp>0);
+  const pay=claimAll(p,start);
+  assert.equal(pay.xp,job.xp*10);
+  assert.equal(pay.stones,job.stones*100);
+  assert.equal(listJobs(p,'repeat',start)[0].xp,0);
+  missions(p,start);complete(p,'xp',1,false,start);
+  assert.equal(campaignGate(p).seals,1);
+  assert.ok(campaignGate(p).locked);
+  const ad=rewardTicket(p,'seal',start);
+  assert.ok(!ad.grant(start+day));
+  assert.equal(listJobs(p,'repeat',start+day)[0].xp,job.xp);
+});

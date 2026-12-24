@@ -114,7 +114,7 @@ const mon=Date.parse('2030-01-07T00:00:00+09:00'),hour=3600e3,day=24*hour;
   const y=fresh();y.level=155;y.step=90;
   Object.assign(y.activities,{index:2,lesson:31});
   const goal=mainJob(y);assert.equal(goal.event,'stage');assert.equal(goal.goal,90);
-  assert.ok(goal.xp>levelXP(y));
+  assert.equal(goal.xp,0); // paid at the gate, independent of this order
   assert.equal(claim(y,'main',0).xp,goal.xp);assert.equal(y.xp,goal.xp);
   assert.equal(claim(y,'main',0),false);
   const floor=14,run=dungeon('xp',floor);

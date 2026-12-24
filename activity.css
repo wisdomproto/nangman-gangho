@@ -859,6 +859,9 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 #huntItems{margin:13px auto}
 #takeHunt{margin:13px auto 5px;width:225px;min-height:58px;font-size:25px}
 #view:not(.portrait) .huntScene{height:76px;background-position:50% 18%}
+.sealRow{display:flex;width:100%;align-items:center;justify-content:space-between;padding:12px 14px;margin-bottom:8px;
+  border:2px solid #c58a48;border-radius:12px;color:#fff1c5;background:linear-gradient(#854628,#592e20);font-size:17px}
+.sealRow b{color:#ffdb73}
 .rewardCards{padding:14px 10px 11px;display:flex;align-items:flex-start;justify-content:center;gap:11px;flex-wrap:wrap;
  border:2px solid #ac652e;border-radius:19px;margin:14px auto 16px;background:radial-gradient(ellipse at center,#96512e,#5c2b1b);
  box-shadow:inset 0 0 0 2px #4b271b80,0 2px 0 #fff7cb}
@@ -867,6 +870,7 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 .rewardTile .glyph{height:74px;width:74px;border-radius:14px;border:3px solid var(--rim,#f3e3cf);box-shadow:0 2px 0 2px #3a1b15,0 0 0 2px #44221b}
 .rewardTile b{position:absolute;right:-2px;bottom:-2px;color:#fff;white-space:nowrap;padding:2px 5px 1px;background:#2b1216e8;border-radius:7px;
  font-size:18px;font-weight:400;text-shadow:0 2px #1c0d08}
+.rewardTile.drop-xp b{right:50%;transform:translateX(50%);font-size:14px;padding-inline:3px}
 .rewardTile>span{line-height:1.1;word-break:keep-all}
 .rewardTile.drop-page .navIcon{background-position:50% 0;background-color:#ffe6a8}
 .rewardTile .jewel{background-image:url('/murim/art/vault.webp');background-size:605% 605%;background-position:var(--x) var(--y);background-repeat:no-repeat}

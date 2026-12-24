@@ -7,7 +7,7 @@ import {setupFeedback} from './feedback.js';
 import {fieldResolution,fieldPixels} from './field-resolution.js';
 import {returnToField} from './gifts.js';
 import {adSource} from './rewarded.js';
-import {mainJob,available,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
+import {campaignGate,mainJob,available,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
 import {adIcon,activities,createOnboarding,forgeTarget} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards} from './menus.js';
@@ -445,7 +445,8 @@ function hud(){
   const lane=g.lane,stageNum=(map+1)+'-'+stage;
   const danger=!!boss&&boss.hp>0;
   roadHud(g);
-  write($('targetStage'),stageNum+'  ·  '+timeLimit+'초');
+  const entry=campaignGate(p);
+  write($('targetStage'),entry.locked?(entry.tower<entry.goal?'연무탑 '+entry.goal+'층':'강호패 '+entry.seals+'/'+entry.need):stageNum+'  ·  '+timeLimit+'초');
   const tag=lane?(danger?'두목전':(lane.group+1)+'/'+lane.groups.length+' 무리'):stage===5?'중간 보스':stage===10?'두목':hasGuard(p.step)?'정예':'';
   const exam=g.trial?.kind==='career'?g.trial:null;
   const arena=g.arena,vault=arena?.vault;
@@ -771,6 +772,11 @@ function advancePassage(now,skip=false){
 gateButton.onclick=()=>{if(passage)advancePassage(performance.now(),true)};
 function challenge(viaGate=false){
   if(!battle||p.won)return;
+  resetPeriods(p);
+  if(campaignGate(p).locked){
+    if(viaGate)battle.begin(true);
+    return events.command('entry');
+  }
   if(!p.challengeTaught&&mainJob(p).event==='stage'){p.challengeTaught=true;save(p)}
   announcement=0;
   const {stage,map}=stageOf(p);
@@ -927,7 +933,7 @@ function command(key){
     case 'dungeons':
       if(modal==='defeat')close();
       events.command(key);break;
-    case 'jobs':case 'supply':case 'claim':case 'claimAll':case 'trial':case 'sweep':
+    case 'entry':case 'jobs':case 'supply':case 'claim':case 'claimAll':case 'trial':case 'sweep':
     case 'offer':case 'extraKey':case 'watch':case 'adMute':case 'skip':case 'climb':case 'trialInfo':events.command(key);break;
     case 'map':openMap();break;
     case 'journal':journal();break;

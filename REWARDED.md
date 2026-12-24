@@ -18,6 +18,7 @@
 | --- | --- |
 | `window.ganghoAdUnits.stones` | 소환석 1,000개 |
 | `window.ganghoAdUnits.fortune` | 처치 금화 2배 |
+| `window.ganghoAdUnits.seal` | 당일 수련 완료 후 강호패 1개 추가, 하루 1회, 1회차 7개까지 |
 | `window.ganghoAdUnits.training` | 처치 경험치 5배 |
 | `window.ganghoAdUnits.double` | 전리품 2배 |
 | `window.ganghoAdUnits.revive` | 관문 부활 |

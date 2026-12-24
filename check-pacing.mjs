@@ -72,7 +72,7 @@ test('a legacy chest can finish at 150 once and repeat campaigns keep the final 
 });
 
 test('stored kills, time bonuses and repeated gate attempts share the stage allowance',()=>{
-  for(const [step,cap,drop] of [[0,3,2],[10,9,2],[20,14,3],[50,46,9],[63,53,12],[70,63,15],[80,100,19],[90,144,24]]){
+  for(const [step,cap,drop] of [[0,3,2],[10,9,2],[20,16,3],[50,50,9],[63,73,12],[70,88,15],[80,113,19],[90,144,24]]){
     const p=fresh();p.step=step;p.level=cap-1;
     assert.equal(huntLevel(p),cap);
     p.xp=levelXP(p)-drop-3;

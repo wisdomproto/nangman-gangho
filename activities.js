@@ -1,4 +1,4 @@
-import {resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claim,claimAll,offers,available,rewardTicket,trials,dungeon,complete,dailyKeys} from './economy.js';
+import {campaignGate,resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claim,claimAll,offers,available,rewardTicket,trials,dungeon,complete,dailyKeys} from './economy.js';
 import {canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarget,
   forgeNames,forgeOdds,forgeState,growthNames,growthRate,growthState,powerNames,rankedArts,assigned,requirements,drawProgress} from './progress.js';
 import {books} from './codex.js';
@@ -7,7 +7,7 @@ import {adSource,presentRewarded} from './rewarded.js';
 import {playReveal} from './menu-effects.js';
 
 const modes={daily:'일일',weekly:'주간',repeat:'반복'};
-const holidays={daily:'매일 자정 초기화',weekly:'월요일 자정 초기화',repeat:'보상을 받을 때마다 다시 도전할 수 있어요.'};
+const holidays={daily:'매일 자정 초기화',weekly:'월요일 자정 초기화',repeat:'반복 처치 경험치는 매일 10회까지, 소환석은 계속 받아요.'};
 const fmt=n=>n.toLocaleString('ko-KR');
 const btn=(cmd,label,enabled=true,cls='green')=>`<button data-do="${cmd}" class="go ${cls}" ${enabled?'':'disabled'}>${label}</button>`;
 const icon=type=>`<i class="drop ${type==='xp'?'experience':type}"></i>`;
@@ -38,7 +38,7 @@ function showPayout(view,reward,all,order){
   layer.className='questPrize';layer.setAttribute('role','status');
   const items=[['gold','금화',total.gold,'#currency .g13'],['xp','경험치',total.xp,'#profile .xp'],
     ['crystal','소환석',total.stones,'#currency .crystal']].filter(([,,value])=>value);
-  const title=total.count>1?'보상 '+fmt(total.count)+'건 획득':order?'지령 보상':'임무 보상';
+  const title=reward.seal?'강호패 +1 · 임무 보상':total.count>1?'보상 '+fmt(total.count)+'건 획득':order?'지령 보상':'임무 보상';
   layer.innerHTML=`<div class="prizeRibbon"><strong>${title}</strong><div class="prizeLine">${items.map(([kind,label,qty],i)=>
     `<span style="--delay:${i*65}ms">${icon(kind)}<small>${label}</small><b>+${fmt(qty)}</b></span>`).join('')}</div></div>`;
   view.append(layer);
@@ -85,6 +85,26 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       ${wallet}${tabs}<div class="activityList" data-list="${key}">${html}</div>
       ${message?`<div class="payout" role="status">${message}</div>`:''}${footer}</div>`);
   }
+  function sealRow(){
+    if(p.won||p.round!==1||p.step<9)return '';
+    const g=campaignGate(p);
+    const text=g.seals===7?'수련 완료':g.today?'오늘 수련 완료':('일일 임무 수령 '+g.missions+'/2 · 던전 '+(g.dungeon?'완료':'0/1'));
+    return '<button class="sealRow" data-do="entry"><b>강호패 '+g.seals+'/7</b><span>'+text+' ›</span></button>';
+  }
+  function entry(message=''){
+    resetPeriods(p);
+    const g=campaignGate(p),canAd=available(p,'seal')&&adSource('seal')!=='off';
+    const tower=g.goal?'연무탑 '+g.goal+'층 돌파 '+(g.tower>=g.goal?'✓':'· 현재 '+g.tower+'층'):'4장 두목부터 연무탑 돌파가 필요해요.';
+    show('entry',g.locked?'다음 관문 준비':'오늘의 강호 수련',`<div class="activity">
+      ${message?'<div class="payout" role="status">'+message+'</div>':''}
+      <div class="jobScene"><span>강호패 ${g.seals} / 7</span></div>
+      <p>${g.need?'이번 관문에 강호패 '+g.need+'개가 필요해요.<br>':''}${tower}</p>
+      <p>일일 임무 보상 2개와 던전 1회 완료 시<br>하루 한 번 강호패를 자동으로 받아요.<br>소탕도 인정돼요. 강호패는 소모되지 않아요.</p>
+      <div class="travel">${btn('jobs:daily','임무 수령 '+g.missions+'/2',true,'')}${btn('dungeons:xp','던전 '+(g.dungeon?'✓':'0/1'))}</div>
+      <p>${g.seals===7?'강호패를 모두 모았어요.':g.today?'오늘 수련 완료 · 자정에 다음 수련이 열려요.':'매일 자정에 수련 목표가 초기화돼요.'}</p>
+      ${canAd?btn('offer:seal',adIcon+'광고로 강호패 1개 더 받기'):''}
+    </div>`);
+  }
   function jobs(key,message=''){
     const time=Date.now();
     const lists=Object.fromEntries(Object.keys(modes).map(k=>[k,listJobs(p,k,time)]));
@@ -106,7 +126,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     }).join('');
     const footer=`<div class="questBar"><span>${ready.length?ready.map(k=>modes[k]).join(' · ')+' 보상':'받을 보상이 없어요'}</span>
       ${btn('claimAll:'+key,'모두 받기',ready.length)}</div>`;
-    book('jobs',rows+`<p>${holidays[key]}</p>`,message,{key,tabs,footer});
+    book('jobs',(key==='daily'?sealRow():'')+rows+`<p>${holidays[key]}</p>`,message,{key,tabs,footer});
   }
   function dungeons(message='',focus=''){
     stopClimb();
@@ -137,7 +157,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     }).join('');
     const footer=`<div class="trialFoot"><span>깬 층 소탕에만 열쇠 1개 사용<br>매일 자정 던전별 ${dailyKeys}개로 초기화</span>
       <button data-do="world"><i class="navIcon"></i>전장 지도 ›</button></div>`;
-    book('dungeons',html,'',{footer});
+    book('dungeons',sealRow()+html,'',{footer});
     if(!Object.hasOwn(trials,focus))return;
     const card=view.querySelector('.chamber-'+focus);
     card?.scrollIntoView({behavior:'instant',block:'nearest',inline:'nearest'});
@@ -162,7 +182,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
   }
   function supply(message=''){
     resetPeriods(p);
-    const rows=Object.entries(offers).filter(([,o])=>!o.context).map(([id,o])=>{
+    const rows=Object.entries(offers).filter(([id,o])=>!o.context&&(id!=='seal'||available(p,id))).map(([id,o])=>{
       const left=available(p,id),off=adSource(id)==='off';
       return `<div class="job supply">
         ${icon(o.icon)}
@@ -185,11 +205,11 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     show('offer','광고 보상',`<div class="activity"><div class="jobScene"><span>${offers[id].label}</span></div>
       <p>${test?'테스트 영상을 12초간':'광고를 끝까지'} 시청하면 보상이 지급돼요.<br>${id==='training'&&!huntRoom(p)?'현재 사냥 한도에 도달해 처치 경험치를 받을 수 없어요.<br>':''}
       중간에 닫으면 보상과 횟수 모두 그대로예요.</p>
-      <div class="travel">${btn(fromDungeon?'dungeons:'+id:'supply','취소',true,'')}${btn('watch:'+id,test?'테스트 시청':'광고 시청')}</div></div>`);
+      <div class="travel">${btn(id==='seal'?'entry':fromDungeon?'dungeons:'+id:'supply','취소',true,'')}${btn('watch:'+id,test?'테스트 시청':'광고 시청')}</div></div>`);
   }
   function watch(id,context){
     if(cancel||!offers[id]||!!offers[id].context!==!!context)return;
-    const back=context?.back||backToList;
+    const back=context?.back||(id==='seal'?entry:backToList);
     const next={...p,activities:structuredClone(p.activities),huntLoot:{...p.huntLoot}};
     const ticket=rewardTicket(next,id,Date.now(),!!context);
     if(!ticket)return back('오늘 횟수를 모두 사용했어요.');
@@ -250,6 +270,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       if(field)say(warning);else jobs(key,warning);
       return true;
     }
+    if(next.activities.seals>p.activities.seals)receipt.seal=true;
     Object.assign(p,next);
     refresh();
     if(!field)jobs(key);
@@ -267,6 +288,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       }
       return;
     }
+    if(op==='entry')return entry();
     if(op==='jobs')jobs(key);
     if(op==='dungeons')return dungeons('',key);
     if(op==='trialInfo'&&Object.hasOwn(trials,key))return trialInfo(key);
@@ -291,12 +313,13 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       const amount=complete(next,key,p.activities.best[key],true);
       if(!amount)return dungeons('',key);
       if(!save(next))return dungeons('저장 공간이 부족해 열쇠를 사용하지 않았어요.',key);
+      const earned=next.activities.seals>p.activities.seals;
       Object.assign(p,next);refresh();sound('up');
-      dungeons('소탕 완료 · '+trialLoot(dungeon(key,next.activities.best[key]),amount)+' 획득 · 열쇠 −1',key);
+      dungeons((earned?'강호패 +1 · ':'')+'소탕 완료 · '+trialLoot(dungeon(key,next.activities.best[key]),amount)+' 획득 · 열쇠 −1',key);
     }
   }
   function result(d,arena,elapsed){
-    const amount=complete(p,d.kind,d.level);
+    const seals=p.activities.seals,amount=complete(p,d.kind,d.level);
     if(!amount)return;
     const saved=save(p);
     refresh();
@@ -306,7 +329,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     const auto=climbKind===d.kind&&saved;
     const next=btn((auto?'climb:':'trial:')+d.kind,(d.level+1)+'층 '+(auto?'시작 · 3초':'무료 도전'));
     const continuous=!auto&&saved?btn('climb:'+d.kind,'연속 도전',true,''):'';
-    const reward=d.reward+' +'+fmt(amount)+(v?'냥':'');
+    const reward=(p.activities.seals>seals?'강호패 +1 · ':'')+d.reward+' +'+fmt(amount)+(v?'냥':'');
     show('trialClear',d.name+' · '+d.level+'층',
       `<div class="honorStage trialWon ${v?'goldWin':'towerWin'} win-${d.kind}">
         <canvas aria-hidden="true"></canvas>

@@ -218,7 +218,7 @@ export function nextLesson(p,freeOnly=false){
 
 // Level reachable by hunting at the start of each chapter. Interpolate
 // within the chapter and continue the curve across repeat campaigns.
-const huntLevels=[3,9,14,21,39,46,50,63,100,144,185];
+const huntLevels=[3,9,16,26,39,50,67,88,113,144,185];
 function limitAfter(n){
   const chapter=Math.floor(n/10);
   if(chapter>=10)return huntLevels[10]+n-100;

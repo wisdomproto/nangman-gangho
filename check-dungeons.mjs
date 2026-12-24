@@ -91,3 +91,21 @@ test('Only a victory can start a streak and returning to the list cancels its co
   assert.deepEqual(runs.map(d=>[d.kind,d.level]),[['xp',1],['xp',2],['xp',3],['mine',1]]);
   assert.deepEqual(p.activities.keys,{gold:2,xp:2,chase:2,mine:2});
 });
+
+test('a blocked chapter links to both requirements and shows the optional ad after training',()=>{
+  const {p,ui,screen}=board();
+  p.step=40;
+  ui.command('entry');
+  assert.match(screen.html,/연무탑 6층/);
+  assert.match(screen.html,/data-do="jobs:daily"/);
+  assert.match(screen.html,/data-do="dungeons:xp"/);
+  assert.doesNotMatch(screen.html,/offer:seal/);
+  p.activities.daily.claimed={kill:1,draw:1};
+  complete(p,'xp',1);
+  ui.command('entry');
+  assert.match(screen.html,/강호패 1 \/ 7/);
+  assert.match(screen.html,/data-do="offer:seal"/);
+  ui.command('offer:seal');
+  assert.match(screen.html,/data-do="watch:seal"/);
+  assert.match(screen.html,/data-do="entry"/);
+});

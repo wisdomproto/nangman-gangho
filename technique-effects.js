@@ -1,3 +1,4 @@
+import {shatter} from './elements.js';
 import {launchWind} from './whirlwind.js';
 import {erupt} from './rupture.js';
 import {summon} from './volley.js';
@@ -106,7 +107,8 @@ export function castArt(g,id,target){
     const n=bank.get(e)||0;if(n>=art.hits)return false;
     bank.set(e,n+1);
     const bonus=(id===20&&n===2)||(id===24&&n===1);
-    g.damage(e,bonus?base*1.5:base,id,{origin,last:n+1===art.hits,...impact});return true;
+    const scale=(bonus||impact.perfect)?1.5:impact.iceBreak?0.4:id===30?1+n*.1:1;
+    g.damage(e,base*scale,id,{origin,last:n+1===art.hits,...impact});return true;
   };
   const disc=(p,radius,impact)=>{
     let n=0;
@@ -348,11 +350,16 @@ export function castArt(g,id,target){
           marked.add(to);
           const bend=(j%2?1:-1)*(id===38?.51:1.13-j*.076);
           const seconds=Math.min(.7,.21+distance(hand,to)/(id===39?970:1260)+.018*j);
-          const width=({30:118,38:208,39:119})[id];
+          const width=({30:147,38:208,39:119})[id];
           fly(hand,to,seconds,width,{bend,seek,sequence:j,onLand:(e,heading)=>{
             if(wave!==g.lane?.group)return;
             const pos=point(e);
-            if(id===30){strike(e,hand);show(pos,87,.22,{id:52});return}
+            if(id===30){
+              const index=bank.get(e)||0;
+              strike(e,hand,{dir:heading,index});
+              g.visual('swordHit',pos,.255,{dir:heading,size:107+index*23,final:index===3});
+              return;
+            }
             if(id===39){show(pos,166,.46);disc(pos,r);return}
             const mirror=Math.cos(heading)<0;
             burst(pos,r*1.74,.57,{mirror});disc(pos,r*.79,{last:false});
@@ -361,25 +368,49 @@ export function castArt(g,id,target){
         });break;
       }
       case 27:
-        burst(p,size,.79,{dir:a,travel:distance(hand,p)});later(.24,()=>disc(p,r,{lock:.78}));break;
-      case 28:
-        show(offset(start,a,103),476,.58,{dir:a});
-        later(.204,()=>{for(const sign of [-1,1]){
-          const center=offset(offset(start,a,102),side,sign*84);
-          disc(center,r*.63,{dir:a});
-        }});break;
+        burst(p,size,.79,{dir:a,travel:distance(hand,p)});
+        later(.24,()=>{
+          disc(p,r,{lock:.78});
+          const frozen=[...bank.keys()].filter(e=>!e.boss&&e.hp>0&&e.frozen>g.time);
+          later(.78,()=>{
+            for(const e of frozen){
+              // A fresh freeze from another cast owns its own expiry.
+              if(!alive(g,e)||!e.frozen||e.frozen>g.time+1e-6)continue;
+              shatter(g,e,false);
+              strike(e,p,{iceBreak:true});
+            }
+          });
+        });break;
+      case 28:{
+        const center=offset(start,a,116);
+        show(center,476,.58,{dir:a});
+        later(.204,()=>{
+          for(const e of g.mobs){
+            const dx=e.x-center.x,dy=e.y-center.y;
+            const along=dx*Math.cos(a)+dy*Math.sin(a),across=dy*Math.cos(a)-dx*Math.sin(a);
+            if(Math.hypot(along,Math.abs(across)-84)>r*.63+e.r*.5)continue;
+            strike(e,center,{dir:side+(across>0?Math.PI:0),gather:Math.min(107,Math.abs(across)*.78),last:false});
+          }
+        });
+        later(.39,()=>disc(center,r*.59,{dir:a,last:true}));
+        break;
+      }
       case 29:{
         // Lock the effect and damage to the same contact point. A hazard
         // without a living attacker still gets blocked, but cannot be struck.
+        const raised=g.time;
+        const guard=show(h,158,1.2,{follow:h,guard:true});
         const punish=(source,counter)=>{
           if(!alive(g,source)||wave!==g.lane?.group)return;
           const at=point(source),delay=counter?.085:.115;
-          show(at,2*r,delay+.42,{counter,delay,dir:angle(h,at)});
-          later(delay,()=>disc(at,r,{last:counter}));
+          const perfect=counter&&g.time-raised<=.45;
+          if(counter)guard.block=g.time;
+          show(at,2*r,delay+.42,{counter,perfect,delay,dir:angle(h,at),reach:distance(h,at)});
+          later(delay,()=>disc(at,r,{last:counter,perfect}));
           return true;
         };
         punish(enemy,false);
-        h.guard=Math.max(h.guard,g.time+1.2);h.shieldUntil=g.time+1.2;
+        h.guard=Math.max(h.guard,g.time+1.2);h.shieldUntil=Math.max(h.shieldUntil||0,g.time+1.2);
         h.counter={until:g.time+1.2,strike:source=>punish(source,true)};break;
       }
       case 33:

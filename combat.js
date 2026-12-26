@@ -232,7 +232,7 @@ export class Battle{
     if(e.camp)e.camp.awake=true;
     if(!dot){
       react(this,e,type,crit,impact,strikeHeight(e));
-      onContact(this,e,type,power);
+      if(!impact?.iceBreak)onContact(this,e,type,power);
       this.sound('impact',type,e.x-this.hero.x);
     }
     const label=this.text(e,String(raw),dot?'burn':shock?'shock':crit?'crit':'normal',undefined,impact?.sunIndex!==undefined);
@@ -692,7 +692,7 @@ export class Battle{
     }
     for(const f of this.fx){
       if(!this.reducedMotion&&t>=(f.nextSmoke??f.at+.04)&&
-        (f.type==='seeker'||f.type==='rite'&&f.aim&&f.id===30)){
+        f.type==='seeker'){
         this.visual('mist',f,.38,{warm:false,dir:f.dir,lift:38,size:81});
         f.nextSmoke=t+.05;
       }

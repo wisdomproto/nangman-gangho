@@ -76,6 +76,11 @@ function react(g,e,id,crit,impact,lift){
     dir=Math.atan2(e.y-g.hero.y,e.x-g.hero.x);
     up=13;stun=.18;
   }
+  if(id===28&&impact?.gather!==undefined){
+    distance=impact.gather;up=8;stun=.2;
+  }
+  if(id===28&&finish){distance=45;up=19;stun=.21}
+  if(id===29&&finish){distance=impact.perfect?72:39;up=17;stun=.21}
   if(id===23){distance=118;up=29;stun=.27}
   if(id===24&&finish){distance=33;up=16;stun=.19}
   if(id===25){distance=finish?48:0;up=finish?24:3;stun=finish?.2:.096}

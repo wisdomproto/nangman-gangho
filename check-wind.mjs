@@ -214,4 +214,34 @@ for(const id of [18,19,20])for(const boss of [true,false]){
   assert.equal(hits.filter(hit=>hit.e===e).length,3);
   assert.equal(hits.filter(hit=>hit.e===rear).length,1);
 }
+// Ice breaks once at expiry and cannot re-freeze or affect bosses.
+{
+  const {add,cast,tick,hits,g}=scene();
+  const frozen=add(154,0),boss=add(198,65,true);
+  cast(27,frozen);tick(61);
+  assert.ok(frozen.frozen>g.time&&!boss.frozen);
+  tick(100);
+  assert.deepEqual(hits.filter(x=>x.e===frozen).map(x=>x.power),[225,90]);
+  assert.equal(frozen.frozen,0);
+  assert.equal(hits.filter(x=>x.e===boss).length,1);
+}
+{
+  const {add,h,cast,tick,hits}=scene();
+  const center=add(125,0),wing=add(115,183);
+  cast(28,center);tick(62);
+  assert.ok(wing.y-h.y<100);
+  tick(30);assert.equal(hits.filter(x=>x.e===wing).length,2);
+}
+for(const early of [false,true]){
+  const {g,add,cast,tick,hits}=scene();
+  const e=add(122,0);
+  cast(29,e);tick(early?44:86);
+  g.hurtHero(5,e);g.hurtHero(5,e);tick(39);
+  assert.deepEqual(hits.map(x=>x.power),[168,early?252:168]);
+}
+{
+  const {add,cast,tick,hits}=scene();
+  cast(30,add(223,0,true));tick(201);
+  assert.deepEqual(hits.map(x=>Math.round(x.power*10)),[2430,2673,2916,3159]);
+}
 console.log('One piercing ray, six angles, all eight directions, moving targets, rotating wind and five hit windows OK');

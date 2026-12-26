@@ -83,7 +83,7 @@ const note=s=>`<p class="guide">${s}</p>`;
 const row=s=>`<div class="barActions">${s}</div>`;
 const block=s=>`<div class="paper">${s}</div>`;
 const head=(title,tail)=>`<div class="subhead"><strong>${title}</strong><span>${tail}</span></div>`;
-const art=(i,k)=>i===20||i===24?'위력 '+Math.round(techniques[i].power*artScale(i,k))+(i===20?' × 2 + ':' + ')+Math.round(1.5*techniques[i].power*artScale(i,k)):i===4?'위력 '+Math.round(techniques[i].power*artScale(i,k))+' + '+Math.round(techniques[i].power*artScale(i,k)/4)+' × 8':i>=18?'위력 '+Math.round(techniques[i].power*artScale(i,k))+
+const art=(i,k)=>i===27?'위력 '+Math.round(techniques[i].power*artScale(i,k))+' + 파쇄 40%':i===20||i===24?'위력 '+Math.round(techniques[i].power*artScale(i,k))+(i===20?' × 2 + ':' + ')+Math.round(1.5*techniques[i].power*artScale(i,k)):i===4?'위력 '+Math.round(techniques[i].power*artScale(i,k))+' + '+Math.round(techniques[i].power*artScale(i,k)/4)+' × 8':i>=18?'위력 '+Math.round(techniques[i].power*artScale(i,k))+
   (techniques[i].hits>1?' × 최대 '+techniques[i].hits+'타':''):!isSupport(i)?`${i===3?'타격당 위력':'위력'} ${Math.round(techniques[i].power*artScale(i,k))}`+({1:' × 3',2:' × 6',10:' × 6명',11:' × 5',14:' × 3',15:' × 5'}[i]||''):[
   `처치 시 체력 +${2*k}`,`추가타 ${Math.round(100*19*k/28)}%`,
   `이동 속도 +${16*Math.min(6,k)}%`,`피해 감소 ${Math.round((1-1/(1+.18*k))*100)}%`,`재사용 가속 +${Number((11.5*k).toFixed(1))}%`

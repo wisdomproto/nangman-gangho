@@ -1,3 +1,4 @@
+import {atlas} from './actors.js';
 import {danceTurns} from './choreography.js';
 import {frames,burstArt,scatter,storm,slashArt} from './impact-art.js';
 
@@ -145,12 +146,22 @@ export function flyingArt(c,f,age,k,reduced){
   const alpha=unit(age/.038);
   if(id===44){
     comet(c,0,0,w*1.15,age,dir,alpha,reduced);
-  }else if(id===30||id===33){
-    const needle=id===33;
+  }else if(id===30){
+    // Follow the sampled flight curve, leaving the blade itself unobscured.
+    if(!reduced)for(const [i,p] of (f.trail||[]).entries()){
+      c.save();c.translate(p.x-f.x,p.y-f.y);c.rotate(p.dir);
+      trail(c,j%2?'sunEdge':'nightEdge',.3+i*.085,-w*.33,0,w*.69,w*.51,.74-i*.12);
+      c.restore();
+    }
     c.rotate(dir);
-    const len=needle?w*1.14:w*1.49;
-    frames(c,edges,needle?2:3,age*18+j*1.17,-len*.33,len*(needle?.036:.058),len,len,alpha,true);
-    if(!reduced)burstArt(c,needle?'plum':'ice',len*.07,0,len*.35,(age*4+j*.31)%1,.86*alpha);
+    frames(c,edges,3,age*21+j*1.17,-w*.34,w*.05,w,w,.55*alpha,true);
+    trail(c,'spiritBlade',(age*3+j*.27)%1,-w*.35,0,w*.97,w*1.05,alpha);
+    burstArt(c,j%2?'gold':'ice',w*.12,0,w*.23,.14+.27*k,alpha);
+  }else if(id===33){
+    c.rotate(dir);
+    const len=w*1.14;
+    frames(c,edges,2,age*18+j*1.17,-len*.33,len*.036,len,len,alpha,true);
+    if(!reduced)burstArt(c,'plum',len*.07,0,len*.35,(age*4+j*.31)%1,.86*alpha);
   }else if(id===18){
     c.rotate(dir);
     if(f.returning)c.scale(1,-1);
@@ -274,13 +285,19 @@ export function frostBreak(c,f,age,u,reduced,decal){
     c.restore();
   }
   const phase=age<.24?3*(age/.24)**1.55:3+4*unit((age-.24)/.55);
-  decal(c,0,-w*.05,w,w,'frost-wing',4,2,phase,fade);
+  decal(c,0,-w*.03,w*.75,w*.75,'frost-wing',4,2,phase,fade);
+  if(age<.24&&f.travel){
+    c.save();c.rotate(f.dir);
+    const z=unit(age/.24);
+    trail(c,'nightEdge',z*.72,-f.travel*(1-z*.5),0,f.travel*z,128);
+    c.restore();
+  }
   if(reduced)return;
   // Spires erupt outwards from the impact, then fracture at different times.
-  for(let i=0;i<4;i++){
-    const t=(age-.19-i*.047)/.45;
+  for(let i=0;i<6;i++){
+    const t=(age-.19-i*.045)/.42;
     if(t<0||t>=1)continue;
-    const side=i%2?1:-1,x=side*w*(i<2?.19:.36),y=w*(i<2?.21:.07);
+    const a=i*2.4+f.dir,d=w*(.17+i*.055),x=d*Math.cos(a),y=d*Math.sin(a)*.84+w*.09;
     iceSpire(c,x,y,w*(i<2?.48:.34),t,unit((1-t)*6),.24);
     burstArt(c,'ice',x*1.15,y-w*.2,w*.46,(t-.29)*1.42);
   }
@@ -291,23 +308,25 @@ export function craneWings(c,f,age,u,reduced,decal){
   c.rotate(f.dir);
   // The wing roots lead from the palms to the centre of the two hit discs.
   c.save();
-  c.translate(-73*(1-open)**2+release*78,0);c.rotate(pi/2);
-  decal(c,0,0,w*.85,w*.86,'frost-wing',4,0,3*open+4*release,unit((1-u)*6));
+  c.translate(-85*(1-open)**2+release*48,0);c.rotate(pi/2);
+  const fold=ease((age-.204)/.19);
+  decal(c,0,0,w*(.93-.41*fold),w*.74,'frost-wing',4,0,3*open+4*release,unit((1-u)*6));
   c.restore();
   if(reduced)return;
   for(const side of [-1,1]){
-    const y=side*84;
-    const slash=unit((age-.15)/.29);
+    const y=side*(104-97*fold);
+    const slash=unit((age-.15)/.25);
     if(slash>0&&slash<1){
       c.save();c.translate((slash-.21)*w*.22,y);c.rotate(-side*.68);
       slashArt(c,w*.58,slash,'#fff1a5');c.restore();
     }
-    burstArt(c,'gold',0,y,w*.38,(age-.191)/.27,.95);
+    burstArt(c,'feather',0,y,w*.3,(age-.191)/.25,.95);
+    if(side===1)burstArt(c,'gold',0,0,w*.57,(age-.39)/.19);
     for(let i=0;i<3;i++){
       const t=(age-.107-i*.051)/.36;
       if(t<=0||t>=1)continue;
       c.save();
-      c.translate(w*(-.15+.54*t),y*ease(t*3)+side*w*(.15-i*.09)*Math.sin(pi*t));
+      c.translate(w*(-.15+.32*t),y*ease(t*3)+side*w*(.15-i*.09)*Math.sin(pi*t));
       c.rotate(side*(.88-1.75*t));
       frames(c,edges,0,5*t,0,0,w*.32,w*.19,unit(t*7)*unit((1-t)*5));
       c.restore();
@@ -317,9 +336,40 @@ export function craneWings(c,f,age,u,reduced,decal){
 
 // Two cuts converge on the target, then break apart into radiating fronts.
 // The counter crosses the first strike at a steeper angle.
+let shieldRow;
+function goldenShield(){
+  if(shieldRow||!atlas[flow]||typeof document==='undefined')return shieldRow;
+  const img=atlas[flow],s=img.width/6;
+  const row=document.createElement('canvas');
+  row.width=6*160;row.height=160;
+  const ctx=row.getContext('2d');
+  ctx.drawImage(img,0,s*2,img.width,s,0,0,row.width,row.height);
+  const pixels=ctx.getImageData(0,0,row.width,row.height),p=pixels.data;
+  for(let i=0;i<p.length;i+=4){
+    const light=p[i+1],white=Math.min(p[i],p[i+2]);
+    p[i]=light;p[i+1]=.62*light+.38*white;p[i+2]=white*.83;
+  }
+  ctx.putImageData(pixels,0,0);shieldRow=row;
+  return row;
+}
 export function goldenReprisal(c,f,age,reduced){
   const {size:w,delay,counter,dir}=f;
+  if(f.guard){
+    const strength=unit(age*12)*unit((f.duration-age)*7);
+    const flash=f.block===undefined?0:unit(1-(age+f.at-f.block)/.21);
+    c.translate(0,-6);
+    frames(c,goldenShield(),0,age*(reduced?6:14),0,0,w*.83,w*.91,strength*(age<.45?.98:.66),true);
+    if(!reduced&&age<.45)scatter(c,'gold',w*.87,age/.45,.74);
+    if(flash)burstArt(c,'gold',0,0,w*1.24,1-flash);
+    return;
+  }
   const inwards=unit(age/delay),out=unit((age-delay)/.42);
+  if(counter&&f.reach&&age<delay+.137){
+    c.save();c.rotate(dir);
+    const d=f.reach*inwards;
+    trail(c,'sunEdge',.26+.72*unit((age-delay)/.137),-f.reach+d*.5,0,d*1.14,f.perfect?225:148);
+    c.restore();
+  }
   const count=counter?4:2;
   for(let j=0;j<count;j++){
     const angle=dir+pi*2*j/count+(counter?.78:-.36);
@@ -331,15 +381,16 @@ export function goldenReprisal(c,f,age,reduced){
     c.restore();
   }
   if(age<delay)return;
-  burstArt(c,'gold',0,0,w*(counter?1.16:.86),out);
+  burstArt(c,'gold',0,0,w*(counter?1.05:.66),out);
+  if(f.perfect)burstArt(c,'fire',0,0,w*.63,out);
   if(reduced)return;
-  for(let i=0;i<(counter?8:5);i++){
+  for(let i=0;i<(counter?6:4);i++){
     const t=unit((out-.025*(i%3))*1.08);
     if(!t||t===1)continue;
     const angle=dir+i*2.4+.32*t;
-    const d=w*(.12+.39*ease(t));
+    const d=w*(.07+.29*ease(t));
     c.save();c.rotate(angle);
-    frames(c,'impact-wisp',3,5*t,d,0,w*.38,w*(i%2?.19:.34),unit((1-t)*3));
+    frames(c,'impact-wisp',3,5*t,d,0,w*.27,w*.14,unit((1-t)*3));
     c.restore();
     burstArt(c,'gold',d*Math.cos(angle),d*Math.sin(angle)-w*.21*4*t*(1-t),w*.24,t,.87);
   }

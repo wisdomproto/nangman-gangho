@@ -304,6 +304,7 @@ export class Battle{
   target(id,camp=null){
     const h=this.hero;
     const within=this.mobs.filter(e=>e.hp>0&&!(e.seal>this.time)&&(!camp||camp===e.camp)&&dist(h,e)<=(techniques[id]?.range||82)+e.r);
+    if(id===26&&within.some(e=>e.boss))return within.find(e=>e.boss);
     if(id===4||id===51)within.sort((a,b)=>Number(b.boss)-Number(a.boss)||b.hp-a.hp||dist(h,a)-dist(h,b));
     else if((id===2||id===26)&&camp&&within.length>1){
       return linearTarget(this,id,within);
@@ -337,13 +338,13 @@ export class Battle{
       const face=Math.cos(dir)<0?-1:1;
       this.sound('cast',id,dir);
       if(id===12){
-        this.visual('sweep',hero,.295,{dir,size:radius});
+        this.visual('sweep',hero,.295,{dir,size:radius,kind:id});
         for(const e of this.mobs){
           if(dist(hero,e)<=radius+e.r&&Math.cos(angle(hero,e)-dir)>.31)this.damage(e,force,id,{dir});
         }
       }else if(id===13){
         const length=dist(hero,p);
-        this.visual('palm',hero,.31,{length,dir});
+        this.visual('palm',hero,Math.max(.01,length/1180),{length,dir});
         this.event(length/1180,()=>{
           this.visual('inner',p,.34,{row:0,size:radius*2.2,face,dir,kind:id});
           strike(p,radius);
@@ -352,7 +353,7 @@ export class Battle{
         for(let n=0;n<3;n++)this.event(.094*n,()=>{
           this.beat(action,n);
           if(target.hp>0&&dist(hero,target)<200){p.x=target.x;p.y=target.y}
-          this.visual('inner',around(p,dir+Math.PI/2,13*(n-1)),.22,{row:1,size:137,face,dir,kind:id,sequence:n});
+          this.visual('inner',around(p,dir+Math.PI/2,13*(n-1)),n===2?.29:.155,{row:1,length:dist(hero,p),size:[109,132,175][n],face,dir,kind:id,sequence:n});
           strike(p,radius,n===2);
         });
       }else if(id===15){
@@ -360,7 +361,7 @@ export class Battle{
           this.beat(action,n);
           const tilt=dir+n*TAU/5;
           const tip=around(p,tilt,radius*.42);
-          this.visual('plum',tip,.395,{dir:tilt,size:radius*1.27});
+          this.visual('plum',tip,n===4?.41:.176,{dir:tilt,size:radius*1.27,sequence:n,from:angle(hero,tip),length:dist(hero,tip)});
           strike(tip,radius*.62,n===4);
         });
       }else if(id===16){
@@ -696,7 +697,7 @@ export class Battle{
       if(f.type==='charge'&&this.hunt){
         f.x=this.hero.x;f.y=this.hero.y;
       }else if(f.type==='beam'){
-        stepRay(this,f);
+        stepRay(this,f,strikeHeight);
       }else if(f.type==='volley'||f.type==='whirlwind'){
         f.step(t);
       }else if(f.type==='rite'){

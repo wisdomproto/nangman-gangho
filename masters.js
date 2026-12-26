@@ -10,7 +10,7 @@ export function bookProgress(p,id){
 // Each row is in icon / frame-sheet order, independent of unlock order.
 // name, discipline, pattern, per-hit coefficient, maximum hits on one enemy,
 // cooldown, cast reach, impact radius or half width, windup, release hold, duration, description
-export const fingerRay={pulses:1,power:315,interval:0,life:.215,reach:512,width:8,speed:6400,spread:0};
+export const fingerRay={pulses:1,hits:4,power:315,interval:0,life:.215,reach:512,width:8,speed:6400,spread:0};
 const table=[
  ['청월참','검법','왕복 검기',78,2,3.2,240,56,.11,.16,.70,'초승달 검기가 돌아오며 한 번 더 베어요.'],
  ['벽공장','장법','관통 장풍',102,1,2.9,290,88,.13,.18,.47,'손에서 뻗은 장력이 직선 경로의 적들을 밀어내요.'],
@@ -20,7 +20,7 @@ const table=[
  ['철산고','체술','돌파',164,1,4.3,264,83,.14,0,.42,'어깨로 부딪혀 길을 열고 적들을 멀리 밀어요.'],
  ['양의검','검법','교차 베기',121,2,4.2,234,140,.14,0,.46,'엇갈리는 두 검흔이 교차점의 적을 두 번 베어요.'],
  ['면장','장법','지연 파동',86,3,5.2,263,165,.16,.22,1.06,'첫 장력이 스민 자리에 더 큰 파도가 두 번 밀려와요.'],
- ['탄지신통','지법','일선 관통',fingerRay.power,fingerRay.pulses,4.8,369,fingerRay.width,.15,.32,.45,'검지 끝에 기를 모아 빛 한 줄기를 쏴요. 일직선으로 뻗어 경로에 있는 적을 한 번씩 꿰뚫어요.'],
+ ['탄지신통','지법','관통 · 집중 타격',fingerRay.power,fingerRay.hits,4.8,369,fingerRay.width,.15,.32,.45,'한 방에 쓰러뜨린 적을 관통해요. 처음 버틴 적에게 멈춰 총 4타를 집중해요. 보스에게는 피해가 30% 증가해요.'],
  ['빙백장','장법','빙결',225,1,5.2,283,170,.16,.23,.85,'얼음꽃이 피며 일반 적의 움직임을 잠시 멈춰요.'],
  ['학익장','장법','좌우 전개',132,2,5.1,219,214,.16,.24,.50,'학의 날개처럼 펼쳐진 양쪽 장풍이 정면에서 겹쳐요.'],
  ['금종조','외공','방어 반격',168,2,9.4,210,188,.12,0,1.56,'적 주변에 금빛 장력을 터뜨리고 1.2초간 방어해요. 첫 공격을 막으면 공격한 적 주변에 반격해요.'],

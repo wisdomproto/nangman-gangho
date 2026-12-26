@@ -37,18 +37,7 @@ export function guardWave(c,x,y,w,age,alpha,reduced){
   const phase=age*(reduced?5:12);
   frames(c,flow,2,phase,x,y,w,w,alpha,true);
 }
-function leaves(c,w,u,decal){
-  for(let i=0;i<6;i++){
-    const p=unit((u-i*.039)*1.24);
-    if(!p||p>=1)continue;
-    const a=i*2.4+p*1.24,d=w*(.06+.42*ease(p));
-    const size=w*(.11+.04*Math.sin(p*8+i));
-    c.save();c.translate(Math.cos(a)*d,Math.sin(a)*d*.59-w*.2*Math.sin(pi*p));
-    c.rotate(a+.5*Math.cos(i+7*p));
-    decal(c,0,0,size,size,'whirlwind',4,2,1.5+1.5*Math.sin(p*10+i),Math.sin(pi*p));
-    c.restore();
-  }
-}
+import {trail} from './opening-arts.js';
 export function innerArt(c,f,age,u,g,decal){
   const {row,face,size:w,sequence:j=0}=f,reduced=g.reducedMotion;
   const fade=unit((1-u)*4);
@@ -56,7 +45,7 @@ export function innerArt(c,f,age,u,g,decal){
   if(row===0){
     if(f.kind===13){
       c.translate(0,-28);c.rotate(f.dir);
-      if(!reduced)leaves(c,w,u,decal);
+      if(!reduced)trail(c,'leaves',u,0,0,w*1.46,w*1.46);
       burstArt(c,'jade',0,0,w*.9,u,.88);
     }else{
       c.scale(face,1);
@@ -76,7 +65,15 @@ export function innerArt(c,f,age,u,g,decal){
       // End the wake in front of the caster and expose the knuckles over
       // the spark. Only the trailing, dissipating pose reaches past the hit.
       const x=w*(.21*reach-.405+.08*unit((u-.5)*2));
-      if(!reduced)burstArt(c,'violet',w*.13,0,w*.6,u,.67);
+      if(!reduced){
+        const span=Math.max(24,(f.length||w)-24);
+        c.save();c.scale(1,[.22,.88,-.45][j]);
+        trail(c,'hook',u,-span*.5,0,span*1.31,180);
+        c.restore();
+        burstArt(c,j===2?'gold':'violet',w*.13,0,w*.72,u,.83);
+        if(j===2)scatter(c,'violet',w*1.27,u);
+      }
+      c.rotate([.12,-.41,.07][j]);
       frames(c,hands,0,poseAt(pose),x,0,w*.84,w*.89,fade);
     }else{
       const x=w*(.48*reach-.61);

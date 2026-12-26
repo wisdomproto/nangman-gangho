@@ -51,12 +51,13 @@ if(process.argv.includes('--json'))console.log(JSON.stringify(results));
 else console.table(results);
 assert.equal(results.length,55);
 for(const [id,n,power] of [[0,20,225],[1,30,1218],[2,25,1164],[3,25,674],[4,45,1660],[15,12,155],
-   [26,7,315],[30,4,243],[32,8,454],[41,26,722],[44,26,1142],[48,45,3010],[49,35,4530],[50,35,6258],[51,35,5440],[52,3,237],[53,31,6910],[54,8,448]]){
+   [26,1,0],[30,4,243],[32,8,454],[41,26,722],[44,26,1142],[48,45,3010],[49,35,4530],[50,35,6258],[51,35,5440],[52,3,237],[53,31,6910],[54,8,448]]){
   assert.equal(results[id].hit,n);
   assert.equal(results[id].primary,power);
 }
 // The near target takes heat + three burn ticks, while an overlap
 // elsewhere on the same grid takes heat and two direct explosions.
+assert.equal(results[26].total,1260);
 assert.equal(results[3].maxHits,3);
 assert.ok(results[37].lastMs-results[37].firstMs>=1750);
 assert.equal(results[48].maxHits,37);

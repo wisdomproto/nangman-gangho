@@ -32,6 +32,7 @@ for(let d=0;d<8;d++){
   const along=(r,l=0)=>add(r*ux-l*uy,r*uy+l*ux);
   const line=[124,211,297,389].map(r=>along(r));
   const outside=[along(250,-72),along(260,72),along(590),along(-100)];
+  for(const e of line)e.hp=1;
   cast(26,line[0]);tick(17);assert.equal(beams().length,0);
   tick(5);assert.equal(beams().length,1);
   const f=beams()[0];
@@ -47,6 +48,7 @@ for(let d=0;d<8;d++){
 {
   const {add,cast,tick,beams,hits}=scene();
   const primary=add(131,0),evades=add(422,0),crosses=add(320,94);
+  primary.hp=1;
   cast(26,primary);tick(21);
   assert.ok(hits.length===1&&hits[0].e===primary);
   const f=beams()[0],a=f.angle;
@@ -101,6 +103,7 @@ for(let ride=0;ride<4;ride++)for(let d=0;d<8;d++)for(const id of [2,26]){
   const {add,cast,tick,hits,beams}=scene(ride);
   const a=d*Math.PI/4;
   const line=[74,124,211,297].map(r=>add(Math.cos(a)*r,Math.sin(a)*r));
+  if(id===26)for(const e of line)e.hp=1;
   cast(id,line[0]);tick(id===26?28:71);
   assert.ok(beams().every(f=>f.view.y<0&&f.view.scale>0));
   tick(52);
@@ -115,6 +118,23 @@ for(let ride=0;ride<4;ride++)for(let d=0;d<8;d++)for(const id of [2,26]){
   assert.ok(line.includes(best));
   cast(26,best);tick(72);
   assert.equal(hits.length,4);assert.equal(nearest.hp,nearest.max);
+  assert.ok(hits.every(hit=>hit.e===line[0]));
+}
+{
+  const {g,add,cast,tick,hits}=scene();
+  const behind=add(205,0),boss=add(155,0,true),weak=add(120,0);
+  weak.hp=1;
+  assert.ok(g.target(26)===boss);
+  cast(26,boss);tick(85);
+  assert.deepEqual(hits.map(h=>h.e===weak?'weak':h.e===boss?'boss':'other'),['weak','boss','boss','boss','boss']);
+  assert.equal(behind.hp,behind.max);
+  assert.equal(boss.max-boss.hp,4*Math.round(315*1.3));
+}
+{
+  const {add,cast,tick,hits}=scene();
+  const front=add(110,0),rear=add(190,0);
+  front.hp=400;cast(26,front);tick(90);
+  assert.equal(hits.length,2);assert.equal(rear.hp,rear.max);
 }
 for(const id of [2,26]){
   const {g,add,cast,tick,beams,hits}=scene();

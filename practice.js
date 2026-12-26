@@ -91,6 +91,10 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false){
         e.hp=e.max=Math.ceil(defense*g.status.attack*artScale(id,g.status.points[id]));
       }
     }
+    if(id===26&&!boss){
+      // Two kills followed by a sturdy blocker and an untouched back row.
+      for(const e of g.mobs.slice(0,2))e.hp=e.max=1;
+    }
     if(id===43&&!boss){
       // Show the frost shell first, then let the following column break it.
       g.mobs[1].hp=g.mobs[1].max=Math.ceil(1.8*techniques[id].power*g.status.attack*artScale(id,g.status.points[id]));

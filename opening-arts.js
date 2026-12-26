@@ -1,0 +1,132 @@
+import {burstArt} from './impact-art.js';
+
+const clamp=x=>Math.max(0,Math.min(1,x)),out=x=>1-(1-clamp(x))**3;
+const {sin,cos,PI}=Math;
+const strips={},N=18,cell=192;
+
+// Paint the two edges independently so that the crest rolls forward and
+// the tail frays. Bake once, never trace curves in a crowded battle.
+function stroke(c,path,width,color,opacity){
+  c.globalAlpha=clamp(opacity);c.fillStyle=color;c.beginPath();
+  for(const side of [1,-1])for(let i=0;i<=32;i++){
+    const t=side===1?i/32:1-i/32;
+    const [x,y]=path(t,side*width*sin(PI*t)**.83);
+    c.lineTo(x,y);
+  }
+  c.fill();
+}
+const inks=[
+  ['#04669b','#00dfbc','#acfdfc'],['#147444','#82ef39','#fff488'],
+  ['#541597','#b839ff','#ffd4ff'],['#b7094e','#ff356b','#ffc4cc']
+];
+function brush(c,path,w,id,u){
+  const [rim,body,light]=inks[id];
+  const fade=clamp((1-u)*2);
+  stroke(c,path,w*1.3,rim,.65*fade);
+  stroke(c,path,w,body,.96*fade);
+  for(let i=0;i<12;i++){
+    const start=.22*(1+sin(i*23+u*3)),end=.86+.14*cos(i*14+u*4);
+    stroke(c,(t,r)=>path(start+(end-start)*t,r+w*(1.28*sin(5*i)+.16*cos(14*t+i+8*u))),
+      w*(.045+.085*(i%3)),i%2?light:body,.79*fade);
+  }
+  stroke(c,path,w*.56,light,fade);
+  stroke(c,path,w*.29,'white',fade);
+}
+function debris(c,u,id){
+  for(let i=0;i<19;i++){
+    const q=clamp((u-.011*i)*1.28);
+    if(!q||q===1)continue;
+    const a=i*2.4+.66*q,dist=(47+29*sin(i*24))*out(q);
+    c.save();c.translate(cos(a)*dist,sin(a)*dist*.84+25*q*q-16*q);
+    c.rotate(a+q*(i%2?4:-3));
+    c.scale(.62+.42*sin(i*32),.18+.82*Math.abs(sin(9*q+i)));
+    c.globalAlpha=clamp((1-q)*3);
+    c.fillStyle=inks[id][0];c.beginPath();c.moveTo(-10,0);
+    c.bezierCurveTo(-1,-8,7,-5,11,0);c.bezierCurveTo(2,7,-4,6,-10,0);c.fill();
+    c.fillStyle=i%3?inks[id][1]:'#ffd650';c.beginPath();c.moveTo(-9,0);
+    c.quadraticCurveTo(0,-9,11,0);c.quadraticCurveTo(-2,2,-9,0);c.fill();
+    c.fillStyle='#ffffd6';c.fillRect(-6,-.6,12,1.2);
+    c.restore();
+  }
+}
+const paint={
+  arc(c,u){
+    const head=.08+1.26*out(u*2.6),tail=-1.34+2.52*u**1.6;
+    const edge=(t,r)=>{
+      const a=tail+(head-tail)*t,d=56+18*out(u*2)+r;
+      return [d*cos(a)-31,d*sin(a)];
+    };
+    brush(c,edge,13*(1-u*u),0,u);
+    for(let i=0;i<8;i++){
+      const a=tail+(head-tail)*i/8;
+      stroke(c,(t,r)=>[(32+t*44)*cos(a)-31,(32+t*44)*sin(a)+r],1,'#edffff',1-u);
+    }
+  },
+  gust(c,u){
+    for(const sign of [-1,1]){
+      brush(c,(t,r)=>[151*t-78,sign*(7+18*sin(PI*t))*sin(6*t-8*u)+r],7,1,u);
+    }
+  },
+  hook(c,u){
+    brush(c,(t,r)=>[145*t-71,r+(32*sin(PI*t)-8)*(1-u*1.7)],9,2,u);
+  },
+  cut(c,u){
+    const h=out(.29+u*2.7);
+    brush(c,(t,r)=>[166*(u*.82+(h-u*.82)*t)-83,r+19*sin(PI*t)-11],10*(1-u*.6),3,u);
+  },
+  leaves:(c,u)=>debris(c,u,1),
+  petals:(c,u)=>debris(c,u,3)
+};
+export function prepareOpening(){
+  for(const [key,draw] of Object.entries(paint)){
+    if(strips[key])continue;
+    const el=document.createElement('canvas');
+    el.width=cell*6;el.height=cell*3;
+    const c=el.getContext('2d');
+    for(let i=0;i<N;i++){
+      c.save();c.translate(cell*(i%6+.5),cell*(Math.floor(i/6)+.5));
+      draw(c,i/(N-1));c.restore();
+    }
+    strips[key]=el;
+  }
+}
+export function trail(c,key,u,x,y,w,h,alpha=1){
+  if(!strips[key]||u<0||u>=1)return;
+  const t=u*(N-1),a=c.globalAlpha;
+  for(let i=Math.floor(t);i<=Math.ceil(t);i++){
+    c.globalAlpha=a*alpha*(1-Math.abs(t-i));
+    c.drawImage(strips[key],i%6*cell,Math.floor(i/6)*cell,cell,cell,x-w/2,y-h/2,w,h);
+  }
+  c.globalAlpha=a;
+}
+export function openingFx(c,f,u,reduced){
+  c.translate(0,-29);
+  if(f.type==='plum'&&!reduced&&u<.48){
+    c.save();c.rotate(f.from);c.scale(1,f.sequence%2?-1:1);
+    const span=Math.max(1,f.length-23);
+    trail(c,'cut',u/.48,-span*.5,0,span*1.24,118,.81);
+    c.restore();
+  }
+  c.rotate(f.dir);
+  if(f.type==='sweep'){
+    const w=f.size*2.42;
+    trail(c,'arc',u,w*31/192,0,w,w*.83);
+    if(!reduced)trail(c,'arc',(u-.13)*1.16,w*.13,0,w*.76,w*.64,.55);
+  }else if(f.type==='palm'){
+    const x=f.length*u;
+    if(x<1)return;
+    const start=Math.min(x,22);
+    trail(c,'gust',u*.69,(x+start)*.5,0,(x-start)*1.28,178);
+    burstArt(c,'jade',x,0,86,.08+.37*u);
+  }else{
+    const w=f.size;
+    c.rotate(.66);
+    trail(c,'cut',u,0,0,w*1.19,w);
+    if(f.sequence===4){
+      c.rotate(-.66);
+      c.translate(-w*.33,0);
+      burstArt(c,'plum',0,0,w*1.27,u);
+      if(!reduced)trail(c,'petals',u,0,0,w*2,w*2);
+    }
+  }
+}

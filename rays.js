@@ -1,4 +1,5 @@
 import {techniques,sixSwords,fingerRay} from './codex.js';
+import {burstArt} from './impact-art.js';
 import {drawPrism} from './prism.js';
 import {pointPose} from './forms.js';
 import {artScale} from './masters.js';
@@ -74,11 +75,50 @@ function castRays(g,id,target){
     for(let i=1;i<art.pulses;i++)g.event(i*art.interval,()=>fire(i));
   });
 }
-function stepRay(g,f){
+// Sweep in entry order even when a frame crosses several bodies. A survivor
+// permanently absorbs the shot, including when another skill finishes it.
+function focusRay(g,f,next,strikeHeight){
+  const {ray,ux,uy}=f;
+  if(f.lock){
+    const e=f.lock;
+    if(e.hp<=0||e.seal>g.time||!g.mobs.includes(e)){f.done=true;return}
+    const x=e.x-f.x-f.view.x,y=e.y-strikeHeight(e)-f.y-f.view.y;
+    f.view.a=Math.atan2(y,x);
+    f.view.scale=Math.hypot(x,y)/f.front;
+    while(f.count<fingerRay.hits&&g.time-f.lockAt>=f.count*.064){
+      if(e.hp<=0||e.seal>g.time)break;
+      f.count++;
+      const last=f.count===fingerRay.hits;
+      g.damage(e,f.power,26,{dir:f.angle,last});
+      if(last)g.visual('fingerBreak',e,.31,{lift:strikeHeight(e),dir:f.view.a,size:e.boss?282:203});
+    }
+    return;
+  }
+  const contacts=[];
+  for(const e of g.mobs){
+    if(e.hp<=0||e.seal>g.time||f.hit.has(e))continue;
+    const x=e.x-ray.x,y=e.y-ray.y,d=x*ux+y*uy;
+    if(d<f.front-e.r-12||d>next+e.r||Math.abs(x*uy-y*ux)>e.r+f.width)continue;
+    contacts.push({e,d});
+  }
+  contacts.sort((a,b)=>(a.d-a.e.r)-(b.d-b.e.r));
+  for(const {e,d} of contacts){
+    f.hit.add(e);
+    g.damage(e,f.power,26,{dir:f.angle,last:false});
+    if(e.hp<=0)continue;
+    f.front=Math.max(1,Math.min(ray.length,d));
+    f.lock=e;f.lockAt=g.time;f.count=1;
+    f.duration=g.time-f.at+.29;
+    return focusRay(g,f,next,strikeHeight);
+  }
+  f.front=next;
+}
+function stepRay(g,f,strikeHeight){
   if(f.wave!==g.lane?.group){f.done=true;return}
   const {ray,ux,uy}=f;
-  if(f.front>=ray.length)return;
+  if(f.front>=ray.length&&!f.lock)return;
   const next=Math.min(ray.length,(g.time-f.at)*f.speed);
+  if(f.id===26)return focusRay(g,f,next,strikeHeight);
   for(const e of g.mobs){
     if(e.hp<=0||e.seal>g.time||f.hit.has(e))continue;
     const dx=e.x-ray.x,dy=e.y-ray.y,along=dx*ux+dy*uy;
@@ -119,6 +159,21 @@ function drawRay(c,f,age,decal,reduced){
     }
   }
   c.restore();
+  if(f.lock){
+    const t=age+f.at-f.lockAt;
+    c.save();c.translate(front,0);
+    for(let j=0;j<fingerRay.hits;j++){
+      const u=(t-j*.064)/.145;
+      const last=j===fingerRay.hits-1;
+      if(!reduced&&j&&u>=-.44&&u<0){
+        const w=46+j*14;
+        decal(c,-front*(-u/.44),0,w,w*.72,'meridian-rays',4,1,2+u*3,.9);
+      }
+      burstArt(c,last?'gold':'plum',0,0,last?185:88+j*15,u,.95);
+
+    }
+    c.restore();
+  }
   const tip=82+34*Math.sin(Math.PI*reach);
   decal(c,front,0,tip,tip,'meridian-rays',4,1,Math.min(3,1.25+2*k),fade);
 }

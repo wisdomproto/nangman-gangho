@@ -65,7 +65,8 @@ function lamps(g){
       case 'inkCut':add(f.x,f.y,colors[1],f.radius*.66,.48*pulse);break;
       case 'beam':{
         const col=f.id===2?swordColors[f.index]:tint(f.id);
-        add(f.ray.x+f.ux*f.front,f.ray.y+f.uy*f.front,col,99,pulse*.64);
+        if(f.lock)add(f.lock.x,f.lock.y,col,112+12*f.count,.82);
+        else add(f.ray.x+f.ux*f.front,f.ray.y+f.uy*f.front,col,99,pulse*.64);
         if(!f.index)add(f.ray.x,f.ray.y,f.id===2?'#ffdf87':col,128,pulse*.48);break;
       }
       case 'dragon':{

@@ -34,8 +34,8 @@ const tracks={
   8:[[-1,'open'],[-.52,'guard',-2],[0,'block',0,-2],[.088,'block',0,1],[.16,'guard']],
   9:[[-1,'open'],[-.65,'seal',0,1],[0,'wings',0,4],[.11,'wings',0,2],[.168,'seal']],
   11:[[-1,'open'],[-.64,'aim',-2],[-.27,'guide'],[0,'point',6],[.076,'guide',3],[.134,'point',6],[.235,'point',1]],
-  12:[[-1,'draw'],[-.43,'rise',-2,0,-.08],[0,'thrust',7],[.048,'chop',10,0,.08],[.17,'chop']],
-  13:[[-1,'chamber'],[-.56,'open',-3,0,-.08],[0,'push',6],[.052,'push',8,0,.052],[.131,'open',2],[.19,'chamber']],
+  12:[[-1,'draw'],[-.43,'rise',-4,2,-.14],[0,'thrust',9,3],[.056,'chop',13,0,.14],[.14,'chop',6],[.205,'draw']],
+  13:[[-1,'chamber'],[-.56,'open',-5,0,-.11],[0,'push',8],[.052,'push',11,0,.09],[.131,'open',5],[.205,'chamber']],
   16:[[-1,'guard'],[-.67,'knee',-2,1],[-.29,'tuck',0,5],[0,'kick',3,11],[.077,'kick',6,19,-.06],[.138,'tuck',2,10],[.177,'land',1],[.206,'guard']],
   17:[[-1,'guard'],[-.6,'hook',-2,1,-.07],[-.22,'hook',-3,5,-.12],[0,'smash',6],[.09,'smash',5],[.152,'land',1],[.2,'guard']],
   18:[[-1,'chop'],[-.42,'thrust',-2],[0,'rise',6,1,-.03],[.07,'rise',4],[.132,'draw']],
@@ -97,7 +97,10 @@ function combo(act,dir,time,elapsed){
   const force=1-smooth(clamp((elapsed-hold*.38)/hold));
   const reach=force*(last?10:7);
   const key=elapsed<hold?hits[act.beat]:last?ready:back;
-  return pose(key,dir,reach,act.id===14&&act.beat===1?3*force:0,.074*force);
+  const n=act.beat;
+  if(act.id===14)return pose(key,dir,[6,9,14][n]*force,n===1?5*force:0,[.06,-.12,.16][n]*force);
+  if(act.id===15)return pose(key,dir,[7,5,12,8,14][n]*force,[0,4,8,6,0][n]*force,[.11,-.14,0,-.15,.16][n]*force);
+  return pose(key,dir,reach,0,.074*force);
 }
 function kicks(act,dir,elapsed){
   if(act.beat===undefined)return pose('knee',dir,0,2);

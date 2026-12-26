@@ -129,7 +129,9 @@ function prepareSunBurst(source){
   return {sheet,count:cols,rows,rate};
 }
 // Do the one-time pixel conversion during loading, before the first impact.
+import {openingFx,prepareOpening} from './opening-arts.js';
 export async function prepareEffects(onProgress){
+  prepareOpening();
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)prepareRefraction();
   const special={'gold-dragon':prepareDragon,prism:preparePrism};
   const release=['frost-wing','silk-bell','sword-dance','glacier','thunder','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst',spiritSheet,...sheets];
@@ -878,16 +880,13 @@ function drawFx(c,f,t,g){
       c.translate(0,-39);c.rotate(f.dir+(ease(u*1.5)-.5)*1.94);
       stamp(0,127,121,u*3,31,0);break;
     case 'sweep':
+      if(f.kind===12){openingFx(c,f,u,g.reducedMotion);break}
       c.translate(0,-32);
       if(!g.reducedMotion)cutMotion(c,f.dir,f.size*2.3,u,'#55e7ff');
       c.rotate(f.dir+(ease(u*1.6)-.5)*2.24);
       stamp(0,f.size*1.45,f.size*1.78,u*3,f.size*.46);break;
-    case 'palm':{
-      const travel=unit(a*1180/Math.max(1,f.length));
-      c.translate(0,-32);c.rotate(f.dir);c.translate(f.length*travel,0);
-      frames(c,'qi-currents',3,travel*3+2*unit((a-f.length/1180)/.109),0,0,141,112,fade);
-      break;
-    }
+    case 'palm':
+    case 'plum':openingFx(c,f,u,g.reducedMotion);break;
     case 'raiseFist':
       if(!f.action.cancelled){
         c.translate(f.target.x-f.x,f.target.y-f.y);
@@ -896,18 +895,19 @@ function drawFx(c,f,t,g){
       break;
     case 'crush':
       hammerFist(c,f.size,1,u,g.reducedMotion);break;
-    case 'plum':{
-      c.translate(0,-26);c.rotate(f.dir);
-      const k=ease(u*2.6);
-      c.translate(f.size*.18*(k-.6),0);
-      stamp(1,f.size*(.55+.57*k),f.size*.76,3*u);
-      if(!g.reducedMotion)scatter(c,'plum',f.size*1.22,u);
-      break;
-    }
     case 'taiji':swordWheel(c,f,u,g.reducedMotion);break;
     case 'inkCut':nineBlades(c,f,u,g.reducedMotion);break;
     case 'thunderCage':thunderCage(c,f,a,g.reducedMotion);break;
     case 'twinHit':twinImpact(c,f,u,g.reducedMotion);break;
+    case 'fingerBreak':{
+      c.translate(0,-f.lift);c.rotate(f.dir);
+      burstArt(c,'gold',0,0,f.size,u);
+      if(!g.reducedMotion){
+        scatter(c,'gold',f.size*1.17,u);
+        frames(c,'impact-bloom',2,u*5,0,0,f.size*.59,f.size*1.31,fade);
+      }
+      break;
+    }
     case 'beam':drawRay(c,f,a,decal,g.reducedMotion);break;
     case 'sun':drawSuns(c,f,t,decal,g.reducedMotion);break;
     case 'dragonBurst':dragonBurst(c,f,u,decal);break;
@@ -933,6 +933,10 @@ function drawFx(c,f,t,g){
       break;
     }
     case 'contact':{
+      if(f.kind>=12&&f.kind<=15){
+        burstArt(c,['jade','gold','violet','plum'][f.kind-12],0,-f.lift,f.size*(f.kind===15?.69:1.1),u);
+        break;
+      }
       if(f.kind===1){c.translate(0,-f.lift);inkContact(c,f.size,u);break}
       if(f.kind===51){burstArt(c,'gold',0,-f.lift,f.size*1.22,u,.94);break}
       if(f.kind===4){dragonContact(c,f,u,decal);break}

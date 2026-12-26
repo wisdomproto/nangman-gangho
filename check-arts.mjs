@@ -163,7 +163,7 @@ assert.deepEqual(syllabus[54],[3,36,0,1,23,24]);
 }
 // Redirect flying attacks when their target dies. Stay in the current camp,
 // continue from the previous position and hit the new target, even if it moves.
-for(const id of [30,38,39,51]){
+for(const id of [21,30,38,39,51]){
  const p=fresh();p.auto=false;p.owned.fill(1);
  const g=new Battle(p);g.preview=true;g.status.crit=0;g.mobs=[];
  const camp={},h=g.hero;

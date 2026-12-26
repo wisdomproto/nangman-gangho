@@ -153,12 +153,32 @@ export function flyingArt(c,f,age,k,reduced){
     if(!reduced)burstArt(c,needle?'plum':'ice',len*.07,0,len*.35,(age*4+j*.31)%1,.86*alpha);
   }else if(id===18){
     c.rotate(dir);
-    edge(c,.057+.86*k,w*1.22,-w*.17,0);
-    if(!reduced)edge(c,.03+.8*k,w*.72,-w*.25,7,.91);
+    if(f.returning)c.scale(1,-1);
+    if(!reduced)trail(c,'moon',k,-w*.13,0,w,w*1.19);
+    edge(c,.06+.77*k,w*1.12,-w*.17,0);
+    if(f.returning)burstArt(c,'ice',0,0,w*.62,.1+.49*k,.86);
   }else if(id===19){
-    c.scale(Math.cos(dir)<0?-1:1,1);
-    frames(c,hands,2,poseAt(.17+3.87*k),0,0,w*.83,w*.83,alpha);
-    if(!reduced)scatter(c,'gold',w*.96,k,.9);
+    c.rotate(dir);
+    const span=w*(.48+.68*k);
+
+    c.scale(1,Math.cos(dir)<0?-1:1);
+    frames(c,hands,2,poseAt(.17+3.87*k),-w*.12,0,span*.92,span*.92,alpha);
+    if(!reduced){
+      trail(c,'pressure',k,w*.035,0,w,span*1.16);
+      scatter(c,'gold',span,k,.9);
+    }
+  }else if(id===21){
+    c.rotate(dir);
+    if(!reduced)for(const p of f.trail||[]){
+      c.save();c.rotate(-dir);
+      const t=unit((k-p.phase)*1.8);
+      frames(c,edges,2,1+3*t,p.x-f.x,p.y-f.y+33*(Math.sin(pi*k)-Math.sin(pi*p.phase)),w*.5,w*.37,(1-t)*.63);
+      c.restore();
+    }
+    if(!reduced)trail(c,'cut',.09+.48*k,-w*.32,0,w*1.27,w*.74);
+    frames(c,edges,2,k*5,-w*.18,0,w*1.24,w*.87,1);
+    burstArt(c,'gold',0,0,w*.56,.12+.19*k);
+    burstArt(c,'plum',0,0,w*.62,.08+.26*k);
   }else return false;
   return true;
 }
@@ -365,16 +385,28 @@ function constellation(c,f,age,reduced){
 export function groundedArt(c,f,age,u,reduced){
   const {id,size:w,dir,sequence:j=0}=f;
   const fade=unit((1-u)*3.7);
-  if(id===20){
-    c.rotate(dir+f.turn);
-    if(f.mirror)c.scale(1,-1);
-    const p=ease(u*1.8);
-    frames(c,edges,1,.5+4.5*ease(u*.89),(p-.64)*w*.29,(p-.55)*w*.23,w,w,fade);
-    if(!reduced)scatter(c,'fire',w,u);
-  }else if(id===21){
+  if(id===18){
+    burstArt(c,'ice',0,-10,w,u);
+    if(!reduced&&!f.returning)scatter(c,'jade',w*1.25,u);
+  }else if(id===19){
     c.rotate(dir);
-    petals(c,(ease(u)-.66)*w*.67,-11,w*1.28,u);
-    burstArt(c,'plum',0,0,w*.97,u);
+    for(const sign of [-1,1]){
+      c.save();c.scale(1,sign);
+      burstArt(c,'gold',w*.1*u,w*.34*ease(u),w*.79,u,.83);
+      c.restore();
+    }
+  }else if(id===20){
+    c.rotate(dir+[.79,-.93,-.28][j]);
+    if(j===1)c.scale(1,-1);
+    const p=ease(u*1.8);
+    frames(c,edges,1,.5+4.5*ease(u*.89),(p-.64)*w*.29,(p-.55)*w*.23,w*.86,w*.86,fade*.87);
+    if(!reduced)trail(c,'talon',u,0,0,w,w);
+    if(j===2)burstArt(c,'fire',w*.19,0,w*.76,u,.92);
+  }else if(id===21){
+    if(!reduced)trail(c,'petals',u,0,0,w*1.34,w*1.34);
+    petals(c,0,0,w,u);
+    burstArt(c,'plum',0,0,w*.84,u);
+    if(f.final)burstArt(c,'gold',0,0,w*.53,u,.92);
   }else if(id===22){
     for(let i=0;i<3;i++){
       const t=unit((u-.084*i)*1.24);

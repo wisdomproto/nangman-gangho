@@ -630,7 +630,7 @@ function rite(c,f,age,u,reduced){
   const lift=f.aim?flightLift(id,k):f.rise?(id===41?0:57*ease(age/.12)):25;
   c.translate(0,-lift);
   if(f.aim){
-    if(!reduced&&id!==51)wake(c,f,age,lift);
+    if(!reduced&&id!==51&&id!==21&&id!==19)wake(c,f,age,lift);
     if(drawSpirit(c,f,age,k,decal,reduced))return;
     flyingArt(c,f,age,k,reduced);
     return;

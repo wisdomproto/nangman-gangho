@@ -237,6 +237,7 @@ export class Battle{
     }
     const label=this.text(e,String(raw),dot?'burn':shock?'shock':crit?'crit':'normal',undefined,impact?.sunIndex!==undefined);
     label.mark=dot?'火':hitMark(type)||(shock?'雷':'');
+    if(type===20&&!dot)label.y=Math.min(label.y,this.hero.y-(this.p.ride===4?89:111));
     if(type===44&&!dot&&Math.abs(e.x-this.hero.x)<90&&Math.abs(e.y-this.hero.y)<102)
       label.y=Math.min(label.y,this.hero.y-(this.p.ride===4?102:134));
     if(crit)label.critical=true;

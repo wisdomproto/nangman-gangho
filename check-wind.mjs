@@ -164,4 +164,22 @@ for(const id of [2,26]){
   const front=orbit(.65,Math.PI/2+.16,1,0),back=orbit(.65,Math.PI*1.5+.16,1,0);
   assert.ok(front.depth>0&&front.x<0&&back.depth<0&&back.x>0);
 }
+// Opening techniques use normal combat displacement and boss immunity.
+for(const id of [18,19,20])for(const boss of [true,false]){
+  const {add,cast,tick,hits}=scene();
+  const lead=add(140,0,boss),x=lead.x;
+  cast(id,lead);tick(150);
+  const power=e=>hits.filter(h=>h.e===e).map(h=>h.power);
+  assert.deepEqual(power(lead),id===18?[78,78]:id===19?[102]:[56,56,84]);
+  if(boss){assert.equal(lead.x,x);continue}
+  if(id===18)assert.ok(lead.x<x-45);
+  if(id===19)assert.ok(lead.x>x+80);
+}
+{
+  const {add,cast,tick,hits}=scene();
+  const group=[112,135,237,369,490,611].map(x=>add(x,0));
+  cast(21,group[0]);tick(160);
+  // First bloom hits two. Do not waste a hop on the second victim.
+  assert.deepEqual(group.map(e=>hits.filter(h=>h.e===e).length),[1,1,1,1,1,0]);
+}
 console.log('One piercing ray, six angles, all eight directions, moving targets, rotating wind and five hit windows OK');

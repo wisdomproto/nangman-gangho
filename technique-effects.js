@@ -56,6 +56,14 @@ export function stepArt(g,f){
   const a=f.from,b=f.control,c=f.aim;
   let x=(1-s)**2*a.x+2*s*(1-s)*b.x+s*s*c.x;
   let y=(1-s)**2*a.y+2*s*(1-s)*b.y+s*s*c.y;
+  if(f.id===18){
+    // Half ellipses share a tangent at the turnaround. The return leg
+    // ends at the player's current position, even after a sidestep.
+    const v=(1-Math.cos(Math.PI*s))*.5;
+    const arc=42*Math.sin(Math.PI*s)*(f.returning?-1:1);
+    x=a.x+(c.x-a.x)*v+arc*Math.sin(f.axis);
+    y=a.y+(c.y-a.y)*v-arc*Math.cos(f.axis);
+  }
   if(f.orbit){
     const w=f.orbit*Math.sin(Math.PI*s),theta=f.axis+Math.PI*s*Math.sign(w);
     x+=w*Math.cos(theta);y+=w*Math.sin(theta);
@@ -85,7 +93,7 @@ export function castArt(g,id,target){
     if(!e||e.hp<=0||e.seal>g.time)return false;
     const n=bank.get(e)||0;if(n>=art.hits)return false;
     bank.set(e,n+1);
-    g.damage(e,base,id,{origin,last:n+1===art.hits,...impact});return true;
+    g.damage(e,id===20&&n===2?base*1.5:base,id,{origin,last:n+1===art.hits,...impact});return true;
   };
   const disc=(p,radius,impact)=>{
     let n=0;
@@ -119,13 +127,13 @@ export function castArt(g,id,target){
       wave,trail:[],lastSample:g.time,dir:angle(from,to),...opts});
     curve(f,to,g.time,seconds,opts.bend||0);return f;
   };
-  const path=(from,to,width,hitSet)=>{
+  const path=(from,to,width,hitSet,extra)=>{
     const x=to.x-from.x,y=to.y-from.y,q=x*x+y*y||1;
     for(const e of g.mobs){
       if(e.hp<=0||hitSet.has(e))continue;
       const k=unit(((e.x-from.x)*x+(e.y-from.y)*y)/q);
       if(Math.hypot(e.x-from.x-k*x,e.y-from.y-k*y)<=width+e.r*.42){
-        hitSet.add(e);strike(e,from,{dir:angle(from,to)});
+        hitSet.add(e);strike(e,from,{dir:angle(from,to),...extra});
       }
     }
   };
@@ -155,29 +163,65 @@ export function castArt(g,id,target){
         show(h,size*1.13,art.span,{follow:h});
         pulses(art.hits,art.span/art.hits,j=>later(.09,()=>disc(point(h),r,{last:j===art.hits-1})));
         break;
-      case 18:
-        stream(hand,end,.32,r,.36,()=>stream(end,h,.38,r,.36));break;
-      case 19:
-        stream(hand,end,.42,r);break;
+      case 18:{
+        const leg=returning=>{
+          const hit=new Set();
+          fly(returning?end:hand,returning?h:end,returning?.38:.32,r*2.6,{
+            axis:a,dir:a+(returning?1:-1)*Math.PI/2,returning,onMove:(prev,f)=>path(prev,f,r,hit,returning?
+              {pull:true,dir:a,last:true}:{dir:a}),
+            onLand:at=>{
+              show(at,returning?110:166,.23,{dir:a,returning});
+              if(!returning)leg(true);
+            }
+          });
+        };
+        leg(false);break;
+      }
+      case 19:{
+        const hit=new Set();
+        fly(hand,end,.42,r*2.6,{
+          onMove:(prev,f)=>path(prev,f,r*(.48+.68*f.phase),hit,{dir:a}),
+          onLand:at=>show(at,2.4*r,.26,{dir:a})
+        });
+        break;
+      }
       case 20:
         pulses(3,.106,j=>{
           g.beat(act,j,a);
-          show(offset(start,a,85),236,.31,{turn:(j-1)*.37,mirror:!!(j%2)});
-          for(const e of g.mobs)if(distance(start,e)<=r+e.r&&Math.cos(angle(start,e)-a)>.39)strike(e,start,{dir:a});
+          show(offset(start,a,91),j===2?246:203,j===2?.29:.157,{dir:a,sequence:j});
+          for(const e of g.mobs)if(distance(start,e)<=r+e.r&&Math.cos(angle(start,e)-a)>.39)
+            strike(e,start,{dir:a,index:j});
         });break;
-      case 21:case 32:{
-        const visited=new Set(),limit=id===21?4:8;
+      case 21:{
+        // Splash victims have already spent their one hit. Skip them when
+        // bouncing, and replace a dead mark while the flower is airborne.
+        const next=pos=>nearest(pos,187,bank);
+        const hop=(from,to,n)=>{
+          if(!to||n>=4)return;
+          fly(from,to,.084+distance(from,to)/1950,105,{
+            bend:n%2?.88:-.88,sequence:n,seek:next,
+            onLand:at=>{
+              const center=point(at);
+              disc(center,r);
+              const dest=n<3&&next(center);
+              show(center,dest?144:199,dest?.29:.44,{sequence:n,final:!dest});
+              if(dest)hop(center,dest,n+1);
+            }
+          });
+        };
+        hop(hand,enemy,0);break;
+      }
+      case 32:{
+        const visited=new Set();
         const chain=(from,to,n)=>{
-          if(!to||n>=limit)return;
+          if(!to||n>=8)return;
           visited.add(to);
           const dest=point(to);
-          if(id===32){
-            const mid={x:(from.x+dest.x)/2,y:(from.y+dest.y)/2};
-            show(mid,distance(from,dest)+40,.235,{dir:angle(from,dest),bolt:true});
-          }else show(dest,163,.40,{dir:angle(from,dest)});
-          later(id===32?.066:.118,()=>{
-            if(id===32)strike(to,from);else disc(dest,r);
-            chain(dest,nearest(dest,id===32?r:187,visited),n+1);
+          const mid={x:(from.x+dest.x)/2,y:(from.y+dest.y)/2};
+          show(mid,distance(from,dest)+40,.235,{dir:angle(from,dest),bolt:true});
+          later(.066,()=>{
+            strike(to,from);
+            chain(dest,nearest(dest,r,visited),n+1);
           });
         };
         chain(hand,enemy,0);break;
@@ -447,6 +491,7 @@ export function wake(c,f,age,lift){
 }
 
 export function flightLift(id,k){
+  if(id===21)return 25+33*Math.sin(Math.PI*k);
   if(id===49)return 38+83*Math.sin(Math.PI*k);
   if(id===38)return 38+44*Math.sin(Math.PI*k);
   return 38;

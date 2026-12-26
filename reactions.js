@@ -52,7 +52,7 @@ export function strikeAge(elapsed){
 function react(g,e,id,crit,impact,lift){
   const b=blows[id]??basic;
   const origin=impact?.origin??g.hero;
-  const dir=impact?.dir??Math.atan2(e.y-origin.y,e.x-origin.x);
+  let dir=impact?.dir??Math.atan2(e.y-origin.y,e.x-origin.x);
   const finish=impact?.last;
   // Coalesce flashes and recoil, never the damage of the individual blades.
   if(id===48){
@@ -71,6 +71,13 @@ function react(g,e,id,crit,impact,lift){
     stop(g,e.boss&&id>=41?.018:0,id>=41?3.5:1.8);
   }
   if(impact?.pull)distance=-Math.min(72,Math.hypot(e.x-origin.x,e.y-origin.y)*.45);
+  if(id===18&&impact?.pull){
+    distance=-clamp(Math.hypot(e.x-g.hero.x,e.y-g.hero.y)-52,0,78);
+    dir=Math.atan2(e.y-g.hero.y,e.x-g.hero.x);
+    up=13;stun=.18;
+  }
+  if(id===19){distance=95;up=19;stun=.235}
+  if(id===20){distance=finish?42:0;up=finish?26:3;stun=finish?.22:.116}
   const swirl=id===40&&impact?.pull;
   if(swirl&&!g.reducedMotion)up=17;
   if(impact?.lock)stun=impact.lock;

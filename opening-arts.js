@@ -17,7 +17,9 @@ function stroke(c,path,width,color,opacity){
 }
 const inks=[
   ['#04669b','#00dfbc','#acfdfc'],['#147444','#82ef39','#fff488'],
-  ['#541597','#b839ff','#ffd4ff'],['#b7094e','#ff356b','#ffc4cc']
+  ['#541597','#b839ff','#ffd4ff'],['#b7094e','#ff356b','#ffc4cc'],
+  ['#954106','#ffb421','#fff39c'],['#741122','#ff4215','#ffcf58'],
+  ['#2942aa','#299eff','#c0feff']
 ];
 function brush(c,path,w,id,u){
   const [rim,body,light]=inks[id];
@@ -60,6 +62,36 @@ const paint={
     for(let i=0;i<8;i++){
       const a=tail+(head-tail)*i/8;
       stroke(c,(t,r)=>[(32+t*44)*cos(a)-31,(32+t*44)*sin(a)+r],1,'#edffff',1-u);
+    }
+  },
+  moon(c,u){
+    // The inner blade splits into ripples and rejoins the outer edge.
+    for(const s of [-1,1]){
+      const curve=(t,r)=>{
+        const a=(t-.5)*2.65,d=70+r+s*7*sin(PI*t)*sin(PI*u*2);
+        return [d*cos(a)-48,d*sin(a)];
+      };
+      brush(c,curve,s>0?6:3,s>0?6:0,.12);
+    }
+  },
+  pressure(c,u){
+    for(const s of [-1,1]){
+      const front=(t,r)=>[12+r-57*t*t+8*sin(8*t-9*u),s*(76*t+4)];
+      brush(c,front,7,4,u*.65);
+      for(let i=0;i<6;i++){
+        const y=15+10*i,x=35-y*y/110;
+        stroke(c,(t,r)=>[x-76*t,y*s+r+4*sin(8*t+18*u+i)],2,'#fff8ba',.62);
+      }
+    }
+  },
+  talon(c,u){
+    for(const j of [-1,0,1]){
+      const v=clamp((u+.02-j*.045)*1.1);
+      const rake=(t,r)=>{
+        const x=v*v*.85+(out(.26+v*2.65)-v*v*.85)*t;
+        return [158*x-79,r+33*(x*x-.4)+j*(12+15*x)];
+      };
+      brush(c,rake,6.4-3*v,5,v);
     }
   },
   gust(c,u){

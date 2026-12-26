@@ -473,20 +473,20 @@ function whirlpool(c,f,age,u,reduced){
 }
 
 function constellation(c,f,age,reduced){
-  const w=f.size*.3;
-  // The seven star positions use the same angular step as the seven cuts.
-  // Each point lights when its blade falls and sheds a separate trail.
+  const {stars,period}=f;
+  const fade=unit((f.duration-age)/.34);
   for(let j=0;j<7;j++){
-    const t=age-.15*j;
+    const t=age-period*j;
     if(t<0)break;
-    const a=j*2.4,d=j===6?0:w*.68,alpha=unit(t/.064)*unit((f.duration-age)/.23);
-    const x=d*Math.cos(a),y=d*Math.sin(a);
-    burstArt(c,'ice',x,y,w*.92,t/.43,alpha);
-    if(reduced||j===0||t>.37)continue;
-    const b=a-2.4,dx=w*.68*Math.cos(b)-x,dy=w*.68*Math.sin(b)-y;
-    c.save();c.translate(x+dx*.5,y+dy*.5);c.rotate(Math.atan2(dy,dx));
-    storm(c,3,0,0,Math.hypot(dx,dy),w*.29,t/.37,.68*alpha);
-    c.restore();
+    const {x,y}=stars[j],k=unit(t/.093);
+    if(j){
+      const a=stars[j-1],dx=x-a.x,dy=y-a.y,d=Math.hypot(dx,dy);
+      c.save();c.translate(a.x,a.y);c.rotate(Math.atan2(dy,dx));
+      trail(c,'nightEdge',.33,k*d*.5,0,k*d*1.26,72,fade);
+      if(!reduced)storm(c,3,d*.5,0,d,60,t/.32,.7*fade);
+      c.restore();
+    }
+    burstArt(c,'gold',x,y,72,.1+.13*Math.sin(t*10)**2,fade);
   }
 }
 

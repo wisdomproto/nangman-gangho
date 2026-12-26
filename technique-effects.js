@@ -6,7 +6,7 @@ import {techniques,slamFlight} from './codex.js';
 import {artScale} from './masters.js';
 import {atlas} from './actors.js';
 import {flap} from './spirit-flight.js';
-import {startPair,advancePair} from './twin-flight.js';
+import {startPair,advancePair,pawY} from './twin-flight.js';
 import {burstArt,scatter,slashArt} from './impact-art.js';
 
 const tau=Math.PI*2,unit=x=>Math.min(1,Math.max(0,x));
@@ -35,7 +35,7 @@ function curve(f,to,time,seconds,bend,turn=false){
   f.from=point(f);f.start=time;f.flight=seconds;f.aim=to;
   // Face the destination at launch. Knockback can move a nearby target
   // back across the take-off point several times during one short flight.
-  if(f.id===49)f.facing=to.x<f.x?-1:1;
+  if(f.id===49||f.id===38)f.facing=to.x<f.x?-1:1;
   const d=distance(f,to),dir=angle(f,to),tangent=turn?f.dir:dir+bend;
   f.control=offset(f,tangent,Math.min(255,d*(.42+.28*Math.abs(bend))));
 }
@@ -91,7 +91,7 @@ export function stepArt(g,f){
   if(f.pair)advancePair(f,g.time,g.reducedMotion);
   f.onMove?.(previous,f);
   if(s>=1){
-    f.done=true;f.onLand?.(c,f.dir);
+    f.done=true;f.onLand?.(c,f.dir,f.facing);
   }
 }
 
@@ -107,7 +107,9 @@ export function castArt(g,id,target){
     const n=bank.get(e)||0;if(n>=art.hits)return false;
     bank.set(e,n+1);
     const bonus=(id===20&&n===2)||(id===24&&n===1);
-    const scale=impact.thunder?1.6:(bonus||impact.perfect)?1.5:impact.iceBreak?0.4:id===30?1+n*.1:1;
+    const scale=id===36&&impact.last?1+n*.15:
+      id===37&&impact.last&&e.burn?1.75:
+      impact.thunder?1.6:(bonus||impact.perfect)?1.5:impact.iceBreak?0.4:id===30?1+n*.1:1;
     g.damage(e,base*scale,id,{origin,last:n+1===art.hits,...impact});
     if(id===33&&n===2&&e.hp>0){
       show(e,94,.17,{follow:e,primed:true});
@@ -320,15 +322,24 @@ export function castArt(g,id,target){
         }));
         break;
       }
-      case 37:case 47:{
-        const center=id===47?h:p;
-        if(id===47){h.guard=Math.max(h.guard,g.time+2);h.shieldUntil=g.time+2}
+      case 37:{
+        const period=(art.span-.36)/5;
+        show(p,r*2,art.span+.24,{period,field:true,under:true});
+        show(p,r*1.35,.38,{palm:true,dir:a,travel:distance(hand,p)});
+        pulses(6,period,j=>later(.18,()=>{
+          const last=j===5;
+          disc(p,r,{last});
+          if(last)show(p,r*2,.46,{impact:true});
+        }));
+        break;
+      }
+      case 47:{
+        h.guard=Math.max(h.guard,g.time+2);h.shieldUntil=g.time+2;
         const period=(art.span-.36)/(art.hits-1);
         pulses(art.hits,period,j=>{
-          const last=j===art.hits-1;
-          const at=point(center);
-          burst(at,r*(id===47?1.3:2),period+.29,{sequence:j,period,follow:id===47?h:null});
-          later(.087,()=>disc(at,r,{last}));
+          const at=point(h);
+          burst(at,r*1.3,period+.29,{sequence:j,period,follow:h});
+          later(.087,()=>disc(at,r,{last:j===art.hits-1}));
         });break;
       }
       case 49:{
@@ -378,7 +389,7 @@ export function castArt(g,id,target){
           const bend=(j%2?1:-1)*(id===38?.51:1.13-j*.076);
           const seconds=Math.min(.7,.21+distance(hand,to)/(id===39?970:1260)+.018*j);
           const width=({30:147,38:208,39:119})[id];
-          fly(hand,to,seconds,width,{bend,seek,sequence:j,onLand:(e,heading)=>{
+          fly(hand,to,seconds,width,{bend,seek,sequence:j,onLand:(e,heading,face)=>{
             if(wave!==g.lane?.group)return;
             const pos=point(e);
             if(id===30){
@@ -388,9 +399,13 @@ export function castArt(g,id,target){
               return;
             }
             if(id===39){show(pos,166,.46);disc(pos,r);return}
-            const mirror=Math.cos(heading)<0;
-            burst(pos,r*1.74,.57,{mirror});disc(pos,r*.79,{last:false});
-            later(.31,()=>{burst(pos,r*2.12,.81,{impact:true,mirror});if(!disc(pos,r))g.sound('impact',id,pos.x-h.x)});
+            const mirror=face<0;
+            show(pos,208,.56,{mirror,dir:heading});
+            disc(pos,r*.79,{last:false,lock:.32});
+            later(.31,()=>{
+              show(pos,r*2.12,.48,{impact:true,mirror,dir:heading});
+              if(!disc(pos,r,{last:true,roar:true}))g.sound('impact',id,pos.x-h.x);
+            });
           }});
         });break;
       }
@@ -493,17 +508,28 @@ export function castArt(g,id,target){
           later(.106,()=>disc(q,r,{lock:.66}));
         });break;
       case 35:
-        pulses(art.hits,.21,j=>{
-          const q=offset(p,a,(j-(art.hits-1)/2)*97);
-          show(q,r*1.85,.58,{rise:true,sequence:j});
-          later(.106,()=>disc(q,r,{dir:a}));
+        pulses(3,.21,j=>{
+          const q=offset(p,a,(j-1)*97),last=j===2;
+          show(q,r*(last?1.92:1.5),.47,{sequence:j,dir:a});
+          later(.106,()=>disc(q,r,{dir:a,last,staff:j}));
         });break;
-      case 36:case 45:
+      case 36:{
+        // Store the same seven world offsets for both the links and the strikes.
+        const stars=[[-.86,-.39],[-.59,-.58],[-.31,-.42],[0,-.14],[.68,-.28],[.76,.36],[.13,.48]]
+          .map(([x,y])=>({x:r*x,y:r*y}));
+        const period=(art.span-.42)/6;
+        show(p,r*2.5,1.44,{stars,period,under:true});
+        pulses(7,period,j=>{
+          const last=j===6,q={x:p.x+stars[j].x,y:p.y+stars[j].y};
+          show(q,r*(last?1.98:1.14),last?.54:.31,{burst:true,last,turn:j*.89});
+          later(.093,()=>disc(q,r,{last}));
+        });break;
+      }
+      case 45:
         pulses(art.hits,(art.span-.42)/(art.hits-1),j=>{
           const last=j===art.hits-1;
-          const q=offset(p,j*2.4,last?0:r*(id===36?.68:.52));
-          if(id===36&&j===0)show(p,r*3.35,1.23);
-          burst(q,r*(last?1.93:1.21),last?.6:.38,{impact:last&&id===45,turn:j*.89});
+          const q=offset(p,j*2.4,last?0:r*.52);
+          burst(q,r*(last?1.93:1.21),last?.6:.38,{impact:last,turn:j*.89});
           later(.093,()=>disc(q,r,{last}));
         });break;
       case 41:
@@ -618,8 +644,21 @@ export function flightLift(id,k){
   if(id===38)return 38+44*Math.sin(Math.PI*k);
   return 38;
 }
+
+export function whiteTiger(c,index,size,face,opacity){
+  const img=atlas['tiger-leap'],cell=img.width/4;
+  c.save();c.scale(face,1);c.globalAlpha*=opacity;
+  c.drawImage(img,index%4*cell+1,(index>>2)*cell+1,cell-2,cell-2,
+    -size*.79,-size*pawY[index],size,size);
+  c.restore();
+}
 export function drawSpirit(c,f,age,k,decal,reduced){
   const {id,size,dir,sequence}=f;
+  if(id===38&&atlas['tiger-leap']){
+    c.save();c.translate(0,20);
+    whiteTiger(c,Math.min(9,Math.floor(k*10)),size,f.facing??1,unit(age/.05));
+    c.restore();return true;
+  }
   if(id===49&&atlas.wingbeats){
     const face=f.facing??(f.aim.x>=f.from.x?1:-1);
     flap(c,2,k*.98,0,0,size*1.31,face,(k-.53)*1.14,unit(age/.036));

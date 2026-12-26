@@ -279,4 +279,33 @@ for(const count of [1,10]){
   tick(108);assert.equal(hits.length,6);
   assert.ok(e.x>x+90&&Math.cos(h.angle)>.95);
 }
+{
+  const {add,cast,tick,hits}=scene(),e=add(180,0),x=e.x;
+  cast(35,e);tick(150);
+  assert.equal(hits.length,3);
+  assert.ok(e.x>x+100);
+}
+{
+  const {add,cast,tick,hits}=scene();
+  cast(36,add(180,0));tick(200);
+  assert.equal(new Set(hits.map(hit=>hit.at.x)).size,7);
+  assert.equal(hits[6].power,hits[0].power*1.9);
+}
+{
+  const {add,cast,tick,hits}=scene(),e=add(180,0);
+  cast(37,e);tick(234);
+  const late=add(180,0);
+  tick(36);
+  assert.deepEqual(hits.filter(hit=>hit.e===e&&hit.power>=116).map(hit=>hit.power),[116,116,116,116,116,203]);
+  assert.equal(hits.find(hit=>hit.e===late).power,116);
+}
+for(const side of [-1,1]){
+  const {add,cast,tick,hits}=scene(),e=add(side*180,0),x=e.x;
+  cast(38,e);tick(85);
+  assert.equal(e.x,x);
+  tick(70);
+  assert.equal(hits.length,2);
+  assert.ok(hits[1].t-hits[0].t>=.31);
+  assert.ok((e.x-x)*side>90);
+}
 console.log('One piercing ray, six angles, all eight directions, moving targets, rotating wind and five hit windows OK');

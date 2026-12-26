@@ -6,7 +6,7 @@ import {fingertip,drawRay} from './rays.js';
 import {handForm} from './forms.js';
 import {castMotion} from './choreography.js';
 import {electric} from './elements.js';
-import {sheets,spiritSheet,tint,flightLift,drawSpirit,orbit,wake,cutMotion} from './technique-effects.js';
+import {sheets,spiritSheet,tint,flightLift,whiteTiger,drawSpirit,orbit,wake,cutMotion} from './technique-effects.js';
 import {burstArt,scatter,storm,frames} from './impact-art.js';
 import {drawDamage} from './damage-art.js';
 import {dancingCuts,craneWings,frostBreak,tidalPalm,goldenReprisal,swordWheel,hammerFist,innerArt,groundedArt,flyingArt,iceSpire,comet,guardWave} from './flow-art.js';
@@ -501,50 +501,68 @@ function gathering(c,f,t,g){
 function emblem(c,id,w,h,phase,alpha){
   decal(c,0,0,w,h,sheets[Math.floor((id-18)/6)],4,(id-18)%6,phase,alpha);
 }
-// Each pulse is a different part of the fire front. Keep the middle
-// clear between pulses so targets and their recoil stay visible.
 function fireFront(c,f,u,age,reduced){
-  const {size,sequence:j}=f;
-  const side=j%2?-1:1;
-  const strength=unit(age/.057)*unit((1-u)*2.2);
-  const travel=ease(u),r=size*.46;
-  c.save();c.scale(side,1);
-  decal(c,0,20,size*1.12,size*.39,'fissure',4,0,1+2*u,.69*strength);
-  if(!reduced){
-    orbit(c,37,size,age,u,.86*strength);
-    particle(c,'embers',size*.89,u,.8);
+  const {size:w,period}=f;
+  if(f.palm){
+    const k=unit(age/.18);
+    c.rotate(f.dir);
+    const x=-f.travel*(1-k*k);
+    if(!reduced)trail(c,'sunEdge',u,x-59,0,156,142);
+    frames(c,'hand-forms',2,5*u,x,0,w*.66,w*.66,unit(6*u)*unit(4*(1-u)));
+    if(k===1)burstArt(c,'fire',0,0,w,(age-.18)/.2);
+    return;
   }
-  for(let i=0;i<3;i++){
-    const s=unit(u*1.3-i*.14),lift=Math.sin(s*Math.PI);
-    const x=r*(-.71+i*.21+travel*(1.22-i*.19));
-    const h=r*(.39+.68*lift)*(i===1?1.18:.94);
-    if(s<=0||s>=1)continue;
-    decal(c,x,29-h*.34+(i-1)*26,r*1.07,h,'master4',4,1,
-      3*ease(s*.72),strength*(i===1?.87:.58)*unit(s*9));
+  // A single low bed of embers. Each wave rises on a different edge.
+  const t=age-.18;
+  if(t<0)return;
+  const fade=unit(t*16)*unit((period*5+.18-t)*5);
+  const beat=t/period,j=Math.floor(beat),v=beat-j;
+  c.translate(0,22);
+  decal(c,0,0,w,w*.59,'fissure',4,0,1+1.7*v,fade*.75);
+  if(j>=5)return;
+  for(let i=0;i<(reduced?3:6);i++){
+    const local=beat-i*.113,cycle=Math.floor(local);
+    if(cycle<0)continue;
+    const a=i*2.4+cycle*.96,q=local-cycle;
+    const d=w*(.21+.18*Math.sin(i*19+cycle)*.7+.10*q);
+    const h=w*(.22+.12*q);
+    decal(c,d*Math.cos(a),d*Math.sin(a)*.72-h*.24,h*1.22,h*.79,'master4',4,1,
+      3*q,fade*.92*unit(q*7)*unit((1-q)*5));
   }
-  c.restore();
+  if(!reduced)particle(c,'embers',w*.81,v,.73*fade);
 }
-// A rod emerges through the floor. A lightning sword enters from above.
-// Both arrive on the attack's actual collision tick.
+function earthStaff(c,f,age,u,reduced){
+  const last=f.sequence===2,w=f.size,k=unit(age/.106),out=unit((age-.106)/.36);
+  const h=w*.72;
+  c.translate(0,25);
+  c.save();c.rotate(f.dir);
+  decal(c,-49,0,142,66,'fissure',4,3,k*2+out,unit((1-u)*4));
+  c.restore();
+  c.save();c.beginPath();c.rect(-w*.5,-h,w,h+5);c.clip();
+  c.rotate(.11*Math.cos(f.dir));
+  c.translate(0,-h*.46+h*.81*(1-ease(k)));
+  emblem(c,35,w*.81,h,2*k+out,unit((1-u)*2));
+  c.restore();
+  if(age<.106)return;
+  burstArt(c,'gold',0,-7,w*.66,out);
+  if(!reduced)for(let i=0;i<(last?10:6);i++){
+    const v=unit((out-i*.018)*1.23),a=i*2.4,d=w*(.07+.36*ease(v));
+    const y=Math.sin(a)*d*.46-w*(.14+.07*(i%4))*4*v*(1-v);
+    decal(c,d*Math.cos(a),y,w*.22,w*.22,'fissure',4,2,3*v,unit((1-v)*4));
+  }
+}
 function verticalHit(c,f,age,u,reduced){
-  const sword=f.id===42,size=f.size,d=f.sequence%2?-1:1;
-  const peak=sword?.082:.106,k=unit(age/peak),out=unit((age-peak)/(f.duration-peak));
-  const w=size*(sword?.85:.76),h=size*.89;
-  const angle=sword?d*(.22+.34*(1-k)):(f.sequence-1)*.07;
-  const alpha=unit(k*5)*unit((1-out)*1.7);
-  c.save();c.translate(0,29);
-  if(!sword){
-    c.beginPath();c.rect(-w,-h*1.34,w*2,h*1.38);c.clip();
-  }
-  c.rotate(angle);c.translate(0,-h*.42+(sword?-h*.75*(1-k*k):h*.83*(1-ease(k))));
+  const size=f.size,d=f.sequence%2?-1:1;
+  const k=unit(age/.082),out=unit((age-.082)/(f.duration-.082));
+  const w=size*.85,h=size*.89,alpha=unit(k*5)*unit((1-out)*1.7);
+  c.save();c.translate(0,29);c.rotate(d*(.22+.34*(1-k)));
+  c.translate(0,-h*.42-h*.75*(1-k*k));
   emblem(c,f.id,w,h,2*k+ease(out*.84),alpha);
-  if(sword&&!reduced){
-    storm(c,1,0,h*.39,h*1.26,w*.87,u);
-  }
+  if(!reduced)storm(c,1,0,h*.39,h*1.26,w*.87,u);
   c.restore();
   if(out<=0)return;
-  decal(c,0,21,w*(.56+.7*ease(out)),h*.46,sword?'thunder':'impacts',4,sword?3:4,1+2*out,alpha*.84);
-  if(!reduced)scatter(c,sword?'violet':'gold',size,out);
+  decal(c,0,21,w*(.56+.7*ease(out)),h*.46,'thunder',4,3,1+2*out,alpha*.84);
+  if(!reduced)scatter(c,'violet',size,out);
 }
 function starBlade(c,f,age,u,reduced){
   const k=unit(age/.093),out=unit((age-.093)/(f.duration-.093));
@@ -552,11 +570,15 @@ function starBlade(c,f,age,u,reduced){
   c.save();c.rotate(Math.PI*.5+Math.sin(f.turn)*.52);
   const w=f.size*.92;
   const tip=-.66*w*(1-k*k);
-  frames(c,'edge-flow',3,age*19+f.turn,tip-w*.41,w*.058,w,w,alpha*unit(1-out*2.6),true);
+  trail(c,'spiritBlade',u,tip-w*.46,0,w,w,alpha*unit(1-out*2.6));
+  if(!reduced)trail(c,f.last?'sunEdge':'nightEdge',u,tip-w*.54,0,w*1.31,w*.76,alpha);
   c.restore();
   if(out>0){
-    decal(c,0,0,w,w*.69,'master4',4,0,2+ease(out),alpha*.61);
-    if(!reduced)scatter(c,'ice',w,out);
+    burstArt(c,f.last?'gold':'ice',0,0,w*.81,out);
+    if(!reduced&&f.last){
+      trail(c,'sunEdge',out,0,0,w*1.59,w*.85);
+      scatter(c,'ice',w*1.1,out);
+    }
   }
 }
 // The guard, afterimage, kick and finishing horn all have different
@@ -636,9 +658,10 @@ function rite(c,f,age,u,reduced){
   if(id===27)return frostBreak(c,f,age,u,reduced,decal);
   if(id===25)return tidalPalm(c,f,age,u,reduced,decal);
   if(id===29)return goldenReprisal(c,f,age,reduced);
-  if(id===35||id===42)return verticalHit(c,f,age,u,reduced);
+  if(id===35)return earthStaff(c,f,age,u,reduced);
+  if(id===42)return verticalHit(c,f,age,u,reduced);
   if(id===36&&f.burst)return starBlade(c,f,age,u,reduced);
-  if(id===37&&f.burst){
+  if(id===37){
     if(!f.impact)return fireFront(c,f,u,age,reduced);
     if(!reduced){
       if(u<.28)burstArt(c,'gold',0,-12,size*.73,u/.28);
@@ -695,14 +718,20 @@ function rite(c,f,age,u,reduced){
   if(f.mirror)c.scale(-1,1);
   if(id===38){
     if(!f.impact){
-      // Land and settle the paws, then leave only the roar on the second hit.
-      decal(c,-16+ease(age/.13)*28,0,size*.71,size*.71,spiritSheet,4,0,3,unit(1-age/.115));
-    }
-    burstArt(c,'ice',0,0,size,u,f.impact?.83:.66);
-    if(!reduced&&f.impact)for(const side of [-1,1]){
-      c.save();c.scale(side,1);
-      frames(c,'edge-flow',0,u*5,size*.22*ease(u),0,size*.58,size*.58,unit(4*(1-u)));
+      const face=f.mirror?-1:1;
+      c.save();c.translate(0,9);
+      if(!reduced)scatter(c,'gold',size*1.04,unit(age/.38));
+      if(atlas['tiger-leap'])whiteTiger(c,9+Math.min(6,Math.floor(age/.073)),size,face,unit((1-u)*3));
+      else emblem(c,38,size,size,3,unit((1-u)*3));
       c.restore();
+    }else{
+      burstArt(c,'gold',0,0,size*.58,u);
+      if(!reduced)for(let i=0;i<5;i++){
+        const v=unit((u-.034*i)*1.24),d=size*(.04+.39*ease(v));
+        c.save();c.rotate(i*Math.PI*.4+dir);
+        trail(c,'moon',v,d,0,size*.37,size*.65,unit((1-v)*3));
+        c.restore();
+      }
     }
   }else if(id===39){
     burstArt(c,'jade',0,0,size,u);

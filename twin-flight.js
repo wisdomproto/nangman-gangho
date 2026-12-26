@@ -61,7 +61,7 @@ export function azureRig(art,sheet){
 
 // Register the feet against the ground during stride, then follow the
 // extended forepaws through takeoff and contact.
-const pawY=[.69,.69,.69,.68,.64,.53,.60,.65,.66,.66,.66,.59,.54,.52,.61,.52];
+export const pawY=[.69,.69,.69,.68,.64,.53,.60,.65,.66,.66,.66,.59,.54,.52,.61,.52];
 export function drawPair(c,f,art,sheet,reduced){
   const {dragon,tiger:t,k,final}=f.pair;
   if(k<=0||!dragon.progress)return;

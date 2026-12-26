@@ -524,6 +524,8 @@ console.log('Migration, economy, enchants, equipment, presets and learning OK');
 }
 // A long automatic hunt must change location without rebuilding the field.
 {
+  // Keep camp placement independent of random draws in the 100-stage run.
+  state=seed;
   const x=fresh();x.step=65;x.level=42;
   x.owned=[6,3,2,2,1,0,1,1,1,0,1,1];x.decks[0]=[blinkId,seekerId,2,3,4,6,7,8];x.wear=[3,2,2,0];
   const g=new Battle(x),{hero,hunt,camera,info}=g;

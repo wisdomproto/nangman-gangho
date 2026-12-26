@@ -267,32 +267,33 @@ export function craneWings(c,f,age,u,reduced,decal){
   }
 }
 
-export function ringingBell(c,f,age,reduced,decal){
-  const w=f.size,crack=age-(f.breakAt??1.2);
-  if(crack>=.36)return;
-  const fade=unit((.36-crack)*6),phase=Math.max(0,age-.18)*16;
-  // Swing from the crown, then recoil when the counter triggers.
-  c.save();c.translate(0,-w*.39);
-  if(!reduced)c.rotate(.066*Math.sin(phase)+.105*Math.sin(unit(crack/.15)*2*pi));
-  const frame=crack>=0?3+4*crack/.36:Math.min(2,age*11)+unit((age-.18)*9)*(.5-.5*Math.cos(phase));
-  decal(c,0,w*.39-32,w*.83,w*.83,'silk-bell',4,2,frame,fade*(crack>=0?1:.74));
-  c.restore();
-  if(reduced)return;
-  for(const side of [-1,1]){
-    c.save();c.scale(side,1);
-    for(let i=0;i<2;i++){
-      const t=crack>=0?(crack-i*.055)/.3:(age*2.75+i*.5)%1;
-      if(t<0||t>=1)continue;
-      frames(c,'impact-wisp',3,5*t,w*(.14+.31*t),-15,w*.35,w*.61,
-        fade*unit(age*7)*Math.sin(pi*t));
-    }
-    for(let j=0;j<3;j++){
-      const t=(age*1.7+j/3)%1,angle=t*pi*2+age*3;
-      const d=crack<0?.22:.22+.32*ease(crack/.36);
-      burstArt(c,'gold',Math.cos(angle)*w*d,w*(.11-.46*t+.05*Math.sin(angle)),w*.21,t,fade*.93);
-    }
-    if(crack>=0)burstArt(c,'gold',w*crack,-10,w*.75,crack/.36);
+// Two cuts converge on the target, then break apart into radiating fronts.
+// The counter crosses the first strike at a steeper angle.
+export function goldenReprisal(c,f,age,reduced){
+  const {size:w,delay,counter,dir}=f;
+  const inwards=unit(age/delay),out=unit((age-delay)/.42);
+  const count=counter?4:2;
+  for(let j=0;j<count;j++){
+    const angle=dir+pi*2*j/count+(counter?.78:-.36);
+    const r=w*(.42*(1-inwards**2)+.04);
+    c.save();c.rotate(angle);
+    const t=unit((age-.5*delay)/.24);
+    frames(c,'impact-wisp',3,inwards*2+3*t,-r,0,w*.64,w*.54,
+      unit(age*38)*unit((1-t)*4));
     c.restore();
+  }
+  if(age<delay)return;
+  burstArt(c,'gold',0,0,w*(counter?1.16:.86),out);
+  if(reduced)return;
+  for(let i=0;i<(counter?8:5);i++){
+    const t=unit((out-.025*(i%3))*1.08);
+    if(!t||t===1)continue;
+    const angle=dir+i*2.4+.32*t;
+    const d=w*(.12+.39*ease(t));
+    c.save();c.rotate(angle);
+    frames(c,'impact-wisp',3,5*t,d,0,w*.38,w*(i%2?.19:.34),unit((1-t)*3));
+    c.restore();
+    burstArt(c,'gold',d*Math.cos(angle),d*Math.sin(angle)-w*.21*4*t*(1-t),w*.24,t,.87);
   }
 }
 

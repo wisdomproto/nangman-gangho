@@ -117,13 +117,30 @@ function field(){
 }
 {
   const {g,h,enemy,advance,cast,log}=field();
-  cast(44,enemy(130));advance(38);
-  assert.equal(handForm(h.state,g.time).frame,6);
-  advance(40);
+  const start=h.x,e=enemy(130),frames=new Set(),heights=[];
+  cast(44,e);
+  for(let i=1;i<=78;i++){
+    advance(1);
+    const m=handForm(h.state,g.time);
+    frames.add(m.frame);heights.push(m.air);
+    if(i===38){assert.equal(m.frame,6);assert.ok(h.x>start&&h.x<start+130)}
+    if(i<78)assert.equal(log.length,0);
+  }
+  assert.equal(frames.size,7);
+  assert.ok(Math.max(...heights)>120);
+  assert.equal(heights.at(-1),0);
+  assert.equal(h.x,start+130);
   assert.equal(handForm(h.state,g.time).frame,5);
   assert.equal(Math.round(log[0].at*1000),650);
   assert.equal(log[0].loss,968);advance(200);
   assert.equal(log.filter(d=>d.tick).length,3);
+}
+{
+  const {g,h,enemy,advance,cast,log}=field();
+  cast(44,enemy(174));advance(43);
+  g.request(dashId);g.cooldown=Infinity;advance(100);
+  assert.equal(log.length,0);
+  assert.ok(!g.fx.some(f=>f.id===44&&f.impact));
 }
 // Track the drawing pivots of the nine suns and the bursts replacing
 // them. Rotation and scale are local to each sprite after translation.

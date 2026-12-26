@@ -1,7 +1,7 @@
 import {launchWind} from './whirlwind.js';
 import {erupt} from './rupture.js';
 import {summon} from './volley.js';
-import {techniques,meteorFlight} from './codex.js';
+import {techniques,slamFlight} from './codex.js';
 import {artScale} from './masters.js';
 import {atlas} from './actors.js';
 import {flap,cel} from './spirit-flight.js';
@@ -285,10 +285,18 @@ export function castArt(g,id,target){
           disc(center,r*.63,{dir:a});
         }});break;
       case 29:{
-        const shell=show(h,size,art.span,{follow:h});
-        const bell=()=>{shell.breakAt=g.time-act.releaseAt;disc(point(h),r)};
-        disc(point(h),r);h.guard=Math.max(h.guard,g.time+1.2);h.shieldUntil=g.time+1.2;
-        h.counter={until:g.time+1.2,ring:bell};break;
+        // Lock the effect and damage to the same contact point. A hazard
+        // without a living attacker still gets blocked, but cannot be struck.
+        const punish=(source,counter)=>{
+          if(!alive(g,source)||wave!==g.lane?.group)return;
+          const at=point(source),delay=counter?.085:.115;
+          show(at,2*r,delay+.42,{counter,delay,dir:angle(h,at)});
+          later(delay,()=>disc(at,r,{last:counter}));
+          return true;
+        };
+        punish(enemy,false);
+        h.guard=Math.max(h.guard,g.time+1.2);h.shieldUntil=g.time+1.2;
+        h.counter={until:g.time+1.2,strike:source=>punish(source,true)};break;
       }
       case 33:
         for(let i=-2;i<=2;i++)stream(hand,offset(start,a+.186*i,art.range+94),.49,r*.84);
@@ -373,13 +381,24 @@ export function castArt(g,id,target){
           later(.085,()=>disc(q,r*(last?1.35:1),{last}));
         });break;
       }
-      case 44:
-        fly({x:p.x+212,y:p.y-387},p,meteorFlight,238,{under:true,onLand:()=>{
-          if(wave!==g.lane?.group)return;
-          show(p,2*r,.58,{under:true,ground:true});
-          burst(p,562,.68,{id:37,impact:true,under:true});
-          if(!disc(p,r))g.sound('impact',id,p.x-h.x);
-        }});break;
+      case 44:{
+        // Commit to a reachable landing site. Do not follow a fleeing foe or
+        // teleport when the target dies, the wave resets or the player dodges.
+        const end=offset(start,a,Math.min(art.range,distance(start,p)));
+        end.r=h.r;g.contain(end);
+        act.leap={start,end,span:slamFlight};
+        h.angle=a;
+        later(slamFlight,()=>{
+          if(act.cancelled||h.state!==act)return;
+          act.landedAt=g.time;
+          const floor=point(h);
+          show(floor,2*r,.52,{under:true,ground:true});
+          show(floor,2*r,.48,{impact:true,under:true});
+          if(!disc(floor,r,{last:true}))g.sound('impact',id,floor.x-h.x);
+          if(!g.reducedMotion)g.shake=Math.max(g.shake,6);
+        });
+        break;
+      }
     }
   });
 }

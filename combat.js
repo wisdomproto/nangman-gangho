@@ -163,9 +163,12 @@ export class Battle{
   hurtHero(power,source){
     const h=this.hero;
     if(h.guard>=this.time){
-      if(h.counter){
-        if(h.counter.until>=this.time)h.counter.ring();
-        h.counter=null;
+      const counter=h.counter;
+      h.counter=null;
+      if(counter&&counter.until>=this.time&&counter.strike(source)){
+        this.sound('impact',29);
+        h.blocked=this.time+.14;
+        return;
       }
       if(h.shieldUntil>this.time&&!(h.blocked>this.time)){
         const dir=angle(h,source);
@@ -234,6 +237,8 @@ export class Battle{
     }
     const label=this.text(e,String(raw),dot?'burn':shock?'shock':crit?'crit':'normal',undefined,impact?.sunIndex!==undefined);
     label.mark=dot?'火':hitMark(type)||(shock?'雷':'');
+    if(type===44&&!dot&&Math.abs(e.x-this.hero.x)<90&&Math.abs(e.y-this.hero.y)<102)
+      label.y=Math.min(label.y,this.hero.y-(this.p.ride===4?102:134));
     if(crit)label.critical=true;
     if(e.boss&&e.hp<=e.max*.54&&!this.second){
       this.second=true;e.next=this.time+.35;
@@ -497,6 +502,13 @@ export class Battle{
     if(act&&this.time>=act.at+act.wind+(act.id===54?techniques[54].span:act.hold||.21))h.state=null;
     if(h.state?.hold){
       h.moving=false;
+      if(act.leap&&!act.landedAt){
+        const {start,end,span}=act.leap;
+        const k=unit((this.time-act.releaseAt)/span),v=k*(1.3-.3*k);
+        h.x=start.x+(end.x-start.x)*v;
+        h.y=start.y+(end.y-start.y)*v;
+        this.contain(h);
+      }
       if((act.id===2||act.id===4||act.id===26||act.id===48)&&this.time<=act.at+act.wind){
         if(act.target.hp<=0)act.target=this.target(act.id,this.hunt?.focus)||act.target;
         if(act.target.hp>0&&dist(h,act.target)>32)h.angle=act.a=angle(h,act.target);
@@ -609,6 +621,7 @@ export class Battle{
       const a=bodies[i];
       if(a.home&&!a.camp.awake)continue;
       for(let j=-1;j<i;j++){
+        if(j<0&&this.hero.state?.leap&&!this.hero.state.landedAt)continue;
         const b=j<0?this.hero:bodies[j];
         const dx=a.x-b.x,dy=a.y-b.y,r=a.r+b.r;
         if(Math.abs(dx)>r||Math.abs(dy)>r)continue;
@@ -676,9 +689,8 @@ export class Battle{
     }
     for(const f of this.fx){
       if(!this.reducedMotion&&t>=(f.nextSmoke??f.at+.04)&&
-        (f.type==='seeker'||f.type==='rite'&&f.aim&&(f.id===30||f.id===44))){
-        const warm=f.id===44;
-        this.visual('mist',f,.38,{warm,dir:f.dir,lift:38,size:warm?142:81});
+        (f.type==='seeker'||f.type==='rite'&&f.aim&&f.id===30)){
+        this.visual('mist',f,.38,{warm:false,dir:f.dir,lift:38,size:81});
         f.nextSmoke=t+.05;
       }
       if(f.type==='charge'&&this.hunt){

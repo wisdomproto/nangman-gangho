@@ -9,7 +9,7 @@ import {electric} from './elements.js';
 import {sheets,spiritSheet,tint,flightLift,drawSpirit,orbit,wake,cutMotion} from './technique-effects.js';
 import {burstArt,scatter,storm,frames} from './impact-art.js';
 import {drawDamage} from './damage-art.js';
-import {dancingCuts,craneWings,frostBreak,tidalPalm,ringingBell,swordWheel,hammerFist,innerArt,groundedArt,flyingArt,iceSpire,comet,guardWave} from './flow-art.js';
+import {dancingCuts,craneWings,frostBreak,tidalPalm,goldenReprisal,swordWheel,hammerFist,innerArt,groundedArt,flyingArt,iceSpire,comet,guardWave} from './flow-art.js';
 import {azureRig,drawPair,twinImpact} from './twin-flight.js';
 import {inkDraw,nineBlades,inkContact,thunderCage} from './finishing-arts.js';
 import {atlas,cell,shadow,rider} from './actors.js';
@@ -282,11 +282,12 @@ function hero(c,g,lights,visibility=0,solo=false){
     ctx.translate(pose.dx,0);ctx.rotate(pose.tilt);ctx.scale(1+pose.squeeze,1-pose.squeeze);
     rider(ctx,g.p.skin,g.p.ride,t,face,h.stride,h.moving,m);
   };
+  const air=pose.up+(m?.air||0);
   if(visibility){
-    c.save();c.translate(h.x,h.y-pose.up);c.globalAlpha*=visibility;draw(c);c.restore();
-  }else figure(c,lights,h.x,h.y,112,32,pose.up,flash,draw);
+    c.save();c.translate(h.x,h.y-air);c.globalAlpha*=visibility;draw(c);c.restore();
+  }else figure(c,lights,h.x,h.y,112,32,air,flash,draw);
   if(solo)return;
-  const lift=Math.max(0,-(m?.y||0)-4);
+  const lift=Math.max(0,-(m?.y||0)-4)+(m?.air||0);
   line(c,h.x,h.y-(g.p.ride===4?84:115)-lift,53,5,h.hp/g.status.max,'#5bea7a');
   if(g.ally&&!visibility){
     const e=g.boss;
@@ -446,6 +447,18 @@ function gathering(c,f,t,g){
       const y=mounted?-91:-71;
       burstArt(c,'gold',Math.cos(dir)<-.39?-14:14,y,51,(age*3.8)%1,.94);return;
     }
+    c.translate(g.hero.x-f.x,g.hero.y-f.y);
+    if(!g.reducedMotion&&age>.1&&age<.34){
+      burstArt(c,'gold',f.x-g.hero.x,f.y-g.hero.y,99,(age-.1)/.24,.72);
+    }
+    if(!g.reducedMotion&&form.fall>0&&form.air>0){
+      for(let i=1;i<=4;i++){
+        const trail=handForm(action,t-i*.022);
+        const d=action.leap,dx=d?(d.start.x-d.end.x)*i*.046:0,dy=d?(d.start.y-d.end.y)*i*.046:0;
+        decal(c,dx,dy-trail.air-34,75,106,'impacts',4,3,i*.72,.61*form.fall);
+      }
+    }
+    c.translate(0,-form.air);
     const lift=[31,50,62,53,33,7,74][form.frame];
     for(const sign of [-1,1]){
       c.save();c.translate(sign*20,-lift-(mounted?23:0));
@@ -578,6 +591,26 @@ function bodyArt(c,f,u,reduced){
 function rite(c,f,age,u,reduced){
   if(f.done)return;
   const {id,size,dir}=f,k=f.phase||0;
+  if(id===44&&f.impact){
+    // A brief white core precedes the radial fractures and rising debris.
+    if(!reduced&&age<.092){
+      const flash=age/.092;
+      c.save();c.globalCompositeOperation='lighter';
+      decal(c,0,-14,size*.73,size*.39,'impacts',4,4,.42+1.49*flash,1-flash*flash);
+      burstArt(c,'gold',0,-11,size*.58,flash*.49);
+      c.restore();
+    }
+    burstArt(c,'fire',0,-14,size*.7,u,.78);
+    if(!reduced)for(let i=0;i<7;i++){
+      const p=unit((u-.065-(i%3)*.043)*1.18);
+      if(!p||p>=1)continue;
+      const a=i*2.4,d=size*(.085+.37*ease(p)),x=d*Math.cos(a),y=d*.58*Math.sin(a);
+      const h=size*(.12+.041*(i%4))*4*p*(1-p);
+      if(i%2===0&&p<.64)decal(c,x*.73,y*.74-h*.5,size*.23,size*.35,'fissure',4,1,3*p/.64,unit((.64-p)*6));
+      decal(c,x,y-h,size*.27,size*.25,'fissure',4,2,3*p,unit((1-p)*4));
+    }
+    return;
+  }
   if(id===44&&f.ground){
     decal(c,0,0,size*1.12,size*.83,'fissure',4,0,3*ease(u*.84),unit((1-u)*3));
     if(!reduced)for(let i=0;i<5;i++){
@@ -604,7 +637,7 @@ function rite(c,f,age,u,reduced){
   if(id===28)return craneWings(c,f,age,u,reduced,decal);
   if(id===27)return frostBreak(c,f,age,u,reduced,decal);
   if(id===25)return tidalPalm(c,f,age,u,reduced,decal);
-  if(id===29)return ringingBell(c,f,age,reduced,decal);
+  if(id===29)return goldenReprisal(c,f,age,reduced);
   if(id===35||id===42)return verticalHit(c,f,age,u,reduced);
   if(id===36&&f.burst)return starBlade(c,f,age,u,reduced);
   if(id===37&&f.burst){
@@ -1002,7 +1035,7 @@ function drawFx(c,f,t,g){
     case 'name':
       c.translate(g.hero.x-f.x,g.hero.y-f.y);
       c.globalAlpha=fade;
-      const y=(f.action.id===48?-383:-148)-ease(u)*9;
+      const y=(f.action.id===48?-383:f.action.id===44?-276:-148)-ease(u)*9;
       if(f.action.id===0&&Math.sin(f.action.a)<-.70)c.translate(Math.cos(f.action.a)>.1?-102:102,0);
       c.translate(0,y);
       if(g.lane?.stats)c.scale(gateScale,gateScale);
@@ -1213,7 +1246,7 @@ export function paint(canvas,map,g,w,h,view=null){
   if(view?.solo){
     // Keep the real simulation and facing, with an unobstructed view of
     // the planted foot and enough headroom for the jump kick.
-    const span=g.p.ride===4?126:158,scale=canvas.height/span;
+    const span=view.slam?304:g.p.ride===4?126:158,scale=canvas.height/span;
     c.setTransform(scale,0,0,scale,0,0);
     terrain(c,g.info.map,980,358,canvas.width/scale,span);
     c.translate(canvas.width/scale*.5-g.hero.x,span*.81-g.hero.y);
@@ -1274,7 +1307,8 @@ export function paint(canvas,map,g,w,h,view=null){
   c.imageSmoothingQuality='medium';
   // The tail sweeps behind the caster, above the enemy sprites.
   const dragons=g.fx.filter(f=>f.type==='dragon'&&!f.done);
-  if(!dragons.length)queue.push(g.hero);
+  const jumping=g.hero.state?.id===44;
+  if(!dragons.length&&!jumping)queue.push(g.hero);
   const vault=g.arena?.vault;
   if(vault)queue.push(vault);
   queue.sort((a,b)=>a.y-b.y);
@@ -1287,7 +1321,7 @@ export function paint(canvas,map,g,w,h,view=null){
     c.imageSmoothingQuality='low';
     for(const dragon of dragons)drawFx(c,dragon,t,g);
     c.imageSmoothingQuality='medium';
-    hero(c,g,lights);
+    if(!jumping)hero(c,g,lights);
   }
   c.imageSmoothingQuality='low';
   for(const f of g.fx)if((f.type==='fade'||f.type==='mist')&&canSee(f))drawFx(c,f,t,g);
@@ -1326,7 +1360,8 @@ export function paint(canvas,map,g,w,h,view=null){
       regionalBody(c,boss,pose,img,t);c.restore();
     }
   }
-  const visibility=heroVisibility(g);
+  if(jumping)hero(c,g,lights);
+  const visibility=jumping?0:heroVisibility(g);
   if(visibility>.01)hero(c,g,lights,visibility);
   if(g.arena)arenaFlare(c,g,decal,line,lettering);
   numbers(c,g,view,{x,y,vw,vh});

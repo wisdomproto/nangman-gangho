@@ -66,10 +66,10 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false){
       id===1?center.x-189:id===3||id===8||id===9?center.x:center.x-136,
     y:offset?center.y-Math.sin(dir)*offset:id===0||id===44?center.y-dy/2:center.y
   };
-  const size=sun?984:dragon?(boss?956:1066):ray?(id===2?894:698):id===41?862:id===54?782:id===28?799:id===40?794:id===50?1210:id===48?900:id===44?822:id===53?991:id===51?946:id===1?895:id===49?977:id>=18?Math.max(homing?795:678,techniques[id].radius*2.67+102):id===0?574:[1,2,3,4].includes(id)?710:525;
+  const size=sun?984:dragon?(boss?956:1066):ray?(id===2?894:698):id===41?862:id===54?782:id===28?799:id===40?794:id===50?1210:id===48?900:id===44?Math.max(822,434*el.width/el.height):id===53?991:id===51?946:id===1?895:id===49?977:id>=18?Math.max(homing?795:678,techniques[id].radius*2.67+102):id===0?574:[1,2,3,4].includes(id)?710:525;
   const vh=size*el.height/el.width;
-  const lift=dragon?27:sun?35:ray?25:id===41?114:id===40?78:id===48?112:id===53||id===51?69:id===blinkId||id===seekerId?29:42;
-  const box={x:center.x-size/2+(id===54&&!battle.poseOnly?65:0),y:center.y-vh*.5-lift,vw:size,vh,solo:battle.poseOnly};
+  const lift=dragon?27:sun?35:ray?25:id===44?75:id===41?114:id===40?78:id===48?112:id===53||id===51?69:id===blinkId||id===seekerId?29:42;
+  const box={slam:id===44,x:center.x-size/2+(id===54&&!battle.poseOnly?65:0),y:center.y-vh*.5-lift,vw:size,vh,solo:battle.poseOnly};
   // Rotate the sparring targets around the actor rather than rotating
   // the canvas. Pursuit and retargeting still determine the later blows.
   const turn=box.solo?(battle.poseDirection||0)*Math.PI/4:0;
@@ -123,7 +123,7 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false){
       g.event(techniques[id].wind+.19,()=>{primary.hp=0;g.visual('fade',primary,.29,{
         actor:primary,dir:0,side:1,travel:34,lift:17})});
     }
-    if([8,29,47].includes(id))g.event(.66,()=>g.hurtHero(20,g.mobs[0]));
+    if([8,29,47].includes(id))g.event(.66,()=>g.hurtHero(20,id===29&&!boss?g.mobs.at(-1):g.mobs[0]));
     elapsed=0;
   }
   reset();

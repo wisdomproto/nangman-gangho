@@ -1,4 +1,4 @@
-import {meteorFlight,meteorId,stompId,skins} from './codex.js';
+import {slamFlight,slamId,stompId,skins} from './codex.js';
 
 // Four views, with the rear quarter and front quarter mirrored for leftward attacks.
 // The anchors are the centre of the planted feet in each 256-pixel cell.
@@ -73,11 +73,21 @@ export function handForm(act,t){
     const frame=up<.21?0:up<.43?1:up<.83?2:up<1?3:after<.09?4:after<.23?5:after<.305?4:0;
     return {sheet:'stomp',frame,up,after};
   }
-  if(act.id!==meteorId)return null;
-  // The pose follows the actual meteor start, including simulation-tick rounding.
-  const fall=unit((t-(act.releaseAt??act.at+act.wind))/meteorFlight);
-  const frame=up<.32?0:up<.69?1:up<.96?2:fall<.32?6:fall<.52?2:fall<.70?3:fall<.90?4:5;
-  return {sheet:'slam',frame,up,fall};
+  if(act.id!==slamId)return null;
+  const launch=.105,release=act.releaseAt??act.at+act.wind;
+  const land=act.landedAt??release+slamFlight;
+  const flight=unit((age-launch)/(land-act.at-launch));
+  const recovery=t-land;
+  // The shadow stays under the feet. Use the same clock for every skin
+  // and strike the floor exactly on the damage tick.
+  const air=4*flight*(1-flight)*(108+flight*53);
+  const fall=unit((flight-.58)/.42);
+  const frame=age<.055?0:age<launch?4:flight<.13?1:flight<.32?2:
+    flight<.64?6:flight<.75?2:flight<.85?3:flight<.97?4:
+    recovery<.103?5:recovery<.151?4:0;
+  const facing=act.facing??act.a,side=Math.cos(facing)<0?-1:1;
+  const tilt=side*(.17*Math.sin(fall*Math.PI)-.11*Math.sin(flight*Math.PI));
+  return {sheet:'slam',frame,up,fall,air,facing,tilt};
 }
 
 // After two banks of four views come the front diagonals, including

@@ -16,7 +16,7 @@ export function forgeState(p){
 const growthText=id=>'기본 위력의 '+Math.round(100*artRate(id))+'%씩 증가';
 // Combat units are world pixels and seconds. See SOURCES.md for the reference tables.
 // Hold starts on the first emission and includes the follow-through.
-export const meteorId=44,stompId=50,meteorFlight=.39;
+export const slamId=44,stompId=50,slamFlight=.39;
 export const sixSwords={pulses:6,power:194,interval:.027,life:.41,reach:655,width:13,speed:4500,spread:.224};
 export {fingerRay} from './masters.js';
 const volley=(sixSwords.pulses-1)*sixSwords.interval+sixSwords.life;

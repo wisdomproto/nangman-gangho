@@ -192,3 +192,23 @@ test('outgoing hit pops settle quickly, including under dense volleys',()=>{
     assert.equal(damagePulse(.052,crit,false,true),1);
   }
 });
+
+test('golden guard hits the selected pack and counters the actual attacker once',()=>{
+  const {g,e}=field(29,195),h=g.hero;
+  const other=g.spawn({x:h.x-140,y:h.y},0,false,10);
+  other.camp=e.camp;other.hp=other.max=1e6;
+  e.next=other.next=Infinity;
+  until(g,()=>e.hp<e.max);
+  assert.equal(other.hp,other.max);
+  const hp=h.hp,first=e.hp;
+  g.hurtHero(100,other);
+  g.hurtHero(100,e);
+  assert.equal(h.hp,hp);
+  const counter=g.fx.filter(f=>f.type==='rite'&&f.id===29&&f.counter);
+  assert.equal(counter.length,1);
+  assert.equal(counter[0].x,other.x);
+  assert.equal(other.max,other.hp);
+  tick(g,16);
+  assert.ok(other.hp<other.max);
+  assert.equal(e.hp,first);
+});

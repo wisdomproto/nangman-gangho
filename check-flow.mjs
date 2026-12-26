@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {atlas} from './actors.js';
 import {impactArt} from './impact-art.js';
 import {battleArt} from './practice.js';
-import {tidalPalm,frostBreak,craneWings,ringingBell,dancingCuts,flyingArt,groundedArt,guardWave,innerArt,hammerFist,iceSpire} from './flow-art.js';
+import {tidalPalm,frostBreak,craneWings,goldenReprisal,dancingCuts,flyingArt,groundedArt,guardWave,innerArt,hammerFist,iceSpire} from './flow-art.js';
 import {duelStrike} from './duel-art.js';
 
 // Record source cells, independent of destination transforms and alpha.
@@ -58,10 +58,10 @@ test('painted attacks advance their own source cells even with particles disable
   for(const reduced of [true,false])for(const dir of [0,Math.PI]){
     for(const [draw,key,row,duration,count] of [
       [tidalPalm,'silk-bell',0,.64,8],[frostBreak,'frost-wing',2,.79,8],
-      [craneWings,'frost-wing',0,.58,8],[ringingBell,'silk-bell',2,1.56,8],
+      [craneWings,'frost-wing',0,.58,8],
       [dancingCuts,'sword-dance',0,1.6,16]
     ]){
-      const cells=new Set(),hold=new Set();
+      const cells=new Set();
       const f={dir,size:350,sequence:1,duration};
       sample((c,u)=>{
         const age=u*duration;
@@ -70,13 +70,18 @@ test('painted attacks advance their own source cells even with particles disable
           assert.ok([x,y,w,h,alpha,frame].every(Number.isFinite));
           assert.ok(frame>=0&&frame<count);
           cells.add(Math.floor(frame));if(frame%1>.01)cells.add(Math.ceil(frame)%count);
-          if(age>.36&&age<1.15)hold.add(Math.round(frame));
         };
-        if(draw===ringingBell)draw(c,f,age,reduced,decal);
-        else draw(c,f,age,u,reduced,decal);
+        draw(c,f,age,u,reduced,decal);
       });
       assert.equal(cells.size,count,key);
-      if(draw===ringingBell)assert.ok(hold.size>1);
     }
+  }
+});
+
+test('golden reprisal animates both convergence and contact on the foe',()=>{
+  for(const counter of [false,true])for(const reduced of [false,true]){
+    const f={dir:1,size:376,counter,delay:counter?.085:.115};
+    const check=sample((c,u)=>goldenReprisal(c,f,u*(f.delay+.42),reduced));
+    check('impact-wisp/3');check('impact-wisp/0');
   }
 });

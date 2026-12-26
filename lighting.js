@@ -51,7 +51,8 @@ function lamps(g){
       case 'cut':add(f.endX??f.x,f.endY??f.y,colors[0],145,.56*(1-k));break;
       case 'gather':{
         const j=unit(a/f.action.wind),strength=j*(1-unit((a-f.action.wind)/(.74*f.action.hold)));
-        const d=f.id===3||f.id===44||f.id===50?0:32;
+        if(f.id===44){add(h.x,h.y,'#ff8232',124,.52*strength);break}
+        const d=f.id===3||f.id===50?0:32;
         add(f.x+d*Math.cos(f.action.a),f.y+d*Math.sin(f.action.a),f.id===2?'#ffdf87':colors[f.id]||tint(f.id),166,.93*strength);break;
       }
       case 'charge':if(f.id>=0)add(f.x,f.y,colors[f.id],115,.57*k);break;

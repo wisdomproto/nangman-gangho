@@ -48,9 +48,9 @@ const tracks={
   28:[[-1,'seal'],[-.4,'block',-3],[0,'wings',3,4],[.08,'wings',5,9],[.16,'open',4,5],[.228,'double',9,1,.1]],
   29:[[-1,'guard'],[-.6,'seal',0,1],[0,'block',2,-3,.12],[.086,'block',4,1,.05],[.17,'chamber']],
   30:[[-1,'seal'],[-.65,'sky',-1,2],[-.28,'aim',-2],[0,'point',6,1,.09],[.078,'guide',2,3,-.09],[.165,'point',8,2,.13],[.28,'aim',3],[.36,'open']],
-  31:[[-1,'seal'],[-.53,'claw',-2],[0,'push',6],[.082,'claw',4],[.17,'guard',-2,0,-.08],[.27,'seal',0,3],[.34,'seal']],
-  32:[[-1,'guard'],[-.58,'chamber',-4,0,-.09],[0,'jab',8],[.057,'jab',11,0,.07],[.135,'guard',3],[.2,'chamber']],
-  33:[[-1,'open'],[-.74,'darts',-2],[-.25,'darts',-4,2,-.12],[0,'toss',6,1],[.061,'toss',10,0,.105],[.19,'open',3],[.276,'chamber']],
+  31:[[-1,'seal'],[-.53,'claw',-4,0,-.13],[0,'push',11],[.082,'claw',7],[.17,'guard',-5,0,-.14],[.27,'seal',0,5],[.34,'seal']],
+  32:[[-1,'guard'],[-.58,'chamber',-4,0,-.09],[0,'jab',11,3,.14],[.057,'jab',14,1,.18],[.135,'guard',3],[.2,'chamber']],
+  33:[[-1,'open'],[-.74,'darts',-2],[-.25,'darts',-4,2,-.12],[0,'toss',8,1,.14],[.061,'darts',3,2,-.1],[.128,'toss',10,0,.16],[.21,'open',3],[.276,'chamber']],
   35:[[-1,'pole'],[-.57,'pole',-3,1,-.14],[-.16,'pole',-2,2,-.19],[0,'sweep',7],[.087,'sweep',9,0,.073],[.195,'sweep',3],[.262,'pole']],
   36:[[-1,'seal'],[-.67,'aim',-2,1],[0,'sky',0,4],[.131,'aim',2,3],[.21,'point',6],[.31,'open']],
   37:[[-1,'guard'],[-.66,'open',-2],[-.34,'chamber',-4,0,-.11],[0,'double',7],[.082,'double',9,0,.06],[.23,'push',6],[.316,'open']],
@@ -110,7 +110,7 @@ function kicks(act,dir,elapsed){
   // each takeoff and can face a new opponent for the next kick.
   const last=act.beat===5,air=Math.sin(Math.PI*clamp(elapsed/(last?.173:.136)));
   const key=elapsed<.046?'tuck':elapsed<.112?(act.beat%2?'kick':'side'):last?'land':'knee';
-  const m=pose(key==='side'?'kick':key,dir,6*air,(last?16:10)*air,-.065*air);
+  const m=pose(key==='side'?'kick':key,dir,(last?12:7)*air,[6,11,8,14,10,21][act.beat]*air,(act.beat%2?-.14:.09)*air);
   if(key==='side'){m.sheet='kick';m.frame=0;m.after=elapsed}
   return m;
 }

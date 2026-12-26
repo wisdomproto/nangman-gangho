@@ -159,9 +159,10 @@ export function flyingArt(c,f,age,k,reduced){
     burstArt(c,j%2?'gold':'ice',w*.12,0,w*.23,.14+.27*k,alpha);
   }else if(id===33){
     c.rotate(dir);
-    const len=w*1.14;
-    frames(c,edges,2,age*18+j*1.17,-len*.33,len*.036,len,len,alpha,true);
-    if(!reduced)burstArt(c,'plum',len*.07,0,len*.35,(age*4+j*.31)%1,.86*alpha);
+    const len=w*1.24;
+    frames(c,edges,2,age*18+j*1.17,-len*.54,len*.036,len,len,alpha,true);
+    trail(c,'needle',k,-len*.47,0,len,len,alpha);
+    if(!reduced)burstArt(c,'plum',0,0,len*.17,(age*4+j*.31)%1,.86*alpha);
   }else if(id===18){
     c.rotate(dir);
     if(f.returning)c.scale(1,-1);
@@ -421,12 +422,38 @@ export function dancingCuts(c,f,age,u,reduced,decal){
 
 function whirlpool(c,f,age,u,reduced){
   const {size:w,sequence:j,period}=f,pull=f.id===31;
+  if(f.restore){
+    burstArt(c,'jade',0,0,w,u,.72);
+    return;
+  }
+  if(f.drain){
+    const dx=f.hero.x-f.x,dy=f.hero.y-f.y;
+    const dist=Math.hypot(dx,dy);
+    c.rotate(Math.atan2(dy,dx));
+    for(let i=0;i<(reduced?1:3);i++){
+      const v=unit(u*1.33-i*.13);
+      const y=Math.sin(pi*v)*(i-1)*36;
+      const x=dist*v;
+      burstArt(c,i===1?'violet':'jade',x,y,w*.58,.12+.42*v,unit((1-u)*5));
+      if(!reduced){
+        for(let n=1;n<5;n++){
+          const p=v-n*.04;
+          if(p>0)burstArt(c,'jade',dist*p,Math.sin(pi*p)*(i-1)*36,w*(.39-.05*n),.18+.13*n,.7*unit((1-u)*5));
+        }
+      }
+    }
+    return;
+  }
   const fading=unit((f.duration-age)/.26),alpha=unit(age/.095)*fading;
   // Consecutive pulses continue the same flow at the seam. The spokes
   // travel out with the breakers or disappear into the mouth of the vortex.
   const clock=j*period+age,phase=clock*(reduced?6:15);
-  const y=pull?-3:10;
-  const strength=unit((period+.13-age)/.17);
+  const y=pull?24:10;
+  const beat=period?(age%period)/period:0;
+  const strength=pull?.35+.46*Math.sin(pi*beat):unit((period+.13-age)/.17);
+  if(pull){
+    c.translate(0,y);c.scale(1-.57*ease((u-.7)/.3),.86-.42*ease((u-.7)/.3));c.translate(0,-y);
+  }
   frames(c,flow,pull?1:0,phase,0,y,w,w*.8,alpha*(.27+.56*strength),true);
   if(!reduced){
     for(let i=0;i<4;i++){
@@ -507,9 +534,49 @@ export function groundedArt(c,f,age,u,reduced){
     if(!reduced)scatter(c,j?'gold':'ice',w*.74,u,.76);
   }else if(id===31)whirlpool(c,f,age,u,reduced);
   else if(id===32){
+    if(f.thunder){
+      storm(c,1,0,12,286,214,u);
+      if(!reduced){
+        c.save();c.rotate(-pi*.5);
+        storm(c,3,109,0,218,126,u,.81);
+        c.restore();
+      }
+      const t=(age-.09)/.3;
+      burstArt(c,'gold',0,0,w,t);
+      if(!reduced&&t>0)scatter(c,'ice',w*1.23,t);
+    }else{
+      c.rotate(dir);
+      const len=w-40,k=unit(age/.066);
+      storm(c,3,-len*(1-k)/2,0,len*k,Math.min(157,74+w*.55),u);
+      if(!reduced)storm(c,2,-len*(1-k)/2,0,len*k,128,(u-.13)*1.18,.56);
+      burstArt(c,'gold',len*(k-.5),0,99,u,fade);
+      if(!j)frames(c,hands,0,5*u,-len*.5+16,0,104,104,fade);
+    }
+  }else if(id===33){
+    if(f.primed){
+      for(let i=0;i<3;i++){
+        c.save();c.rotate(i*2*pi/3+dir);
+        trail(c,'needle',u,-w*(.82-.52*ease(u)),0,w*.87,w,fade);
+        c.restore();
+      }
+    }else{
+      burstArt(c,'plum',0,0,w,u);
+      if(!reduced)trail(c,'petals',u,0,0,w*1.29,w*1.29);
+    }
+  }else if(id===34){
     c.rotate(dir);
-    storm(c,2,0,0,w-40,Math.min(w*.62,112),u);
-    burstArt(c,'gold',w*.5-20,0,87,unit((age-.043)/.18),fade);
+    if(f.trace){
+      if(!reduced)trail(c,'nightEdge',u,w*.5,0,w*1.21,95,.77);
+    }else{
+      c.scale(1,j%2?-1:1);
+      c.rotate(f.last?-.34:.23);
+      if(f.last){
+        trail(c,'sunEdge',u,w*.12,0,w*1.41,w);
+        if(!reduced)scatter(c,'gold',w*1.19,u);
+      }else trail(c,'arc',u,-w*.12,0,w,w*.81,.93);
+      burstArt(c,f.last?'gold':'jade',0,0,w*.76,u);
+      if(f.last&&!reduced)scatter(c,'jade',w*1.3,u);
+    }
   }else if(id===36)constellation(c,f,age,reduced);
   else if(id===41){
     const k=unit(age/.212),out=unit((age-.212)/(f.duration-.212));

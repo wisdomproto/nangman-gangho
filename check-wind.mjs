@@ -244,4 +244,39 @@ for(const early of [false,true]){
   cast(30,add(223,0,true));tick(201);
   assert.deepEqual(hits.map(x=>Math.round(x.power*10)),[2430,2673,2916,3159]);
 }
+// Healing is capped per pulse and arrives with the returning wisps.
+for(const count of [0,1,4]){
+  const {g,h,add,cast,tick}=scene();
+  g.status.max=1000;h.hp=400;
+  const e=add(178,0);
+  for(let i=1;i<count;i++)add(160,i*33);
+  cast(31,e);tick(28);
+  if(!count)e.hp=0;
+  tick(20);assert.equal(h.hp,400);
+  tick(161);assert.equal(h.hp,count===0?400:count===1?490:510);
+}
+for(const count of [1,10]){
+  const {add,cast,tick,hits}=scene();
+  const group=Array.from({length:count},(_,i)=>add(100+i*52,0));
+  cast(32,group[0]);tick(172);
+  assert.equal(new Set(hits.map(hit=>hit.e)).size,Math.min(count,8));
+  assert.equal(hits.length,Math.min(count,8));
+  assert.equal(hits.at(-1).power,378*1.6);
+  assert.equal(hits.filter(hit=>hit.power>378).length,1);
+}
+{
+  const {add,cast,tick,hits}=scene();
+  const close=add(105,0),far=add(364,0);
+  cast(33,close);tick(150);
+  assert.equal(hits.filter(hit=>hit.e===close).length,6);
+  assert.equal(hits.filter(hit=>hit.e===far).length,1);
+}
+{
+  const {h,add,cast,tick,hits}=scene();
+  const e=add(165,0),x=e.x,y=h.y;
+  cast(34,e);tick(37);assert.ok(h.y<y);
+  tick(15);assert.ok(h.y>y);
+  tick(108);assert.equal(hits.length,6);
+  assert.ok(e.x>x+90&&Math.cos(h.angle)>.95);
+}
 console.log('One piercing ray, six angles, all eight directions, moving targets, rotating wind and five hit windows OK');

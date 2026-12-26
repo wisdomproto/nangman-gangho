@@ -81,12 +81,14 @@ function react(g,e,id,crit,impact,lift){
   }
   if(id===28&&finish){distance=45;up=19;stun=.21}
   if(id===29&&finish){distance=impact.perfect?72:39;up=17;stun=.21}
+  if(id===34){distance=finish?109:0;up=finish?36:6;stun=finish?.26:.115}
+  if(id===33&&impact?.needleBurst){distance=17;up=12;stun=.15}
   if(id===23){distance=118;up=29;stun=.27}
   if(id===24&&finish){distance=33;up=16;stun=.19}
   if(id===25){distance=finish?48:0;up=finish?24:3;stun=finish?.2:.096}
   if(id===19){distance=95;up=19;stun=.235}
   if(id===20){distance=finish?42:0;up=finish?26:3;stun=finish?.22:.116}
-  const swirl=id===40&&impact?.pull;
+  const swirl=(id===40||id===31)&&impact?.pull;
   if(swirl&&!g.reducedMotion)up=17;
   if(impact?.lock)stun=impact.lock;
   const push=e.boss?0:distance;

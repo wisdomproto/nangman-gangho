@@ -77,6 +77,20 @@ const paint={
       stroke(c,(t,r)=>[(32+t*44)*cos(a)-31,(32+t*44)*sin(a)+r],1,'#edffff',1-u);
     }
   },
+  needle(c,u){
+    // Folded steel point, a moving specular highlight and two silk tails.
+    for(const side of [-1,1]){
+      const silk=(t,r)=>[-8-80*t,r+side*t*(11+9*sin(t*7-u*12))];
+      stroke(c,silk,4,'#a21255',1);
+      stroke(c,silk,2,'#ffa2e4',1);
+    }
+    const point=(t,r)=>[-16+109*t,r*(1.5-t)];
+    stroke(c,point,6,'#3d1246',1);
+    stroke(c,point,4,'#bedfff',1);
+    stroke(c,(t,r)=>[109*t-16,r-1],2,'#fff',1);
+    const shine=37+32*sin(u*8);
+    stroke(c,(t,r)=>[shine+r,34*(t-.5)],2.6,'#fffde9',1);
+  },
   spiritBlade(c,u){
     // Bevel, brass guard, rippling silk and an advancing glint. The nose
     // stays registered while the two loose cords respond to the flight.

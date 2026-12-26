@@ -107,7 +107,7 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false){
       for(const e of g.mobs)e.hp=e.max=Math.max(e.max,hp);
       h.hp=Math.max(1,h.hp-sunStats(g.status.points[id]).heal);
     }
-    if(id===9||id===49)h.hp=Math.floor(g.status.max*.5);
+    if(id===9||id===31||id===49)h.hp=Math.floor(g.status.max*.5);
     if(id===seekerId){
       // In the two-enemy setup blades 1 and 3 start on the same foe.
       // A real first hit knocks it out while the last blade is en route.

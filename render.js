@@ -571,14 +571,14 @@ function bodyArt(c,f,u,reduced){
     cel(c,'body-arts',1,frame,0,34,size*.92,side,0,.77*fade*unit(u*18)*unit((f.period-u*f.duration)/.11),.5,floor);
     if(!reduced)orbit(c,id,size*1.3,f.duration*u,u,fade);
   }else{
-    const kick=id===34,sign=f.mirror?-side:side;
+    const sign=f.mirror?-side:side;
     const frame=Math.min(5,Math.floor(4*strike+2*follow));
-    const x=sign*((kick?-81:-118)*(1-ease(strike))-41+ease(follow)*41);
-    const y=-16-(kick?34:21)*Math.sin(Math.PI*u)-24*Math.sin(Math.PI*strike);
+    const x=sign*(-118*(1-ease(strike))-41+ease(follow)*41);
+    const y=-16-21*Math.sin(Math.PI*u)-24*Math.sin(Math.PI*strike);
     if(!reduced&&u>.095){
       cutMotion(c,sign===1?0:Math.PI,size*1.14,unit((u-.095)/.9),tint(id),sign<0);
     }
-    cel(c,'body-arts',kick?3:2,frame,x,y,kick?143:156,sign,0,.88*fade*unit(u*15));
+    cel(c,'body-arts',2,frame,x,y,156,sign,0,.88*fade*unit(u*15));
   }
   if(u>.17){
     const v=unit((u-.17)/.83);
@@ -626,7 +626,7 @@ function rite(c,f,age,u,reduced){
   const lift=f.aim?flightLift(id,k):f.rise?(id===41?0:57*ease(age/.12)):25;
   c.translate(0,-lift);
   if(f.aim){
-    if(!reduced&&id!==51&&id!==21&&id!==19&&id!==30)wake(c,f,age,lift);
+    if(!reduced&&id!==51&&id!==21&&id!==19&&id!==30&&id!==33)wake(c,f,age,lift);
     if(drawSpirit(c,f,age,k,decal,reduced))return;
     flyingArt(c,f,age,k,reduced);
     return;
@@ -654,7 +654,7 @@ function rite(c,f,age,u,reduced){
     if(!reduced)particle(c,'embers',size*.52,u,.87);
     return;
   }
-  if(f.follow)c.translate(0,-12);
+  if(f.follow&&id!==33&&id!==32)c.translate(0,-12);
   if(id===22&&f.pass){
     if(reduced||size<5)return;
     const d=size*(1-(1-unit(age/.108))**2);
@@ -690,7 +690,7 @@ function rite(c,f,age,u,reduced){
     }
     return;
   }
-  if(id===34||id===46||id===47)return bodyArt(c,f,u,reduced);
+  if(id===46||id===47)return bodyArt(c,f,u,reduced);
   if(groundedArt(c,f,age,u,reduced))return;
   if(f.mirror)c.scale(-1,1);
   if(id===38){

@@ -107,8 +107,17 @@ export function castArt(g,id,target){
     const n=bank.get(e)||0;if(n>=art.hits)return false;
     bank.set(e,n+1);
     const bonus=(id===20&&n===2)||(id===24&&n===1);
-    const scale=(bonus||impact.perfect)?1.5:impact.iceBreak?0.4:id===30?1+n*.1:1;
-    g.damage(e,base*scale,id,{origin,last:n+1===art.hits,...impact});return true;
+    const scale=impact.thunder?1.6:(bonus||impact.perfect)?1.5:impact.iceBreak?0.4:id===30?1+n*.1:1;
+    g.damage(e,base*scale,id,{origin,last:n+1===art.hits,...impact});
+    if(id===33&&n===2&&e.hp>0){
+      show(e,94,.17,{follow:e,primed:true});
+      later(.17,()=>{
+        if(!alive(g,e))return;
+        show(e,169,.31,{detonate:true});
+        strike(e,point(e),{needleBurst:true,dir,last:true});
+      });
+    }
+    return true;
   };
   const disc=(p,radius,impact)=>{
     let n=0;
@@ -233,10 +242,17 @@ export function castArt(g,id,target){
           visited.add(to);
           const dest=point(to);
           const mid={x:(from.x+dest.x)/2,y:(from.y+dest.y)/2};
-          show(mid,distance(from,dest)+40,.235,{dir:angle(from,dest),bolt:true});
+          show(mid,distance(from,dest)+40,.20,{dir:angle(from,dest),sequence:n});
           later(.066,()=>{
-            strike(to,from);
-            chain(dest,nearest(dest,r,visited),n+1);
+            const next=n<7&&nearest(dest,r,visited);
+            if(next){
+              strike(to,from);
+              chain(dest,next,n+1);
+            }else if(alive(g,to)){
+              // The terminal bolt replaces the final arc's damage, even for a lone target.
+              show(to,224,.39,{thunder:true,follow:to});
+              later(.09,()=>{if(alive(g,to))strike(to,from,{thunder:true})});
+            }
           });
         };
         chain(hand,enemy,0);break;
@@ -288,7 +304,23 @@ export function castArt(g,id,target){
       }
       case 40:
         launchWind(g,start,end,art,disc,later);break;
-      case 31:case 37:case 47:{
+      case 31:{
+        const period=(art.span-.36)/3;
+        show(p,size,art.span+.16,{period,sequence:0,under:true,vortex:true});
+        pulses(4,period,j=>later(.087,()=>{
+          const hits=disc(p,r,{pull:j<3,last:j===3});
+          if(!hits)return;
+          const span=.245;
+          show(p,116,span,{drain:true,hero:h,sequence:j});
+          later(span,()=>{
+            if(h.hp<=0)return;
+            heal(.02+(j===3?Math.min(3,hits)*.01:0));
+            show(h,89,.24,{restore:true,follow:h});
+          });
+        }));
+        break;
+      }
+      case 37:case 47:{
         const center=id===47?h:p;
         if(id===47){h.guard=Math.max(h.guard,g.time+2);h.shieldUntil=g.time+2}
         const period=(art.span-.36)/(art.hits-1);
@@ -296,12 +328,7 @@ export function castArt(g,id,target){
           const last=j===art.hits-1;
           const at=point(center);
           burst(at,r*(id===47?1.3:2),period+.29,{sequence:j,period,follow:id===47?h:null});
-          later(.087,()=>{
-            const pull=id===31&&!last;
-            const hits=disc(at,r,{pull,last});
-            if(hits&&id===31)heal(.02);
-
-          });
+          later(.087,()=>disc(at,r,{last}));
         });break;
       }
       case 49:{
@@ -414,21 +441,45 @@ export function castArt(g,id,target){
         h.counter={until:g.time+1.2,strike:source=>punish(source,true)};break;
       }
       case 33:
-        for(let i=-2;i<=2;i++)stream(hand,offset(start,a+.186*i,art.range+94),.49,r*.84);
+        // Centre needle, then two progressively wider pairs.
+        for(let i=-2;i<=2;i++)later(.064*Math.abs(i),()=>{
+          stream(hand,offset(start,a+.186*i,art.range+94),.39,r*.84);
+        });
         break;
-      case 34:case 42:case 46:{
+      case 34:{
         let aim=enemy;
-        if(id===34)later(art.span,()=>{if(h.combo===act)h.combo=null});
+        later(art.span,()=>{if(h.combo===act)h.combo=null});
+        pulses(6,(art.span-.23)/5,j=>{
+          if(h.dash?.manual||act.cancelled)return;
+          if(!alive(g,aim))aim=nearest(h,art.range);
+          if(!aim)return;
+          const mark=aim,last=j===5;
+          const sideAngle=a+Math.PI+[0,.85,-.85,1.05,-1.05,0][j];
+          const dest=offset(mark,sideAngle,last?49:61);
+          g.contain(dest);
+          const facing=angle(dest,mark),d=angle(h,dest),reach=distance(h,dest);
+          g.beat(act,j,facing);
+          if(reach>6){
+            h.dash={...point(h),a:d,at:g.time,span:.081,reach};
+            show(h,reach,.15,{trace:true,dir:d,under:true});
+          }
+          later(.082,()=>{
+            if(act.cancelled||h.dash?.manual)return;
+            const at=point(mark),dir=angle(h,at);
+            if(distance(h,at)>r+mark.r+25)return;
+            h.angle=act.facing=dir;
+            show(at,last?211:136,last?.32:.155,{dir,sequence:j,last});
+            disc(at,r,{dir,last});
+          });
+        });
+        break;
+      }
+      case 42:case 46:{
+        let aim=enemy;
         pulses(art.hits,(art.span-.23)/(art.hits-1),j=>{
           if(!alive(g,aim))aim=nearest(aim||h,art.range);
           if(!aim)return;
           const pos=point(aim);
-          if(id===34){
-            if(h.dash?.manual||act.cancelled)return;
-            const d=angle(h,pos),reach=Math.max(0,distance(h,pos)-63);
-            g.beat(act,j,d);
-            if(reach>8)h.dash={...point(h),a:d,at:g.time,span:.081,reach};
-          }
           const at=id===46?offset(pos,side,j%2?42:-42):pos;
           show(at,id===42?289:190,.32,{mirror:j%2===1,sequence:j});
           later(.082,()=>disc(pos,r,{last:j+1===art.hits}));

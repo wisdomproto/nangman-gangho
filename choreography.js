@@ -41,8 +41,8 @@ const tracks={
   18:[[-1,'chop'],[-.42,'thrust',-4,0,.11],[0,'rise',9,4,-.14],[.07,'rise',7,2,-.09],[.16,'draw']],
   19:[[-1,'open'],[-.58,'chamber',-4,0,-.11],[0,'push',9],[.045,'push',14,0,.13],[.144,'open',4],[.19,'chamber']],
   21:[[-1,'open'],[-.52,'wings',-4,2,-.14],[0,'toss',10,4,.17],[.086,'open',6,1,.08],[.18,'open']],
-  22:[[-1,'block'],[-.5,'knee',-2,1],[0,'drive',2,3],[.062,'drive',4,7,.09],[.108,'land',3],[.165,'guard']],
-  23:[[-1,'guard'],[-.57,'block',-3,0,-.07],[0,'drive',3],[.11,'drive',7,1,.09],[.166,'drive',5],[.19,'guard']],
+  22:[[-1,'block'],[-.5,'knee',-2,1],[0,'drive',2,3],[.06,'tuck',6,12,-.15],[.108,'land',3],[.165,'guard']],
+  23:[[-1,'guard'],[-.57,'block',-6,-2,-.12],[0,'drive',3,-2,.14],[.11,'drive',9,1,.22],[.166,'drive',12,2,.15],[.20,'guard']],
   25:[[-1,'seal'],[-.62,'open',-2],[0,'push',4],[.075,'double',6],[.146,'open',3],[.21,'seal']],
   27:[[-1,'block'],[-.6,'open',-3],[0,'push',5],[.098,'push',8,1,.075],[.174,'open',1],[.22,'chamber']],
   28:[[-1,'seal'],[-.4,'block',-1],[0,'wings',3,3],[.08,'wings',5,6],[.16,'open',4,2],[.228,'chamber']],
@@ -98,6 +98,7 @@ function combo(act,dir,time,elapsed){
   const reach=force*(last?10:7);
   const key=elapsed<hold?hits[act.beat]:last?ready:back;
   const n=act.beat;
+  if(act.id===24)return pose(key,dir,(n?13:8)*force,(n?7:1)*force,(n?-.17:.14)*force);
   if(act.id===20)return pose(key,dir,[8,5,14][n]*force,[1,5,2][n]*force,[.15,-.17,.19][n]*force);
   if(act.id===14)return pose(key,dir,[6,9,14][n]*force,n===1?5*force:0,[.06,-.12,.16][n]*force);
   if(act.id===15)return pose(key,dir,[7,5,12,8,14][n]*force,[0,4,8,6,0][n]*force,[.11,-.14,0,-.15,.16][n]*force);

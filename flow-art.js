@@ -210,7 +210,38 @@ export function tidalPalm(c,f,age,u,reduced,decal){
   const sign=Math.cos(dir)<0?-1:1;
   c.rotate(dir-(sign<0?pi:0));c.scale(sign,1);
   const k=unit(age/.19),tail=unit((age-.19)/(f.duration-.19));
-  const x=-(f.travel??w*.36)*(1-k*k)+w*(.28*tail-.11);
+  if(j>0){
+    // Stored force winds in, then vents at the marked actor's feet.
+    const crest=unit(age/.19),release=unit((age-.19)/.39);
+    for(const side of [-1,1]){
+      c.save();c.scale(side,1);
+      const d=w*(.23*(1-crest)+.16*ease(release));
+      const height=w*(.15+.12*j)*Math.sin(pi*release);
+      decal(c,d,-height*.51,w*.48,w*(.21+.47*release),'silk-bell',4,0,3*k+4*tail,
+        unit(u*11)*unit((1-u)*4)*.74);
+      if(!reduced){
+        const a=side*(age*10+j);
+        burstArt(c,'ice',d*Math.cos(a),d*.51*Math.sin(a)-height,w*.43,u);
+      }
+      c.restore();
+    }
+    if(age>=.19){
+      burstArt(c,j===2?'jade':'ice',0,0,w*.68,release);
+      if(!reduced){
+        // Split the last crest into staggered jets with independent arcs.
+        for(let i=0;i<7;i++){
+          const v=unit((release-.037*i)*1.38);
+          if(!v||v===1)continue;
+          const a=i*2.4,reach=w*(.12+.36*ease(v));
+          const h=w*(.11+.039*(i%4))*4*v*(1-v);
+          const x=reach*Math.cos(a),y=reach*.57*Math.sin(a)-h;
+          burstArt(c,'ice',x,y,w*(.21+.06*(i%3)),v,.93);
+        }
+      }
+    }
+    return;
+  }
+  const x=-(f.travel??w*.36)*(1-k*k)+w*(.14*tail-.06);
   const y=(j===1?1:-1)*w*.065*Math.sin(pi*u);
   if(!reduced){
     for(let i=0;i<5;i++){
@@ -226,7 +257,7 @@ export function tidalPalm(c,f,age,u,reduced,decal){
       burstArt(c,'ice',x+w*.21,side*w*(.06+.23*t)-w*.14*Math.sin(pi*t),w*.48,t,.76);
     }
   }
-  decal(c,x,y-8,w*1.05,w*(.76+.085*j),'silk-bell',4,0,3*k+4*tail,unit((1-u)*5));
+  decal(c,x,y-8,w*.84,w*.64,'silk-bell',4,0,3*k+4*tail,unit((1-u)*5));
 }
 
 export function frostBreak(c,f,age,u,reduced,decal){
@@ -408,20 +439,21 @@ export function groundedArt(c,f,age,u,reduced){
     burstArt(c,'plum',0,0,w*.84,u);
     if(f.final)burstArt(c,'gold',0,0,w*.53,u,.92);
   }else if(id===22){
-    for(let i=0;i<3;i++){
-      const t=unit((u-.084*i)*1.24);
-      c.save();c.translate((i-1)*w*.068,w*(.22-.51*ease(t)));
-      c.scale(i===1?-1:1,.52);
-      edge(c,t,w);c.restore();
+    c.translate(0,25);
+    c.scale(1,.44);
+    for(const side of [-1,1]){
+      c.save();c.rotate(side*pi*.5+u*2.7);
+      const radius=w*(.21+.17*ease(u));
+      edge(c,u,w*.78,radius,0);
+      c.restore();
     }
-    if(f.burst)burstArt(c,'jade',0,6,w*.85,u);
+    if(!reduced)scatter(c,'jade',w*1.12,u);
   }else if(id===24){
-    const s=w*.89;
-    c.rotate(dir+(j?-1:1)*.76);
-    const travel=ease(u*1.8);
-    frames(c,edges,3,u*5,s*(travel-.54),s*.053,s,s,fade);
-    if(!reduced)slashArt(c,s*1.16,u,'#94acff');
-    burstArt(c,'ice',0,0,w*.61,u,.77);
+    c.rotate(dir);
+    trail(c,j?'sunEdge':'nightEdge',u,0,0,w*1.16,w*.95);
+    const tip=w*(ease(.32+u*3.6)-.5);
+    burstArt(c,j?'gold':'ice',tip,0,w*.48,u);
+    if(!reduced)scatter(c,j?'gold':'ice',w*.74,u,.76);
   }else if(id===31)whirlpool(c,f,age,u,reduced);
   else if(id===32){
     c.rotate(dir);

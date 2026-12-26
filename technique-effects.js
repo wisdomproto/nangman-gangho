@@ -4,7 +4,7 @@ import {summon} from './volley.js';
 import {techniques,slamFlight} from './codex.js';
 import {artScale} from './masters.js';
 import {atlas} from './actors.js';
-import {flap,cel} from './spirit-flight.js';
+import {flap} from './spirit-flight.js';
 import {startPair,advancePair} from './twin-flight.js';
 import {burstArt,scatter,slashArt} from './impact-art.js';
 
@@ -40,6 +40,18 @@ function curve(f,to,time,seconds,bend,turn=false){
 }
 export function stepArt(g,f){
   if(f.done)return;
+  if(f.mark&&g.time-f.at<.19&&alive(g,f.mark)){
+    Object.assign(f,point(f.mark));
+    if(!f.sequence){f.dir=angle(f.hand,f);f.travel=distance(f.hand,f)}
+  }
+  if(f.rush){
+    if(f.wave!==g.lane?.group||f.action.cancelled||g.hero.dash?.manual){f.done=true;return}
+    const previous=point(f);
+    Object.assign(f,point(g.hero));
+    f.onMove(previous,f);
+    if(!g.hero.dash){f.done=true;f.onLand(f)}
+    return;
+  }
   if(f.follow){Object.assign(f,point(f.follow));return}
   if(!f.aim)return;
   if(f.wave!==g.lane?.group){f.done=true;return}
@@ -93,7 +105,8 @@ export function castArt(g,id,target){
     if(!e||e.hp<=0||e.seal>g.time)return false;
     const n=bank.get(e)||0;if(n>=art.hits)return false;
     bank.set(e,n+1);
-    g.damage(e,id===20&&n===2?base*1.5:base,id,{origin,last:n+1===art.hits,...impact});return true;
+    const bonus=(id===20&&n===2)||(id===24&&n===1);
+    g.damage(e,bonus?base*1.5:base,id,{origin,last:n+1===art.hits,...impact});return true;
   };
   const disc=(p,radius,impact)=>{
     let n=0;
@@ -227,36 +240,63 @@ export function castArt(g,id,target){
         chain(hand,enemy,0);break;
       }
       case 22:case 23:{
-        const reach=distance(start,p)+(id===22?-32:48);
-        const dest=offset(start,a,Math.max(0,reach));g.contain(dest);
-        const length=distance(start,dest),span=id===22?.108:.177;
-        h.dash={...start,a,at:g.time,reach:length,span};
-        h.guard=Math.max(h.guard,g.time+span+.06);
-        if(id===23)stream(start,dest,span,r);else show(start,143,.31);
-        later(span,()=>{burst(dest,size,.39);disc(dest,r,{dir:a})});
+        const blink=id===22,span=blink?.108:.177;
+        const dest=offset(p,a,blink?53:48);g.contain(dest);
+        const heading=angle(start,dest),reach=distance(start,dest);
+        h.dash={...start,a:heading,at:g.time,reach,span,art:id};
+        h.guard=Math.max(h.guard,g.time+span+(blink?.18:.06));
+        if(blink){
+          show(start,reach,.235,{dir:heading,pass:true,action:act,skin:g.p.skin,ride:g.p.ride});
+          later(span,()=>{
+            if(act.cancelled||h.dash?.manual)return;
+            act.facing=h.angle=angle(h,p);
+            burst(h,size,.34);
+            disc(h,r);
+          });
+        }else{
+          const hit=new Set();
+          show(start,size,span+.08,{dir:heading,rush:true,wave,action:act,
+            onMove:(prev,f)=>path(prev,f,r,hit,{dir:heading}),
+            onLand:at=>{burst(at,size,.35,{dir:heading});disc(at,r,{dir:heading})}
+          });
+        }
         break;
       }
       case 24:
         pulses(2,.17,j=>{
           g.beat(act,j,a);
           const b=a+(j?-1:1)*.76;
-          show(p,302,.38,{dir:a,sequence:j});
-          path(offset(p,b,-r),offset(p,b,r),66,new Set());
+          show(p,2*r,.35,{dir:b,sequence:j});
+          path(offset(p,b,-r),offset(p,b,r),66,new Set(),{index:j});
         });break;
+      case 25:{
+        const period=(art.span-.36)/2;
+        const center=point(p);
+        pulses(3,period,j=>{
+          const rad=r*(.6+.2*j);
+          const pulse=show(center,rad*2,period+.29,{sequence:j,period,dir:a,travel:distance(hand,p),mark:enemy,hand});
+          later(.19,()=>{
+            if(alive(g,enemy))Object.assign(pulse,point(enemy));
+            Object.assign(center,point(pulse));
+            pulse.mark=null;
+            disc(center,rad,{last:j===2,index:j});
+          });
+        });
+        break;
+      }
       case 40:
         launchWind(g,start,end,art,disc,later);break;
-      case 25:case 31:case 37:case 47:{
+      case 31:case 37:case 47:{
         const center=id===47?h:p;
         if(id===47){h.guard=Math.max(h.guard,g.time+2);h.shieldUntil=g.time+2}
         const period=(art.span-.36)/(art.hits-1);
         pulses(art.hits,period,j=>{
-          const k=j/(art.hits-1),last=j===art.hits-1;
+          const last=j===art.hits-1;
           const at=point(center);
-          const rad=r*(id===25?.6+.4*k:1);
-          burst(at,rad*(id===47?1.3:2),period+.29,{sequence:j,period,follow:id===47?h:null,...(id===25?{dir:a,travel:distance(hand,at)}:{})});
-          later(id===25?.19:.087,()=>{
+          burst(at,r*(id===47?1.3:2),period+.29,{sequence:j,period,follow:id===47?h:null});
+          later(.087,()=>{
             const pull=id===31&&!last;
-            const hits=disc(at,rad,{pull,last});
+            const hits=disc(at,r,{pull,last});
             if(hits&&id===31)heal(.02);
 
           });
@@ -502,10 +542,6 @@ export function drawSpirit(c,f,age,k,decal,reduced){
     const face=f.facing??(f.aim.x>=f.from.x?1:-1);
     flap(c,2,k*.98,0,0,size*1.31,face,(k-.53)*1.14,unit(age/.036));
     if(!reduced)scatter(c,'gold',size*.87,k);
-    return true;
-  }
-  if(id===23&&atlas['body-arts']){
-    cel(c,'body-arts',0,Math.min(4,Math.floor(k*5)),-size*.14,0,size,Math.cos(dir)<0?-1:1,0,unit(k*10));
     return true;
   }
   const frame=spiritPose(id,age,k,sequence);

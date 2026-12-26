@@ -76,6 +76,9 @@ function react(g,e,id,crit,impact,lift){
     dir=Math.atan2(e.y-g.hero.y,e.x-g.hero.x);
     up=13;stun=.18;
   }
+  if(id===23){distance=118;up=29;stun=.27}
+  if(id===24&&finish){distance=33;up=16;stun=.19}
+  if(id===25){distance=finish?48:0;up=finish?24:3;stun=finish?.2:.096}
   if(id===19){distance=95;up=19;stun=.235}
   if(id===20){distance=finish?42:0;up=finish?26:3;stun=finish?.22:.116}
   const swirl=id===40&&impact?.pull;
@@ -99,6 +102,7 @@ function react(g,e,id,crit,impact,lift){
   if(impact?.glance)stop(g,0,1.3);
   else stop(g,e.boss&&finish?Math.min(.018,end?.033:b.freeze):0,end?2.2:b.shake);
   const flash=contact(g,e,id,dir,lift+(impact?.raise??0),(crit?1.17:1)*(e.boss?1.27:1),impact?.index);
+  if(id===24&&finish)flash.cross=true;
   if(impact?.tap){
     flash.tap=true;
     e.recoil.anchor={x:e.x,y:e.y};

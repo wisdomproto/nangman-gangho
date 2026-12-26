@@ -129,7 +129,7 @@ function prepareSunBurst(source){
   return {sheet,count:cols,rows,rate};
 }
 // Do the one-time pixel conversion during loading, before the first impact.
-import {openingFx,prepareOpening} from './opening-arts.js';
+import {openingFx,prepareOpening,trail} from './opening-arts.js';
 export async function prepareEffects(onProgress){
   prepareOpening();
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)prepareRefraction();
@@ -565,10 +565,7 @@ function bodyArt(c,f,u,reduced){
   const {id,size,dir}=f,side=Math.cos(dir)<0?-1:1;
   const fade=unit((1-u)*3.5);
   const strike=unit(u/.26),follow=unit((u-.26)/.74);
-  if(id===23){
-    cel(c,'body-arts',0,u<.11?4:5,-side*size*.13,13-38*ease(strike),size*.83,side,0,unit(1-u*1.55));
-    if(!reduced)cutMotion(c,-Math.PI/2,size,u,tint(id),side>0);
-  }else if(id===47){
+  if(id===47){
     const frame=Math.min(5,Math.floor(4*strike+2*follow));
     const floor=[.704,.716,.727,.79,.719,.7][frame];
     cel(c,'body-arts',1,frame,0,34,size*.92,side,0,.77*fade*unit(u*18)*unit((f.period-u*f.duration)/.11),.5,floor);
@@ -585,9 +582,8 @@ function bodyArt(c,f,u,reduced){
   }
   if(u>.17){
     const v=unit((u-.17)/.83);
-    if(id===23)burstArt(c,'gold',0,0,size*.88,v,.79);
-    else if(id===47)guardWave(c,0,-24,size*.94,f.duration*u,.62*fade,reduced);
-    if(!reduced)scatter(c,id===46?'violet':id===23?'gold':'jade',size,v);
+    if(id===47)guardWave(c,0,-24,size*.94,f.duration*u,.62*fade,reduced);
+    if(!reduced)scatter(c,id===46?'violet':'jade',size,v);
   }
 }
 function rite(c,f,age,u,reduced){
@@ -659,7 +655,42 @@ function rite(c,f,age,u,reduced){
     return;
   }
   if(f.follow)c.translate(0,-12);
-  if(id===23||id===34||id===46||id===47)return bodyArt(c,f,u,reduced);
+  if(id===22&&f.pass){
+    if(reduced||size<5)return;
+    const d=size*(1-(1-unit(age/.108))**2);
+    if(age<.108||u<.8)for(const fraction of [.12,.44,.72]){
+      if(d<size*fraction)continue;
+      const dt=age-.108*(1-Math.sqrt(1-fraction));
+      c.save();c.translate(Math.cos(dir)*size*fraction,25+Math.sin(dir)*size*fraction);
+      c.globalAlpha=.46*unit(1-dt/.142);
+      rider(c,f.skin,f.ride,f.at+dt,dir,0,false,castMotion({state:f.action},f.at+.108*fraction));
+      c.restore();
+    }
+    c.rotate(dir);trail(c,'slip',u,size*.5,0,size*1.14,156);
+    return;
+  }
+  if(id===23){
+    if(f.rush){
+      c.rotate(dir);
+      if(!reduced){
+        trail(c,'pressure',u,23,0,123,151);
+        for(const side of [-1,1]){
+          c.save();c.scale(1,side);
+          trail(c,'sunEdge',.10+u*.43,-45,22,128,72);
+          c.restore();
+        }
+      }
+      burstArt(c,'gold',28,0,84,.05+u*.56);
+    }else{
+      burstArt(c,'fire',0,0,201,u);
+      if(!reduced)for(let i=0;i<7;i++){
+        const v=unit((u-.028*i)*1.22),a=dir+.41*(i-3),dist=(46+i%3*31)*ease(v);
+        decal(c,Math.cos(a)*dist,Math.sin(a)*dist+20-52*Math.sin(Math.PI*v),48,48,'fissure',4,2,3*v,unit((1-v)*4));
+      }
+    }
+    return;
+  }
+  if(id===34||id===46||id===47)return bodyArt(c,f,u,reduced);
   if(groundedArt(c,f,age,u,reduced))return;
   if(f.mirror)c.scale(-1,1);
   if(id===38){
@@ -959,6 +990,14 @@ function drawFx(c,f,t,g){
       if(f.kind===41){
         c.translate(0,-f.lift);
         burstArt(c,'gold',0,0,1.47*f.size,u,.83*fade);
+        break;
+      }
+      if(f.kind===24&&!f.cross){
+        burstArt(c,f.index?'gold':'ice',0,-f.lift,f.size,u,.78);break;
+      }
+      if(f.kind===24&&f.cross){
+        burstArt(c,'gold',0,-f.lift,136,u);
+        if(!g.reducedMotion){c.translate(0,-f.lift);scatter(c,'ice',169,u)}
         break;
       }
       if(f.kind===48){

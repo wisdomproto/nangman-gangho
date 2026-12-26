@@ -237,7 +237,7 @@ export class Battle{
     }
     const label=this.text(e,String(raw),dot?'burn':shock?'shock':crit?'crit':'normal',undefined,impact?.sunIndex!==undefined);
     label.mark=dot?'火':hitMark(type)||(shock?'雷':'');
-    if(type===20&&!dot)label.y=Math.min(label.y,this.hero.y-(this.p.ride===4?89:111));
+    if((type===20||type===24)&&!dot)label.y=Math.min(label.y,this.hero.y-(this.p.ride===4?89:111));
     if(type===44&&!dot&&Math.abs(e.x-this.hero.x)<90&&Math.abs(e.y-this.hero.y)<102)
       label.y=Math.min(label.y,this.hero.y-(this.p.ride===4?102:134));
     if(crit)label.critical=true;
@@ -468,7 +468,7 @@ export class Battle{
       const a=stick.x||stick.y?Math.atan2(stick.y,stick.x):h.angle;
       // An explicit dodge can interrupt a stationary cast. Already emitted
       // projectiles continue from their original release point.
-      if(h.state?.hold||h.state?.id===blinkId){
+      if(h.state?.hold||h.state?.id===blinkId||h.state?.id===22||h.state?.id===23){
         h.state.cancelled=true;
         this.fx=this.fx.filter(f=>f.action!==h.state);
         h.state=null;this.cooldown=this.time+.18;
@@ -519,7 +519,8 @@ export class Battle{
     }
     if(h.dash){
       const d=h.dash,k=unit((this.time-d.at)/(d.span||.177));
-      Object.assign(h,around(d,d.a,(d.reach??171)*(1-(1-k)**2)));h.angle=d.a;
+      const advance=d.art===23?k*(.55+.45*k):1-(1-k)**2;
+      Object.assign(h,around(d,d.a,(d.reach??171)*advance));h.angle=d.a;
       if(k>=1)h.dash=null;
     }else if(h.state?.id===54&&(controlled||this.p.auto&&closest)){
       const dir=controlled?Math.atan2(aim.y,aim.x):angle(h,closest);

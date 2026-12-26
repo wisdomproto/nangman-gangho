@@ -182,4 +182,36 @@ for(const id of [18,19,20])for(const boss of [true,false]){
   // First bloom hits two. Do not waste a hop on the second victim.
   assert.deepEqual(group.map(e=>hits.filter(h=>h.e===e).length),[1,1,1,1,1,0]);
 }
+// Rushes and delayed strikes must use actual positions, including a moving mark.
+{
+  const {h,add,cast,tick,hits,g}=scene();
+  const e=add(190,0);
+  cast(22,e);tick(26);
+  assert.ok(h.x>e.x&&h.guard>g.time);
+  assert.equal(hits.length,1);
+}
+{
+  const {h,add,cast,tick,hits}=scene();
+  const e=add(167,0),x=e.x;
+  cast(23,e);tick(23);
+  assert.equal(hits.length,0);
+  tick(13);assert.equal(hits.length,1);
+  assert.ok(Math.abs(h.x-x)<75);
+  tick(38);assert.ok(e.x>x+100);assert.equal(hits.length,1);
+}
+{
+  const {add,cast,tick,hits}=scene();
+  const center=add(180,0),edge=add(260,80);
+  cast(24,center);tick(96);
+  assert.deepEqual(hits.filter(hit=>hit.e===center).map(hit=>hit.power),[121,181.5]);
+  assert.deepEqual(hits.filter(hit=>hit.e===edge).map(hit=>hit.power),[121]);
+}
+{
+  const {add,cast,tick,hits}=scene();
+  const e=add(127,0),rear=add(480,0);
+  cast(25,e);tick(50);assert.equal(hits.length,1);
+  e.x+=210;tick(104);
+  assert.equal(hits.filter(hit=>hit.e===e).length,3);
+  assert.equal(hits.filter(hit=>hit.e===rear).length,1);
+}
 console.log('One piercing ray, six angles, all eight directions, moving targets, rotating wind and five hit windows OK');

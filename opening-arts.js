@@ -51,6 +51,19 @@ function debris(c,u,id){
     c.restore();
   }
 }
+function swordLine(c,u,id){
+  const lead=out(.32+u*3.6),tail=clamp((u-.39)*1.6)**2;
+  const line=(t,r)=>{
+    const v=tail+(lead-tail)*t;
+    return [170*v-85,r+7*sin(PI*v)*(1-u*2)];
+  };
+  brush(c,line,7,id,u*.88);
+  for(let i=0;i<11;i++){
+    const x=(i*.618%1)*142-71,side=i%2?1:-1;
+    const y=side*(8+37*u*(1+sin(i)));
+    stroke(c,(t,r)=>[x+t*17,y+r+t*side*8],1.7,inks[id][2],1-u);
+  }
+}
 const paint={
   arc(c,u){
     const head=.08+1.26*out(u*2.6),tail=-1.34+2.52*u**1.6;
@@ -64,6 +77,17 @@ const paint={
       stroke(c,(t,r)=>[(32+t*44)*cos(a)-31,(32+t*44)*sin(a)+r],1,'#edffff',1-u);
     }
   },
+  slip(c,u){
+    for(const sign of [-1,1]){
+      const wind=(t,r)=>{
+        const v=u*u+(out(u*2.1)-u*u)*t;
+        return [168*v-84,sign*24*sin(6*v-5*u)*sin(PI*v)+r];
+      };
+      brush(c,wind,6,0,u);
+    }
+  },
+  sunEdge(c,u){swordLine(c,u,4)},
+  nightEdge(c,u){swordLine(c,u,6)},
   moon(c,u){
     // The inner blade splits into ripples and rejoins the outer edge.
     for(const s of [-1,1]){

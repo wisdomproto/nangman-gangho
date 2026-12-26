@@ -24,5 +24,5 @@ test('dense volleys reuse labels, update combo totals and bound cache churn',t=>
   group[0].txt='2468';paint(group);assert.ok(writes>0);
   paint(hits);paint(hits);assert.equal(writes,0);assert.ok(draws>48);
   for(const f of group){f.critical=true;f.txt='3000'}
-  paint(group);assert.equal(draws,4*'3,000,000!'.length+4);
+  paint(group);assert.equal(draws,4*'3,000,000'.length+4);
 });

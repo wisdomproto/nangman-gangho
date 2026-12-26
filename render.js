@@ -9,7 +9,7 @@ import {electric} from './elements.js';
 import {sheets,spiritSheet,tint,flightLift,drawSpirit,orbit,wake,cutMotion} from './technique-effects.js';
 import {burstArt,scatter,storm,frames} from './impact-art.js';
 import {drawDamage} from './damage-art.js';
-import {swordWheel,hammerFist,innerArt,groundedArt,flyingArt,iceSpire,comet,guardWave} from './flow-art.js';
+import {dancingCuts,craneWings,frostBreak,tidalPalm,ringingBell,swordWheel,hammerFist,innerArt,groundedArt,flyingArt,iceSpire,comet,guardWave} from './flow-art.js';
 import {azureRig,drawPair,twinImpact} from './twin-flight.js';
 import {inkDraw,nineBlades,inkContact,thunderCage} from './finishing-arts.js';
 import {atlas,cell,shadow,rider} from './actors.js';
@@ -578,9 +578,21 @@ function bodyArt(c,f,u,reduced){
 function rite(c,f,age,u,reduced){
   if(f.done)return;
   const {id,size,dir}=f,k=f.phase||0;
+  if(id===44&&f.ground){
+    decal(c,0,0,size*1.12,size*.83,'fissure',4,0,3*ease(u*.84),unit((1-u)*3));
+    if(!reduced)for(let i=0;i<5;i++){
+      const t=(u-i*.018)*1.12;
+      if(t<=0||t>=1)continue;
+      c.save();c.scale(1,.73);c.rotate(i*2.4+.17);
+      const d=size*.49*ease(t*2.85);
+      decal(c,d/2,0,d,72,'fissure',4,3,3*t,unit((1-t)*2));
+      c.restore();
+    }
+    return;
+  }
   if(f.pair)return drawPair(c,f,lit['gold-dragon'],lit['dragon-hunt'].sheet,reduced);
   if(f.accent&&id===53){c.translate(0,-28);scatter(c,'gold',size,u,.63);return}
-  const lift=f.aim?flightLift(id,k):f.rise?(id===41?121*(1-ease(age/.22))+46:57*ease(age/.12)):25;
+  const lift=f.aim?flightLift(id,k):f.rise?(id===41?0:57*ease(age/.12)):25;
   c.translate(0,-lift);
   if(f.aim){
     if(!reduced&&id!==51)wake(c,f,age,lift);
@@ -588,39 +600,25 @@ function rite(c,f,age,u,reduced){
     flyingArt(c,f,age,k,reduced);
     return;
   }
-  if(id===54){
-    const beat=age*40,fade=unit(age*18)*unit((1-u)*10);
-    decal(c,0,-13,size,size,'sword-dance',4,0,beat%16,fade);
-    if(!reduced)decal(c,0,7,size*.8,size*.64,'sword-dance',4,0,(beat+6)%16,.46*fade);
-    return;
-  }
-  if(id===28){
-    c.rotate(dir+Math.PI/2);
-    decal(c,0,0,size,size,'frost-wing',4,0,u*7,unit((1-u)*6));
-    return;
-  }
-  if(id===27){
-    decal(c,0,-size*.07,size*1.06,size*1.06,'frost-wing',4,2,u*7,unit((1-u)*5));
-    return;
-  }
-  if(id===25){
-    c.scale(Math.cos(dir)<0?-1:1,1);
-    decal(c,(u-.32)*size*.21,-9,size*1.22,size,'silk-bell',4,0,u*7,unit((1-u)*5));
-    return;
-  }
-  if(id===29){
-    const crack=age-(f.breakAt??1.2);
-    if(crack>=.36)return;
-    const frame=crack>=0?3+crack*4/.36:Math.min(3,age*14);
-    const alpha=crack>=0?unit((.36-crack)*6):.55+.09*Math.cos(age*14);
-    decal(c,0,-32,size*.83,size*.83,'silk-bell',4,2,frame,alpha);
-    return;
-  }
+  if(id===54)return dancingCuts(c,f,age,u,reduced,decal);
+  if(id===28)return craneWings(c,f,age,u,reduced,decal);
+  if(id===27)return frostBreak(c,f,age,u,reduced,decal);
+  if(id===25)return tidalPalm(c,f,age,u,reduced,decal);
+  if(id===29)return ringingBell(c,f,age,reduced,decal);
   if(id===35||id===42)return verticalHit(c,f,age,u,reduced);
   if(id===36&&f.burst)return starBlade(c,f,age,u,reduced);
   if(id===37&&f.burst){
     if(!f.impact)return fireFront(c,f,u,age,reduced);
-    decal(c,0,21,size,size*.58,'fissure',4,0,1+u*2,unit((1-u)*2));
+    if(!reduced){
+      if(u<.28)burstArt(c,'gold',0,-12,size*.73,u/.28);
+      for(let i=0;i<7;i++){
+        const t=unit((u-.022*i)*1.25);
+        if(!t||t===1)continue;
+        const a=2.4*i,d=size*(.09+.37*ease(t));
+        const height=(.15+.04*(i%4))*size*4*t*(1-t);
+        decal(c,Math.cos(a)*d,Math.sin(a)*d*.47-height,size*.25,size*.25,'fissure',4,2,3*t,unit((1-t)*4));
+      }
+    }
     burstArt(c,'fire',0,-26,size*.91,u);
     if(!reduced)particle(c,'embers',size*.52,u,.87);
     return;
@@ -914,9 +912,16 @@ function drawFx(c,f,t,g){
         c.translate(0,-f.lift);c.rotate(f.dir-u*3);
         decal(c,0,0,f.size*1.51,f.size,'whirlwind',4,1,u*3,fade*.85);break;
       }
-      if(f.kind===44||f.kind===37||f.kind===45||f.kind===49){
+      if(f.kind===44||f.kind===45||f.kind===37||f.kind===49||f.kind===3){
+        const w=f.size*(f.kind===44?2.15:1.72);
         c.translate(0,-f.lift);
-        burstArt(c,f.kind===45?'plum':'gold',0,0,1.47*f.size,u,.83*fade);
+        decal(c,0,-w*.19*u,w,w,'impacts',4,3,3*ease(u*.84),fade);
+        if(!g.reducedMotion&&u<.42)burstArt(c,'gold',0,0,w*.78,u/.42);
+        break;
+      }
+      if(f.kind===41){
+        c.translate(0,-f.lift);
+        burstArt(c,'gold',0,0,1.47*f.size,u,.83*fade);
         break;
       }
       if(f.kind===48){
@@ -936,8 +941,15 @@ function drawFx(c,f,t,g){
         }
         break;
       }
-      if(f.kind===28||f.kind===39||f.kind===29){
-        burstArt(c,f.kind===39?'jade':f.kind===28?'feather':'gold',0,-f.lift,f.size*1.31,u);
+      if(f.kind===25||f.kind===28||f.kind===29){
+        c.translate(0,-f.lift);c.rotate(f.dir);
+        const w=f.size*1.88;
+        decal(c,w*.18*u,0,w,w*.79,'impacts',4,f.kind===29?4:0,3*ease(u*.83),fade);
+        if(!g.reducedMotion)burstArt(c,f.kind===29?'gold':'ice',0,0,w*.79,u,.86);
+        break;
+      }
+      if(f.kind===39){
+        burstArt(c,'jade',0,-f.lift,f.size*1.31,u);
         break;
       }
       if(electric.has(f.kind)||f.kind===27||f.kind===43||f.kind===50){

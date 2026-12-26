@@ -209,7 +209,7 @@ export function castArt(g,id,target){
           const k=j/(art.hits-1),last=j===art.hits-1;
           const at=point(center);
           const rad=r*(id===25?.6+.4*k:1);
-          burst(at,rad*(id===47?1.3:2),period+.29,{sequence:j,period,follow:id===47?h:null});
+          burst(at,rad*(id===47?1.3:2),period+.29,{sequence:j,period,follow:id===47?h:null,...(id===25?{dir:a,travel:distance(hand,at)}:{})});
           later(id===25?.19:.087,()=>{
             const pull=id===31&&!last;
             const hits=disc(at,rad,{pull,last});
@@ -277,7 +277,7 @@ export function castArt(g,id,target){
         });break;
       }
       case 27:
-        burst(p,size,.79);later(.24,()=>disc(p,r,{lock:.78}));break;
+        burst(p,size,.79,{dir:a,travel:distance(hand,p)});later(.24,()=>disc(p,r,{lock:.78}));break;
       case 28:
         show(offset(start,a,103),476,.58,{dir:a});
         later(.204,()=>{for(const sign of [-1,1]){
@@ -334,7 +334,10 @@ export function castArt(g,id,target){
         });break;
       case 41:
         show(p,530,.84,{rise:true});
-        later(.212,()=>{if(!disc(p,r))g.sound('impact',id,p.x-h.x);show(p,380,.48,{id:52})});break;
+        later(.212,()=>{
+          if(!disc(p,r))g.sound('impact',id,p.x-h.x);
+          show(p,2*r,.48,{id:52,under:true});
+        });break;
       case 48:
         fan.release(enemy);break;
       case 50:
@@ -373,7 +376,9 @@ export function castArt(g,id,target){
       case 44:
         fly({x:p.x+212,y:p.y-387},p,meteorFlight,238,{under:true,onLand:()=>{
           if(wave!==g.lane?.group)return;
-          burst(p,562,.68,{id:37,impact:true,under:true});if(!disc(p,r))g.sound('impact',id,p.x-h.x);
+          show(p,2*r,.58,{under:true,ground:true});
+          burst(p,562,.68,{id:37,impact:true,under:true});
+          if(!disc(p,r))g.sound('impact',id,p.x-h.x);
         }});break;
     }
   });

@@ -5,7 +5,7 @@ import {fresh} from './progress.js';
 import {laneClear,remaining} from './challenge.js';
 import {wavefronts} from './shockwave.js';
 import {strikeAge} from './reactions.js';
-import {damageSize,damageText} from './damage-art.js';
+import {damagePulse,damageSize,damageText} from './damage-art.js';
 
 const dt=1/120;
 const waves=g=>wavefronts(g,0,0,3000,2500);
@@ -115,8 +115,8 @@ test('The final boss phase change and ordinary wave clear never trigger the fini
 });
 
 test('Outgoing labels scale only at display time and carry at Korean unit boundaries',()=>{
-  for(const [raw,label] of [[1,'1,000'],[73,'73,000'],[9999,'9,999,000'],[10000,'1,000만'],
-    [99999,'9,999만'],[100000,'1억'],[115000,'1.15억'],[999999999,'9,999억'],[1e9,'1조']]){
+  for(const [raw,label] of [[1,'1,000'],[73,'73,000'],[9999,'9,999,000'],[10000,'1000만'],
+    [99999,'9999만 9000'],[100000,'1억'],[115000,'1억 1500만'],[999999999,'9999억 9999만'],[314610,'3억 1461만'],[1547880,'15억 4788만'],[1e9,'1조']]){
     assert.equal(damageText(raw),label);
   }
 });
@@ -138,12 +138,12 @@ test('Equal hits get stable individual digits without changing HP or consuming e
   assert.equal(rng.mock.callCount(),3);
   assert.equal(damageText(1,.9999),'1,040');
   assert.equal(damageText(9999,.9999),'9,999,999');
-  assert.equal(damageText(10000,.9999),'1,009만');
-  assert.equal(damageText(10320,.25),'1,034만');
-  assert.equal(damageText(10320,.75),'1,039만');
-  assert.equal(damageText(99999,.9999),'9,999만');
-  assert.equal(damageText(115000,.9999),'1.16억');
-  assert.equal(damageText(999999999,.9999),'9,999억');
+  assert.equal(damageText(10000,.9999),'1000만 999');
+  assert.equal(damageText(10320,.25),'1032만 250');
+  assert.equal(damageText(10320,.75),'1032만 750');
+  assert.equal(damageText(99999,.9999),'9999만 9999');
+  assert.equal(damageText(115000,.9999),'1억 1509만');
+  assert.equal(damageText(999999999,.9999),'9999억 9999만');
 });
 
 test('Only critical hits get large digits, including on dragons, overlapping suns and boss kills',()=>{
@@ -182,4 +182,13 @@ test('A flurry counts once, pops again on defeat, and keeps the unscaled total',
   assert.equal(e.hp,0);assert.equal(g.kills,1);assert.equal(g.combo,1);
   g.text(g.hero,'−12','bad');g.text(g.hero,'+2','heal');
   assert.deepEqual(g.fx.slice(-2).map(f=>[f.txt,f.recent]),[['−12',undefined],['+2',undefined]]);
+});
+
+test('outgoing hit pops settle quickly, including under dense volleys',()=>{
+  for(const crit of [false,true]){
+    const pulse=t=>damagePulse(t,crit,false,false);
+    assert.ok(pulse(.052)>1.4&&pulse(.19)<1&&pulse(.4)<pulse(.19));
+    assert.ok(damagePulse(.052,crit,true,false)<pulse(.052));
+    assert.equal(damagePulse(.052,crit,false,true),1);
+  }
 });

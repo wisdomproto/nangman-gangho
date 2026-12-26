@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {Battle} from './combat.js';
 import {fresh} from './progress.js';
+import {fieldHealth} from './hunt.js';
 import {bounds} from './terrain.js';
 import {viewRect} from './render.js';
 import {constrain,remaining} from './challenge.js';
@@ -79,10 +80,55 @@ test('the starter field stays small and later chapters send bigger real packs',t
   }
 });
 
-test('automatic sweeps keep moving, respawning and crediting every kill once',t=>{
+test('field health rises by stage, with light reinforcements and fixed targets independent of equipment',t=>{
+  seed(t);
+  for(let step=0;step<100;step++){
+    const hp=fieldHealth(step,1);
+    const [normal,light,heavy]=hp;
+    assert.ok(light<normal&&normal<heavy);
+    assert.ok(hp.every((v,i)=>v<fieldHealth(step,2)[i]));
+    if(step)assert.ok(hp.every((v,i)=>v>fieldHealth(step-1,1)[i]));
+  }
+  const p=fresh();p.step=99;
+  const g=new Battle(p),hp=fieldHealth(99,1);
+  for(const e of g.mobs)assert.equal(e.max,hp[e.footSoldier?1:e.kind]);
+  p.level=174;p.wear.fill(5);g.refresh();
+  const e=g.mobs.find(e=>e.kind===2);
+  assert.equal(e.max,hp[2]);
+  g.status.crit=0;g.status.attack=1;
+  g.damage(e,28,-1);
+  assert.equal(e.max-e.hp,28);
+  g.damage(e,100,12);
+  assert.equal(e.max-e.hp,248);
+  g.begin(true,true);
+  const guard=g.mobs[0];
+  g.status.crit=0;g.status.attack=1;
+  g.damage(guard,100,12);
+  assert.equal(guard.max-guard.hp,100);
+});
+
+test('even a starter weapon can sweep the outer rank with a late-game deck',t=>{
   seed(t);
   const p=fresh();
   p.step=98;p.level=174;p.owned.fill(1);p.decks[0]=[1,3,2,46,45,44,43,42];
+  const g=new Battle(p);
+  let best=0;
+  for(let i=0;i<120*24;i++){
+    g.tick(1/120);
+    best=Math.max(best,g.sweep?.count||0);
+  }
+  assert.ok(best>=25);
+  assert.ok(g.kills>0&&g.kills===p.fieldKills);
+});
+
+test('automatic sweeps keep moving, respawning and crediting every kill once',t=>{
+  seed(t);
+  const p=fresh();
+  p.step=98;p.level=174;p.decks[0]=[1,3,2,46,45,44,43,42];
+  // Chapter 10 gear and training with rank 4 attacks.
+  for(const id of p.decks[0])p.owned[id]=10;
+  p.wear=[35,11,29,35];p.forge=[19,20,17,18,16,20];p.rank=5;
+  p.training=[71,48,22,23,19,1];p.growth=[30,30,26,30,28,25];p.growthBreaks=2;
   const g=new Battle(p),start={...g.hero};
   let best=0,distance=0;
   for(let tick=0;tick<120*24;tick++){

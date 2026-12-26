@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {atlas} from './actors.js';
 import {impactArt} from './impact-art.js';
 import {battleArt} from './practice.js';
-import {flyingArt,groundedArt,guardWave,innerArt,hammerFist,iceSpire} from './flow-art.js';
+import {tidalPalm,frostBreak,craneWings,ringingBell,dancingCuts,flyingArt,groundedArt,guardWave,innerArt,hammerFist,iceSpire} from './flow-art.js';
 import {duelStrike} from './duel-art.js';
 
 // Record source cells, independent of destination transforms and alpha.
@@ -40,7 +40,7 @@ test('held projectiles and sustained fields change the primary source, including
     for(const [id,key] of [[19,'hand-forms/2'],[30,'edge-flow/3'],[33,'edge-flow/2'],[44,'bloom-fall/2']]){
       sample((c,u)=>assert.ok(flyingArt(c,{id,dir:0,size:125,sequence:1},.55*u,u,reduced)))(key,id===19?5:6);
     }
-    for(const [id,key] of [[25,'qi-currents/0'],[31,'qi-currents/1'],[41,'hand-forms/2'],[45,'bloom-fall/0']]){
+    for(const [id,key] of [[31,'qi-currents/1'],[41,'hand-forms/2'],[45,'bloom-fall/0']]){
       sample((c,u)=>assert.ok(groundedArt(c,{id,dir:0,size:170,duration:.84,sequence:1,period:.46,turn:.6},u*.84,u,reduced)))(key);
     }
   }
@@ -51,5 +51,32 @@ test('mace, mask, whirlpool, wave, eclipse and falling blades change pose in bot
     const duel={map,dir:1,sx:60,rank:map+1,x:160,art:{rage:true},path:1};
     const z={duel,x:190,y:105,r:62,dir,at:0,impact:.9,duration:.59,effect:map===7?'blade':'emblem'};
     sample((c,u)=>duelStrike(c,z,1.49*u,true,()=>{}))(key);
+  }
+});
+
+test('painted attacks advance their own source cells even with particles disabled',()=>{
+  for(const reduced of [true,false])for(const dir of [0,Math.PI]){
+    for(const [draw,key,row,duration,count] of [
+      [tidalPalm,'silk-bell',0,.64,8],[frostBreak,'frost-wing',2,.79,8],
+      [craneWings,'frost-wing',0,.58,8],[ringingBell,'silk-bell',2,1.56,8],
+      [dancingCuts,'sword-dance',0,1.6,16]
+    ]){
+      const cells=new Set(),hold=new Set();
+      const f={dir,size:350,sequence:1,duration};
+      sample((c,u)=>{
+        const age=u*duration;
+        const decal=(_,x,y,w,h,img,n,r,frame,alpha)=>{
+          assert.equal(img,key);assert.equal(r,row);
+          assert.ok([x,y,w,h,alpha,frame].every(Number.isFinite));
+          assert.ok(frame>=0&&frame<count);
+          cells.add(Math.floor(frame));if(frame%1>.01)cells.add(Math.ceil(frame)%count);
+          if(age>.36&&age<1.15)hold.add(Math.round(frame));
+        };
+        if(draw===ringingBell)draw(c,f,age,reduced,decal);
+        else draw(c,f,age,u,reduced,decal);
+      });
+      assert.equal(cells.size,count,key);
+      if(draw===ringingBell)assert.ok(hold.size>1);
+    }
   }
 });

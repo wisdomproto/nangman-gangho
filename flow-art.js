@@ -1,3 +1,4 @@
+import {danceTurns} from './choreography.js';
 import {frames,burstArt,scatter,storm,slashArt} from './impact-art.js';
 
 const unit=n=>Math.min(1,Math.max(0,n));
@@ -185,6 +186,139 @@ export function bell(c,x,y,w,u,alpha,reduced){
   }
 }
 
+// The three breakers arrive at the hit point at 190 ms. Foam continues
+// past the crest, even while the next wave begins behind it.
+export function tidalPalm(c,f,age,u,reduced,decal){
+  const {size:w,sequence:j,dir}=f;
+  const sign=Math.cos(dir)<0?-1:1;
+  c.rotate(dir-(sign<0?pi:0));c.scale(sign,1);
+  const k=unit(age/.19),tail=unit((age-.19)/(f.duration-.19));
+  const x=-(f.travel??w*.36)*(1-k*k)+w*(.28*tail-.11);
+  const y=(j===1?1:-1)*w*.065*Math.sin(pi*u);
+  if(!reduced){
+    for(let i=0;i<5;i++){
+      const t=(age-.145-.02*i)/.36;
+      if(t<=0||t>=1)continue;
+      const d=w*(.14+.34*t),h=w*(.22+i*.038)*4*t*(1-t);
+      const side=i%2?-1:1;
+      burstArt(c,'ice',d*(1-.19*i),side*d*.37-h,w*(.15+.05*i),t);
+    }
+    frames(c,flow,3,5*u,x-w*.15,16-y,w*1.16,w*.61,.78*unit(u*9));
+    for(const side of [-1,1]){
+      const t=(age-.17-.035*side)/.39;
+      burstArt(c,'ice',x+w*.21,side*w*(.06+.23*t)-w*.14*Math.sin(pi*t),w*.48,t,.76);
+    }
+  }
+  decal(c,x,y-8,w*1.05,w*(.76+.085*j),'silk-bell',4,0,3*k+4*tail,unit((1-u)*5));
+}
+
+export function frostBreak(c,f,age,u,reduced,decal){
+  const w=f.size,fade=unit((1-u)*6);
+  if(age<.24&&f.travel){
+    c.save();c.rotate(f.dir);
+    const k=age/.24;
+    for(let i=0;i<(reduced?1:4);i++){
+      const t=unit(k*1.36-i*.11);
+      if(!t||t===1)continue;
+      const x=-f.travel*(1-t),y=Math.sin(pi*t)*w*.09*Math.sin(t*6-i);
+      decal(c,x,y,w*.45,w*.20,'impacts',4,2,2.4*t,Math.sin(pi*t));
+    }
+    c.restore();
+  }
+  const phase=age<.24?3*(age/.24)**1.55:3+4*unit((age-.24)/.55);
+  decal(c,0,-w*.05,w,w,'frost-wing',4,2,phase,fade);
+  if(reduced)return;
+  // Spires erupt outwards from the impact, then fracture at different times.
+  for(let i=0;i<4;i++){
+    const t=(age-.19-i*.047)/.45;
+    if(t<0||t>=1)continue;
+    const side=i%2?1:-1,x=side*w*(i<2?.19:.36),y=w*(i<2?.21:.07);
+    iceSpire(c,x,y,w*(i<2?.48:.34),t,unit((1-t)*6),.24);
+    burstArt(c,'ice',x*1.15,y-w*.2,w*.46,(t-.29)*1.42);
+  }
+}
+
+export function craneWings(c,f,age,u,reduced,decal){
+  const w=f.size,open=unit(age/.204),release=unit((age-.204)/.376);
+  c.rotate(f.dir);
+  // The wing roots lead from the palms to the centre of the two hit discs.
+  c.save();
+  c.translate(-73*(1-open)**2+release*78,0);c.rotate(pi/2);
+  decal(c,0,0,w*.85,w*.86,'frost-wing',4,0,3*open+4*release,unit((1-u)*6));
+  c.restore();
+  if(reduced)return;
+  for(const side of [-1,1]){
+    const y=side*84;
+    const slash=unit((age-.15)/.29);
+    if(slash>0&&slash<1){
+      c.save();c.translate((slash-.21)*w*.22,y);c.rotate(-side*.68);
+      slashArt(c,w*.58,slash,'#fff1a5');c.restore();
+    }
+    burstArt(c,'gold',0,y,w*.38,(age-.191)/.27,.95);
+    for(let i=0;i<3;i++){
+      const t=(age-.107-i*.051)/.36;
+      if(t<=0||t>=1)continue;
+      c.save();
+      c.translate(w*(-.15+.54*t),y*ease(t*3)+side*w*(.15-i*.09)*Math.sin(pi*t));
+      c.rotate(side*(.88-1.75*t));
+      frames(c,edges,0,5*t,0,0,w*.32,w*.19,unit(t*7)*unit((1-t)*5));
+      c.restore();
+    }
+  }
+}
+
+export function ringingBell(c,f,age,reduced,decal){
+  const w=f.size,crack=age-(f.breakAt??1.2);
+  if(crack>=.36)return;
+  const fade=unit((.36-crack)*6),phase=Math.max(0,age-.18)*16;
+  // Swing from the crown, then recoil when the counter triggers.
+  c.save();c.translate(0,-w*.39);
+  if(!reduced)c.rotate(.066*Math.sin(phase)+.105*Math.sin(unit(crack/.15)*2*pi));
+  const frame=crack>=0?3+4*crack/.36:Math.min(2,age*11)+unit((age-.18)*9)*(.5-.5*Math.cos(phase));
+  decal(c,0,w*.39-32,w*.83,w*.83,'silk-bell',4,2,frame,fade*(crack>=0?1:.74));
+  c.restore();
+  if(reduced)return;
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    for(let i=0;i<2;i++){
+      const t=crack>=0?(crack-i*.055)/.3:(age*2.75+i*.5)%1;
+      if(t<0||t>=1)continue;
+      frames(c,'impact-wisp',3,5*t,w*(.14+.31*t),-15,w*.35,w*.61,
+        fade*unit(age*7)*Math.sin(pi*t));
+    }
+    for(let j=0;j<3;j++){
+      const t=(age*1.7+j/3)%1,angle=t*pi*2+age*3;
+      const d=crack<0?.22:.22+.32*ease(crack/.36);
+      burstArt(c,'gold',Math.cos(angle)*w*d,w*(.11-.46*t+.05*Math.sin(angle)),w*.21,t,fade*.93);
+    }
+    if(crack>=0)burstArt(c,'gold',w*crack,-10,w*.75,crack/.36);
+    c.restore();
+  }
+}
+
+export function dancingCuts(c,f,age,u,reduced,decal){
+  const w=f.size,beat=age/.2,j=Math.floor(beat);
+  const fade=unit(age*18)*unit((1-u)*10);
+  // Each half turn snaps through contact at 90 ms. Alternate the cutting
+  // plane and open the final stroke into a broad crossing slash.
+  const turn=danceTurns(age)*2;
+  c.save();
+  if(!reduced)c.rotate(.24*Math.sin(pi*turn));
+  decal(c,0,-9,w,w,'sword-dance',4,0,(turn*8)%16,fade);
+  c.restore();
+  if(reduced)return;
+  for(let i=Math.max(0,j-1);i<=Math.min(j,7);i++){
+    const p=(beat-i)/1.53;
+    if(p>=1)continue;
+    c.save();c.rotate(f.dir+i*2.4);
+    const span=w*(i===7?1.25:.95);
+    edge(c,p,span,w*(.27*ease(p)-.14),0,fade);
+    if(i===7){c.rotate(pi);edge(c,p,span,0,0,fade)}
+    burstArt(c,i%2?'plum':'jade',w*.36,0,w*.45,(p-.25)*1.4,fade);
+    c.restore();
+  }
+}
+
 function whirlpool(c,f,age,u,reduced){
   const {size:w,sequence:j,period}=f,pull=f.id===31;
   const fading=unit((f.duration-age)/.26),alpha=unit(age/.095)*fading;
@@ -258,17 +392,7 @@ export function groundedArt(c,f,age,u,reduced){
     frames(c,edges,3,u*5,s*(travel-.54),s*.053,s,s,fade);
     if(!reduced)slashArt(c,s*1.16,u,'#94acff');
     burstArt(c,'ice',0,0,w*.61,u,.77);
-  }else if(id===25||id===31)whirlpool(c,f,age,u,reduced);
-  else if(id===27){
-    // A leading ridge and two delayed flanks split out of the frost field.
-    for(let i=-1;i<=1;i++){
-      if(reduced&&i)continue;
-      const p=unit((age-Math.abs(i)*.064)/(f.duration-Math.abs(i)*.064));
-      if(p<=0)continue;
-      iceSpire(c,i*w*.235,w*(i?.16:.093),i?w*.51:w*.72,p,fade,.14);
-    }
-    if(!reduced)scatter(c,'ice',w,u);
-  }else if(id===29)bell(c,0,37,w*.79,u,fade,reduced);
+  }else if(id===31)whirlpool(c,f,age,u,reduced);
   else if(id===32){
     c.rotate(dir);
     storm(c,2,0,0,w-40,Math.min(w*.62,112),u);
@@ -276,12 +400,20 @@ export function groundedArt(c,f,age,u,reduced){
   }else if(id===36)constellation(c,f,age,reduced);
   else if(id===41){
     const k=unit(age/.212),out=unit((age-.212)/(f.duration-.212));
+    // The descending palm accelerates until the heel lands. The fingers
+    // continue to spread as the shock travels past the hand.
     const phase=age<.212?3*k:3+2*ease(out*.85);
-    // The palm heel lands on the floor while the fingertips open above it.
-    frames(c,hands,2,poseAt(phase),0,-w*.15+31*k,w*.89,w*.89,unit(k*6)*fade);
+    const y=-w*(.28+.38*(1-k*k))+w*.065*ease(out*4);
+    frames(c,hands,2,poseAt(phase),0,y,w*.89,w*.89,unit(k*6)*unit(1-out*2));
     if(age>=.212){
-      burstArt(c,'gold',0,34,w*1.1,out,.94);
-      if(!reduced)scatter(c,'fire',w*1.24,out,.72);
+      burstArt(c,'gold',0,-16,w*.79,out,.95);
+      if(!reduced)for(let i=0;i<6;i++){
+        const t=unit((out-.025*i)*1.32);
+        if(!t||t===1)continue;
+        const a=2.4*i,d=w*(.11+.35*ease(t));
+        const height=(.11+.04*(i%4))*w*4*t*(1-t);
+        burstArt(c,'gold',Math.cos(a)*d,Math.sin(a)*d*.48-height,w*.25,t);
+      }
     }
   }else if(id===45){
     const phase=age<.093?2*age/.093:2+3*unit((age-.093)/(f.duration-.093));
@@ -290,7 +422,15 @@ export function groundedArt(c,f,age,u,reduced){
       c.save();c.rotate(f.turn);
       petals(c,(ease(u)-.6)*w*.48,-w*.15*u,w*1.04,u,.86);
       c.restore();
-      if(f.impact)burstArt(c,'fire',0,0,w*.74,u);
+      const heat=(age-.093)/(f.duration-.093);
+      if(heat>=0){
+        const d=f.impact?1:.64;
+        burstArt(c,'fire',0,0,w*d,heat);
+        for(let i=0;i<4;i++){
+          const a=f.turn+i*pi*.5+heat*1.12,r=w*d*.45*ease(heat);
+          burstArt(c,'plum',r*Math.cos(a),r*Math.sin(a)-w*.16*heat,w*.41,heat);
+        }
+      }
     }
   }else if(id===52)burstArt(c,'gold',0,0,w,u,f.accent?.61:.94);
   else return false;

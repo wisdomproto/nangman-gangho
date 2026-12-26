@@ -4,37 +4,42 @@ import {burstArt,frames} from './impact-art.js';
 export const damageScale=1000;
 const grouped=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:2});
 export function damageText(raw,roll=0){
-  const n=raw*damageScale;
-  if(n<1e7){
-    // Vary only the three trailing digits, capped at 4% for tiny hits.
-    // A hit keeps its roll for every frame, even if the font reloads.
-    const tail=Math.ceil(roll*Math.min(damageScale-1,n*.04));
-    return grouped.format(n+tail);
-  }
-  // Keep a long late-game hit legible on a phone. Truncate at the unit
-  // boundary so the last hit before 1억 never reads 10,000만.
-  let divisor=1e4,i=0;
-  const units='만억조경해';
-  while(n>=divisor*1e4&&i<units.length-1){divisor*=1e4;i++}
-  const precision=n<divisor*10?100:n<divisor*100?10:1;
-  // The thousands disappear in compact notation. Vary the last visible
-  // digit instead, within 1% of the hit and below the next unit.
-  const digits=Math.floor(n/(divisor/precision));
-  const spread=Math.min(9,Math.floor(digits*.01),10000*precision-1-digits);
-  return grouped.format((digits+Math.round(roll*spread))/precision)+units[i];
+  const scaled=raw*damageScale;
+  const n=scaled+Math.ceil(roll*Math.min(damageScale-1,scaled*.04));
+  if(n<1e7)return grouped.format(n);
+  // Keep the two leading Korean groups. Never round up into the next unit.
+  const units=['','만','억','조','경','해'];
+  let divisor=10000,i=1;
+  while(n>=divisor*10000&&i<units.length-1){divisor*=10000;i++}
+  // For 억 and above, vary the last displayed digit using the same hit roll.
+  // Never carry into the next group or change the actual damage.
+  const lower=Math.floor(n%divisor/(divisor/10000));
+  const low=i>1?lower+Math.round(roll*Math.min(9,9999-lower)):lower;
+  return Math.floor(n/divisor)+units[i]+(low?' '+low+units[i-1]:'');
 }
 
 const unit=t=>Math.max(0,Math.min(1,t));
 const ease=t=>1-(1-unit(t))**3;
 const colors={
-  normal:['#ffffff','#fffdf2','#fff4d6','#ffd9aa','#34202b'],
-  crit:  ['#fffffd','#fffba4','#ffda28','#ff9310','#522132'],
-  shock: ['#ffffff','#caffff','#53efff','#32afff','#192049'],
-  burn:  ['#fffad0','#ffcc62','#ff8e35','#ff5636','#551728'],
-  finish:['#fffce5','#ffeb79','#ffac28','#ff5124','#530f23'],
-  boss:  ['#ffffff','#ffffad','#ffe736','#ff8210','#720825']
+  normal:['#ffffff','#ffffff','#fcfdff','#e2e8f4','#110e18'],
+  crit:  ['#ff5215','#ff8020','#ffb409','#ffe54a','#180b12'],
+  burn:  ['#fffceb','#ffe6c7','#ffc8a3','#ff9465','#291426']
 };
-const glyphs='0123456789,.!만억조경해타';
+
+// Small emblems are baked into the same atlas as the numerals.
+function emblem(c,ch,x){
+  const hot=ch==='火',cold=ch==='氷';
+  const path=new Path2D(hot?
+    'M37 5C57 19 47 32 63 39L69 24C94 62 68 82 48 82C24 82 6 56 27 33L32 46Q45 31 37 5':
+    cold?'M48 6L79 41L48 83L17 41Z':'M45 7H78L54 37H76L23 86L39 51H19Z');
+  c.save();c.translate(x-48,0);
+  c.strokeStyle='#180e1d';c.lineWidth=9;c.stroke(path);
+  c.fillStyle=hot?'#ff4b20':cold?'#19bcff':'#ffca19';c.fill(path);
+  c.fillStyle=hot?'#ffdf57':'#fff';
+  c.fill(new Path2D(hot?'M47 39Q80 74 48 77Q26 71 47 39':cold?'M48 13L45 46L24 40Z M49 72L54 45L72 42Z':'M48 12H67L32 44Z'));
+  c.restore();
+}
+const glyphs='0123456789,.!만억조경해타火氷雷';
 const cell=96,em=72;
 const sheets=new Map();
 const runs=new WeakMap();
@@ -54,9 +59,10 @@ function digits(tint){
   const widths=[];
   for(let i=0;i<glyphs.length;i++){
     const ch=glyphs[i],x=(i+.5)*cell;
+    if('火氷雷'.includes(ch)){widths.push(84);if(typeof Path2D!=='undefined')emblem(c,ch,x);continue}
     widths.push(c.measureText(ch).width+3);
     c.strokeStyle='#210f20';c.lineWidth=14;c.strokeText(ch,x,77);
-    c.strokeStyle=ink;c.lineWidth=13;c.strokeText(ch,x,72);
+    c.strokeStyle=ink;c.lineWidth=15;c.strokeText(ch,x,72);
     c.strokeStyle=foot;c.lineWidth=3;c.strokeText(ch,x,73);
     c.fillStyle=bevel;c.fillText(ch,x,72);
   }
@@ -73,15 +79,15 @@ export function damageSize(f){
 }
 
 function typeset(f){
-  const finish=f.finishAt!=null;
-  const tint=finish?(f.boss?'boss':'finish'):f.style;
+  const tint=f.critical?'crit':f.style==='burn'?'burn':'normal';
   const sheet=digits(tint),prev=runs.get(f);
-  if(prev?.sheet===sheet&&prev.txt===f.txt)return prev;
-  const main=damageText(Number(f.txt),f.roll)+(f.critical?'!':'');
+  if(prev?.sheet===sheet&&prev.txt===f.txt&&prev.mark===f.mark)return prev;
+  const main=(f.mark||'')+damageText(Number(f.txt),f.roll);
   const text=main+(f.suns>1?f.suns+'타':'');
   const chars=[];
   let width=0;
   for(let i=0;i<text.length;i++){
+    if(text[i]===' '){width+=14;continue}
     const index=glyphs.indexOf(text[i]);
     const scale=i>=main.length?.64:index>12?.83:1;
     if(i===main.length)width+=13;
@@ -89,7 +95,7 @@ function typeset(f){
     chars.push({index,x:width+advance/2,scale});
     width+=advance;
   }
-  const run={sheet,chars,width,txt:f.txt,row:prev?.row,offset:prev?.offset};
+  const run={sheet,chars,width,mark:f.mark,txt:f.txt,row:prev?.row,offset:prev?.offset};
   runs.set(f,run);
   return run;
 }
@@ -122,14 +128,22 @@ function lineImage(run){
   }
   return true;
 }
+// A short hit accent, then a compact number that leaves room for the next hit.
+export function damagePulse(age,critical,packed,reduced){
+  if(reduced)return 1;
+  const peak=packed?(critical?1.28:1.34):(critical?1.5:1.72);
+  if(age<.052)return 1+(peak-1)*ease(age/.052);
+  const k=unit((age-.052)/.135);
+  return peak+(.88-peak)*k*k*(3-2*k)-.14*unit((age-.187)/.32);
+}
 function draw(c,f,run,t,x,y,size,reduced,dense){
   const {chars,width,sheet}=run,age=t-f.recent,finish=f.finishAt!=null;
   const sparks=f.critical&&!reduced&&age<.36&&!run.simple;
-  const k=unit(age/.19),pop=reduced?0:Math.sin(Math.PI*ease(k));
-  const scale=size/em*(1+pop*(f.critical?(finish?.27:.2):.05));
+  const pulse=damagePulse(age,f.critical,run.packed,reduced);
+  const scale=size/em*pulse;
   c.save();
-  c.globalAlpha=unit((f.at+f.duration-t)/.19)*(f.critical?1:.90);
-  c.transform(scale,-scale*(f.critical?.075:.035),-scale*.14,scale,x,y);
+  c.globalAlpha=unit((f.at+f.duration-t)/.24)*(f.critical?1:.97);
+  c.transform(scale,-scale*(f.critical?.042:.012),-scale*.055,scale,x,y);
   if(sparks){
     const phase=age/.36;
     frames(c,'impact-wisp',0,phase*5,0,0,width*1.8,190,.92*(1-phase));
@@ -156,17 +170,19 @@ const priority=f=>(f.boss?8:0)+(f.critical?4:0)+(f.finishAt!=null?2:0)+(f.style=
 export function drawDamage(c,hits,g,{x,y,vw,vh},scale){
   const {time:t,hero,reducedMotion:reduced}=g,crowd=g.info.crowd&&!g.preview;
   const dense=hits.length>=8;
-  hits.sort((a,b)=>priority(b)-priority(a));
+  hits.sort((a,b)=>priority(b)-priority(a)||b.recent-a.recent);
   const placed=[];
   let accents=0;
   for(const f of hits){
     const run=typeset(f),finish=f.finishAt!=null;
     if(run.hidden)continue;
-    const emSize=Math.min(damageSize(f)*scale*(crowd&&!f.boss?.88:1),vw*.42*em/run.width);
+    run.packed??=dense;
+    const peak=damagePulse(.052,f.critical,run.packed,reduced);
+    const emSize=Math.min(damageSize(f)*scale*(crowd&&!f.boss?.88:1),vw*.48*em/(run.width*peak));
     const base=t-f.at;
-    const rise=reduced?8:ease(base/.48)*33+base*15+(finish?ease((t-f.finishAt)/.35)*15:0);
-    const half=(run.width+23)*emSize/em*(f.critical?(finish?.64:.60):.55);
-    const h=emSize*(f.critical?1.24:1.1);
+    const rise=reduced?8:ease(base/.35)*38+base*24+(finish?ease((t-f.finishAt)/.35)*15:0);
+    const half=(run.width+23)*emSize/em*peak*.5;
+    const h=emSize*peak;
     const anchor=f.y-(crowd?8:0);
     // Route rising hits from below around the hero's face. Lock the side
     // on contact so the label won't follow the player as they run away.
@@ -198,7 +214,10 @@ export function drawDamage(c,hits,g,{x,y,vw,vh},scale){
       if(!run.simple)accents++;
     }
     run.row=row;run.placed=true;
-    placed.push({x:cx,y:cy,half,h});
+    // Reserve the peak until it has passed, then release space for the next hit.
+    const age=t-f.recent;
+    const occupied=age<.052?1:damagePulse(age,f.critical,run.packed,reduced)/peak;
+    placed.push({x:cx,y:cy,half:half*occupied,h:h*occupied});
     draw(c,f,run,t,cx,cy,emSize,reduced,dense);
   }
 }

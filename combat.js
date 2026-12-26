@@ -6,7 +6,7 @@ import {castRays,linearTarget,stepRay} from './rays.js';
 import {arts,books,sunHits,sunStats,techniques,dashId,enemies,blinkId,seekerId} from './codex.js';
 import {launchBlades,guideBlade} from './seeker.js';
 import {startBlink,stepBlink} from './blink.js';
-import {onContact,shatter,updateElements} from './elements.js';
+import {hitMark,onContact,shatter,updateElements} from './elements.js';
 import {castArt,stepArt,canPursue} from './technique-effects.js';
 import {artScale,specialty} from './masters.js';
 import {stats,examProfile,gain,stageOf,assigned,activeDeck} from './progress.js';
@@ -62,8 +62,8 @@ export class Battle{
   spawn(pos,kind,boss,delay=0){
     const {map,stage}=this.info,base=enemies[kind];
     const lane=this.lane?.stats;
-    const scale=this.trial?.hp??(lane?lane.common/enemies[0].hp:(1+this.p.step*.043)*(1+map*.052)*Math.pow(1.56,this.p.round-1));
-    const max=Math.round(boss&&lane?lane.boss:base.hp*scale);
+    const scale=this.trial?.hp??(lane?lane.common/enemies[0].hp:1);
+    const max=this.hunt?.health[kind]??Math.round(boss&&lane?lane.boss:base.hp*scale);
     const e={...pos,kind,boss,r:base.r,cast:null,angle:angle(pos,this.hero),stride:random(0,1),size:base.size,
       hp:max,max,hurt:0,next:this.time+delay+random(.42,1.25),wake:this.time+delay,moving:false,
       speed:base.speed*random(.90,1.09)*(1+map*.018),type:boss?(stage===5?2:3):kind,
@@ -79,6 +79,7 @@ export class Battle{
     const e=this.spawn(pos,0,false,delay);
     e.footSoldier=true;e.speed*=1.28;e.size=40;e.r=12;
     if(this.lane)e.hp=e.max=Math.ceil(e.max*.38);
+    else if(this.hunt)e.hp=e.max=this.hunt.health[1];
     return e;
   }
   // Charge, emission and recovery share one pose clock. During a release
@@ -214,6 +215,9 @@ export class Battle{
   damage(e,power,type=0,impact=null){
     if(!e||e.hp<=0||this.time<e.seal)return;
     const dot=impact?.periodic;
+    // Only hunting packs take the sweep bonus. Basic hits, practice targets,
+    // gates and dungeon enemies keep their own damage rules.
+    if(this.hunt&&e.home&&type>=0&&!dot)power*=2.2;
     if(!dot)power*=specialty(type,e.boss);
     if(e.boss&&this.arena?.broken>this.time)power*=1.65;
     if(e.bound>this.time)power*=1.45;
@@ -229,6 +233,7 @@ export class Battle{
       this.sound('impact',type,e.x-this.hero.x);
     }
     const label=this.text(e,String(raw),dot?'burn':shock?'shock':crit?'crit':'normal',undefined,impact?.sunIndex!==undefined);
+    label.mark=dot?'火':hitMark(type)||(shock?'雷':'');
     if(crit)label.critical=true;
     if(e.boss&&e.hp<=e.max*.54&&!this.second){
       this.second=true;e.next=this.time+.35;

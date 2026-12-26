@@ -119,8 +119,8 @@ export function castMotion(h,t){
   const after=t-(act.releaseAt??at+wind);
   const time=after<0?after/wind:after;
   if(id===54){
-    const turn=Math.max(0,after)*2.5;
-    return {frame:after<0?4:5,facing:dir+turn*Math.PI*2,x:0,y:-3*Math.sin(turn*Math.PI*2)**2,tilt:.09*Math.cos(turn*Math.PI*2)};
+    const turn=danceTurns(Math.max(0,after));
+    return {frame:after<0||turn*2%1<.16?4:5,facing:dir+turn*Math.PI*2,x:0,y:-3*Math.sin(turn*Math.PI*2)**2,tilt:.09*Math.cos(turn*Math.PI*2)};
   }
   if(tracks[id])return track(tracks[id],dir,time);
   if(combinations[id])return combo(act,dir,time,elapsed);
@@ -132,4 +132,9 @@ export function castMotion(h,t){
   }
   if(id===40&&after>=.06&&after<.165)return pose('kick',dir,4,7*Math.sin(Math.PI*(after+.018)/.213),-.05);
   return handForm(act,t);
+}
+
+export function danceTurns(age){
+  const beat=age/.2;
+  return (beat-.095*Math.sin(beat*2*Math.PI))*.5;
 }

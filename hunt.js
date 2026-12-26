@@ -10,6 +10,17 @@ const population=11;
 // Expand each encounter rather than scattering more distant patrols on the map.
 // Every fourth camp is a bigger rush. Keep a ceiling on repeat campaigns.
 const reinforcements=[0,2,4,6,8,11,14,17,20,24];
+// Reference damage for gate 1 and gate 10 of each field, including typical
+// critical hits. A better weapon never raises the HP of the next pack.
+const fieldCurve=[
+  [32,176],[200,350],[380,565],[590,900],[1110,1660],
+  [1850,2750],[3400,4850],[5300,7200],[8000,10800],[12800,17800]
+];
+export function fieldHealth(step,round){
+  const [start,end]=fieldCurve[Math.floor(step/10)];
+  const unit=(start+(end-start)*(step%10)/9)*1.56**(round-1);
+  return [3.25,1,7.4].map(n=>Math.round(unit*n));
+}
 function site(g,initial){
   const f=g.hunt,h=g.hero;
   let best,score=-Infinity;
@@ -54,7 +65,7 @@ function addGroup(g,p,initial){
 function openField(g){
   const h=g.hero;
   const extra=reinforcements[g.info.crowd];
-  g.hunt={groups:[],trail:[],focus:null,prey:null,refill:0,vx:0,vy:0,extra,arrivals:0,look:0};
+  g.hunt={health:fieldHealth(g.p.step,g.p.round),groups:[],trail:[],focus:null,prey:null,refill:0,vx:0,vy:0,extra,arrivals:0,look:0};
   const a=random(0,tau);
   h.x=960+random(-200,200);h.y=1140+random(-200,200);h.angle=a;
   g.camera={x:h.x,y:h.y-25};g.total=0;

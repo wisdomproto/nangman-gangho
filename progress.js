@@ -1,7 +1,7 @@
 import {emptyCareer,restoreCareer,paths,examState,careerRun,careerBonus,cleared,hasSeal} from './career.js';
 export {paths,cleared};
 export {nextHuntGate} from './codex.js';
-import {ledger,resetPeriods,record,drawCost,forgeFee,levelXP,gateXP,convertLegacyXP,migrateOrders} from './economy.js';
+import {trainingCost,ledger,resetPeriods,record,drawCost,forgeFee,levelXP,gateXP,convertLegacyXP,migrateOrders} from './economy.js';
 import {grades,gearGrade,gearSeries,variantOffset,gearLine,forgeIndex,openSlots,deck,assigned,syllabus,studyOrder,teachings,lessonGear,requirements,huntLevel,
   acts,books,techniques,isSupport,parts,powerNames,trainingMax,forgeMax,forgeNames,forgeState,forgeStep,forgeStages} from './codex.js';
 export {grades,gearGrade,gearSeries,variantOffset,gearLine,forgeIndex,slotLevels,openSlots,deck,activeDeck,assigned,bookProgress,bookGroups,syllabus,teachings,studyOrder,artGrade,rankedArts,requirements,nextLesson,huntLevel} from './codex.js';
@@ -39,7 +39,9 @@ export function forgeDisplay(p,i){
   return {s,id,worn,owned:!!p.bag[s][id]};
 }
 export const gearOrder=gear[0].map((_,id)=>id).sort((a,b)=>gearGrade(a)-gearGrade(b));
-export const canFuse=(id,count)=>count>=3&&gearGrade(id)<grades.length-1;
+export const mythicFusionLevel=140;
+export const canFuse=(id,count,level)=>count>=3&&gearGrade(id)<grades.length-1&&
+  (gearGrade(id)!==grades.length-2||level>=mythicFusionLevel);
 export function gearBonus(id){
   const grade=gearGrade(id);
   return [{stat:2,value:grade*2},{stat:4,value:Math.ceil(grade/2)},{stat:5,value:grade*2},
@@ -178,12 +180,7 @@ export const xpPerArt=2;
 export const xpBonus=p=>p.owned.filter(Boolean).length*xpPerArt;
 export {levelXP};
 export const trainingRate=[4,5,6,1,1,2];
-export function fee(p,i){
-  const rank=p.training[i],base=(35+5*i)*(1+rank*.36)**1.45;
-  // Shorter tracks (e.g. damage reduction) approach their cap much sooner.
-  const late=Math.max(0,100*rank/trainingMax[i]-21);
-  return Math.floor(base+late**4/50);
-}
+export const fee=(p,i)=>trainingCost(p.training[i],i);
 export const spare=p=>p.level-1-p.growth.reduce((a,b)=>a+b,0);
 export const growthCap=10,growthRate=[3,4,5,1,1,2],growthBonus=10;
 export const growthNames=['힘','근골','내력','감각','호신','신법'];
@@ -405,7 +402,7 @@ function highest(row,current){
   return best;
 }
 export const recommended=p=>p.bag.map((row,i)=>highest(row,p.wear[i]));
-export const gearAlert=p=>forgeAlerts(p).any||p.bag.some(a=>a.some((n,i)=>canFuse(i,n)))||
+export const gearAlert=p=>forgeAlerts(p).any||p.bag.some(a=>a.some((n,i)=>canFuse(i,n,p.level)))||
   recommended(p).some((id,s)=>id!==p.wear[s]);
 export function best(p){
   const next=recommended(p),changed=next.filter((id,i)=>p.wear[i]!==id).length;
@@ -422,7 +419,7 @@ export function fusionPlan(p){
   let count=0;
   for(const [slot,arr] of bag.entries()){
     for(let i=0;i<arr.length-1;i++){
-      if(!canFuse(i,arr[i]))continue;
+      if(!canFuse(i,arr[i],p.level))continue;
       const n=Math.floor(arr[i]/3);
       // A batch may use output of a previous step together with existing copies.
       steps.push({slot,id:i,n,fromPrevious:arr[i]-p.bag[slot][i]});

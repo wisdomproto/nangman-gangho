@@ -3,7 +3,7 @@ import {cleared} from './career.js';
 // Use the same names and limits in the menus, the upgrade actions and the guide.
 export const parts=['무기','방어구','옥패','반지'];
 export const powerNames=['공격력','체력','치명타 피해','치명타 확률','피해 감소','이동 속도'];
-export const trainingMax=[100,100,50,30,25,20],forgeMax=30;
+export const trainingMax=[140,140,50,30,25,20],forgeMax=30;
 // The first four indices are persisted in older saves. Weapon families use 0, 4, 5.
 export const forgeNames=['검','방어구','옥패','반지','도','권갑'];
 export const forgeStep=24,forgeStages=5;

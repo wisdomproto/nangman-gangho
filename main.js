@@ -8,7 +8,7 @@ import {setupFeedback} from './feedback.js';
 import {fieldResolution,fieldPixels} from './field-resolution.js';
 import {returnToField} from './gifts.js';
 import {adSource} from './rewarded.js';
-import {campaignGate,mainJob,available,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
+import {coachGate,campaignGate,mainJob,available,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
 import {adIcon,activities,createOnboarding,forgeTarget} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards} from './menus.js';
@@ -25,7 +25,7 @@ import {foeArt} from './keepers.js';
 import {lossReport,lossChoices,defeatBody} from './defeat.js';
 import {drawPassage} from './passage.js';
 import {reviveGate,remaining,timeLimit,hasGuard} from './challenge.js';
-import {arenaAction,arenaReady} from './arena.js';
+import {arenaAction,arenaReady,arenaMeter} from './arena.js';
 import {raidFiles,raiders} from './raiders.js';
 import {Battle} from './combat.js';
 import {switchAudio,sound,silenceArts,scoreFor} from './sound.js';
@@ -293,6 +293,21 @@ function orderSpells(){
   });
   if(changed)equipHD(deck(p).slice(0,count));
 }
+function meterHud(g){
+  const rail=$('timingRail'),a=g.arena;
+  rail.hidden=!a||a.mine||a.chase||g.state!=='fight';
+  if(rail.hidden)return;
+  const m=arenaMeter(g),hit=a.verdict;
+  const hold=!m&&hit&&g.time-hit.at<1.15;
+  const result=hold?hit.grade:m?'active':'waiting';
+  if(rail.dataset.state!==result)rail.dataset.state=result;
+  const pos=m?.position??(hold?hit.position:0);
+  rail.style.setProperty('--needle',(pos*100)+'%');
+  const msg=!m&&a.healAt!=null&&g.time-a.healAt<.8?'반격 실패 · 고수 회복 +5%':hold?(result==='miss'?'빗나감':result==='good'?(a.vault?'성공 · 밀치기 · 피해 +95%':'성공 · 피해 +65%'):
+    (a.vault?'완벽! 금고 회복 · 피해 +140%':'완벽! 피해 +135%')):
+    m?'금빛 중앙에 맞춰 누르세요':a.vault?'금종 충전 중':'다음 공격 대기';
+  write(rail.querySelector('b'),msg);
+}
 function arenaHud(g,intro){
   const a=g.arena,b=$('arenaSkill'),gold=!!a.vault;
   const can=arenaReady(g),bar=$('bossWarning'),t=g.time;
@@ -317,13 +332,13 @@ function arenaHud(g,intro){
   const casting=!gold&&g.boss.cast&&!g.boss.cast.done;
   const seconds=gold?a.ready-t:casting?g.boss.cast.parry-t:g.boss.next-t;
   const exposed=a.broken>t;
-  b.classList.toggle('timed',can&&!gold);
+  b.classList.toggle('timed',can);
   write(b.querySelector('span'),gold?'금종 울리기':'받아치기');
-  write(b.querySelector('small'),intro?'준비':can?(gold?'밀치기':'지금!'):exposed?'반격 성공':
+  write(b.querySelector('small'),intro?'준비':can?'누르기':exposed?'반격 성공':casting&&g.boss.cast.attempted?'실패':
     gold||casting?Math.max(.1,seconds).toFixed(1)+'초':'대기');
   bar.hidden=intro||g.state!=='fight'||(gold?a.vault.hp>a.vault.max*.3:!casting&&!exposed);
   bar.classList.toggle('counter',!gold&&(can||exposed));
-  if(!bar.hidden)write(bar,gold?'금고가 위험해요!':exposed?'반격 성공 · 피해 +65%':can?'지금 받아치기!':g.lane.spell+' 준비 중');
+  if(!bar.hidden)write(bar,gold?'금고가 위험해요!':exposed?'빈틈을 노리세요!':casting&&g.boss.cast.attempted?'반격 실패':g.lane.spell+' 준비 중');
 }
 function roadHud(g){
   encounterHD(g.trial);
@@ -332,6 +347,7 @@ function roadHud(g){
   view.classList.toggle('onRoad',!!l);
   view.classList.toggle('inArena',!!g.arena);
   $('arenaSkill').hidden=!g.arena;
+  meterHud(g);
   if(!g.arena)$('bossWarning').classList.remove('counter');
   $('profile').disabled=!!l;
   if(!l)return;
@@ -346,7 +362,7 @@ function roadHud(g){
     const exam=g.trial?.kind==='career'?g.trial:null;
     write($('missionTitle'),exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관');
     write($('missionGoal'),g.arena?(g.arena.chase?'도적 셋 추격 · 질주할 때 포박':g.arena.mine?'광맥 4개 채굴 · 낙석 쳐내기':
-      g.arena.vault?'금고 방어 · 금종으로 도적 밀치기':'일대일 대련 · 빛날 때 받아치기'):
+      g.arena.vault?'중앙에 맞춰 금종 울리기':'중앙에 맞춰 받아치기'):
       l.span+'초 안에 '+(exam?exam.target+' 격파':g.elite?'부하 '+(g.total-1)+'명과 '+g.name+' 격파':
         (l.stats?.guard?'정예 포함 ':'')+'적 '+g.total+'명 처치'));
     $('mission').style.opacity=clamp((l.entry-g.time)*3.8,0,1);
@@ -431,9 +447,9 @@ function hud(){
   }
   const job=mainJob(p),ready=job.count>=job.goal;
   setHidden($('xpRoute'),job.event!=='level'||ready||canLevel||!hasQuestXP);
-  if(job.n!==shownJob||job.count!==shownCount){
+  if(job.n!==shownJob||job.count!==shownCount||$('taskName').textContent!==job.name){
     shownJob=job.n;shownCount=job.count;
-    write($('orderNumber'),'지령 '+job.n);
+    write($('orderNumber'),job.coach?'돌파 준비':'지령 '+job.n);
     write($('taskName'),job.name);
     write($('taskCount'),ready?'완료':job.count+'/'+job.goal);
     $('taskPay').hidden=!ready;
@@ -847,6 +863,7 @@ function next(){
 }
 function lost(){
   const {trial,boss,reason}=battle;
+  if(!trial)coachGate(p);
   save(p);
   if(trial?.kind==='career'){
     const message=reason+' · '+trial.target+' 체력 '+Math.ceil(boss.hp/boss.max*100)+'% 남음';
@@ -1040,7 +1057,11 @@ function followGuide(route){
   close();say('적 '+(job.goal-job.count)+'명 더 처치');
 }
 $('challenge').onclick=()=>{if(!modal){sound('ui');challenge()}};
-$('arenaSkill').onclick=()=>{if(!modal&&battle&&arenaAction(battle))hud()};
+function tapArena(){
+  if(!modal&&battle&&arenaAction(battle))hud();
+}
+$('arenaSkill').onpointerdown=e=>{if(e.isPrimary&&e.button===0)tapArena()};
+$('arenaSkill').onclick=e=>{if(!e.detail)tapArena()};
 $('leaveLane').onclick=()=>{
   if(modal)return;
   const run=battle.trial;save(p);
@@ -1100,7 +1121,7 @@ window.addEventListener('keydown',e=>{
   }
   if(/^(Key[WASD]|Arrow)/.test(e.code)){e.preventDefault();keys.add(e.code);steer()}
   if(e.code==='Space'){e.preventDefault();battle.request(dashId)}
-  if(e.code==='KeyE'&&battle.arena)$('arenaSkill').click();
+  if(e.code==='KeyE'&&!e.repeat&&battle.arena)$('arenaSkill').click();
   if(e.code==='KeyF')$('auto').click();
   if(/^[1-8]$/.test(e.key))trigger(Number(e.key)-1);
 });
@@ -1161,6 +1182,7 @@ function loop(now){
       paint(canvas,refreshMap?$('map'):null,battle,w,h);
       if(refreshMap)mapAt=now;
       drawn=battle;lastStage=battle.info;
+      if(battle.arena)meterHud(battle);
       if(now-hudAt>44||!live){hud();hudAt=now}
     }
   }

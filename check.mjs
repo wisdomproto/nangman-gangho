@@ -24,7 +24,7 @@ const inside=({x,y})=>x>=bounds.x&&x<=bounds.r&&y>=bounds.y&&y<=bounds.b;
   const p=fresh();p.coins=882;p.training[0]=21;
   assert.equal(fee(p,0),787);
   assert.ok(train(p,0));assert.ok(!train(p,0));assert.equal(p.coins,95);
-  p.coins=1e7;
+  p.coins=2e7;
   for(const [i,max] of trainingMax.entries()){
     p.training[i]=max-1;
     const balance=p.coins,cost=fee(p,i);
@@ -326,7 +326,7 @@ assert.ok(new Battle(second).mobs[0].max>new Battle(fresh()).mobs[0].max);
       assert.equal(gearGrade(id),Math.floor(i/6));
       assert.equal(gearLine(id),i%3);
       assert.equal(gearPercent(slot,id,p),gearPercent(slot,gearGrade(id),p));
-      assert.equal(canFuse(id,3),gearGrade(id)!==5);
+      assert.equal(canFuse(id,3,140),gearGrade(id)!==5);
     }
   }
   p.bag[0].fill(0);p.bag[0][12]=3;p.bag[0][6]=2;
@@ -354,7 +354,8 @@ assert.ok(new Battle(second).mobs[0].max>new Battle(fresh()).mobs[0].max);
   assert.ok(!equip(p,0,14));
   for(const id of [5,11,17])p.bag[1][id]=6;
   assert.equal(combine(p),0);
-  p.bag[1][16]=3;assert.equal(combine(p),1);
+  p.bag[1][16]=3;p.level=139;assert.equal(combine(p),0);
+  p.level=140;assert.equal(combine(p),1);
   assert.equal(p.bag[1][17],7);
   save(p);assert.deepEqual(restore(),p);
   const levels=studyOrder.map(id=>requirements(p,id).lv);

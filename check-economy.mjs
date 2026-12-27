@@ -224,7 +224,7 @@ for(const kind of ['xp','gold','chase','mine']){
       x.training[i]=k;
       const price=fee(x,i);
       assert.ok(price>last);
-      if(k/max<=.21)assert.equal(price,Math.floor((35+5*i)*(1+k*.36)**1.45));
+      if(k/Math.min(max,100)<=.21)assert.equal(price,Math.floor((35+5*i)*(1+k*.36)**1.45));
       last=price;
     }
     assert.ok(last>500000);

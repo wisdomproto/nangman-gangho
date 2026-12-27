@@ -498,7 +498,7 @@ export function guideCopy(p,job,key){
     case 'trial':{
       const run=dungeon(arg,p.activities.best[arg]+1);
       const prize=arg==='gold'?'금화 '+fmt(run.first)+'냥':trialLoot(run,run.first);
-      const tactic={gold:'금종으로 도적을 밀쳐 금고를 지켜요.',xp:'빛날 때 받아쳐서 고수를 꺾어요.',
+      const tactic={gold:'중앙 금빛 칸에서 금종을 울려 금고를 회복해요.',xp:'바늘이 중앙 금빛 칸에 올 때 받아쳐요.',
         chase:'포승줄로 도적 세 명을 붙잡아 쓰러뜨려요.',mine:'낙석을 쳐내고 광맥 네 개를 깨요.'};
       return [run.name+' '+run.level+'층',tactic[arg]+'\n'+timeLimit+'초 안에 성공하면 '+prize+' 획득!'];
     }

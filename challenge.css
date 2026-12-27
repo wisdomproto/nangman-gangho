@@ -110,3 +110,20 @@
 #view.inArena.compact #bossWarning{top:24%}
 #view.inArena.short #bossWarning{top:26%}
 #view.inArena.portrait #mission span{font-size:20px}
+
+/* Aim and feedback use the same track so the last tap stays visible. */
+#timingRail{position:absolute;bottom:calc(100% + 14px);left:50%;transform:translateX(-50%);width:330px;pointer-events:none;
+  background:linear-gradient(#472432f5,#1c1125f5);border:2px solid #ffcd77;box-shadow:0 3px 0 #481b0d,0 6px 14px #16081755,inset 0 0 0 2px #713c32;
+  border-radius:20px;padding:6px 18px 13px;text-align:center;color:#fff0ce;font-size:18px;line-height:25px;text-shadow:0 2px 2px #310d20}
+#timingRail>div{position:relative;margin-top:6px;height:20px;border-radius:10px;border:2px solid #1f0a16;
+  background:linear-gradient(#fff5,transparent 55%,#0003),linear-gradient(90deg,#a3453e 28%,#25be94 28% 41%,#ffe160 41% 59%,#25be94 59% 72%,#a3453e 72%);
+  box-shadow:0 1px #ffec9780}
+#timingRail>div:after{content:"";position:absolute;inset:0 41%;border-inline:2px solid #fff9c4;box-shadow:0 0 12px #ffdb60}
+#timingRail i{position:absolute;left:var(--needle);top:-6px;transform:translateX(-50%);width:7px;height:29px;background:white;border:2px solid #3b1424;z-index:1;border-radius:5px;box-shadow:0 0 7px white}
+#timingRail i:before{content:"";position:absolute;width:10px;height:10px;top:-4px;left:50%;transform:translateX(-50%) rotate(45deg);background:#fff;border:2px solid #39152e;border-radius:3px}
+#timingRail[data-state=waiting] div{opacity:.34}
+#timingRail[data-state=waiting] i{display:none}
+#timingRail[data-state=perfect]{color:#fff79a;border-color:#fff6aa;box-shadow:0 0 22px #ffac23,inset 0 0 16px #f2831655}
+#timingRail[data-state=good]{color:#83ffd2}
+#timingRail[data-state=miss]{color:#ff9779;border-color:#fd7a5e}
+#view.inArena #arenaSkill{touch-action:manipulation}

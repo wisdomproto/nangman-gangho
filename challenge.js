@@ -178,6 +178,12 @@ function resolve(g){
     }
     if(t<z.impact)return true;
     z.hit=true;
+    // A successful counter removes the hazard before impact.
+    if(g.trial?.kind==='xp'&&g.trial.level>=5&&z.boss===g.boss){
+      const e=g.boss;
+      e.hp=Math.min(e.max,e.hp+Math.ceil(e.max*.05));
+      g.arena.healAt=t;
+    }
     if(z.raider){
       if(!g.reducedMotion)g.shake=Math.max(g.shake,z.boss.boss?5:2);
       g.sound('impact',z.raider.cue,z.x-h.x);

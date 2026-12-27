@@ -164,7 +164,8 @@ function raidStep(g,e,dt){
       c.done=true;
       if(d<=reach+13){
         const power=[10,11,18][e.kind];
-        const loss=Math.ceil(g.trial.attack*power*g.status.resist);
+        const breach=g.trial.level>=5&&!(g.arena.surge>t)?v.max*.018:0;
+        const loss=Math.ceil(g.trial.attack*power*g.status.resist+breach);
         v.hp=Math.max(0,v.hp-loss);v.hurt=t+.22;
         g.visual('danger',v,.32,{size:40,kind:e.kind,dir:e.angle,raider:e.raider});
         g.sound('impact',e.raider.cue,e.x-v.x);
@@ -195,12 +196,12 @@ function duelStep(g,e,dt){
   if(t>=e.next){
     const raider=e.raider,sweep=a.cast++%2===1;
     const id=sweep?4:[3,1,1,2][raider.row];
-    const wind=g.second?1.05:1.38,impact=t+wind;
+    const wind=g.second?1.4:1.65,impact=t+wind;
     const dir=h.x<e.x?-1:1,reach=sweep?94:0;
     const zone={boss:e,raider,id,at:t,impact,x:h.x-dir*reach,y:h.y,ex:h.x+dir*reach,dir,focus:h.x,
       ox:e.x,oy:e.y-e.size*.52,r:sweep?45:id===1?78:95,hit:false,power:1.42,duration:.56};
     l.hazards.push(zone);
-    e.cast={signature:id,at:t,impact,zone,release:impact-.105,parry:impact-(g.second?.58:.74),done:false};
+    e.cast={signature:id,at:t,impact,zone,release:impact-.105,parry:t+.05,done:false};
     e.next=impact+(g.second?1.1:1.5);
     l.spell=raider.skill+(sweep?' · 횡격':'');l.bannerUntil=impact;g.sound('windup',raider.cue,wind);
   }else if(distance(e,h)>90){
@@ -222,11 +223,30 @@ export function arenaReady(g){
   if(a.mine)return !!a.rock&&!a.rock.done&&g.time>=a.rock.impact-.85&&g.time<a.rock.impact;
   if(a.vault)return a.vault.hp>0&&g.time>=a.ready;
   const c=g.boss.cast;
-  return g.boss.hp>0&&!!c&&g.time>=c.parry&&g.time<c.impact;
+  return g.boss.hp>0&&!!c&&!c.attempted&&g.time>=c.parry&&g.time<c.impact;
+}
+// Combat time is also the HUD clock. Pausing cannot move the needle.
+export function arenaMeter(g){
+  const a=g.arena;
+  if(!a||a.chase||a.mine||!arenaReady(g))return null;
+  const cast=g.boss?.cast;
+  const elapsed=g.time-(a.vault?a.ready:cast.parry);
+  const sweep=a.vault ? .82 : (cast.impact-cast.parry)/2;
+  const position=1-Math.abs(elapsed/sweep%2-1);
+  const delta=Math.abs(position-.5);
+  return {position,grade:delta<=.09?'perfect':delta<=.22?'good':'miss'};
 }
 export function arenaAction(g){
   if(!arenaReady(g))return false;
   const a=g.arena,t=g.time;
+  const meter=arenaMeter(g),perfect=meter?.grade==='perfect';
+  if(meter){
+    a.verdict={...meter,at:t};
+    if(a.vault)a.ready=t+bellCooldown;
+    else g.boss.cast.attempted=true;
+    if(meter.grade==='miss')return true;
+    if(perfect)a.perfect=(a.perfect||0)+1;
+  }
   if(a.chase){
     const e=a.target,fast=e.flight&&t>=e.flight.at;
     a.ready=t+4.5;
@@ -244,23 +264,29 @@ export function arenaAction(g){
     g.mobs=g.mobs.filter(e=>e.hp>0);
     if(!g.mobs.length)g.finishLane();
   }else if(a.vault){
-    a.ready=t+bellCooldown;
-    a.ring=t;
+    a.ring=t;a.counters++;a.surge=t+(perfect?3:2.4);a.boost=perfect?2.4:1.95;
+    if(perfect)a.vault.hp=Math.min(a.vault.max,a.vault.hp+Math.ceil(a.vault.max*.15));
     for(const e of g.mobs){
       const dir=Math.atan2(e.y-a.y,e.x-a.x);
-      e.cast=null;e.next=t+1.18;e.stun=t+1;e.moving=false;
-      e.slide={at:t,span:.27,x:96*Math.cos(dir),y:96*Math.sin(dir),progress:0};
+      e.cast=null;e.next=t+(perfect?2:1.18);e.stun=t+(perfect?1.8:1);e.moving=false;
+      const push=perfect?96:54;
+      e.slide={at:t,span:.27,x:push*Math.cos(dir),y:push*Math.sin(dir),progress:0};
       e.recoil={at:t,span:.39,dir,carry:0,up:22,sign:Math.sign(Math.cos(dir)),tilt:.23};
+    }
+    if(perfect){
+      for(const e of g.mobs)g.damage(e,85,-1,{origin:a.vault});
+      g.mobs=g.mobs.filter(e=>e.hp>0);
+      if(!g.mobs.length&&a.wave===g.lane.groups.length)g.finishLane();
     }
     g.sound('bell');g.shake=4;
   }else{
     const e=g.boss;
     g.lane.hazards=g.lane.hazards.filter(z=>z!==e.cast.zone);
     g.lane.bannerUntil=0;
-    e.cast=null;a.counterAt=t;a.broken=t+1.8;e.next=a.broken+.24;
+    e.cast=null;a.counterAt=t;a.broken=t+(perfect?2.25:1.8);a.exposed=perfect?2.35:1.65;e.next=a.broken+.24;
     a.counters++;g.hero.guard=Math.max(g.hero.guard,t+.5);
     g.sound('counter');g.shake=5;
-    g.damage(e,110,-1);
+    g.damage(e,perfect?220:110,-1);
     // A tap can land between simulation ticks, even on the last frame.
     if(e.hp<=0){g.mobs.length=0;g.finishLane()}
   }

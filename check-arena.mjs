@@ -5,7 +5,7 @@ import {fresh} from './progress.js';
 import {Battle} from './combat.js';
 import {dungeon,complete} from './economy.js';
 import {remaining} from './challenge.js';
-import {arenaReady,arenaAction} from './arena.js';
+import {arenaReady,arenaAction,arenaMeter} from './arena.js';
 import {raidPreview} from './foe-preview.js';
 import {raiders,raidFiles} from './raiders.js';
 import {drawFoe,foeFrame,release} from './foes.js';
@@ -70,7 +70,7 @@ test('Duel counters require timing, remove the pending hit and amplify damage du
   until(g,()=>g.time>=first.impact);
   assert.ok(g.hero.hp<hp);
   assert.equal(arenaAction(g),false);
-  until(g,()=>arenaReady(g));
+  until(g,()=>arenaMeter(g)?.grade==='good');
   const hit=boss.cast.zone,health=g.hero.hp;
   assert.notEqual(hit.id,first.zone.id);
   assert.equal(arenaAction(g),true);
@@ -93,7 +93,7 @@ test('Duel counters require timing, remove the pending hit and amplify damage du
 });
 test('A finishing counter just before timeout locks in the clear immediately',()=>{
   const g=enter('xp');
-  until(g,()=>arenaReady(g));
+  until(g,()=>arenaMeter(g)?.grade==='perfect');
   g.lane.finish=g.time+1/240;
   g.boss.hp=1;
   assert.equal(arenaAction(g),true);
@@ -258,4 +258,44 @@ test('All first floors can be cleared on auto, with one payout and no campaign p
     assert.equal(p.activities.keys[kind],before.activities.keys[kind]);
     assert.equal(p.step,before.step);
   }
+});
+
+test('Tower meter crosses centre twice and a missed tap cannot be retried',()=>{
+  const g=enter('xp',5),e=g.boss;
+  until(g,()=>arenaMeter(g)?.grade==='perfect');
+  until(g,()=>arenaMeter(g)?.position>.95);
+  until(g,()=>arenaMeter(g)?.grade==='perfect');
+  assert.ok(arenaAction(g));
+  assert.equal(g.arena.exposed,2.35);
+  assert.equal(g.arena.perfect,1);
+  assert.equal(e.cast,null);
+  until(g,()=>arenaReady(g));
+  e.hp=Math.floor(e.max*.5);
+  const before=e.hp,impact=e.cast.impact;
+  assert.ok(arenaAction(g));
+  assert.equal(g.arena.verdict.grade,'miss');
+  assert.equal(arenaAction(g),false);
+  until(g,()=>g.time>=impact);
+  assert.equal(e.hp,before+Math.ceil(e.max*.05));
+});
+test('A perfect bell heals the vault and starts a damage boost, a miss consumes cooldown',()=>{
+  const g=enter('gold'),a=g.arena;
+  until(g,()=>arenaMeter(g)?.grade==='perfect');
+  a.vault.hp=20;
+  assert.ok(arenaAction(g));
+  assert.equal(a.vault.hp,20+Math.ceil(.15*a.vault.max));
+  assert.equal(a.boost,2.4);
+  const miss=enter('gold');
+  until(miss,()=>arenaReady(miss));
+  assert.ok(arenaAction(miss));
+  assert.equal(miss.arena.verdict.grade,'miss');
+  assert.ok(!miss.arena.ring&&!arenaReady(miss));
+});
+test('Green bell repels without scattering as far as gold and boosts follow-up damage',()=>{
+  const g=enter('gold'),e=g.mobs[0];
+  until(g,()=>arenaMeter(g)?.grade==='good');
+  assert.ok(arenaAction(g));
+  assert.ok(Math.abs(Math.hypot(e.slide.x,e.slide.y)-54)<.01);
+  assert.equal(g.arena.boost,1.95);
+  assert.ok(g.arena.surge>g.time);
 });

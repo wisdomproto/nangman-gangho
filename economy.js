@@ -3,6 +3,17 @@ import {parts,forgeNames,powerNames,trainingMax,forgeState,
 import {tier,bookProgress} from './masters.js';
 import {cleared} from './career.js';
 
+export function trainingCost(rank,i){
+  const base=(35+5*i)*(1+rank*.36)**1.45;
+  // Keep the old price curve up to rank 100 on the two extended tracks.
+  const late=Math.max(0,100*rank/Math.min(100,trainingMax[i])-21);
+  return Math.floor(base+late**4/50);
+}
+function affordable(p,i,goal){
+  let gold=p.coins;
+  for(let rank=p.training[i];rank<goal;rank++)gold-=trainingCost(rank,i);
+  return gold>=0;
+}
 export const drawCost=100;
 const adStones=10*drawCost;
 export const forgeFee=(p,i)=>4+2*p.forge[i];
@@ -46,7 +57,7 @@ const missionRates={
 };
 // Base XP per first clear. The last chapter follows the steep rise in level costs.
 const gateBase=[0,1200,6000,13000,72000,550000,740000,700000,2500000];
-const finalBase=[4,5,6,7,7,8,9,10,11,11].map(n=>n*1000000);
+const finalBase=[6,8,9,11,11,12,13,14,16,16].map(n=>n*1000000);
 export function gateXP(step){
   const stage=(step-1)%10+1;
   const chapter=Math.floor((step-1)/10);
@@ -156,6 +167,17 @@ function nextOrder(p,cursor,previous){
       }
     }
   }
+  // Keep the regular rotation cursor while preparing for the second midboss.
+  if((clear===14||clear===19)&&previous?.cursor!=null){
+    const extra={cursor:cursor-1,stones:500,gold:0,xp:0};
+    const [attack,draws]=clear===14?[27,65]:[34,240];
+    if(p.training[0]<attack&&affordable(p,0,attack))return {...extra,event:'attack',slot:0,goal:attack};
+    if(p.draws<draws&&p.stones>=(draws-p.draws)*drawCost)return {...extra,event:'draw',goal:draws,lifetime:true};
+    if(clear===19){
+      if(p.training[1]<16&&affordable(p,1,16))return {...extra,event:'health',slot:1,goal:16};
+      if(p.forge[weaponSlot]<5&&p.ore>=40)return {...extra,event:'forge',slot:weaponSlot,goal:5};
+    }
+  }
   const capacity=Math.min(p.owned.filter(Boolean).length,openSlots(p));
   const mastery=()=>p.owned.some((n,i)=>n&&bookProgress(p,i).left<=p.insight)
     ?{event:'mastery',goal:upgrades(p)+1}:null;
@@ -242,8 +264,8 @@ function nextOrder(p,cursor,previous){
     return {...task,cursor,stones,gold,xp};
   }
 }
-function orderJob(p,n){
-  const {journey:j,progress}=p.activities,{event,goal,slot}=j;
+function orderJob(p,n,j=p.activities.journey){
+  const {progress}=p.activities,{event,goal,slot}=j;
   const job=(name,route,value=progress)=>({...j,n,name,route,count:Math.min(goal,value)});
   if(Object.hasOwn(trials,event))return job(trials[event].name+' '+goal+'층','dungeons',p.activities.best[event]??0);
   if(event==='forge'&&slot==null)return job('무기 강화 +'+goal,'forge',weapon(p));
@@ -295,9 +317,9 @@ function continuingJob(p,n){
 }
 const trials={
   gold:{name:'황금전',groups:[9,9,9,9],currency:'coins',icon:'gold',reward:'금화',
-    goal:'금고 방어 · 4차 공세',help:'금종을 울려 몰려든 도적을 밀쳐내요.'},
+    goal:'금고 방어 · 4차 공세',help:'초록은 밀치기, 금빛은 전체 타격과 금고 회복! 5층부터 금종 효과가 없을 때 금고가 추가 피해를 받아요.'},
   xp:{name:'연무탑',groups:[1],currency:'xp',icon:'xp',reward:'경험치',
-    goal:'고수와 일대일 대련',help:'버튼이 빛날 때 받아치면 고수가 무방비가 돼요.'},
+    goal:'고수와 일대일 대련',help:'초록은 반격, 금빛은 2.25초간 피해 +135%! 5층부터 반격을 놓치면 고수가 체력 5%를 회복해요.'},
   chase:{name:'흑풍채',groups:[1,1,1],currency:'stones',icon:'crystal',reward:'소환석',
     goal:'도적 셋 추격',help:'포승줄로 묶으면 암기가 사라져요. 질주 중에 잡으면 더 오래 묶여요.'},
   mine:{name:'천철광산',groups:[4],currency:'ore',icon:'ore',reward:'강화석',
@@ -371,8 +393,40 @@ function resetPeriods(p,time=Date.now()){
   if(!a.weekly||week>a.weekly.id)a.weekly=period(week);
   return a;
 }
+// A failed gate keeps its original payout. Offer short, affordable steps
+// between retries and remove them immediately if the player clears the gate.
+export function coachGate(p){
+  const a=p.activities,j=a.journey;
+  if(!j||j.event!=='stage'||j.goal!==cleared(p)+1||j.cursor==null)return;
+  if(a.coach?.goal!==j.goal)a.coach={goal:j.goal,used:[]};
+  const c=a.coach;
+  if(c.task)return;
+  const slot=forgeIndex(0,p.wear[0]),cap=forgeState(p).cap;
+  const options=[
+    p.forge[slot]<cap&&p.ore>=forgeFee(p,slot)&&{event:'forge',slot,goal:p.forge[slot]+1},
+    p.training[0]<trainingMax[0]&&p.coins>=trainingCost(p.training[0],0)&&{event:'attack',slot:0,goal:p.training[0]+1},
+    p.stones>=2000&&{event:'draw',goal:p.draws+20,lifetime:true},
+    p.training[1]<trainingMax[1]&&p.coins>=trainingCost(p.training[1],1)&&{event:'health',slot:1,goal:p.training[1]+1},
+    p.activities.best.xp<Math.ceil(j.goal/5)&&{event:'xp',goal:p.activities.best.xp+1}
+  ];
+  // Extra retries after the initial coaching sequence should lead to a
+  // meaningful equipment upgrade, not another single rank of training.
+  if(c.used.length>=5&&j.goal>=20){
+    const goal=Math.min(p.forge[slot]+3,cap);
+    const cost=(goal-p.forge[slot])*(forgeFee(p,slot)+goal-p.forge[slot]-1);
+    if(goal>p.forge[slot]&&p.ore>=cost&&!c.used.includes('weapon')){
+      c.task={event:'forge',slot,goal,step:'weapon',coach:true,cursor:j.cursor,stones:500,gold:500,xp:0};
+      return;
+    }
+    if(p.training[2]<16&&affordable(p,2,16))options.push({event:'train',slot:2,goal:16});
+  }
+  const task=options.find(t=>t&&!c.used.includes(t.event));
+  if(task)c.task={...task,coach:true,cursor:j.cursor,stones:500,gold:500,xp:0};
+}
 function mainJob(p){
   const a=p.activities,lesson=a.lesson||0,n=a.index+lesson+1;
+  if(a.coach?.task&&a.journey?.event==='stage'&&a.coach.goal===a.journey.goal&&a.coach.goal===cleared(p)+1)
+    return orderJob(p,n,a.coach.task);
   if(a.journey)return a.journey.cursor!=null?orderJob(p,n):continuingJob(p,n);
   // Let a partially completed old guide pay out before switching to milestones.
   const introduction=a.index===1&&lesson<beforeFirstDraw;
@@ -439,6 +493,11 @@ function payJob(p,key,job,times){
     delete a.lesson;
     delete a.guideAfterKills;
     p.coins+=job.gold||0;p.xp+=job.xp||0;p.stones+=job.stones;
+    if(job.coach){
+      a.coach.used.push(job.step||job.event);delete a.coach.task;
+      return;
+    }
+    delete a.coach;
     a.journey=nextOrder(p,cursor,job);
     return;
   }else{
@@ -502,25 +561,25 @@ function dungeon(kind,level){
   const t=trials[kind],n=level-1;
   if(kind==='chase'||kind==='mine'){
     const hunt=kind==='chase',hard=level%5===0;
-    const amount=hunt?1000+200*n:8+3*n;
+    const amount=hunt?1000+200*Math.min(n,13)+60*Math.max(0,n-13):8+3*n;
     const depth=n+Math.floor(level/5);
     return {...t,kind,level,hard,amount,first:amount*(hard?3:2),
-      hp:(hunt?1.65:1.85)*(1+depth*.57)**3.65,attack:(hunt?.55:.8)*(1+.45*depth)**2.26};
+      hp:(hunt?1.65:1.85)*(1+depth*.57)**3.65*1.35**Math.min(18,Math.max(0,level-14)),attack:(hunt?.55:.8)*(1+.45*depth)**2.26};
   }
   if(kind==='gold'){
     // Preserve the first two guide objectives (floors 1 and 3). After that,
     // raise the pressure every floor, with an extra step on every fifth.
     const hard=level%5===0,depth=n+1.3*Math.max(0,level-3)+Math.floor(level/5);
-    const amount=1500+500*n+10*Math.min(20,n)**4+Math.max(0,n-20)*320000;
+    const amount=1500+500*n+10*Math.min(12,n)**4+Math.max(0,n-12)*45000;
     return {...t,kind,level,amount,hard,first:amount*(hard?3:2),
-      hp:.86*(1+depth*.44)**3.7,attack:.62*(1+.45*depth)**2.26};
+      hp:.86*(1+depth*.44)**3.7*1.36**Math.min(18,Math.max(0,level-13)),attack:.62*(1+.45*depth)**2.26};
   }
   // Around the 12th floor, field kills have become a small share of a
   // level. Keep the higher floors worth revisiting as costs rise again.
   const late=Math.max(0,level-11);
   const amount=[475,1050,2200,4700,10500,22000,43000,72000,106000][n]??
-    106000+36500*(level-9)+1200*(level-10)**3+14000*late**2+5000*late**3+95000*Math.max(0,level-13)**2;
-  return {...t,kind,level,amount,first:amount*2,hp:.54*(1+n*.72)**3.6,attack:.62*(1+.45*n)**2.26};
+    106000+36500*(level-9)+1200*(level-10)**3+14000*late**2+5000*late**3+12000*Math.max(0,level-13)**2;
+  return {...t,kind,level,amount,first:amount*2,hp:.54*(1+n*.72)**3.6*1.5**Math.min(18,Math.max(0,level-14)),attack:.62*(1+.45*n)**2.26};
 }
 // Only repeating a cleared floor spends a key. First clears must be in order.
 function complete(p,kind,level,sweep=false,time=Date.now()){

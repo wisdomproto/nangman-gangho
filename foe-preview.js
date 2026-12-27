@@ -76,7 +76,7 @@ export function raidPreview(kind,row,{reduced=false,sound,counter=false,sweep=fa
       g.updateFoe(e,0);impact=e.cast.impact;
       e.next=Infinity;
     }
-    response=a.chase?.68:impact-(a.vault?.17:.33);
+    response=a.chase?.68:a.vault?.30:impact-.33;
     if(counter)g.event(response,()=>arenaAction(g));
   }
   reset();

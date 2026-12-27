@@ -222,7 +222,9 @@ export class Battle{
     // gates and dungeon enemies keep their own damage rules.
     if(this.hunt&&e.home&&type>=0&&!dot)power*=2.2;
     if(!dot)power*=specialty(type,e.boss);
-    if(e.boss&&this.arena?.broken>this.time)power*=1.65;
+    if(this.arena?.vault&&this.arena.surge>this.time)power*=this.arena.boost;
+    if(e.boss&&this.arena?.broken>this.time)power*=this.arena.exposed??1.65;
+    else if(e.boss&&this.trial?.kind==='xp'&&this.trial.level>=5)power*=.72;
     if(e.bound>this.time)power*=1.45;
     if(!dot&&this.trial?.kind==='career'&&this.trial.path===1&&techniques[type]?.category==='검법')power*=1.5;
     const crit=!dot&&Math.random()<this.status.crit;

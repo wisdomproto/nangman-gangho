@@ -10,7 +10,7 @@ import {loadForms,avatar,cell} from './actors.js';
 import {loadDuel} from './duel-art.js';
 import {prepareSpirits} from './render.js';
 import {save,stats,tier,deck,activeDeck,openSlots,slotLevels,assigned,put,learn,levelXP,levelUp,huntLevel,nextHuntGate,huntRoom,xpBonus,xpPerArt,studyOrder,syllabus,bookGroups,artGrade,rankedArts,requirements,nextLesson,
- parts,gear,gearOrder,gearSeries,variantOffset,gearLine,gearGrade,gearBonus,canFuse,gearNames,gearPercent,setName,setSkill,sets,grades,equip,best,recommended,combine,fusionPlan,salvage,salvageValue,
+ parts,gear,gearOrder,gearSeries,variantOffset,gearLine,gearGrade,gearBonus,mythicFusionLevel,gearNames,gearPercent,setName,setSkill,sets,grades,equip,best,recommended,combine,fusionPlan,salvage,salvageValue,
  forgeFee,forgeOdds,enhance,optionFee,optionTables,optionLevel,optionGrade,paths,ranks,titles,friends,cleared,fee,spare,train,roll,selectOptions,
  forgeIndex,forgeStep,forgeNames,forgeState,forgeDisplay,forgeValue,advanceForge,forgeAlerts,gearAlert,
  powerNames,trainingRate,trainingMax,canDraw,drawProgress,drawLevel,summonLevels,maxDrawLevel,drawCost,drawOdds,gradeOpensAt,
@@ -671,7 +671,9 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const title=`<div class="inspect">${equipBox(s,g)}<div><small>${grades[gearGrade(g)]} · ${forgeNames[index]} · ${amount?'보유 '+amount+'개':'미보유'}</small>
       <h3>${n}</h3>${quality(s,g,p)}${value?'<br>추가 '+powerNames[stat]+' '+powerText(stat,value):''}</div></div>`;
     const before=stats(p).strength,after=stats({...p,wear:next}).strength;
-    const detail=setContents(g,s)+`<div class="gearDiff">전투력　${fmt(before)}${!worn?` <b class="${after<before?'negative':''}">→ ${fmt(after)}</b>`:''}</div>`;
+    const fusionHint=gearGrade(g)===grades.length-2&&p.level<mythicFusionLevel
+      ?note('같은 장비 3개를 모으면 Lv.'+mythicFusionLevel+'부터 신화 장비로 합성할 수 있어요.'):'';
+    const detail=fusionHint+setContents(g,s)+`<div class="gearDiff">전투력　${fmt(before)}${!worn?` <b class="${after<before?'negative':''}">→ ${fmt(after)}</b>`:''}</div>`;
     const smith=forgeAlerts(p);
     screen('gear',n,title,detail,row(go('salvage:'+s+':'+g,'여분 분해',!!salvageValue(p,s,g),'secondary')+
       go('forge:'+index,forgeNames[index]+' 강화',true,smith.ready||smith.available[index]?'green notify':'green')+
@@ -738,8 +740,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const warning=plan.steps.some(({slot:s,id})=>p.wear[s]===id&&!plan.bag[s][id]);
     const help=warning?'착용 중인 장비도 합성돼요. 위의 착용 변경을 확인하세요.':
       single?'같은 장비 3개를 한 단계 높은 장비 1개로 합쳐요.':'모든 부위에 적용돼요. 만든 장비도 3개가 모이면 다시 합쳐요.';
-    screen('gear','일괄 합성',summary,changes?changes+detail:note('합성할 수 있는 장비가 없어요.'),
-      (changes?note(help):'')+row(go('back','취소',true,'secondary')+go('combine',fmt(plan.count)+'회 합성하기',!!plan.count,plan.count?'green notify':'green')),
+    screen('gear','일괄 합성',summary,changes?changes+detail:note(p.level<mythicFusionLevel?'합성할 장비가 없어요. 신화 합성은 Lv.'+mythicFusionLevel+'부터 가능해요.':'합성할 수 있는 장비가 없어요.'),
+      (changes?note(help+(p.level<mythicFusionLevel?' 신화 합성은 Lv.'+mythicFusionLevel+'부터 열려요.':'')):'')+row(go('back','취소',true,'secondary')+go('combine',fmt(plan.count)+'회 합성하기',!!plan.count,plan.count?'green notify':'green')),
       'fusionPreview'+(single?' oneBatch':''));
   }
   function prizes(list){
@@ -958,7 +960,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const path=(key,icon,title,desc)=>btn(key,icon+`<span>${title}<small>${desc}</small></span><b>›</b>`,'sourceRow');
     const guide=path('seek:'+i,gearIcon(s,id),'장비 소환','네 부위에서 무작위로 획득')+
       path('inventory:'+s,gearIcon(s,p.wear[s]),'보유 장비',parts[s]+' 목록 확인')+
-      (grade?path('merge',gearIcon(s,id-1),'장비 합성',gear[s][id-1]+' 3개로 '+gear[s][id]+' 1개'):'');
+      (grade?path('merge',gearIcon(s,id-1),'장비 합성',gear[s][id-1]+' 3개로 '+gear[s][id]+' 1개'+(grade===grades.length-1?' · Lv.'+mythicFusionLevel+'부터':'')):'');
     screen('book',name+' 획득처',intro,guide,
       note(advanced?gear[s][item%variantOffset]+' 또는 '+gear[s][item%variantOffset+variantOffset]+' 여분 1개를 사용해요. 착용 중인 장비는 제외돼요.':'조건에 맞는 장비를 보유하면 돼요. 배우고 나서도 남아요.'));
   }

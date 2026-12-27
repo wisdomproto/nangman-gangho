@@ -6,7 +6,7 @@ import {campaignGate,resetPeriods,claim,claimAll,record,complete,rewardTicket,ga
 const day=86400000,start=Date.parse('2031-01-06T10:00:00+09:00');
 test('mid and final bosses grant a 20% premium over the preceding gate',()=>{
   for(let step=15;step<=100;step+=5)assert.equal(gateXP(step),gateXP(step-1)*1.2);
-  assert.equal(gateXP(95),8400000);
+  assert.equal(gateXP(95),13200000);
   assert.equal(gateXP(101),0);
 });
 function missions(p,t){
@@ -84,4 +84,26 @@ test('one day of grinding cannot replace tomorrow, even when claiming all at onc
   const ad=rewardTicket(p,'seal',start);
   assert.ok(!ad.grant(start+day));
   assert.equal(listJobs(p,'repeat',start+day)[0].xp,job.xp);
+});
+
+test('coaching gives one receipt and keeps the original gate reward intact',async()=>{
+  const {coachGate,mainJob}=await import('./economy.js');
+  const p=fresh();
+  p.step=22;p.ore=100;
+  const a=resetPeriods(p,start);
+  a.journey={cursor:44,event:'stage',goal:23,stones:1000,gold:100,xp:0};
+  const original=structuredClone(a.journey);
+  coachGate(p);
+  const j=mainJob(p);
+  assert.equal(j.event,'forge');
+  p.forge[j.slot]=j.goal;
+  assert.ok(claim(p,'main',0,start));
+  assert.deepEqual(a.journey,original);
+  assert.equal(claim(p,'main',0,start),false);
+  coachGate(p);
+  assert.notEqual(mainJob(p).event,j.event);
+  p.step++;
+  assert.equal(mainJob(p).event,'stage');
+  assert.equal(claim(p,'main',0,start).stones,1000);
+  assert.equal(a.coach,undefined);
 });

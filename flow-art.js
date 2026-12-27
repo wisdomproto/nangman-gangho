@@ -579,12 +579,35 @@ export function groundedArt(c,f,age,u,reduced){
     }
   }else if(id===36)constellation(c,f,age,reduced);
   else if(id===41){
+    if(f.wavefront){
+      const radius=w*.5*Math.min(1,.34+.66*age/.195);
+      for(let i=0;i<(reduced?4:10);i++){
+        const a=i*pi*.2*(reduced?2.5:1),d=radius*(.92+.08*Math.sin(19*i));
+        const x=d*Math.cos(a),y=d*Math.sin(a);
+        c.save();c.translate(x,y);c.rotate(a+pi*.5);
+        frames(c,edges,0,5*u,0,0,radius*.91,126,unit((.68-u)*5)*.83);
+        c.restore();
+        if(!reduced){
+          const v=unit((age-.011*(i%5))/.43);
+          const lift=(38+i%3*23)*4*v*(1-v);
+          burstArt(c,'gold',x,y-lift,112,v,.8);
+        }
+      }
+      return true;
+    }
     const k=unit(age/.212),out=unit((age-.212)/(f.duration-.212));
     // The descending palm accelerates until the heel lands. The fingers
     // continue to spread as the shock travels past the hand.
     const phase=age<.212?3*k:3+2*ease(out*.85);
-    const y=-w*(.28+.38*(1-k*k))+w*.065*ease(out*4);
-    frames(c,hands,2,poseAt(phase),0,y,w*.89,w*.89,unit(k*6)*unit(1-out*2));
+    const y=-w*(.23+.26*(1-k*k))+w*.13*ease(out*6);
+    if(!reduced&&age<.212){
+      for(const side of [-1,1]){
+        c.save();c.scale(side,1);
+        frames(c,edges,0,k*5,-w*.19,y+38,w*.54,w*.69,.74);
+        c.restore();
+      }
+    }
+    frames(c,hands,2,poseAt(phase),0,y,w*.89,w*(.89-.36*ease(out*7)),unit(k*6)*unit(1-out*2));
     if(age>=.212){
       burstArt(c,'gold',0,-16,w*.79,out,.95);
       if(!reduced)for(let i=0;i<6;i++){

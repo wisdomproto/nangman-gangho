@@ -308,4 +308,35 @@ for(const side of [-1,1]){
   assert.ok(hits[1].t-hits[0].t>=.31);
   assert.ok((e.x-x)*side>90);
 }
+{
+  const {add,cast,tick,hits}=scene();
+  cast(39,add(180,0,true));tick(300);
+  assert.equal(hits.length,7);
+  assert.ok(hits.slice(0,6).every(h=>h.power===132));
+  assert.ok(Math.abs(hits[6].power-132*.33*6)<.001);
+  assert.ok(hits[6].t-hits[0].t>=.62);
+}
+{
+  const {add,cast,tick,hits}=scene();
+  const e=add(150,0),x=e.x;
+  cast(40,e);tick(230);
+  assert.deepEqual(hits.map(h=>h.power),[205,205,205,205,287]);
+  assert.ok(e.x>x+200);
+}
+{
+  const {add,cast,tick,hits}=scene();
+  const near=add(180,0),far=add(410,0);
+  cast(41,near);tick(180);
+  assert.deepEqual(hits.map(h=>h.e),[near,far]);
+  assert.ok(hits[1].t-hits[0].t>.17);
+  assert.equal(hits[0].power,hits[1].power*1.35);
+}
+{
+  const {add,cast,tick,hits}=scene();
+  const boss=add(180,0,true),edge=add(360,0);
+  cast(42,boss);tick(34);
+  boss.hp=0;tick(200);
+  assert.deepEqual(hits.map(h=>h.e),[boss,edge,edge,edge,edge]);
+  assert.equal(hits[4].power,201*1.65);
+}
 console.log('One piercing ray, six angles, all eight directions, moving targets, rotating wind and five hit windows OK');

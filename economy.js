@@ -44,12 +44,14 @@ const missionRates={
   weekly:{kill:4,stage:5,xp:7},
   repeat:{kill:.1,stage:1,xp:1}
 };
-// First-clear XP is independent of the current order. Spread the budget
-// over gates 1–9 so it helps defeat the boss. Gates 5 and 10 pay double.
-const chapterXP=[0,14400,72000,156000,864000,6600000,8880000,8400000,30000000,139200000];
+// Base XP per first clear. The last chapter follows the steep rise in level costs.
+const gateBase=[0,1200,6000,13000,72000,550000,740000,700000,2500000];
+const finalBase=[4,5,6,7,7,8,9,10,11,11].map(n=>n*1000000);
 export function gateXP(step){
   const stage=(step-1)%10+1;
-  return (chapterXP[Math.floor((step-1)/10)]||0)/12*(stage%5===0?2:1);
+  const chapter=Math.floor((step-1)/10);
+  const base=chapter===9?finalBase[stage-1]:gateBase[chapter];
+  return (base||0)*(stage%5===0?1.2:1);
 }
 
 // Each Korean game day has its own sweep allowance, even after several days away.

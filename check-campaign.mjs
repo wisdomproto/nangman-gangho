@@ -4,6 +4,11 @@ import {fresh,reward,restore,save} from './progress.js';
 import {campaignGate,resetPeriods,claim,claimAll,record,complete,rewardTicket,gateXP,listJobs} from './economy.js';
 
 const day=86400000,start=Date.parse('2031-01-06T10:00:00+09:00');
+test('mid and final bosses grant a 20% premium over the preceding gate',()=>{
+  for(let step=15;step<=100;step+=5)assert.equal(gateXP(step),gateXP(step-1)*1.2);
+  assert.equal(gateXP(95),8400000);
+  assert.equal(gateXP(101),0);
+});
 function missions(p,t){
   record(p,'kill',100,t);
   record(p,'train',1,t);

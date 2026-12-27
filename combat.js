@@ -632,7 +632,9 @@ export class Battle{
         const d=Math.sqrt(dx*dx+dy*dy)||.1;
         if(d>=r)continue;
         const k=(r-d)/d;
-        const fixedA=a.frozen>this.time||!!((a.master||a.chief||a.cast?.legs?.length)&&a.cast),fixedB=j<0||b.frozen>this.time;
+        // A carried enemy must not shove a knockback-immune boss through separation.
+        const fixedA=a.frozen>this.time||a.windBrace>this.time||!!((a.master||a.chief||a.cast?.legs?.length)&&a.cast);
+        const fixedB=j<0||b.frozen>this.time||b.windBrace>this.time;
         if(fixedA&&fixedB)continue;
         const frac=fixedB?1:fixedA?0:a.boss?.1:b.boss?.9:.5;
         a.x+=dx*k*frac;a.y+=dy*k*frac;

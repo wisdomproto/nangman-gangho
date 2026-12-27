@@ -81,6 +81,16 @@ function react(g,e,id,crit,impact,lift){
   }
   if(id===28&&finish){distance=45;up=19;stun=.21}
   if(id===29&&finish){distance=impact.perfect?72:39;up=17;stun=.21}
+  if(id===39){distance=0;up=impact?.hatch?15:3;stun=impact?.hatch?.19:.045}
+  if(id===40&&e.boss)e.windBrace=g.time+.46;
+  if(id===40&&impact?.pull&&impact.drift){
+    dir=Math.atan2(impact.drift.y-e.y,impact.drift.x-e.x);
+    distance=Math.min(142,Math.hypot(impact.drift.x-e.x,impact.drift.y-e.y)*.76);
+    stun=.24;
+  }
+  if(id===40&&finish){distance=66;up=62;stun=.34}
+  if(id===41){distance=impact?.core?99:68;up=impact?.core?38:17;stun=.31}
+  if(id===42){distance=finish?51:0;up=finish?27:4;stun=finish?.26:.11}
   if(id===35){distance=finish?72:32;up=finish?53:24;stun=finish?.34:.23}
   if(id===36&&!finish)distance=0;
   if(id===38&&impact?.roar&&e.x===origin.x&&e.y===origin.y)dir=Math.atan2(e.y-g.hero.y,e.x-g.hero.x);

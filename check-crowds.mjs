@@ -155,8 +155,8 @@ test('late ranks fit the road and close in before automatic attacks without dela
   const p=fresh();
   p.step=97;p.level=174;p.owned[1]=1;p.decks[0]=[1,null,null,null,null,null,null,null];
   const g=new Battle(p,undefined,undefined,true);
-  assert.deepEqual(g.lane.groups,[60,60,60]);
-  assert.equal(g.mobs.filter(e=>e.footSoldier).length,40);
+  assert.deepEqual(g.lane.groups,[45,45,45,45]);
+  assert.equal(g.mobs.filter(e=>e.footSoldier).length,30);
   assert.ok(g.mobs.every(e=>Math.abs(e.y-g.lane.midY)<=g.lane.halfDepth));
   assert.ok(g.mobs.some(e=>Math.abs(e.y-g.lane.midY)>74));
   g.time=g.lane.entry;g.cooldown=0;g.hero.x=192;
@@ -166,5 +166,5 @@ test('late ranks fit the road and close in before automatic attacks without dela
   assert.equal(g.hero.state.id,1);
   p.round=2;p.step=4;
   g.begin(true,true);
-  assert.deepEqual(g.lane.groups,[30,30,1]);
+  assert.deepEqual(g.lane.groups,[20,20,20,1]);
 });

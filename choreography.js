@@ -55,7 +55,8 @@ const tracks={
   36:[[-1,'seal'],[-.67,'aim',-2,1],[0,'sky',0,8,-.12],[.131,'aim',2,5],[.21,'point',9,2,.14],[.31,'open']],
   37:[[-1,'guard'],[-.66,'open',-2],[-.34,'chamber',-4,0,-.11],[0,'double',10,1,.12],[.082,'double',13,0,.16],[.23,'push',6],[.316,'open']],
   38:[[-1,'guard'],[-.6,'claw',-2],[-.21,'drive',-4],[0,'jab',9,5,.15],[.09,'hook',11,8,-.14],[.19,'guard',4,2],[.285,'chamber']],
-  39:[[-1,'seal'],[-.51,'open',-2],[0,'wings',1,4],[.1,'toss',5,5],[.216,'open',2,1],[.30,'seal']],
+  39:[[-1,'seal'],[-.62,'open',-3],[-.24,'lift',-2,2],[0,'wings',1,5],[.08,'toss',6,6],[.17,'wings',4,3],[.25,'open',2,1],[.32,'seal']],
+  40:[[-1,'guard'],[-.54,'knee',-3,3],[-.21,'tuck',0,9],[0,'kick',4,13,-.12],[.084,'kick',8,19,-.17],[.15,'drive',9,12],[.224,'land',4],[.30,'guard']],
   41:[[-1,'seal'],[-.7,'open',-2],[-.37,'lift',-2,2],[0,'high',0,4],[.115,'lower',2,2],[.168,'press',5],[.212,'floor',6],[.31,'land',3],[.38,'chamber']],
   42:[[-1,'draw'],[-.52,'rise',-3,2,-.1],[0,'chop',6],[.097,'chop',4],[.182,'rise',-1,2],[.262,'thrust',6],[.355,'chop',2]],
   43:[[-1,'seal'],[-.66,'chamber',-3],[-.28,'open',-4,1,-.09],[0,'double',6],[.1,'double',9,0,.06],[.21,'push',6],[.3,'open',2],[.39,'chamber']],
@@ -135,7 +136,6 @@ export function castMotion(h,t){
     if(!act.landed)return pose('draw',dir,0,7*Math.sin(k*Math.PI),-.08);
     return pose(act.struck.size%2?'chop':'rise',dir,8*reach,0,.086*reach);
   }
-  if(id===40&&after>=.06&&after<.165)return pose('kick',dir,4,7*Math.sin(Math.PI*(after+.018)/.213),-.05);
   return handForm(act,t);
 }
 

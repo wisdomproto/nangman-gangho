@@ -1,4 +1,4 @@
-import {frames} from './impact-art.js';
+import {frames,burstArt,scatter} from './impact-art.js';
 const tau=Math.PI*2;
 const unit=x=>Math.min(1,Math.max(0,x));
 const ease=x=>x*x*(3-2*x);
@@ -21,7 +21,11 @@ function launchWind(g,start,end,art,disc,later){
       if(i===2)g.sound('gust',40,f.dir);
       f.step(g.time);
       const last=i===art.hits-1;
-      disc({x:f.x,y:f.y},art.radius,{pull:!last,last});
+      // Carry caught enemies toward the next crest without widening the hit zone.
+      const next=ease(unit((i+1)/(art.hits-1)));
+      const drift={x:start.x+next*dx,y:start.y+next*dy};
+      g.contain(drift);
+      disc({x:f.x,y:f.y},art.radius,{pull:!last,last,drift,dir:last?f.dir:undefined});
     });
   }
 }
@@ -96,6 +100,24 @@ function drawWind(c,f,t,front,reduced,decal,sheet){
     decal(c,0,-113,278,251,'wind-core',4,0,(clock*29)%16,.92*alpha);
     c.restore();
     rim(lean,-182,272,.57);
+  }
+  // Unwind the funnel into rising cuts on the fifth contact.
+  const final=age-startDelay-f.travel;
+  if(front&&final>=0){
+    const u=unit(final/.27);
+    burstArt(c,'jade',0,-28,289,u);
+    if(!reduced)scatter(c,'slash',343,u);
+  }
+  if(front&&!reduced){
+    for(let i=0;i<3;i++){
+      const u=unit((final+.09-.034*i)/.28);
+      if(!u||u===1)continue;
+      c.save();c.translate(lean*u,-18-u*(89+34*i));
+      c.rotate((i-1)*.65-.33);
+      c.scale(i%2?-1:1,1);
+      frames(c,'edge-flow',0,u*5,0,0,233+u*179,135+95*u,Math.sin(Math.PI*u));
+      c.restore();
+    }
   }
   const amount=alpha*(front?.94:.73);
   strand(c,sheet,clock,lean,front,0,amount);

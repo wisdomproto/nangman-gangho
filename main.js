@@ -692,10 +692,12 @@ function read(i){
   const a=acts[i],before=p.won||i<Math.floor(p.step/10);
   show('journal',a.name+' · '+a.title,[a.start,...(before||p.step%10>=5?[a.clue]:[]),...(before?[a.end]:[])].map(s=>'<p class="hint">'+s+'</p>').join('')+foot(action('journal','목록')));
 }
-function scene(title,who,message,button,fn,extra='',loot=null){
+let storyCountdown=0;
+function scene(title,who,message,button,fn,extra='',loot=null,automatic=false){
+  storyCountdown=automatic?4:0;
   afterScene=fn;
   show('story',title,'<div class="scene"><canvas width="300" height="300"></canvas><div><strong>'+who+'</strong><p>'+message+'</p></div></div>'+
-    (loot?hint(extra)+rewardCards(loot):notice(extra))+foot(action('advance',button,'green')),false);
+    (loot?hint(extra)+rewardCards(loot):notice(extra))+foot((automatic?action('pauseChain','연속 도전 중지'):'')+action('advance',button+(automatic?' · 4초':''),'green')),false);
   const can=content.querySelector('canvas');
   if(who==='소하 사저'||who==='마교주 단천악'){
     cell(can.getContext('2d'),'cast',who==='소하 사저'?0:3,0,148,278,260);
@@ -705,13 +707,16 @@ function scene(title,who,message,button,fn,extra='',loot=null){
     cell(can.getContext('2d'),e?.sheet||'foes',e?.type??3,0,142,270,238);
   }
 }
-function introduce(){
+function introduce(automatic=false){
   const {act,map,stage}=battle.info;
   if(stage===1&&!p.read.includes(map)){
     scene('제'+(map+1)+'장 · '+act.title,'강호록',act.start,act.name+' 입장',()=>{
-      p.read.push(map);save(p);close();
-    });
-  }else{close();say(act.name+' · '+stage+'관',1)}
+      p.read.push(map);save(p);
+      if(automatic&&p.continuous)challenge(true);
+      else close();
+    },'',null,automatic);
+  }else if(automatic&&p.continuous)challenge(true);
+  else{close();say(act.name+' · '+stage+'관',1)}
 }
 function ending(){
   scene('마교 토벌 · '+p.round+'회차 완결','소하 사저','산 아래서 웃음소리가 들렸다. 내공을 되찾은 아이들이 날린 연 열 개가 절벽 위로 올라왔다. 둘은 연줄을 타고 집으로 돌아갔다. “만두는 또 식었겠네.” “사저 몫은 따로 쪄 뒀어요.”',
@@ -816,7 +821,7 @@ function next(){
   const proceed=()=>{
     if(p.won){ending();return}
     crossGate(()=>{
-      if(stage===10){battle.begin(true);introduce();return}
+      if(stage===10){battle.begin(true);introduce(p.continuous);return}
       if(p.continuous)challenge(true);
       else returnField();
     },p.continuous);
@@ -824,7 +829,7 @@ function next(){
   if(stage%5===0){
     const who=stage===5?'연우':map===5?'소하 사저':map===9?'마교주 단천악':act.boss;
     scene((map+1)+'-'+stage+' · '+battle.name+' 격파',who,stage===5?act.clue:act.end,
-      p.won?'마지막 이야기':'계속하기',proceed,time+'초 · 획득 보상'+(unlocks?'<br>'+unlocks:''),loot);
+      p.won?'마지막 이야기':'계속하기',proceed,time+'초 · 획득 보상'+(unlocks?'<br>'+unlocks:''),loot,p.continuous&&!p.won);
   }else if(p.continuous){
     proceed();
   }
@@ -913,7 +918,13 @@ function command(key){
     case 'cancelReset':gameMenu();break;
     case 'confirmReset':confirmReset();break;
     case 'toLevel':menus.home('character');break;
-    case 'advance':{const cb=afterScene;afterScene=null;cb?.();break}
+    case 'pauseChain':{
+      storyCountdown=0;p.continuous=false;save(p);hud();
+      content.querySelector('[data-do="pauseChain"]').remove();
+      content.querySelector('[data-do="advance"]').textContent='계속하기';
+      break;
+    }
+    case 'advance':{storyCountdown=0;const cb=afterScene;afterScene=null;cb?.();break}
     case 'resume':close();break;
     case 'prepare':{
       if(modal!=='defeat')return;
@@ -1035,7 +1046,7 @@ $('leaveLane').onclick=()=>{
 $('chain').onclick=()=>{
   if(modal)return;
   p.continuous=!p.continuous;save(p);hud();
-  say(p.continuous?'일반 관문 돌파 시 다음 관 자동 도전':'돌파 후 결과를 확인해요');
+  say(p.continuous?'보스 격파 후에도 다음 관 자동 도전':'돌파 후 결과를 확인해요');
 };
 $('auto').onclick=()=>{p.auto=!p.auto;syncScreenWake();save(p);refresh();say(p.auto?'자동 전투':'수동 전투 · 드래그로 이동')};
 $('menu').onclick=()=>{if(!modal){sound('ui');gameMenu()}};
@@ -1111,6 +1122,15 @@ function loop(now){
   if(demoTick&&!document.hidden)demoTick(dt);
   if(preview)avatar(preview,draft.skin,draft.ride,now/1000);
   if(battle&&!document.hidden){
+    if(modal==='story'&&storyCountdown>0){
+      const before=Math.ceil(storyCountdown);
+      storyCountdown-=Math.min(dt,.2);
+      if(storyCountdown<=0){command('advance');requestAnimationFrame(loop);return}
+      if(Math.ceil(storyCountdown)!==before){
+        const button=content.querySelector('[data-do="advance"]');
+        button.textContent=button.textContent.replace(/\d+초$/,Math.ceil(storyCountdown)+'초');
+      }
+    }
     menus.tickSummon(dt,!modal&&!battle.lane&&$('guideHand').hidden);
     if(modal==='trialClear')events.tickClear(dt);
     if(modal==='gifts')presents.tick();

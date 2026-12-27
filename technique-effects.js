@@ -43,7 +43,7 @@ export function stepArt(g,f){
   if(f.done)return;
   if(f.mark&&g.time-f.at<.19&&alive(g,f.mark)){
     Object.assign(f,point(f.mark));
-    if(!f.sequence){f.dir=angle(f.hand,f);f.travel=distance(f.hand,f)}
+    if(f.hand&&!f.sequence){f.dir=angle(f.hand,f);f.travel=distance(f.hand,f)}
   }
   if(f.rush){
     if(f.wave!==g.lane?.group||f.action.cancelled||g.hero.dash?.manual){f.done=true;return}
@@ -53,7 +53,10 @@ export function stepArt(g,f){
     if(!g.hero.dash){f.done=true;f.onLand(f)}
     return;
   }
-  if(f.follow){Object.assign(f,point(f.follow));return}
+  if(f.follow){
+    if(f.venom&&!alive(g,f.follow)){f.done=true;return}
+    Object.assign(f,point(f.follow));return;
+  }
   if(!f.aim)return;
   if(f.wave!==g.lane?.group){f.done=true;return}
   const t=g.time;
@@ -69,6 +72,10 @@ export function stepArt(g,f){
   const a=f.from,b=f.control,c=f.aim;
   let x=(1-s)**2*a.x+2*s*(1-s)*b.x+s*s*c.x;
   let y=(1-s)**2*a.y+2*s*(1-s)*b.y+s*s*c.y;
+  if(f.id===39){
+    const wave=Math.sin(Math.PI*s)**2*Math.sin(s*Math.PI*3+f.sequence*1.4)*19;
+    x-=wave*Math.sin(f.axis);y+=wave*Math.cos(f.axis);
+  }
   if(f.id===18){
     // Half ellipses share a tangent at the turnaround. The return leg
     // ends at the player's current position, even after a sidestep.
@@ -107,10 +114,23 @@ export function castArt(g,id,target){
     const n=bank.get(e)||0;if(n>=art.hits)return false;
     bank.set(e,n+1);
     const bonus=(id===20&&n===2)||(id===24&&n===1);
-    const scale=id===36&&impact.last?1+n*.15:
+    const scale=id===42&&impact.last?1.65:
+      id===40&&impact.last?1.4:
+      id===41&&impact.core?1.35:
+      id===36&&impact.last?1+n*.15:
       id===37&&impact.last&&e.burn?1.75:
       impact.thunder?1.6:(bonus||impact.perfect)?1.5:impact.iceBreak?0.4:id===30?1+n*.1:1;
     g.damage(e,base*scale,id,{origin,last:n+1===art.hits,...impact});
+    // Each victim carries a single venom charge per cast, even in overlapping clouds.
+    if(id===39&&!n&&e.hp>0){
+      show(e,82,.64,{follow:e,venom:true});
+      later(.62,()=>{
+        if(!alive(g,e))return;
+        const stacks=bank.get(e);
+        show(e,96+stacks*13,.35,{hatch:true});
+        g.damage(e,base*.33*stacks,id,{origin:point(e),last:true,hatch:true});
+      });
+    }
     if(id===33&&n===2&&e.hp>0){
       show(e,94,.17,{follow:e,primed:true});
       later(.17,()=>{
@@ -378,18 +398,18 @@ export function castArt(g,id,target){
         rush(hand,enemy,0);break;
       }
       case 30:case 38:case 39:{
-        const marked=new Set(),count=id===38?1:art.hits;
+        const marked=new Set(),count=id===38?1:id===39?art.hits-1:art.hits;
         const seek=f=>nearest(f,art.range);
-        pulses(count,id===39?.135:.075,j=>{
+        pulses(count,id===39?.099:.075,j=>{
           // The aimed enemy (including a boss) owns the first shot. Scatter only subsequent swords or butterflies.
           const focus=j===0&&alive(g,enemy);
           const to=focus?enemy:nearest(hand,art.range,marked)||seek(hand);
           if(!to)return;
           marked.add(to);
           const bend=(j%2?1:-1)*(id===38?.51:1.13-j*.076);
-          const seconds=Math.min(.7,.21+distance(hand,to)/(id===39?970:1260)+.018*j);
-          const width=({30:147,38:208,39:119})[id];
-          fly(hand,to,seconds,width,{bend,seek,sequence:j,onLand:(e,heading,face)=>{
+          const seconds=Math.min(.7,.21+distance(hand,to)/(id===39?970:1260)+(id===39?.009:.018)*j);
+          const width=({30:147,38:208,39:143})[id];
+          fly(hand,to,seconds,width,{bend,seek,axis:angle(hand,to),sequence:j,onLand:(e,heading,face)=>{
             if(wave!==g.lane?.group)return;
             const pos=point(e);
             if(id===30){
@@ -398,7 +418,7 @@ export function castArt(g,id,target){
               g.visual('swordHit',pos,.255,{dir:heading,size:107+index*23,final:index===3});
               return;
             }
-            if(id===39){show(pos,166,.46);disc(pos,r);return}
+            if(id===39){show(pos,2*r,.49,{dir:heading,under:true});disc(pos,r);return}
             const mirror=face<0;
             show(pos,208,.56,{mirror,dir:heading});
             disc(pos,r*.79,{last:false,lock:.32});
@@ -489,14 +509,30 @@ export function castArt(g,id,target){
         });
         break;
       }
-      case 42:case 46:{
+      case 42:{
+        let aim=enemy;
+        pulses(art.hits,(art.span-.23)/(art.hits-1),j=>{
+          if(!alive(g,aim))aim=nearest(aim||h,art.range);
+          if(!aim)return;
+          const last=j===art.hits-1,delay=last?.164:.082;
+          const bolt=show(aim,last?383:239+j*12,delay+(last?.48:.24),
+            {sequence:j,last,mark:aim,delay});
+          later(delay,()=>{
+            if(alive(g,bolt.mark))Object.assign(bolt,point(bolt.mark));
+            bolt.mark=null;
+            const pos=point(bolt);
+            disc(pos,last?r*1.42:r,{last,dir:angle(h,pos)});
+          });
+        });break;
+      }
+      case 46:{
         let aim=enemy;
         pulses(art.hits,(art.span-.23)/(art.hits-1),j=>{
           if(!alive(g,aim))aim=nearest(aim||h,art.range);
           if(!aim)return;
           const pos=point(aim);
-          const at=id===46?offset(pos,side,j%2?42:-42):pos;
-          show(at,id===42?289:190,.32,{mirror:j%2===1,sequence:j});
+          const at=offset(pos,side,j%2?42:-42);
+          show(at,190,.32,{mirror:j%2===1,sequence:j});
           later(.082,()=>disc(pos,r,{last:j+1===art.hits}));
         });break;
       }
@@ -534,10 +570,11 @@ export function castArt(g,id,target){
         });break;
       case 41:
         show(p,530,.84,{rise:true});
-        later(.212,()=>{
-          if(!disc(p,r))g.sound('impact',id,p.x-h.x);
-          show(p,2*r,.48,{id:52,under:true});
-        });break;
+        // Four advancing fronts share the per-cast hit cap. A displaced enemy cannot be hit again.
+        pulses(4,.065,j=>later(.212,()=>{
+          if(!j)show(p,2*r,.52,{wavefront:true,under:true,rise:true});
+          disc(p,r*(.34+.22*j),{core:j===0,last:true});
+        }));break;
       case 48:
         fan.release(enemy);break;
       case 50:

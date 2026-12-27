@@ -43,12 +43,13 @@ export function challengeStats(step,round=1){
   return {common:blend(0)*hpFactor,boss:current[stage===5?1:2]*hpFactor,guard:(guards[step+1]||0)*hpFactor,
     attack:blend(3)*1.29**(round-1)};
 }
-// Keep the three/four encounters and the shared deadline. Wider late
-// formations give area attacks whole ranks to cut through at once.
+// Four encounters per campaign gate. A boss takes the fourth slot.
+// Split the existing population evenly, with spare enemies in the first packs.
 function gateGroups(scale,stage){
-  const waves=stage%5===0?2:stage%2?4:3;
   const total=scale===9?180:60+scale*12;
-  return waves===2?[total/6,total/6,1]:Array(waves).fill(total/waves);
+  if(stage%5)return Array(4).fill(total/4);
+  const guards=total/3;
+  return [...Array.from({length:3},(_,i)=>Math.floor(guards/3)+Number(i<guards%3)),1];
 }
 function makeLane(g,intro=entry){
   const {map,stage}=g.info;
@@ -93,8 +94,8 @@ function release(g){
     e.camp=camp;e.next=g.time+.65;
     g.second=false;g.boss=e;g.haveBoss=true;
   }else{
-    const regular=g.elite?10:l.groups.length===4?15:20;
-    const cols=n===10?4:Math.max(6,Math.ceil(n/6)),rows=Math.ceil(n/cols);
+    const regular=g.elite?(l.group===2?6:7):15;
+    const cols=n<=10?4:Math.max(6,Math.ceil(n/6)),rows=Math.ceil(n/cols);
     const gap=Math.min(40,184/(rows-1));
     for(let j=0;j<n;j++){
       const rank=Math.floor(j/cols),col=j%cols;

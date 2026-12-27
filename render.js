@@ -551,18 +551,34 @@ function earthStaff(c,f,age,u,reduced){
     decal(c,d*Math.cos(a),y,w*.22,w*.22,'fissure',4,2,3*v,unit((1-v)*4));
   }
 }
-function verticalHit(c,f,age,u,reduced){
-  const size=f.size,d=f.sequence%2?-1:1;
-  const k=unit(age/.082),out=unit((age-.082)/(f.duration-.082));
-  const w=size*.85,h=size*.89,alpha=unit(k*5)*unit((1-out)*1.7);
-  c.save();c.translate(0,29);c.rotate(d*(.22+.34*(1-k)));
-  c.translate(0,-h*.42-h*.75*(1-k*k));
-  emblem(c,f.id,w,h,2*k+ease(out*.84),alpha);
-  if(!reduced)storm(c,1,0,h*.39,h*1.26,w*.87,u);
+function thunderSword(c,f,age,reduced){
+  const {sequence:j,size:w,last,delay}=f;
+  const k=unit(age/delay),out=unit((age-delay)/(f.duration-delay));
+  const lean=last?0:(j%2?-1:1)*(.64-.12*j);
+  const alpha=unit(k*5)*unit((1-out)*2);
+  // Lightning converges on the same tip even as the target moves.
+  c.save();c.translate(0,16);c.rotate(lean);
+  if(last&&!reduced)for(const side of [-1,1]){
+    c.save();c.rotate(side*(.36+.54*(1-k)));
+    storm(c,1,0,-65*(1-k),w,w*.56,.26*k+.74*out,alpha);c.restore();
+  }
+  c.save();c.translate(0,-w*(.43+.62*(1-k*k)));
+  emblem(c,42,w*.85,w*.89,2*k+ease(out),alpha);
   c.restore();
-  if(out<=0)return;
-  decal(c,0,21,w*(.56+.7*ease(out)),h*.46,'thunder',4,3,1+2*out,alpha*.84);
-  if(!reduced)scatter(c,'violet',size,out);
+  storm(c,1,0,0,w*1.2,w*.85,.3*k+.7*out,alpha);
+  c.restore();
+  if(!out)return;
+  burstArt(c,'violet',0,0,w*.78,out);
+  if(last){
+    burstArt(c,'ice',0,0,w*.58,2*out);
+    if(!reduced)for(let i=0;i<6;i++){
+      const t=unit((out-i*.017)*1.18);
+      c.save();c.scale(1,.62);c.rotate(i*Math.PI/3+.29);
+      const d=w*.52*ease(t*2);
+      storm(c,3,d*.5,0,d,106,t);c.restore();
+    }
+  }
+  if(!reduced)scatter(c,'violet',w,out);
 }
 function starBlade(c,f,age,u,reduced){
   const k=unit(age/.093),out=unit((age-.093)/(f.duration-.093));
@@ -659,7 +675,7 @@ function rite(c,f,age,u,reduced){
   if(id===25)return tidalPalm(c,f,age,u,reduced,decal);
   if(id===29)return goldenReprisal(c,f,age,reduced);
   if(id===35)return earthStaff(c,f,age,u,reduced);
-  if(id===42)return verticalHit(c,f,age,u,reduced);
+  if(id===42)return thunderSword(c,f,age,reduced);
   if(id===36&&f.burst)return starBlade(c,f,age,u,reduced);
   if(id===37){
     if(!f.impact)return fireFront(c,f,u,age,reduced);
@@ -734,8 +750,28 @@ function rite(c,f,age,u,reduced){
       }
     }
   }else if(id===39){
-    burstArt(c,'jade',0,0,size,u);
-    if(!reduced)particle(c,'mist',size*.76,u,.66);
+    if(f.venom){
+      if(f.follow.hp<=0)return;
+      for(let i=0;i<3;i++){
+        const a=i*2.094+age*10,r=26*(1-u*u);
+        decal(c,r*Math.cos(a),r*.52*Math.sin(a)-14*u,39,39,spiritSheet,4,2,
+          1.5+1.49*Math.sin(26*age+i),unit(u*8));
+      }
+    }else if(f.hatch){
+      burstArt(c,'jade',0,-12,size*1.3,u);
+      if(!reduced)scatter(c,'violet',size*1.22,u);
+    }else{
+      c.translate(0,15);
+      burstArt(c,'jade',0,0,size,u);
+      if(!reduced){
+        particle(c,'mist',size*.82,u,.72);
+        for(let i=0;i<3;i++){
+          const v=unit((u-i*.06)*1.16),a=f.dir+i*2.094;
+          const d=size*ease(v)*.42;
+          burstArt(c,'jade',d*Math.cos(a),d*.6*Math.sin(a)-v*29,74,v,.81);
+        }
+      }
+    }
   }else if(id===49){
     burstArt(c,'fire',0,-8,size*.98,u);
     if(!reduced)scatter(c,'gold',size*1.07,u);

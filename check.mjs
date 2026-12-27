@@ -161,7 +161,7 @@ console.log('Growth caps, manual promotions, old allocations, reset and fusion p
   for(let i=0;i<120*360&&x.fieldKills<huntTarget(x);i++)g.tick(1/120);
   assert.ok(collectHunt(x));assert.equal(x.ore,20+Math.floor(x.fieldKills/30));
   assert.equal(collectHunt(x),null);
-  g.begin(true,true);assert.deepEqual(g.lane.groups,[10,10,1]);
+  g.begin(true,true);assert.deepEqual(g.lane.groups,[7,7,6,1]);
   g.begin(true);assert.equal(g.lane,null);assert.equal(g.info.stage,5);
 }
 // Clock starts at the end of the entry shot and stops precisely at the deadline.
@@ -178,7 +178,7 @@ console.log('Growth caps, manual promotions, old allocations, reset and fusion p
   assert.equal(g.state,'fight');assert.ok(remaining(g)>0);
   g.tick(1/120);assert.equal(remaining(g),0);assert.equal(g.state,'lost');
   assert.equal(g.reason,'시간 초과');assert.equal(x.step,0);
-  x.step=1;g.begin(true,true);assert.deepEqual(g.lane.groups,[20,20,20]);
+  x.step=1;g.begin(true,true);assert.deepEqual(g.lane.groups,[15,15,15,15]);
   while(g.time<g.lane.entry)g.tick(1/120);
   g.hero.hp=0;g.tick(1/120);assert.equal(g.reason,'체력 소진');
 }
@@ -235,6 +235,7 @@ for(let step=0;step<100;step++){
   assert.equal(g.boss,null);
   const onPath=a=>a.x>=g.lane.left&&a.x<=g.lane.end&&Math.abs(a.y-g.lane.midY)<=g.lane.halfDepth;
   const crowd=[60,72,84,96,108,120,132,144,156,180][map];
+  assert.equal(g.lane.groups.length,4);
   assert.equal(g.total,g.elite?crowd/3+1:crowd);
   assert.equal(g.name,stage===10?act.boss:stage===5?act.mid:'');
   for(let t=0;t<33*120;t++){

@@ -419,7 +419,7 @@ function gathering(c,f,t,g){
   const {action,id}=f,dir=action.a,age=t-f.at,after=age-action.wind;
   const k=unit(age/action.wind),u=unit(after/action.hold);
   const rise=ease((after+.10)/.145),front=reachAt(dir);
-  const strength=unit(k*4)*(1-unit((u-.44)/.35));
+  const strength=unit(k*4)*(id===44?(action.landedAt?0:1):1-unit((u-.44)/.35));
   if(id===2||id===26){
     const tip=fingertip(dir,g.p.ride),dy=t-(action.releaseAt??action.at+action.wind);
     if(id===2)return prismCharge(c,tip,k,dy,decal,g.reducedMotion);
@@ -453,18 +453,26 @@ function gathering(c,f,t,g){
     if(!g.reducedMotion&&age>.1&&age<.34){
       burstArt(c,'gold',f.x-g.hero.x,f.y-g.hero.y,99,(age-.1)/.24,.72);
     }
-    if(!g.reducedMotion&&form.fall>0&&form.air>0){
-      for(let i=1;i<=4;i++){
-        const trail=handForm(action,t-i*.022);
-        const d=action.leap,dx=d?(d.start.x-d.end.x)*i*.046:0,dy=d?(d.start.y-d.end.y)*i*.046:0;
-        decal(c,dx,dy-trail.air-34,75,106,'impacts',4,3,i*.72,.61*form.fall);
+    const heights=[31,50,62,53,33,7,74];
+    if(!g.reducedMotion&&form.fall>0&&form.air>0&&action.leap){
+      const {start,end,span}=action.leap;
+      // Trace the actual leap curve rather than a fixed horizontal offset.
+      for(let i=5;i>0;i--){
+        const past=t-i*.019,prior=handForm(action,past);
+        const k=unit((past-action.releaseAt)/span),v=k*(1.3-.3*k);
+        const dx=start.x+(end.x-start.x)*v-g.hero.x;
+        const dy=start.y+(end.y-start.y)*v-g.hero.y;
+        const y=dy-prior.air-heights[prior.frame]-(mounted?23:0);
+        burstArt(c,'fire',dx,y,93+7*i,.11+i*.106,form.fall*.87);
       }
     }
     c.translate(0,-form.air);
-    const lift=[31,50,62,53,33,7,74][form.frame];
+    const lift=heights[form.frame];
     for(const sign of [-1,1]){
       c.save();c.translate(sign*20,-lift-(mounted?23:0));
-      particle(c,'embers',42,(age*2.5+.27)%1,strength*.78);c.restore();
+      particle(c,'embers',52,(age*2.5+.27)%1,strength*.78);
+      if(form.air>0)burstArt(c,'gold',0,0,60+29*form.fall,.12+.23*Math.sin(age*15)**2,.86);
+      c.restore();
     }
     return;
   }
@@ -609,19 +617,31 @@ function bodyArt(c,f,u,reduced){
     cel(c,'body-arts',1,frame,0,34,size*.92,side,0,.77*fade*unit(u*18)*unit((f.period-u*f.duration)/.11),.5,floor);
     if(!reduced)orbit(c,id,size*1.3,f.duration*u,u,fade);
   }else{
-    const sign=f.mirror?-side:side;
-    const frame=Math.min(5,Math.floor(4*strike+2*follow));
-    const x=sign*(-118*(1-ease(strike))-41+ease(follow)*41);
-    const y=-16-21*Math.sin(Math.PI*u)-24*Math.sin(Math.PI*strike);
-    if(!reduced&&u>.095){
-      cutMotion(c,sign===1?0:Math.PI,size*1.14,unit((u-.095)/.9),tint(id),sign<0);
+    const age=u*f.duration,inward=unit(age/f.delay),out=unit((age-f.delay)/.238);
+    const frame=Math.min(5,Math.floor(4*inward+1.6*out));
+    for(let i=0;i<(f.last?2:1);i++){
+      const sign=i?-side:side;
+      const tilt=i?-dir:dir;
+      const x=sign*(-154+106*inward*inward+176*ease(out));
+      const y=x*Math.tan(tilt)-6-28*Math.sin(Math.PI*inward);
+      if(!reduced){
+        cel(c,'body-arts',2,Math.max(0,frame-1),x-sign*33,y-7,133,sign,0,.3*fade*inward);
+        if(age>f.delay-.021){
+          const v=unit((age-f.delay+.021)/.25);
+          c.save();c.rotate(tilt);
+          trail(c,'nightEdge',v,-48+103*ease(v),0,size*1.45,123);
+          c.restore();
+          cutMotion(c,tilt,size*.99,v,i?'#7befff':'#bc68ff',sign<0);
+        }
+      }
+      cel(c,'body-arts',2,frame,x,y,145,sign,0,fade*unit(inward*4));
     }
-    cel(c,'body-arts',2,frame,x,y,156,sign,0,.88*fade*unit(u*15));
+    if(out)burstArt(c,f.last?'slash':'violet',0,0,size*.53,out);
   }
   if(u>.17){
     const v=unit((u-.17)/.83);
     if(id===47)guardWave(c,0,-24,size*.94,f.duration*u,.62*fade,reduced);
-    if(!reduced)scatter(c,id===46?'violet':'jade',size,v);
+    if(!reduced)scatter(c,id===46?'violet':'jade',size,v,id===46?.48:.88);
   }
 }
 function rite(c,f,age,u,reduced){
@@ -637,6 +657,15 @@ function rite(c,f,age,u,reduced){
       c.restore();
     }
     burstArt(c,'fire',0,-14,size*.7,u,.78);
+    if(!reduced){
+      const front=unit(age/.126);
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4+dir,v=unit((age-.018*(i%3))/.39);
+        const d=size*(.15+.33*front);
+        const x=d*Math.cos(a),y=d*Math.sin(a);
+        burstArt(c,'fire',x,y-27*Math.sin(Math.PI*v),size*.25,v,.68);
+      }
+    }
     if(!reduced)for(let i=0;i<7;i++){
       const p=unit((u-.065-(i%3)*.043)*1.18);
       if(!p||p>=1)continue;
@@ -653,7 +682,7 @@ function rite(c,f,age,u,reduced){
       const t=(u-i*.018)*1.12;
       if(t<=0||t>=1)continue;
       c.save();c.scale(1,.73);c.rotate(i*2.4+.17);
-      const d=size*.49*ease(t*2.85);
+      const d=size*.5*(.37+.63*unit(age/.126));
       decal(c,d/2,0,d,72,'fissure',4,3,3*t,unit((1-t)*2));
       c.restore();
     }
@@ -907,8 +936,34 @@ function drawFx(c,f,t,g){
       const phase=u<.24?u*6:1.44+1.56*(u-.24)/.76;
       decal(c,0,0,w*1.26,w*.74,'glacier',4,3,phase,fade);
       if(f.type==='icePillar'){
-        iceSpire(c,0,0,w,u,fade,.106/f.duration);
-        if(!g.reducedMotion&&u>.39)scatter(c,'ice',w*1.34,(u-.39)/.61);
+        const hit=.106/f.duration;
+        if(!g.reducedMotion){
+          // The narrow leading crack reaches the next spire before it erupts.
+          c.save();c.rotate(f.dir);
+          decal(c,-52,0,151,76,'glacier',4,3,3*unit(a/.25),fade);
+          c.restore();
+          for(const sign of [-1,1]){
+            const t=unit((a-(sign===1?.061:.028))/(f.duration-.07));
+            c.save();c.translate(sign*w*.25,9);
+            c.rotate(sign*(.35+.27*ease(t)));
+            iceSpire(c,0,0,w*(f.last?.76:.51),t,fade,.17);
+            c.restore();
+          }
+        }
+        iceSpire(c,0,0,w,u,fade,hit);
+        if(u>=hit){
+          const out=(u-hit)/(1-hit);
+          burstArt(c,'ice',0,-15,w*.8,out);
+          if(!g.reducedMotion){
+            for(let i=0;i<(f.last?9:4);i++){
+              const v=unit((out-.024*i)*1.45);
+              if(!v||v>=1)continue;
+              const x=w*Math.cos(i*2.4)*.61*ease(v);
+              const y=-w*(.19+.11*(i%4))*4*v*(1-v);
+              decal(c,x,y,w*.27,w*.27,'glacier',4,2,3*v,unit((1-v)*5));
+            }
+          }
+        }
       }
       break;
     }

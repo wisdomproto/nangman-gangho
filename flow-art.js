@@ -620,6 +620,24 @@ export function groundedArt(c,f,age,u,reduced){
     }
   }else if(id===45){
     const phase=age<.093?2*age/.093:2+3*unit((age-.093)/(f.duration-.093));
+    if(f.reach&&!reduced){
+      // Corkscrew into the same heart from each ignition point.
+      const v=unit((age-.06)/.42);
+      c.save();c.rotate(f.turn);
+      for(let i=0;i<3;i++){
+        const t=unit(v-i*.078),theta=t*1.88,r=f.reach*(1-t);
+        petals(c,r*Math.cos(theta)-f.reach,r*Math.sin(theta),w*.72,t,Math.sin(t*pi)*.91);
+      }
+      c.restore();
+    }
+    if(f.impact&&!reduced){
+      const open=unit(age/.26);
+      for(let i=0;i<6;i++){
+        const a=f.turn+i*pi/3+.52*open,r=w*.29*ease(open);
+        const v=unit((age-.035*(i%3))/.58);
+        burstArt(c,'fire',Math.cos(a)*r,Math.sin(a)*r*.84-48*v,w*.39,v,.74);
+      }
+    }
     frames(c,bloom,0,phase,0,0,w,w,fade);
     if(!reduced){
       c.save();c.rotate(f.turn);

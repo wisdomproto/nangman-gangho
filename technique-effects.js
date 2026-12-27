@@ -114,13 +114,20 @@ export function castArt(g,id,target){
     const n=bank.get(e)||0;if(n>=art.hits)return false;
     bank.set(e,n+1);
     const bonus=(id===20&&n===2)||(id===24&&n===1);
-    const scale=id===42&&impact.last?1.65:
+    const breaksIce=id===43&&impact.last&&e.frozen>g.time;
+    if(breaksIce)shatter(g,e,false);
+    const scale=breaksIce?1.55:
+      id===45&&impact.last?1+.14*n:
+      id===46&&impact.last?1.85:
+      id===42&&impact.last?1.65:
       id===40&&impact.last?1.4:
       id===41&&impact.core?1.35:
       id===36&&impact.last?1+n*.15:
       id===37&&impact.last&&e.burn?1.75:
       impact.thunder?1.6:(bonus||impact.perfect)?1.5:impact.iceBreak?0.4:id===30?1+n*.1:1;
-    g.damage(e,base*scale,id,{origin,last:n+1===art.hits,...impact});
+    const hit={origin,last:n+1===art.hits,...impact};
+    if(breaksIce){hit.iceBreak=true;hit.lock=.24}
+    g.damage(e,base*scale,id,hit);
     // Each victim carries a single venom charge per cast, even in overlapping clouds.
     if(id===39&&!n&&e.hp>0){
       show(e,82,.64,{follow:e,venom:true});
@@ -530,18 +537,23 @@ export function castArt(g,id,target){
         pulses(art.hits,(art.span-.23)/(art.hits-1),j=>{
           if(!alive(g,aim))aim=nearest(aim||h,art.range);
           if(!aim)return;
-          const pos=point(aim);
-          const at=offset(pos,side,j%2?42:-42);
-          show(at,190,.32,{mirror:j%2===1,sequence:j});
-          later(.082,()=>disc(pos,r,{last:j+1===art.hits}));
+          const last=j===art.hits-1,delay=last?.15:.098;
+          const clone=show(aim,last?283:205,delay+.238,{
+            mark:aim,sequence:j,dir:(j%2?Math.PI:0)+(j%4<2?.39:-.39),delay,last});
+          later(delay,()=>{
+            if(alive(g,clone.mark))Object.assign(clone,point(clone.mark));
+            clone.mark=null;
+            disc(point(clone),r,{last,dir:clone.dir});
+          });
         });break;
       }
       case 43:
         pulses(art.hits,.246,j=>{
-          const q=offset(start,a,Math.max(55,distance(start,p)-174)+j*116);
+          const q=offset(start,a,Math.max(29,distance(start,p)-162)+j*108);
           g.contain(q);
-          g.visual('icePillar',q,.69,{size:193+j*16,under:true});
-          later(.106,()=>disc(q,r,{lock:.66}));
+          const last=j===art.hits-1;
+          g.visual('icePillar',q,last?.82:.62,{size:last?301:181+j*21,under:true,last,dir:a,sequence:j});
+          later(.106,()=>disc(q,r,{lock:.66,last,dir:a}));
         });break;
       case 35:
         pulses(3,.21,j=>{
@@ -564,9 +576,13 @@ export function castArt(g,id,target){
       case 45:
         pulses(art.hits,(art.span-.42)/(art.hits-1),j=>{
           const last=j===art.hits-1;
-          const q=offset(p,j*2.4,last?0:r*.52);
-          burst(q,r*(last?1.93:1.21),last?.6:.38,{impact:last,turn:j*.89});
-          later(.093,()=>disc(q,r,{last}));
+          const turn=a+j*tau*.25,reach=last?0:r*(.71-.153*j);
+          const q=offset(p,turn,reach);
+          show(q,r*(last?2.08:.78+.092*j),last?.68:.49,{impact:last,turn,reach,sequence:j});
+          later(.093,()=>{
+            for(const e of g.mobs)if(distance(q,e)<=r+.5*e.r)
+              strike(e,q,{last,pull:!last,center:p,dir:angle(p,e)});
+          });
         });break;
       case 41:
         show(p,530,.84,{rise:true});
@@ -623,7 +639,9 @@ export function castArt(g,id,target){
           const floor=point(h);
           show(floor,2*r,.52,{under:true,ground:true});
           show(floor,2*r,.48,{impact:true,under:true});
-          if(!disc(floor,r,{last:true}))g.sound('impact',id,floor.x-h.x);
+          // The contact and the expanding fault line are one hit per victim.
+          if(!disc(floor,r*.39,{last:true,core:true}))g.sound('impact',id,floor.x-h.x);
+          for(let i=1;i<=3;i++)later(i*.042,()=>disc(floor,r*(.39+.61*i/3),{last:true}));
           if(!g.reducedMotion)g.shake=Math.max(g.shake,6);
         });
         break;

@@ -339,4 +339,42 @@ for(const side of [-1,1]){
   assert.deepEqual(hits.map(h=>h.e),[boss,edge,edge,edge,edge]);
   assert.equal(hits[4].power,201*1.65);
 }
+for(const boss of [false,true]){
+  const {add,cast,tick,hits}=scene(),e=add(174,0,boss);
+  cast(43,e);tick(137);
+  assert.equal(hits.length,4);
+  assert.equal(hits[3].power,boss?277:277*1.55);
+  assert.ok(!e.frozen);
+}
+{
+  const {add,cast,tick,hits}=scene(),center=add(230,0),rim=add(230,252);
+  cast(44,center);tick(79);
+  assert.deepEqual(hits.map(h=>h.e),[center]);
+  tick(40);
+  assert.deepEqual(hits.map(h=>h.e),[center,rim]);
+  assert.ok(hits[1].t-hits[0].t>=.12);
+}
+{
+  const {add,cast,tick,hits}=scene(),center=add(230,0),rim=add(230,187);
+  const y=rim.y,origin={x:center.x,y:center.y};
+  cast(45,center);tick(182);
+  assert.ok(rim.y<y-80);
+  const late=add(230,-120);
+  tick(20);
+  const petals=hits.filter(h=>h.e===center&&h.power>=230);
+  assert.equal(petals.length,5);
+  assert.ok(petals.slice(1).every((h,i)=>Math.hypot(h.at.x-origin.x,h.at.y-origin.y)<
+    Math.hypot(petals[i].at.x-origin.x,petals[i].at.y-origin.y)));
+  assert.equal(petals[4].power,230*1.56);
+  assert.equal(hits.find(h=>h.e===late).power,230);
+}
+{
+  const {add,cast,tick,hits}=scene(),first=add(180,0),next=add(380,0);
+  cast(46,first);tick(30);
+  first.hp=0;tick(190);
+  assert.equal(hits.length,8);
+  assert.equal(hits[0].e,first);
+  assert.ok(hits.slice(1).every(h=>h.e===next));
+  assert.equal(hits[7].power,142*1.85);
+}
 console.log('One piercing ray, six angles, all eight directions, moving targets, rotating wind and five hit windows OK');

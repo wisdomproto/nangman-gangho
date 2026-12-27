@@ -81,6 +81,13 @@ function react(g,e,id,crit,impact,lift){
   }
   if(id===28&&finish){distance=45;up=19;stun=.21}
   if(id===29&&finish){distance=impact.perfect?72:39;up=17;stun=.21}
+  if(id===43&&impact?.iceBreak){distance=63;up=36;stun=.24}
+  if(id===44){distance=impact?.core?92:58;up=impact?.core?69:32;stun=impact?.core?.39:.26}
+  if(id===45&&impact?.center){
+    const d=Math.hypot(e.x-impact.center.x,e.y-impact.center.y);
+    distance=finish?85:-Math.min(83,d*.42);up=finish?37:6;stun=finish?.3:.16;
+  }
+  if(id===46){distance=finish?59:0;up=finish?27:6;stun=finish?.26:.12}
   if(id===39){distance=0;up=impact?.hatch?15:3;stun=impact?.hatch?.19:.045}
   if(id===40&&e.boss)e.windBrace=g.time+.46;
   if(id===40&&impact?.pull&&impact.drift){
@@ -103,7 +110,7 @@ function react(g,e,id,crit,impact,lift){
   if(id===25){distance=finish?48:0;up=finish?24:3;stun=finish?.2:.096}
   if(id===19){distance=95;up=19;stun=.235}
   if(id===20){distance=finish?42:0;up=finish?26:3;stun=finish?.22:.116}
-  const swirl=(id===40||id===31)&&impact?.pull;
+  const swirl=(id===40||id===31||id===45)&&impact?.pull;
   if(swirl&&!g.reducedMotion)up=17;
   if(impact?.lock)stun=impact.lock;
   const push=e.boss?0:distance;

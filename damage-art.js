@@ -47,6 +47,13 @@ const runs=new WeakMap();
 
 // Rasterize the bevel and ink edge once per tint, rather than stroking
 // every digit of a crowded volley on every frame.
+export function prepareDigits(){
+  if(!document.fonts?.size||!document.fonts.check('72px Jua'))return;
+  for(const key of Object.keys(colors)){
+    const {canvas}=digits(key);
+    canvas.getContext('2d').getImageData(0,0,1,1);
+  }
+}
 function digits(tint){
   if(sheets.has(tint))return sheets.get(tint);
   if(!sheets.size&&document.fonts?.status==='loading')document.fonts.ready.then(()=>sheets.clear());

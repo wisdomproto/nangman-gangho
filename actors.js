@@ -6,16 +6,27 @@ export const atlas={};
 export async function loadForms(skin){
   await loadArt(formSheets(skin).filter(key=>!atlas[key]));
 }
+export const artUrl=key=>'/murim/art/'+key+'.webp';
 const pending=new Map();
+// These sheets are sampled inside the light mask. Decode from bytes so the
+// first draw of each new stance doesn't force a synchronous WebP decode.
+async function readSprite(key){
+  if(/^(pose-|slam-|point-|stomp-|foes-|wind-kick$|impact-bloom$|impact-wisp$)/.test(key)&&
+     typeof createImageBitmap==='function'&&globalThis.AbortSignal?.timeout){
+    try{
+      const res=await fetch(artUrl(key),{signal:AbortSignal.timeout(15000)});
+      if(res.ok)return await createImageBitmap(await res.blob());
+    }catch{/* fall through to the WebView image decoder */}
+  }
+  const pic=new Image();
+  pic.src=artUrl(key);
+  const timer=setTimeout(()=>pic.removeAttribute('src'),40000);
+  try{await pic.decode();return pic}finally{clearTimeout(timer)}
+}
 function loadImage(key){
   if(atlas[key])return Promise.resolve();
   if(pending.has(key))return pending.get(key);
-  const pic=new Image();
-  pic.src='/murim/art/'+key+'.webp';
-  const timer=setTimeout(()=>pic.removeAttribute('src'),40000);
-  const job=pic.decode().then(()=>{atlas[key]=pic}).finally(()=>{
-    clearTimeout(timer);pending.delete(key);
-  });
+  const job=readSprite(key).then(pic=>{atlas[key]=pic}).finally(()=>pending.delete(key));
   pending.set(key,job);
   return job;
 }

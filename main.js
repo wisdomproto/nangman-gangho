@@ -1209,12 +1209,16 @@ async function enter(fitting=false){
     frame=requestAnimationFrame(run);
     try{
       const effects=!fitting&&!ready;
+      // Decode alongside the base artwork. Optional HD files must never
+      // hold up a slow connection or keep a player out of combat.
+      const hdReady=effects&&equipHD(deck(p).slice(0,openSlots(p)));
       await loadArt(list,(done,total)=>progress(label,(effects?70:99)*done/total));
       if(effects){
         progress('무공 준비 중',70);
         await nextFrame();
         await prepareEffects((done,total)=>progress('무공 준비 중',70+29*done/total));
         cell($('guideFace').getContext('2d'),'cast',0,0,82,215,211);
+        await Promise.race([hdReady,new Promise(resolve=>setTimeout(resolve,800))]);
         ready=true;refresh();
       }
       progress('준비 완료',100);

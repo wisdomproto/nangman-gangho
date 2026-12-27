@@ -9,7 +9,7 @@ import {castMotion} from './choreography.js';
 import {electric} from './elements.js';
 import {sheets,spiritSheet,flightLift,whiteTiger,drawSpirit,wake,cutMotion} from './technique-effects.js';
 import {burstArt,scatter,storm,frames} from './impact-art.js';
-import {drawDamage} from './damage-art.js';
+import {drawDamage,prepareDigits} from './damage-art.js';
 import {dancingCuts,craneWings,frostBreak,tidalPalm,goldenReprisal,swordWheel,hammerFist,innerArt,groundedArt,flyingArt,iceSpire,comet} from './flow-art.js';
 import {azureRig,drawPair,twinImpact} from './twin-flight.js';
 import {inkDraw,nineBlades,inkContact,thunderCage} from './finishing-arts.js';
@@ -134,6 +134,7 @@ function prepareSunBurst(source){
 import {openingFx,prepareOpening,trail} from './opening-arts.js';
 export async function prepareEffects(onProgress){
   prepareOpening();prepareRidge();
+  prepareDigits();
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)prepareRefraction();
   const special={'gold-dragon':prepareDragon,prism:preparePrism};
   const release=['frost-wing','silk-bell','sword-dance','glacier','thunder','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst',spiritSheet,...sheets];

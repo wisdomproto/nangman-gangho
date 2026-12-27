@@ -5,7 +5,6 @@ import {summon} from './volley.js';
 import {techniques,slamFlight} from './codex.js';
 import {artScale} from './masters.js';
 import {atlas} from './actors.js';
-import {flap} from './spirit-flight.js';
 import {startPair,advancePair,pawY} from './twin-flight.js';
 import {burstArt,scatter,slashArt} from './impact-art.js';
 
@@ -35,7 +34,7 @@ function curve(f,to,time,seconds,bend,turn=false){
   f.from=point(f);f.start=time;f.flight=seconds;f.aim=to;
   // Face the destination at launch. Knockback can move a nearby target
   // back across the take-off point several times during one short flight.
-  if(f.id===49||f.id===38)f.facing=to.x<f.x?-1:1;
+  if(f.id===38)f.facing=to.x<f.x?-1:1;
   const d=distance(f,to),dir=angle(f,to),tangent=turn?f.dir:dir+bend;
   f.control=offset(f,tangent,Math.min(255,d*(.42+.28*Math.abs(bend))));
 }
@@ -116,7 +115,10 @@ export function castArt(g,id,target){
     const bonus=(id===20&&n===2)||(id===24&&n===1);
     const breaksIce=id===43&&impact.last&&e.frozen>g.time;
     if(breaksIce)shatter(g,e,false);
-    const scale=breaksIce?1.55:
+    const scale=id===47&&impact.last?2.5:
+      id===48&&impact.echo&&e.boss?1.5:
+      id===49&&impact.last&&e.burn?1.4:
+      breaksIce?1.55:
       id===45&&impact.last?1+.14*n:
       id===46&&impact.last?1.85:
       id===42&&impact.last?1.65:
@@ -361,19 +363,26 @@ export function castArt(g,id,target){
         break;
       }
       case 47:{
-        h.guard=Math.max(h.guard,g.time+2);h.shieldUntil=g.time+2;
-        const period=(art.span-.36)/(art.hits-1);
-        pulses(art.hits,period,j=>{
-          const at=point(h);
-          burst(at,r*1.3,period+.29,{sequence:j,period,follow:h});
-          later(.087,()=>disc(at,r,{last:j===art.hits-1}));
+        // Anchor the fault to the target's ground position at release.
+        pulses(4,.255,j=>{
+          const last=j===3,reach=r*[1,.8,.60,.91][j];
+          const delay=last?.156:.09;
+          show(p,reach*2,last?.73:.45,{under:true,sequence:j,delay,last,dir:a});
+          later(delay,()=>{
+            disc(p,reach,{last});
+            if(last){
+              g.sound('rupture');
+              if(!g.reducedMotion)g.shake=Math.max(g.shake,5.4);
+            }
+          });
         });break;
       }
       case 49:{
         const seen=new Set();
         function blaze(at,j){
           const last=j===art.hits-1;
-          burst(at,r*(last?2.35:1.85),.58,{rise:true,mirror:!!(j%2)});
+          show(at,r*(last?2.25:1.35),last?.68:.47,{last,under:true});
+
           later(.09,()=>{if(disc(at,r*(last?1.18:1),{last})&&!j)heal(.15)});
           if(last)return;
           later(.145,()=>{
@@ -381,8 +390,8 @@ export function castArt(g,id,target){
             if(!to)return;
             seen.add(to);
             const sign=j%2?-1:1;
-            fly(at,to,.35,189,{bend:sign*.62,seek:f=>nearest(f,art.range),axis:-Math.PI/2,
-              orbit:sign*79,onLand:e=>blaze(point(e),j+1)});
+            fly(at,to,.35,119,{bend:sign*.38,seek:f=>nearest(f,art.range),axis:-Math.PI/2,
+              orbit:sign*32,onLand:e=>blaze(point(e),j+1)});
           });
         }
         if(enemy)seen.add(enemy);
@@ -664,7 +673,6 @@ function pose(x){
 export function spiritPose(id,age,progress,sequence=0){
   if(id===38)return pose(progress<.36?progress*5.55:2+unit((progress-.64)/.34));
   if(id===39)return pose(beat(age*4.1,sequence*.19));
-  if(id===49)return pose(beat(age*2.45,.02));
   if(id===28)return pose(beat(.87*progress));
 }
 
@@ -695,7 +703,7 @@ export function wake(c,f,age,lift){
 
 export function flightLift(id,k){
   if(id===21)return 25+33*Math.sin(Math.PI*k);
-  if(id===49)return 38+83*Math.sin(Math.PI*k);
+  if(id===49)return 15+4*k*(1-k)*94;
   if(id===38)return 38+44*Math.sin(Math.PI*k);
   return 38;
 }
@@ -714,15 +722,9 @@ export function drawSpirit(c,f,age,k,decal,reduced){
     whiteTiger(c,Math.min(9,Math.floor(k*10)),size,f.facing??1,unit(age/.05));
     c.restore();return true;
   }
-  if(id===49&&atlas.wingbeats){
-    const face=f.facing??(f.aim.x>=f.from.x?1:-1);
-    flap(c,2,k*.98,0,0,size*1.31,face,(k-.53)*1.14,unit(age/.036));
-    if(!reduced)scatter(c,'gold',size*.87,k);
-    return true;
-  }
   const frame=spiritPose(id,age,k,sequence);
   if(frame===undefined)return false;
-  const row=id===38?0:id===49?1:id===39?2:3;
+  const row=id===38?0:id===39?2:3;
   c.save();
   const fade=unit(age/.047);
   let width=size;
@@ -731,8 +733,7 @@ export function drawSpirit(c,f,age,k,decal,reduced){
     const sign=Math.cos(dir)<0?-1:1;
     c.scale(sign,1);c.rotate(Math.sin(dir)*.25+.45*(k-.55));
     c.translate(-size*.12,0);
-  }else if(id===49){
-    c.rotate(Math.cos(dir)*.26);c.translate(0,10);width*=1.13;
+
   }else if(id===39){
     c.rotate(.36*Math.sin(age*17+(sequence||0))+.37*Math.cos(dir));
     c.translate(0,-6*Math.sin(age*25));
@@ -755,16 +756,6 @@ export function drawSpirit(c,f,age,k,decal,reduced){
 }
 
 // Fire breaks outward while a moving pair of green wakes guard the turtle.
-export function orbit(c,id,size,age,u,alpha){
-  const fire=id===37;
-  const radius=size*(fire?.13+.34*ease(u):.34+.054*Math.sin(age*11));
-  for(let i=0;i<2;i++){
-    const angle=age*6.5+i*Math.PI;
-    const x=radius*Math.cos(angle),y=radius*.46*Math.sin(angle);
-    burstArt(c,fire?'fire':'jade',x,y,size*.37,u,alpha);
-  }
-}
-
 export function cutMotion(c,dir,size,u,color,reverse=false){
   const t=unit(u*1.39);
   if(t>=1)return;

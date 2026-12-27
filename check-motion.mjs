@@ -28,7 +28,8 @@ test('the finger beam has a wide lit core with a single straight hit front',()=>
 
 test('pounce and wing beats use all four poses in separate rows and finish in the landing pose',()=>{
   assert.ok(battleArt.includes(spiritSheet));
-  for(const [row,id] of [38,49,39,28].entries()){
+  assert.equal(spiritPose(49,.17,.5),undefined);
+  for(const [row,id] of [[0,38],[2,39],[3,28]]){
     const seen=new Set(),spans=[.39,.35,.4,.58];
     const f={id,dir:0,size:150,sequence:0};
     for(let j=0;j<=40;j++){
@@ -43,7 +44,8 @@ test('pounce and wing beats use all four poses in separate rows and finish in th
   assert.equal(spiritPose(38,.39,1),3);
   assert.notEqual(spiritPose(39,.12,.3,0),spiritPose(39,.12,.3,2));
   for(const id of [38,49]){
-    assert.equal(flightLift(id,0),38);assert.ok(flightLift(id,.5)>78);
-    assert.ok(Math.abs(flightLift(id,1)-38)<.001);
+    const landing=id===49?15:38;
+    assert.equal(flightLift(id,0),landing);assert.ok(flightLift(id,.5)>78);
+    assert.ok(Math.abs(flightLift(id,1)-landing)<.001);
   }
 });

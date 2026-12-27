@@ -61,7 +61,7 @@ function summon(g,act,art,disc){
         for(let j=0;j<4;j++){
           const target=list[(4*n+j)%list.length],side=j%2?1:-1;
           const s={x:fan.x+side*(136+110*(j>>1)+n*22),y:fan.y-236+42*(j>>1),
-            phase:n*4+j,side,row:3,trail:[],opacity:0,width:92,echo:true};
+            phase:n*4+j,side,row:3,trail:[],opacity:0,width:120,echo:true,born:t};
           s.dir=Math.atan2(target.y-s.y,target.x-s.x)+side*.93;
           aim(s,target,t,.44+Math.min(.3,distance(s,target)/1890));
           blades.push(s);
@@ -71,7 +71,7 @@ function summon(g,act,art,disc){
     let left=0;
     for(const s of blades){
       if(s.done)continue;
-      if(s.echo)s.opacity=unit(s.opacity+.095);
+      if(s.echo)s.opacity=unit((t-s.born)/.105);
       if(s.target.hp<=0||s.target.seal>t||!g.mobs.includes(s.target)){
         let next,d=Infinity;
         for(const e of g.mobs)if(active(e)&&distance(s,e)<d){next=e;d=distance(s,e)}
@@ -92,11 +92,11 @@ function summon(g,act,art,disc){
       if(k>=1){
         s.done=true;
         const hit=lastImpact={x:s.target.x,y:s.target.y};
-        disc(hit,art.radius,{dir:s.dir});
+        disc(hit,art.radius,{dir:s.dir,echo:s.echo});
         if(s.trail.length)g.visual('afterglow',s,.145,{trail:s.trail,phase:s.phase});
         if(!(flashes.get(s.target)>t)){
           flashes.set(s.target,t+.12);
-          g.visual('swordHit',hit,.25,{dir:s.dir,size:114+s.row*17});
+          g.visual('swordHit',hit,.25,{dir:s.dir,size:s.echo?206:114+s.row*17,echo:s.echo});
         }
       }else left++;
     }

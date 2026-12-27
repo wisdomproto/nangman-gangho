@@ -25,6 +25,30 @@ function field(){
   return {g,h,enemy,advance,log,cast};
 }
 {
+  const {g,h,enemy,advance,cast,log}=field(),e=enemy(225),outer=enemy(469),outside=enemy(542);
+  const center=e.x,hp=h.hp;
+  h.guard=0;cast(47,e);advance(34);
+  g.hurtHero(100,e);
+  assert.ok(h.hp<hp);
+  advance(84);
+  assert.ok(outer.x-center<60);
+  advance(70);
+  const hits=log.filter(d=>d.e===outer);
+  assert.deepEqual(hits.map(d=>d.loss),[295,295,295,738]);
+  assert.ok(hits.every(d=>d.impact.origin.x===center));
+  assert.equal(outside.hp,outside.max);
+  assert.ok(outer.x-center>90);
+}
+{
+  const {g,h,enemy,advance,cast,log}=field(),e=enemy(170,0,true);
+  g.status.max=1000;h.hp=100;
+  cast(49,e);advance(390);
+  const hits=log.filter(d=>!d.tick);
+  assert.equal(hits.length,6);
+  assert.equal(h.hp,250);
+  assert.equal(hits[5].loss,Math.round(712*1.4));
+}
+{
   const {g,h,enemy,advance,cast,log}=field(),target=enemy(292,41,true);
   cast(48,target);
   const fan=g.fx.find(f=>f.type==='volley');
@@ -39,8 +63,9 @@ function field(){
   g.visual=(...args)=>{const item=visual(...args);effects.push(item);return item};
   g.request(dashId);
   advance(336);
-  assert.equal(log.length,48);assert.equal(target.max-target.hp,48*Math.round(86*1.3));
+  assert.equal(log.length,48);assert.equal(target.max-target.hp,36*Math.round(86*1.3)+12*Math.round(86*1.5*1.3));
   assert.equal(fan.blades.length,48);
+  assert.equal(log.filter(x=>x.impact.echo).length,12);
   assert.equal(new Set(fan.blades.slice(36).map(s=>s.at)).size,3);
   assert.ok(fan.done);
   const finish=effects.filter(f=>f.type==='swordHit'&&f.final);
@@ -114,6 +139,7 @@ function field(){
   assert.ok(pops.at(-1).at-pops[0].at>2.4);
   const direct=log.filter(d=>!d.tick);
   assert.ok(direct.length>4&&direct.length<=8);
+  assert.ok(direct.some(d=>d.impact.returning));
 }
 {
   const {g,h,enemy,advance,cast,log}=field();

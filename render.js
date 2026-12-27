@@ -6,13 +6,14 @@ import {fingertip,drawRay} from './rays.js';
 import {handForm} from './forms.js';
 import {castMotion} from './choreography.js';
 import {electric} from './elements.js';
-import {sheets,spiritSheet,tint,flightLift,whiteTiger,drawSpirit,orbit,wake,cutMotion} from './technique-effects.js';
+import {sheets,spiritSheet,flightLift,whiteTiger,drawSpirit,wake,cutMotion} from './technique-effects.js';
 import {burstArt,scatter,storm,frames} from './impact-art.js';
 import {drawDamage} from './damage-art.js';
-import {dancingCuts,craneWings,frostBreak,tidalPalm,goldenReprisal,swordWheel,hammerFist,innerArt,groundedArt,flyingArt,iceSpire,comet,guardWave} from './flow-art.js';
+import {dancingCuts,craneWings,frostBreak,tidalPalm,goldenReprisal,swordWheel,hammerFist,innerArt,groundedArt,flyingArt,iceSpire,comet} from './flow-art.js';
 import {azureRig,drawPair,twinImpact} from './twin-flight.js';
 import {inkDraw,nineBlades,inkContact,thunderCage} from './finishing-arts.js';
 import {atlas,cell,shadow,rider} from './actors.js';
+import {prepareRidge,ridge} from './ice-ridge.js';
 import {cel} from './spirit-flight.js';
 import {drawFoe,drawFallen,foeSheet} from './foes.js';
 import {raidContact,raidStrike,vaultWind} from './raid-effects.js';
@@ -131,7 +132,7 @@ function prepareSunBurst(source){
 // Do the one-time pixel conversion during loading, before the first impact.
 import {openingFx,prepareOpening,trail} from './opening-arts.js';
 export async function prepareEffects(onProgress){
-  prepareOpening();
+  prepareOpening();prepareRidge();
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)prepareRefraction();
   const special={'gold-dragon':prepareDragon,prism:preparePrism};
   const release=['frost-wing','silk-bell','sword-dance','glacier','thunder','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst',spiritSheet,...sheets];
@@ -143,6 +144,23 @@ export async function prepareEffects(onProgress){
     else if(!lit[name]){
       if(special[name])lit[name]=special[name](atlas[name]);
       else prepareSheet(name,name==='ultimates'?5:4);
+    }
+    if(name==='fissure'&&!lit['jade-fault']){
+      // Retain the painted fissure's alpha and burnt edges. Only the
+      // brightest seams turn white, leaving room for the gold finisher.
+      const sheet=document.createElement('canvas');
+      sheet.width=sheet.height=768;
+      const ctx=sheet.getContext('2d');
+      ctx.drawImage(lit.fissure.sheet,0,0,768,768);
+      const pixels=ctx.getImageData(0,0,768,768),rgba=pixels.data;
+      for(let i=0;i<rgba.length;i+=4){
+        const hot=rgba[i+1]/255,base=rgba[i]/255;
+        rgba[i]=9+hot*hot*233;
+        rgba[i+1]=32+base*100+hot*145;
+        rgba[i+2]=36+base*96+hot*104;
+      }
+      ctx.putImageData(pixels,0,0);
+      lit['jade-fault']={sheet,rows:4,count:4};
     }
     if(name==='dragon-hunt')azureRig(lit['gold-dragon'],lit[name].sheet);
     if(special[name]||release.includes(name))delete atlas[name];
@@ -607,42 +625,92 @@ function starBlade(c,f,age,u,reduced){
 }
 // The guard, afterimage, kick and finishing horn all have different
 // footwork. Keep them separate from the flash and debris at contact.
-function bodyArt(c,f,u,reduced){
-  const {id,size,dir}=f,side=Math.cos(dir)<0?-1:1;
-  const fade=unit((1-u)*3.5);
-  const strike=unit(u/.26),follow=unit((u-.26)/.74);
-  if(id===47){
-    const frame=Math.min(5,Math.floor(4*strike+2*follow));
-    const floor=[.704,.716,.727,.79,.719,.7][frame];
-    cel(c,'body-arts',1,frame,0,34,size*.92,side,0,.77*fade*unit(u*18)*unit((f.period-u*f.duration)/.11),.5,floor);
-    if(!reduced)orbit(c,id,size*1.3,f.duration*u,u,fade);
-  }else{
-    const age=u*f.duration,inward=unit(age/f.delay),out=unit((age-f.delay)/.238);
-    const frame=Math.min(5,Math.floor(4*inward+1.6*out));
-    for(let i=0;i<(f.last?2:1);i++){
-      const sign=i?-side:side;
-      const tilt=i?-dir:dir;
-      const x=sign*(-154+106*inward*inward+176*ease(out));
-      const y=x*Math.tan(tilt)-6-28*Math.sin(Math.PI*inward);
-      if(!reduced){
-        cel(c,'body-arts',2,Math.max(0,frame-1),x-sign*33,y-7,133,sign,0,.3*fade*inward);
-        if(age>f.delay-.021){
-          const v=unit((age-f.delay+.021)/.25);
-          c.save();c.rotate(tilt);
-          trail(c,'nightEdge',v,-48+103*ease(v),0,size*1.45,123);
-          c.restore();
-          cutMotion(c,tilt,size*.99,v,i?'#7befff':'#bc68ff',sign<0);
-        }
+// Three converging rock fronts followed by a vertical blow at the same origin.
+function earthRend(c,f,age,u,reduced){
+  const {size:w,sequence:j,delay,last}=f;
+  const hit=unit((age-delay)/(f.duration-delay));
+  const k=unit(age/delay),fade=unit((1-u)*4);
+  c.translate(0,25);
+  if(last){
+    decal(c,0,0,w*1.12,w*.78,'jade-fault',4,0,3*u,fade);
+    if(age<delay){
+      for(let i=0;i<6;i++){
+        const a=i*tau/6,d=w*.3*(1-k*k);
+        burstArt(c,'jade',d*Math.cos(a),d*Math.sin(a)*.67,124,.12+.32*k,k);
       }
-      cel(c,'body-arts',2,frame,x,y,145,sign,0,fade*unit(inward*4));
+      return;
     }
-    if(out)burstArt(c,f.last?'slash':'violet',0,0,size*.53,out);
+    burstArt(c,'gold',0,-22,w*.99,hit);
+    burstArt(c,'jade',0,-31,w*1.06,unit(hit*1.54));
+    if(!reduced)for(let i=0;i<11;i++){
+      const v=unit((hit-.013*i)*1.25);
+      if(v<=0||v>=1)continue;
+      const a=i*2.4,d=w*(.24+.08*(i%4))*ease(v*1.3);
+      const x=d*Math.cos(a),y=d*.66*Math.sin(a);
+      const h=w*(.12+.048*(i%5))*4*v*(1-v);
+      decal(c,x,y-h,w*.26,w*.26,'jade-fault',4,2,3*v,unit((1-v)*4));
+    }
   }
-  if(u>.17){
-    const v=unit((u-.17)/.83);
-    if(id===47)guardWave(c,0,-24,size*.94,f.duration*u,.62*fade,reduced);
-    if(!reduced)scatter(c,id===46?'violet':'jade',size,v,id===46?.48:.88);
+  const n=last?6:7-j;
+  for(let i=0;i<n;i++){
+    const a=f.dir+j*.83+i*tau/n;
+    const v=unit((hit-.025*(i%3))*1.1);
+    const d=last?w*(.05+.21*ease(v*2)):w*(.51-.09*k-.2*ease(v));
+    const x=Math.cos(a)*d,y=Math.sin(a)*d*.78;
+    const s=last?w*.51:147+16*j;
+    c.save();c.translate(x,y);c.rotate(a);
+    decal(c,0,0,s*1.16,71,'jade-fault',4,3,3*u,fade);
+    c.restore();
+    if(k<1&&!last)continue;
+    const h=s*(.68+.19*Math.sin(i*4+j))*4*v*(1-v);
+    c.save();c.translate(x,y);c.rotate(Math.cos(a)*(last?.64:-.48));
+    decal(c,0,-h*.45,s*.75,h+32,'jade-fault',4,1,3*v,fade*.89);
+    if(!reduced){
+      if(last)burstArt(c,'gold',0,-h*.84,s*.43,v,.8);
+      decal(c,0,-h*.72,s*.83,s*.92,'jade-fault',4,2,3*v,fade);
+    }
+    c.restore();
+    burstArt(c,last?'gold':'jade',x,y-9,s*.66,v,fade);
   }
+}
+function fireSeed(c,f,age,k,reduced){
+  const points=f.trail||[],w=f.size;
+  const lift=flightLift(49,k);
+  let dx=Math.cos(f.dir),dy=Math.sin(f.dir);
+  for(let i=points.length-1;i>=0;i--){
+    const p=points[i],x=p.x-f.x,y=p.y-f.y+lift-flightLift(49,p.phase);
+    if(i===0){dx=-x;dy=-y}
+    if(!reduced)burstArt(c,'fire',x,y,w*(.74-.064*i),.16+.102*i,.73);
+  }
+  c.save();c.rotate(Math.atan2(dy,dx)+Math.PI*.25);
+  frames(c,'bloom-fall',2,age*22,0,0,w,w,1,true);
+  c.restore();
+  burstArt(c,'gold',0,0,w*.71,.13+.08*Math.sin(age*25));
+}
+function bodyArt(c,f,u,reduced){
+  const {size,dir}=f,side=Math.cos(dir)<0?-1:1;
+  const fade=unit((1-u)*3.5);
+  const age=u*f.duration,inward=unit(age/f.delay),out=unit((age-f.delay)/.238);
+  const frame=Math.min(5,Math.floor(4*inward+1.6*out));
+  for(let i=0;i<(f.last?2:1);i++){
+    const sign=i?-side:side;
+    const tilt=i?-dir:dir;
+    const x=sign*(-154+106*inward*inward+176*ease(out));
+    const y=x*Math.tan(tilt)-6-28*Math.sin(Math.PI*inward);
+    if(!reduced){
+      cel(c,'body-arts',2,Math.max(0,frame-1),x-sign*33,y-7,133,sign,0,.3*fade*inward);
+      if(age>f.delay-.021){
+        const v=unit((age-f.delay+.021)/.25);
+        c.save();c.rotate(tilt);
+        trail(c,'nightEdge',v,-48+103*ease(v),0,size*1.45,123);
+        c.restore();
+        cutMotion(c,tilt,size*.99,v,i?'#7befff':'#bc68ff',sign<0);
+      }
+    }
+    cel(c,'body-arts',2,frame,x,y,145,sign,0,fade*unit(inward*4));
+  }
+  if(out)burstArt(c,f.last?'slash':'violet',0,0,size*.53,out);
+  if(u>.17&&!reduced)scatter(c,'violet',size,unit((u-.17)/.83),.48);
 }
 function rite(c,f,age,u,reduced){
   if(f.done)return;
@@ -693,6 +761,7 @@ function rite(c,f,age,u,reduced){
   const lift=f.aim?flightLift(id,k):f.rise?(id===41?0:57*ease(age/.12)):25;
   c.translate(0,-lift);
   if(f.aim){
+    if(id===49)return fireSeed(c,f,age,k,reduced);
     if(!reduced&&id!==51&&id!==21&&id!==19&&id!==30&&id!==33)wake(c,f,age,lift);
     if(drawSpirit(c,f,age,k,decal,reduced))return;
     flyingArt(c,f,age,k,reduced);
@@ -758,7 +827,8 @@ function rite(c,f,age,u,reduced){
     }
     return;
   }
-  if(id===46||id===47)return bodyArt(c,f,u,reduced);
+  if(id===46)return bodyArt(c,f,u,reduced);
+  if(id===47)return earthRend(c,f,age,u,reduced);
   if(groundedArt(c,f,age,u,reduced))return;
   if(f.mirror)c.scale(-1,1);
   if(id===38){
@@ -802,8 +872,25 @@ function rite(c,f,age,u,reduced){
       }
     }
   }else if(id===49){
-    burstArt(c,'fire',0,-8,size*.98,u);
-    if(!reduced)scatter(c,'gold',size*1.07,u);
+    c.translate(0,25);
+    const hit=unit((age-.09)/(f.duration-.09));
+    decal(c,0,0,size*.96,size*.46,'fissure',4,0,3*u,unit((1-u)*3));
+    const high=size*(f.last?.56:.38)*ease(age/.147);
+    decal(c,0,-high*.39,size*.68,high,'fissure',4,1,3*u,unit((1-u)*2));
+    if(age>=.09){
+      burstArt(c,'fire',0,-16,size*.73,hit);
+      if(!reduced){
+        scatter(c,'gold',size*.97,hit);
+        const count=f.last?9:5;
+        for(let i=0;i<count;i++){
+          const a=i*2.4+dir,v=unit((hit-.018*(i%4))*1.23);
+          if(v<=0||v>=1)continue;
+          const d=size*(.19+.054*(i%4))*ease(v);
+          const y=d*Math.sin(a)*.63-size*(.09+.04*(i%3))*4*v*(1-v);
+          burstArt(c,i%3?'fire':'gold',d*Math.cos(a),y,size*(f.last?.29:.21),v);
+        }
+      }
+    }
   }
 }
 // Position and tangent come from the simulation, including during retargets.
@@ -855,6 +942,11 @@ function swords(c,f,t,reduced,mounted){
     c.save();c.translate(x,y);c.rotate(s.dir);
     const w=s.width*(.48+.52*s.opacity);
     const fire=1.5+1.47*Math.sin(t*18+s.phase);
+    if(s.echo&&!reduced){
+      const v=unit((t-s.born)/.66);
+      trail(c,'sunEdge',v,-w*.4,0,w*2.45,w*.89,s.opacity);
+      burstArt(c,'gold',w*.35,0,124,v,.73);
+    }
     const blaze=flying?1:unit((age-s.birth-.09)*3.1);
     if(blaze>0)decal(c,-w*.18,0,w*1.72,w*(flying?1.26:.9),'sword-fire',4,1,fire,blaze*(flying?.99:.54));
     // The six paintings register the hilt and blade. Only the tassel and
@@ -912,19 +1004,55 @@ function drawFx(c,f,t,g){
       if(!f.final){
         // A brief line of light follows the actual angle of entry.
         c.translate(0,-25);c.rotate(f.dir);
-        burstArt(c,'ice',0,0,w*.81,u,fade);
+        burstArt(c,f.echo?'gold':'ice',0,0,w*.81,u,fade);
+        if(f.echo&&!g.reducedMotion)trail(c,'sunEdge',u,-w*.28,0,w*1.65,w*.61);
       }else if(!g.reducedMotion){
         c.translate(0,-42);
         scatter(c,'gold',f.size*1.07,u,.85*fade);
+        for(let i=0;i<5;i++){
+          const v=unit((u-i*.025)*1.15);
+          c.save();c.rotate(i*Math.PI*.4);
+          trail(c,'sunEdge',v,f.size*.34*ease(v),0,w*.89,w*.51,fade);
+          c.restore();
+        }
       }
       break;
     }
     case 'seam':
       c.rotate(f.dir);
-      decal(c,0,0,f.len*1.46+8,70,'fissure',4,3,Math.min(3,.88+u*2.27),fade);
+      decal(c,0,0,f.len*1.67+10,85,'fissure',4,3,Math.min(3,.88+u*2.27),fade);
+      if(!g.reducedMotion&&a<.16){
+        const v=a/.16;
+        frames(c,'bloom-fall',2,5*v,f.len*(unit(a/(f.returning?.061:.05))-.5),0,
+          f.returning?116:88,61,unit((1-v)*3)*.86);
+        if(f.returning)burstArt(c,'gold',f.len*.5,0,92,v);
+      }
       break;
     case 'eruption':{
-      const w=f.size,h=w*(.44+.56*ease(a/.135));
+      const back=f.stage>3&&f.stage<7;
+      const branch=f.branchIndex??0;
+      const spread=branch*2.4+f.stage*1.37;
+      const w=f.size,h=w*(back?.52:1)*(.44+.56*ease(a/.135));
+      if(f.stage>0&&f.stage<7){
+        c.transform(1,0,.28*Math.cos(spread),.94+.17*Math.sin(spread),0,0);
+        if(!g.reducedMotion){
+          const v=unit((a-.016*(branch%3))/.35);
+          burstArt(c,back?'gold':'fire',0,-h*.24,w*.9,v,.86);
+        }
+      }
+      if(!g.reducedMotion){
+        if(back)burstArt(c,'gold',0,-7,w*.88,u);
+        if(f.stage===7){
+          burstArt(c,'gold',0,0,w*.91,unit(a/.21));
+          for(let i=0;i<7;i++){
+            const v=unit((u-.018*i)*1.22),d=w*.51*ease(v*1.4);
+            const z=w*(.21+.08*(i%3))*4*v*(1-v);
+            const x=d*Math.cos(i*2.4),y=d*.71*Math.sin(i*2.4);
+            burstArt(c,'fire',x,y,w*.36,v);
+            decal(c,x,y-z,w*.3,w*.3,'fissure',4,2,3*v,unit((1-v)*4));
+          }
+        }
+      }
       const phase=u<.19?.62+u*5.7:1.7+(u-.19)*1.61;
       decal(c,0,0,w*1.10,w*.61,'fissure',4,0,phase,fade*.9);
       decal(c,0,-h*.34,w*.92,h,'fissure',4,1,phase,fade);
@@ -942,15 +1070,12 @@ function drawFx(c,f,t,g){
           c.save();c.rotate(f.dir);
           decal(c,-52,0,151,76,'glacier',4,3,3*unit(a/.25),fade);
           c.restore();
-          for(const sign of [-1,1]){
-            const t=unit((a-(sign===1?.061:.028))/(f.duration-.07));
-            c.save();c.translate(sign*w*.25,9);
-            c.rotate(sign*(.35+.27*ease(t)));
-            iceSpire(c,0,0,w*(f.last?.76:.51),t,fade,.17);
-            c.restore();
+          ridge(c,w*(f.last?1.27:1.11),a,f.duration,Math.cos(f.dir)<0?-1:1,fade);
+          if(f.last&&a>.067){
+            c.save();c.translate(-48,7);ridge(c,w*.75,a-.067,f.duration-.067,-1,fade*.8);c.restore();
           }
         }
-        iceSpire(c,0,0,w,u,fade,hit);
+        iceSpire(c,0,0,w*(g.reducedMotion?1:.83),u,fade,hit);
         if(u>=hit){
           const out=(u-hit)/(1-hit);
           burstArt(c,'ice',0,-15,w*.8,out);

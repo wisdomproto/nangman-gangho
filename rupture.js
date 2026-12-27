@@ -2,11 +2,11 @@ const dist=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
 function erupt(g,h,a,art,strike,later){
   const foot={x:h.x+(Math.cos(a)<0?-14:14),y:h.y+1};
   g.contain(foot);
-  const hit=(q,r,seen,last)=>{
-    for(const e of g.mobs)if(!seen.has(e)&&dist(q,e)<=r+.42*e.r&&strike(e,q,{last}))seen.add(e);
+  const hit=(q,r,seen,last,returning=false)=>{
+    for(const e of g.mobs)if(!seen.has(e)&&dist(q,e)<=r+.42*e.r&&strike(e,q,{last,returning,foot}))seen.add(e);
   };
-  const pop=(q,stage)=>{
-    g.visual('eruption',q,.59,{size:stage===0?194:154+25*stage,stage,under:true});
+  const pop=(q,stage,branchIndex=0)=>{
+    g.visual('eruption',q,stage>3?.39:.52,{size:stage===0?194:154+25*(stage>3?7-stage:stage),stage,branchIndex,under:true});
   };
   pop(foot,0);hit(foot,art.radius,new Set(),false);
   g.sound('rupture');if(!g.reducedMotion)g.shake=Math.max(4.6,g.shake);
@@ -19,11 +19,16 @@ function erupt(g,h,a,art,strike,later){
     for(let j=0;j<18;j++)later(.31+j*.061,()=>{
       const q=track[18-j],prev=track[19-j],stage=3+Math.floor(j/6);
       if(prev&&dist(q,prev)>1)g.visual('seam',{x:(q.x+prev.x)/2,y:(q.y+prev.y)/2},.46,
-        {len:dist(q,prev),dir:Math.atan2(q.y-prev.y,q.x-prev.x),under:true});
+        {len:dist(q,prev),dir:Math.atan2(q.y-prev.y,q.x-prev.x),under:true,returning:true});
       if(j%6===0){
-        pop(q,stage+1);hit(q,art.radius,stages[stage],false);
+        pop(q,stage+1,i);hit(q,art.radius,stages[stage],false,true);
         if(!i)g.sound('rupture');
-      }else hit(q,36,stages[stage],false);
+      }else hit(q,36,stages[stage],false,true);
+    });
+    later(.31+18*.061,()=>{
+      const prev=track[1],len=dist(foot,prev);
+      if(len>1)g.visual('seam',{x:(foot.x+prev.x)/2,y:(foot.y+prev.y)/2},.3,
+        {len,dir:Math.atan2(foot.y-prev.y,foot.x-prev.x),under:true,returning:true});
     });
     if(!i)later(1.53,()=>{
       g.visual('eruption',foot,.7,{size:444,stage:7,under:true});
@@ -60,7 +65,7 @@ function erupt(g,h,a,art,strike,later){
         hit(next,32,stages[stage],false);
         prev=next;
         if(j<6)return;
-        pop(next,stage+1);hit(next,art.radius,stages[stage],false);
+        pop(next,stage+1,i);hit(next,art.radius,stages[stage],false);
         if(!i)g.sound('rupture');
         if(stage<2)branch(i,stage+1,next);
         else recoil(i);

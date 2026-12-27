@@ -127,7 +127,7 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false){
       g.event(techniques[id].wind+.19,()=>{primary.hp=0;g.visual('fade',primary,.29,{
         actor:primary,dir:0,side:1,travel:34,lift:17})});
     }
-    if([8,29,47].includes(id))g.event(.66,()=>g.hurtHero(20,id===29&&!boss?g.mobs.at(-1):g.mobs[0]));
+    if([8,29].includes(id))g.event(.66,()=>g.hurtHero(20,id===29&&!boss?g.mobs.at(-1):g.mobs[0]));
     elapsed=0;
   }
   reset();

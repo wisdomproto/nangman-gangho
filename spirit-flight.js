@@ -7,7 +7,15 @@ const pi=Math.PI;
 // One anatomical drawing per instant. The centre of a folded wing is not
 // the pivot of the bird. Register the drawings at the breast or the beak.
 export function cel(c,key,row,frame,x,y,size,dir,angle,alpha,ax=.5,ay=.5){
-  const img=atlas[key];
+  const name=key==='wingbeats'?['crane','raven'][row]:key==='twin-spirits'?['wyrm','tiger'][row-2]:null;
+  const spirit=name&&atlas['hd-'+name];
+  const img=spirit||atlas[key];
+  if(spirit){
+    // Lock the birds' breast to the same point throughout the wing cycle.
+    if(name==='crane')ay=frame<3?.55:.49;
+    if(name==='raven')ay=frame<3?.59:.47;
+    row=0;
+  }
   if(!img||alpha<=.005)return;
   const step=img.width/(key==='jade-dive'?4:6);
   c.save();c.translate(x,y);c.scale(dir,1);c.rotate(angle);c.globalAlpha*=unit(alpha);

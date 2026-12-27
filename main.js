@@ -1,4 +1,4 @@
-import {equipHD,previewHD} from './hd-effects.js';
+import {equipHD,previewHD,encounterHD} from './hd-effects.js';
 import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
 import {friends,ranks,save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,reward,menuAlerts,fee} from './progress.js';
 import {createScreenWake} from './screen-wake.js';
@@ -326,6 +326,7 @@ function arenaHud(g,intro){
   if(!bar.hidden)write(bar,gold?'금고가 위험해요!':exposed?'반격 성공 · 피해 +65%':can?'지금 받아치기!':g.lane.spell+' 준비 중');
 }
 function roadHud(g){
+  encounterHD(g.trial);
   scoreFor(g);
   const l=g.lane;
   view.classList.toggle('onRoad',!!l);

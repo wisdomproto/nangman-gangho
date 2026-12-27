@@ -1,3 +1,4 @@
+import {hd} from './hd-effects.js';
 import {atlas} from './actors.js';
 import {release} from './foes.js';
 import {stamp} from './foe-effects.js';
@@ -138,7 +139,8 @@ export function raidStrike(c,z,t,reduced){
     return;
   }
   const w=wide*(1+.12*ease(u)),h=sweep?w*.65:w;
-  stamp(c,img,row,frame,center,y-h*(row===0?.36:.27),w,h,fade,0,dir);
+  if(row!==0||!hd(c,'icebreak',(.16+.81*u)*.875,center,y-h*.36,w,h,fade))
+    stamp(c,img,row,frame,center,y-h*(row===0?.36:.27),w,h,fade,0,dir);
   if(!reduced){
     c.save();c.translate(center,y-29);
     if(row===2)cutMotion(c,0,w,u,raider.color);

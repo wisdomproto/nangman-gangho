@@ -3,7 +3,8 @@ import {burstArt} from './impact-art.js';
 
 const clamp=x=>Math.max(0,Math.min(1,x)),out=x=>1-(1-clamp(x))**3;
 const {sin,cos,PI}=Math;
-const strips={},N=18,cell=192;
+const strips={},N=18,baseCell=192;
+const largeCells=new Set(['pressure','talon','nightEdge','sunEdge','spiritBlade']);
 
 // Paint the two edges independently so that the crest rolls forward and
 // the tail frays. Bake once, never trace curves in a crowded battle.
@@ -58,7 +59,14 @@ function swordLine(c,u,id){
     const v=tail+(lead-tail)*t;
     return [170*v-85,r+7*sin(PI*v)*(1-u*2)];
   };
-  brush(c,line,7,id,u*.88);
+  brush(c,line,8,id,u*.88);
+  // Run the specular edge down opposite sides of the paired swords.
+  const pos=lead*.89,sign=id===4?1:-1;
+  for(let i=0;i<9;i++){
+    const a=sign*(.2+i*.33),r=(9+sin(i*37)*6)*sin(u*PI);
+    stroke(c,(t,s)=>[pos*170-85+cos(a)*r*t,sign*4+s+sin(a)*r*t],1.3,inks[id][2],1-u);
+  }
+  stroke(c,(t,r)=>[155*t-79,r+sign*(3+16*sin(PI*t)*sin(PI*u))],1.5,inks[id][2],.84*(1-u));
   for(let i=0;i<11;i++){
     const x=(i*.618%1)*142-71,side=i%2?1:-1;
     const y=side*(8+37*u*(1+sin(i)));
@@ -159,7 +167,12 @@ const paint={
         const x=v*v*.85+(out(.26+v*2.65)-v*v*.85)*t;
         return [158*x-79,r+33*(x*x-.4)+j*(12+15*x)];
       };
-      brush(c,rake,6.4-3*v,5,v);
+      brush(c,rake,7.3-3*v,5,v);
+      for(let i=0;i<12;i++){
+        const x=out(v*1.8)*.93-.23*(i%4),[px,py]=rake(x,0);
+        const z=sin(i*14)*12*(1-v);
+        stroke(c,(t,r)=>[px-21*t,py+z*(t+.38)+r],1.4,i%2?'#fffed1':'#ff5f19',clamp(1.3-1.44*v));
+      }
     }
   },
   gust(c,u){
@@ -181,11 +194,12 @@ export function prepareOpening(){
   for(const [key,draw] of Object.entries(paint)){
     if(strips[key])continue;
     const el=document.createElement('canvas');
+    const cell=largeCells.has(key)?320:baseCell;
     el.width=cell*6;el.height=cell*3;
     const c=el.getContext('2d');
     for(let i=0;i<N;i++){
       c.save();c.translate(cell*(i%6+.5),cell*(Math.floor(i/6)+.5));
-      draw(c,i/(N-1));c.restore();
+      c.scale(cell/baseCell,cell/baseCell);draw(c,i/(N-1));c.restore();
     }
     strips[key]=el;
   }
@@ -193,7 +207,7 @@ export function prepareOpening(){
 export function trail(c,key,u,x,y,w,h,alpha=1){
   if(!strips[key]||u<0||u>=1)return;
   if((key==='arc'||key==='leaves'||key==='petals')&&hd(c,key,u*(N-1)/N,x,y,w,h,alpha))return;
-  const t=u*(N-1),a=c.globalAlpha;
+  const cell=strips[key].width/6,t=u*(N-1),a=c.globalAlpha;
   for(let i=Math.floor(t);i<=Math.ceil(t);i++){
     c.globalAlpha=a*alpha*(1-Math.abs(t-i));
     c.drawImage(strips[key],i%6*cell,Math.floor(i/6)*cell,cell,cell,x-w/2,y-h/2,w,h);

@@ -7,6 +7,7 @@ const ease=v=>1-(1-unit(v))**3;
 const pi=Math.PI;
 function ink(c,row,x,y,w,phase,alpha){
   const img=atlas['ink-blades'],sw=img.width/4,sh=img.height/4,h=w*sh/sw;
+  if(hd(c,'ink'+row,Math.min(3,phase)*7/24,x,y,w,h,alpha))return;
   const col=Math.floor(phase),blend=phase-col;
   for(let i=0;i<2;i++){
     const a=(i?blend:1-blend)*alpha;

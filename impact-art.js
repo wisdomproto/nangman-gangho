@@ -8,18 +8,21 @@ const unit=v=>Math.min(1,Math.max(0,v));
 // Match the original contact, opening and decay phases. Small sparks keep
 // the light six-column sheet even when a large strike has been loaded.
 const detail={
-  'impact-bloom':[null,'fire',null,'frost'],
-  'impact-wisp':['gold','shock','jade'],
+  'impact-bloom':['pinion','fire','plum','frost'],
+  'impact-wisp':['gold','shock','jade','curve'],
   'qi-currents':['tide','drain'],
   'hand-forms':[null,null,'palm'],
-  'edge-flow':['sweep'],
-  'bloom-fall':['lotus',null,null,'petals']
+  'edge-flow':['sweep',null,null,'silk'],
+  'storm-strokes':[null,'bolt'],
+  'bloom-fall':['lotus','icebreak','meteor','petals']
 };
+const fragments={gold:'glint',shock:'blitz',fire:'wildfire',frost:'sleet'};
 export function frames(c,key,row,frame,x,y,w,h,opacity,loop=false){
-  if(typeof key==='string'&&Math.min(w,h)>175&&frame>=0){
-    const name=detail[key]?.[row];
+  if(typeof key==='string'&&Math.min(w,h)>155&&frame>=0){
+    const base=detail[key]?.[row],alt=fragments[base];
+    const name=alt&&atlas['hd-'+alt]?alt:base;
     if(name){
-      const count=name==='lotus'?12:name==='petals'?18:8;
+      const count=name==='lotus'?12:name==='petals'?18:name==='curve'?6:8;
       const phase=loop?frame/12:frame*(count-1)/(count*5);
       if(hd(c,name,phase,x,y,w,h,opacity))return;
     }
@@ -53,8 +56,8 @@ export function scatter(c,kind,size,u,strength=.88){
   frames(c,impactArt[1+(n>>2)],n%4,f,0,-size*.06*u,size,size,strength*unit(u*9)*unit((1-u)*3));
 }
 const tints=new Map();
-function slashRow(color,straight=false){
-  const key=straight?'edge-flow':impactArt[2],cacheKey=key+color;
+function slashRow(color,straight=false,large=false){
+  const key=straight?'edge-flow':large&&atlas['hd-curve']?'hd-curve':impactArt[2],cacheKey=key+color;
   if(!color||!atlas[key]||typeof document==='undefined')return;
   if(tints.has(cacheKey))return tints.get(cacheKey);
   // Retain the highlights and alpha of each drawn blade. Only recolour
@@ -63,7 +66,7 @@ function slashRow(color,straight=false){
   const img=atlas[key],s=img.width/6;
   const row=document.createElement('canvas');row.width=img.width;row.height=s;
   const ctx=row.getContext('2d');
-  ctx.drawImage(img,0,(straight?1:3)*s,img.width,s,0,0,row.width,row.height);
+  ctx.drawImage(img,0,(straight?1:key==='hd-curve'?0:3)*s,img.width,s,0,0,row.width,row.height);
   const pixels=ctx.getImageData(0,0,row.width,row.height),p=pixels.data;
   const rgb=parseInt(color.slice(1),16);
   const r=(rgb>>16)/255,g=((rgb>>8)&255)/255,b=(rgb&255)/255;
@@ -72,7 +75,8 @@ function slashRow(color,straight=false){
     if(gold<=0)continue;
     p[i]=white+r*gold;p[i+1]=white+g*gold;p[i+2]=white+b*gold;
   }
-  ctx.putImageData(pixels,0,0);tints.set(cacheKey,row);
+  ctx.putImageData(pixels,0,0);if(tints.size>=5)tints.delete(tints.keys().next().value);
+  tints.set(cacheKey,row);
   return row;
 }
 export function rakingCut(c,size,u,color){
@@ -81,7 +85,7 @@ export function rakingCut(c,size,u,color){
   frames(c,row||'edge-flow',row?0:1,5*u,0,0,size,size,unit((1-u)*5));
 }
 export function slashArt(c,size,u,color){
-  const row=slashRow(color);
+  const row=slashRow(color,false,size>155);
   frames(c,row||impactArt[2],row?0:3,5*unit(u),0,0,size,size,unit((1-u)*5));
 }
 // Rows 0/1 are vertical, registered at the bottom tip. Rows 2/3 are

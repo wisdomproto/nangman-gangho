@@ -1,4 +1,4 @@
-import {hd} from './hd-effects.js';
+import {hd,encounterHD,previewHD} from './hd-effects.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {atlas} from './actors.js';
@@ -118,5 +118,28 @@ test('HD loops wrap and packed sheets preserve impact frames',()=>{
       assert.equal(cells.length,name==='tide'?2:1);
       assert.equal(c.globalAlpha,.75);
     }finally{delete atlas[key]}
+  }
+});
+
+test('HD scenes share common art with a preview and release unused spirits',async()=>{
+  const image=globalThis.Image;
+  globalThis.Image=class {async decode(){}};
+  try{
+    await encounterHD({kind:'career',path:2});
+    assert.ok(atlas['hd-tiger']&&atlas['hd-wyrm']);
+    await previewHD(50);
+    const shared=atlas['hd-wildfire'];
+    assert.ok(shared&&atlas['hd-vent']);
+    await encounterHD({kind:'mine'});
+    assert.equal(atlas['hd-tiger'],undefined);
+    assert.equal(atlas['hd-wildfire'],shared);
+    await previewHD(null);
+    assert.equal(atlas['hd-vent'],undefined);
+    assert.equal(atlas['hd-wildfire'],shared);
+    await encounterHD(null);
+    assert.equal(atlas['hd-wildfire'],undefined);
+  }finally{
+    if(image)globalThis.Image=image;
+    else delete globalThis.Image;
   }
 });

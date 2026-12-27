@@ -97,7 +97,7 @@ function prepareSheet(img,n){
   // scintillate. Filter the two dense layers once instead of per sword.
   if(img==='sword-aura'){
     const small=document.createElement('canvas');
-    small.width=128*count;small.height=128*rows;
+    small.width=208*count;small.height=208*rows;
     const ctx=small.getContext('2d');ctx.imageSmoothingQuality='high';
     ctx.drawImage(el,0,0,small.width,small.height);
     lit['sword-fire']={sheet:small,rows,count};
@@ -174,6 +174,14 @@ export async function prepareEffects(onProgress){
   }
 }
 export function decal(c,x,y,w,h,img,n,row,f,alpha=1,anchor=.5){
+  if(img==='solar-burst'&&hd(c,'sunflare',clamp(f,0,15)/16,x,y,w,h,alpha))return;
+  if(img==='master5'||img==='dragon-burst'||img==='nine-suns'||(img==='fissure'&&Math.max(w,h)>170)){
+    const detail=img==='nine-suns'&&row===2?'sunwheel':
+      img==='dragon-burst'&&row===3?'dragonwave':
+      img==='master5'&&row===0?'bolt':
+      img==='fissure'?['crater','vent','slag'][row]:null;
+    if(detail&&hd(c,detail,clamp(f,0,3)*7/24,x+w*(.5-anchor),y,w,h,alpha))return;
+  }
   const {sheet:src,count,rows,rate}=lit[img]||prepareSheet(img,n);
   const fr=rate?Math.round(clamp(f,0,15)*rate):img==='wind-core'||img==='sword-dance'||img==='silk-bell'||img==='frost-wing'?f:clamp(f,0,count-1);
   const ix=Math.floor(fr),blend=fr-ix;
@@ -199,10 +207,12 @@ function makeParticles(){
   if(lit.embers)return;
   function bake(name,count,paint){
     const sheet=document.createElement('canvas');
-    sheet.width=4*112;sheet.height=count/4*112;
+    const step=name==='mist'?192:112;
+    sheet.width=4*step;sheet.height=count/4*step;
     const c=sheet.getContext('2d');
     for(let i=0;i<count;i++){
-      c.save();c.translate((i%4+.5)*112,(Math.floor(i/4)+.5)*112);
+      c.save();c.translate((i%4+.5)*step,(Math.floor(i/4)+.5)*step);
+      c.scale(step/112,step/112);
       c.beginPath();c.rect(-54,-54,108,108);c.clip();
       paint(c,(i+.45)/count);c.restore();
     }
@@ -885,7 +895,13 @@ function rite(c,f,age,u,reduced){
       c.translate(0,15);
       burstArt(c,'jade',0,0,size,u);
       if(!reduced){
-        particle(c,'mist',size*.82,u,.72);
+        particle(c,'mist',size*.82,u,.56);
+        // A second, expanding flight emerges from the fading cloud.
+        for(let j=0;j<7;j++){
+          const a=f.dir+j*2.4+u*1.3,r=size*(.09+.39*ease(u));
+          decal(c,r*Math.cos(a),r*.51*Math.sin(a)-44*u,36,36,spiritSheet,4,2,
+            1.5+1.49*Math.sin(26*age+j),unit(9*u)*unit((1-u)*4));
+        }
         for(let i=0;i<3;i++){
           const v=unit((u-i*.06)*1.16),a=f.dir+i*2.094;
           const d=size*ease(v)*.42;

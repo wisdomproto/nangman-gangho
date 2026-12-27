@@ -599,13 +599,16 @@ function complete(p,kind,level,sweep=false,time=Date.now()){
 
 export {ledger,resetPeriods,mainJob,listJobs,claim,record,offers,available,rewardTicket,trials,dungeon,complete};
 
-// Use the duel combat rules, with independent clears and no tower XP.
+// Only the stat curve is shared with the tower.
 export function archiveRun(p,id){
   const grade=artGrade(id);
   if(!Number.isInteger(id)||grade==null||!p.owned[id])return null;
   const depth=[1,3,6,12,17,20][grade],base=dungeon('xp',depth);
-  return {...base,manual:id,guardRate:[1,1,.85,.65,.4,.18][grade],level:grade+1,name:'장경각 · '+grades[grade],span:30,
-    help:grade>=4?'반격으로 방어를 깨세요. 놓치면 수호자가 체력 5%를 회복해요.':'수호자의 일격을 받아친 뒤 무공을 집중하세요.'};
+  const groups=[[3,4],[4,5],[4,5,6],[5,6,7],[5,6,7,8],[6,7,8,9]][grade];
+  const seals=[3,4,4,5,5,6][grade];
+  return {kind:'archive',manual:id,groups,seals,level:grade+1,name:'장경각 · '+grades[grade],span:30,
+    hp:base.hp*[1,.39,.26,1,.62,1.15][grade],attack:base.attack*.45,tempo:.28+.135*grade,
+    help:'움직이는 비급을 1부터 '+seals+'까지 순서대로 누르세요. 봉인이 깨지면 수호령을 처치할 수 있어요.'};
 }
 export function awardManual(p,run,sweep=false,time=Date.now()){
   const a=resetPeriods(p,time),d=archiveRun(p,run.manual);

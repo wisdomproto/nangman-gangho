@@ -3,9 +3,9 @@ import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import {fresh} from './progress.js';
 import {Battle} from './combat.js';
-import {dungeon,complete} from './economy.js';
+import {archiveRun,dungeon,complete} from './economy.js';
 import {remaining} from './challenge.js';
-import {arenaReady,arenaAction,arenaMeter} from './arena.js';
+import {arenaReady,arenaAction,arenaMeter,flyingBooks,touchBook} from './arena.js';
 import {raidPreview} from './foe-preview.js';
 import {raiders,raidFiles} from './raiders.js';
 import {drawFoe,foeFrame,release} from './foes.js';
@@ -298,4 +298,52 @@ test('Green bell repels without scattering as far as gold and boosts follow-up d
   assert.ok(Math.abs(Math.hypot(e.slide.x,e.slide.y)-54)<.01);
   assert.equal(g.arena.boost,1.95);
   assert.ok(g.arena.surge>g.time);
+});
+
+test('Archive seals require ordered taps for every wave, and cannot be bypassed by overpowering the guards',()=>{
+  const p=fresh(),g=new Battle(p),d=archiveRun(p,12);
+  p.auto=false;
+  g.begin(true,true,d);
+  const tap=num=>{
+    const q=flyingBooks(g).find(b=>b.num===num);
+    return touchBook(g,q.x,q.y);
+  };
+  assert.equal(tap(1),false);
+  until(g,()=>g.time>=g.lane.entry);
+  assert.equal(g.boss,null);
+  assert.equal(arenaMeter(g),null);
+  assert.equal(arenaAction(g),false);
+  const first=flyingBooks(g);
+  until(g,()=>g.time>=g.lane.entry+.2);
+  assert.notDeepEqual(first,flyingBooks(g));
+  assert.ok(tap(1));until(g,()=>g.time>=g.arena.ready);
+  assert.ok(tap(3));assert.equal(g.arena.step,0);
+  assert.ok(tap(1));assert.equal(g.arena.step,0);
+  for(let wave=1;wave<=d.groups.length;wave++){
+    assert.equal(g.arena.wave,wave);
+    assert.equal(g.arena.open,false);
+    assert.equal(g.mobs.length,d.groups[wave-1]);
+    for(const e of g.mobs){
+      g.damage(e,1e9,12);
+      assert.equal(e.hp,Math.ceil(e.max*.45));
+    }
+    for(let n=1;n<=d.seals;n++){
+      until(g,()=>g.time>=g.arena.ready);
+      assert.ok(tap(n));assert.equal(g.arena.step,n);
+    }
+    assert.equal(g.arena.open,true);
+    assert.equal(tap(1),false);
+    for(const e of g.mobs)g.damage(e,1e9,12);
+    until(g,()=>g.arena.wave>wave||g.state==='clear');
+  }
+  assert.equal(g.kills,g.total);
+  assert.equal(g.arena.counters,d.groups.length);
+});
+test('Archive auto combat cannot solve the seals or pay out books on timeout',()=>{
+  const p=fresh(),g=new Battle(p);
+  g.begin(true,true,archiveRun(p,12));
+  g.hero.guard=Infinity;
+  for(let i=0;i<120*34&&g.state==='fight';i++)g.tick(1/120);
+  assert.equal(g.state,'lost');assert.equal(g.arena.counters,0);
+  assert.equal(p.pages[12],0);
 });

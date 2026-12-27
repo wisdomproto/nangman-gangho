@@ -227,13 +227,17 @@ export class Battle{
     if(!dot)power*=specialty(type,e.boss);
     if(this.arena?.vault&&this.arena.surge>this.time)power*=this.arena.boost;
     if(e.boss&&this.arena?.broken>this.time)power*=this.arena.exposed??1.65;
-    else if(e.boss&&this.trial?.guardRate!=null)power*=this.trial.guardRate;
+    else if(this.arena?.archive&&!this.arena.open)power*=.24;
     else if(e.boss&&this.trial?.kind==='xp'&&this.trial.level>=5)power*=.72;
     if(e.bound>this.time)power*=1.45;
     if(!dot&&this.trial?.kind==='career'&&this.trial.path===1&&techniques[type]?.category==='검법')power*=1.5;
     const crit=!dot&&Math.random()<this.status.crit;
     const shock=!dot&&e.shocked>this.time;
-    const raw=Math.max(1,Math.round(power*this.status.attack*(crit?this.status.critPower:1)*(shock?1.12:1)));
+    let raw=Math.max(1,Math.round(power*this.status.attack*(crit?this.status.critPower:1)*(shock?1.12:1)));
+    if(this.arena?.archive&&!this.arena.open){
+      raw=Math.min(raw,e.hp-Math.ceil(e.max*.45));
+      if(raw<=0)return;
+    }
     e.hp-=raw;e.hurt=this.time+.088;
     if(e.camp)e.camp.awake=true;
     if(!dot){
@@ -593,7 +597,7 @@ export class Battle{
     if(e.ore||e.bound>this.time){e.slide=null;return}
     const h=this.hero,d=dist(e,h),kind=enemies[e.kind],t=this.time;
     if(e.frozen>t||displace(this,e))return;
-    if(this.arena){arenaFoe(this,e,dt);return}
+    if(this.arena&&!this.arena.archive){arenaFoe(this,e,dt);return}
     if(e.home&&patrol(this,e,dt,d))return;
     if(this.lane&&e.camp&&!e.camp.awake){
       if(d>237&&e!==this.pursuit)return;

@@ -1,5 +1,5 @@
 import {atlas,shadow} from './actors.js';
-import {arenaReady} from './arena.js';
+import {arenaReady,flyingBooks} from './arena.js';
 import {fallingOre,brokenOre} from './raid-effects.js';
 import {bell,guardWave,poseAt} from './flow-art.js';
 import {frames,burstArt} from './impact-art.js';
@@ -13,6 +13,7 @@ export function arenaView(g,w,h,shake){
 }
 export function court(c,g,x,y,vw,vh){
   const a=g.arena,dx=a.x-x,dy=a.y-y;
+  if(a.archive)return archiveCourt(c,dx,dy,vw,vh);
   const pic=a.chase||a.mine?atlas.expeditions:atlas.arenas,half=pic.width/2;
   const left=a.vault||a.chase;
   const w=vw*(vw>vh?1.08:1)+20,h=g.showcase?vh*2.43:Math.max(2*dy,2*(vh-dy),Math.min(w*2,1000))+12;
@@ -88,6 +89,7 @@ function glint(c,x,y,r,alpha){
   c.fill();c.restore();
 }
 export function arenaMotes(c,g,x,y,w,h){
+  if(g.arena.archive)paintBooks(c,g);
   if(g.reducedMotion)return;
   const a=g.arena,t=g.time;
   for(let i=0;i<17;i++){
@@ -126,6 +128,7 @@ export function treasure(c,g){
 }
 export function arenaFlare(c,g,decal,line,lettering){
   const a=g.arena,t=g.time,v=a.vault;
+  if(a.archive)return;
   c.save();
   if(a.chase)ropeFx(c,g);
   else if(a.mine){
@@ -172,4 +175,130 @@ export function arenaFlare(c,g,decal,line,lettering){
     }
   }
   c.restore();
+}
+
+function paintBooks(c,g){
+  const a=g.arena,t=g.time;
+  if(a.open||t<g.lane.entry||g.state!=='fight')return;
+  const img=atlas.navigation,w=img.width/3,h=img.height/2;
+  for(const b of flyingBooks(g)){
+    if(b.num<=a.step)continue;
+    const next=b.num===a.step+1,lit=next&&a.wrong<=t;
+    const size=lit?87:69;
+    c.save();c.translate(b.x,b.y);
+    if(lit){
+      const k=g.reducedMotion?.3:t%1;
+      frames(c,'impact-wisp',0,1+k*3,0,0,152,152,.84);
+      c.shadowColor='#fff798';c.shadowBlur=15;
+    }else c.globalAlpha=.84;
+    c.drawImage(img,w,0,w,h,-size/2,-size/2,size,size);
+    c.shadowBlur=0;
+    c.fillStyle=lit?'#ffe065':'#392140';c.strokeStyle=lit?'#91451b':'#ffd491';c.lineWidth=3;
+    c.beginPath();c.arc(20,15,21,0,tau);c.fill();c.stroke();
+    c.font='31px Jua, sans-serif';c.textAlign='center';c.textBaseline='middle';
+    c.fillStyle=lit?'#542110':'#ffffff';c.fillText(String(b.num),20,18);
+    if(lit){
+      c.translate(0,-56+(g.reducedMotion?0:Math.sin(t*8)*5));
+      c.beginPath();c.moveTo(-14,-7);c.lineTo(0,6);c.lineTo(14,-7);c.closePath();
+      c.stroke();c.fillStyle='#ffef64';c.fill();
+    }
+    c.restore();
+  }
+}
+
+// A fixed wooden library interior. Cache joinery, scrolls and floor inlay
+// at device resolution so that only the orbit and combat redraw each tick.
+let library;
+function archiveCourt(c,dx,dy,vw,vh){
+  const ratio=Math.min(2,c.getTransform().a),w=Math.ceil(vw+42),h=Math.ceil(vh+42);
+  if(!library||library.w!==w||library.h!==h||library.ratio!==ratio){
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
+    const ctx=canvas.getContext('2d');
+    ctx.scale(canvas.width/w,canvas.height/h);
+    const x=(w-vw)*.5+vw*(vh>vw?.5:.46),y=(h-vh)*.5+vh*(vh>vw?.461:.535);
+    ctx.translate(x,y);
+    library={canvas,w,h,ratio,x,y};
+    paintLibrary(ctx,w,h);
+  }
+  c.drawImage(library.canvas,dx-library.x,dy-library.y,w,h);
+}
+function paintLibrary(c,w,h){
+  function rect(x,y,width,height,color){
+    c.fillStyle=color;c.fillRect(x,y,width,height);
+  }
+  function halo(x,y,r,center,end){
+    const light=c.createRadialGradient(x,y,0,x,y,r);
+    light.addColorStop(0,center);light.addColorStop(1,end);
+    rect(x-r,y-r,2*r,2*r,light);
+  }
+  rect(-w,-h,2*w,h*2,'#231824');
+  const woods=['#6c4038','#75473a','#734236','#714138','#704034'];
+  for(let j=-6;j<=8;j++){
+    const y=j*42;
+    for(let i=-6;i<6;i++){
+      const x=i*222+(j%2)*111;
+      rect(x,y,221,41,woods[Math.abs(i*11+j*7)%5]);
+      rect(x,y,221,1,'#e9976350');
+      for(let k=0;k<4;k++)rect(x+12+34*k,y+6+((i+7)*3+k*13)%31,51,1,'#441c2940');
+    }
+  }
+  c.save();c.scale(1,.79);
+  function circle(r,width,color,fill){
+    c.beginPath();c.arc(0,0,r,0,tau);
+    if(fill){c.fillStyle=fill;c.fill()}
+    c.lineWidth=width;c.strokeStyle=color;c.stroke();
+  }
+  circle(318,9,'#352130','#194348');
+  circle(312,3,'#bd8650');
+  circle(280,2,'#d7ad71','#326260');
+  circle(273,1,'#a6c8a6');
+  for(let i=0;i<32;i++){
+    c.rotate(tau/32);
+    rect(-18,293,36,3,'#e1b978');rect(16,285,3,10,'#e1b978');
+    rect(-18,297,3,9,'#e1b978');
+  }
+  for(let i=0;i<8;i++){
+    c.rotate(tau/8);
+    for(let n=0;n<3;n++){
+      rect(-26,195+n*11,52,6,'#f8dc9188');
+      if(i&(1<<n))rect(-4,195+n*11,8,6,'#326260');
+    }
+  }
+  circle(173,2,'#fbda8977');circle(165,1,'#fbda8977');
+  for(let i=0;i<8;i++){
+    c.rotate(tau/8);c.beginPath();c.moveTo(0,10);c.quadraticCurveTo(-63,90,0,158);
+    c.quadraticCurveTo(63,90,0,10);c.strokeStyle='#fff3b234';c.lineWidth=3;c.stroke();
+  }
+  c.restore();
+  const bindings=['#5a7871','#8d3842','#446185','#b37942','#56436d'];
+  for(const side of [-1,1]){
+    c.save();c.scale(1,side);
+    const base=side>0?267:258;
+    rect(-w,base-7,2*w,h,'#281628');
+    for(let i=-6;i<6;i++){
+      const x=i*156;
+      for(let j=0;j<7;j++){
+        const y=base+j*64;
+        rect(x,y,156,10,'#864530');rect(x,y+9,156,2,'#e0974d');
+        for(let k=0;k<11;k++){
+          const left=x+13+k*12,n=Math.abs(i*13+j*7+k*11),height=30+n%19;
+          rect(left,y+13,10,height,bindings[n%5]);
+          rect(left+1,y+14,1,height-2,'#ffe89a77');
+          rect(left+2,y+18,6,3,'#ddb876');rect(left+3,y+height-2,4,10,'#f0d397');
+        }
+      }
+      rect(x-7,base,16,h,'#602731');rect(x-4,base,4,h,'#a74a32');
+      rect(x-10,base-4,22,14,'#be793c');rect(x-10,base-3,22,3,'#ffce74');
+    }
+    for(const x of [-225,225]){
+      halo(x,base,137,'#ff9936c9','#ff651000');
+      rect(x-17,base-22,34,44,'#e27831');rect(x-13,base-20,26,40,'#ffd27b');
+      rect(x-9,base-18,18,36,'#fff4b9');
+      for(const dy of [-25,22])rect(x-21,base+dy,42,6,'#51212b');
+      rect(x-3,base-42,6,17,'#d64a31');
+    }
+    c.restore();
+  }
+  halo(0,0,Math.max(w,h),'#16143500','#110b26ef');
 }

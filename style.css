@@ -403,3 +403,5 @@ button.go:disabled{filter:grayscale(.84);opacity:.68}
 #note #noteSend{flex:1.6;background:linear-gradient(#5ee4ab,#16ad84);color:#103f32}
 #note button:disabled{opacity:.58}
 #note #noteStatus{font-size:17px;color:#065f55}
+#view.inArchive:not(.menuOpen) #feedback{top:calc(118px + var(--edge-top,0px))}
+#view.inArchive:not(.portrait):not(.menuOpen) #feedback{top:52%;right:18px}

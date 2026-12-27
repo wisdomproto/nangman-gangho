@@ -13,7 +13,8 @@ export function openArena(g){
   g.camera={x:a.x,y:a.y};
   Object.assign(h,{x:a.x-92,y:a.y+45,angle:-.3,stride:0,guard:l.entry+.45});
   g.cooldown=l.entry+.05;g.cds.fill(0);
-  if(d.kind==='chase'){
+  if(d.kind==='archive'){a.archive=true;startBooks(g)}
+  else if(d.kind==='chase'){
     a.chase=true;
     nextThief(g);
   }else if(d.kind==='mine'){
@@ -141,6 +142,10 @@ function rockfall(g){
 }
 export function updateArena(g){
   const a=g.arena;
+  if(a.archive){
+    if(!g.mobs.length&&a.wave<g.trial.groups.length)startBooks(g);
+    return;
+  }
   if(a.chase){
     if(!g.mobs.length&&a.wave<g.total)nextThief(g);
     return;
@@ -219,6 +224,7 @@ export function arenaFoe(g,e,dt){
 export function arenaReady(g){
   const a=g.arena;
   if(!a||g.state!=='fight'||g.time<g.lane.entry)return false;
+  if(a.archive)return false;
   if(a.chase)return g.time>=a.ready&&a.target.hp>0;
   if(a.mine)return !!a.rock&&!a.rock.done&&g.time>=a.rock.impact-.85&&g.time<a.rock.impact;
   if(a.vault)return a.vault.hp>0&&g.time>=a.ready;
@@ -289,6 +295,63 @@ export function arenaAction(g){
     g.damage(e,perfect?220:110,-1);
     // A tap can land between simulation ticks, even on the last frame.
     if(e.hp<=0){g.mobs.length=0;g.finishLane()}
+  }
+  return true;
+}
+
+// The same orbit drives painting and hit testing, independent of frame rate.
+function startBooks(g){
+  const a=g.arena,d=g.trial,n=d.groups[a.wave++],t=Math.max(g.lane.entry,g.time);
+  a.open=false;a.step=0;a.ready=t;a.wrong=0;
+  a.order=Array.from({length:d.seals},(_,i)=>i+1);
+  for(let i=d.seals-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [a.order[i],a.order[j]]=[a.order[j],a.order[i]];
+  }
+  a.phase=Math.random()*tau;
+  g.lane.group=a.wave-1;
+  const camp={awake:true};
+  for(let i=0;i<n;i++){
+    const b=i*tau/n+.6*a.wave;
+    const e=g.spawn({x:a.x+203*Math.cos(b),y:a.y+139*Math.sin(b)},i%3,false);
+    e.region=1;e.camp=camp;e.angle=b+Math.PI;e.next=t+1.4;
+    e.max=e.hp=Math.round(d.hp*640*3.4/(d.groups.length*Math.sqrt(n)));
+    e.arrived=g.time;
+  }
+}
+export function flyingBooks(g){
+  const a=g.arena,dt=Math.max(0,g.time-g.lane.entry);
+  const turn=a.phase+(g.reducedMotion?0:dt*g.trial.tempo*(a.wave%2?1:-1));
+  return a.order.map((num,i)=>{
+    const dir=turn+i*tau/a.order.length;
+    return {num,x:a.x+211*Math.cos(dir),y:a.y+6+160*Math.sin(dir)};
+  });
+}
+export function touchBook(g,x,y){
+  const a=g.arena,t=g.time;
+  if(!a?.archive||a.open||g.state!=='fight'||t<g.lane.entry)return false;
+  const q=flyingBooks(g).find(b=>b.num>a.step&&Math.hypot(x-b.x,y-b.y)<=52);
+  if(!q)return false;
+  if(t<a.ready)return true;
+  if(q.num!==a.step+1){
+    a.step=Math.max(0,a.step-1);a.ready=t+.52;a.wrong=a.ready;
+    g.visual('linkForm',q,.36,{kind:'flare',size:123});g.sound('hurt');
+    return true;
+  }
+  a.step++;a.ready=t+.09;
+  g.visual('linkForm',q,.46,{kind:'petals',size:150,dir:q.num});
+  g.sound('up');
+  if(a.step===a.order.length){
+    a.counters++;a.open=true;
+    g.hero.guard=Math.max(g.hero.guard,t+1.25);
+    g.visual('linkForm',a,.59,{kind:'nova',size:465});
+    for(const e of g.mobs){
+      if(e.hp<=0)continue;
+      e.cast=null;e.stun=t+1.2;e.next=t+1.5;
+      g.visual('linkForm',e,.41,{kind:'petals',size:129,dir:e.angle});
+      g.damage(e,Math.max(1,.28*e.max/g.status.attack),-1);
+    }
+    g.sound('shatter');
   }
   return true;
 }

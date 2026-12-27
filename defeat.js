@@ -17,7 +17,8 @@ export function lossReport(g){
   let record;
   switch(kind){
     case 'gold':record='금고 내구도 '+percent(arena.vault)+'%';break;
-    case 'archive':case 'xp':record='받아치기 '+arena.counters+'회';break;
+    case 'archive':record='봉인 해제 '+arena.counters+' / '+trial.groups.length+'회';break;
+    case 'xp':record='받아치기 '+arena.counters+'회';break;
     case 'chase':record='포박 '+arena.counters+'회';break;
     case 'mine':record='낙석 격파 '+arena.counters+'회';break;
     default:record=boss?'부하 '+kills+'명 처치':(lane.group+1)+' / '+lane.groups.length+'차 공세';

@@ -16,7 +16,7 @@ import {huntLimit,huntTarget,nextHuntTarget,huntLevel,nextHuntGate,huntRoom,accr
 
 import {atlas,loadArt,loadForms,avatar,cell} from './actors.js';
 import {formSheets} from './forms.js';
-import {paint,paintMap,prepareEffects,prepareSpirits,laneScenery} from './render.js';
+import {viewRect,paint,paintMap,prepareEffects,prepareSpirits,laneScenery} from './render.js';
 import {damageScale} from './damage-art.js';
 import {loadChief} from './duel-art.js';
 import {foeSheet} from './foes.js';
@@ -25,7 +25,7 @@ import {foeArt} from './keepers.js';
 import {lossReport,lossChoices,defeatBody} from './defeat.js';
 import {drawPassage} from './passage.js';
 import {reviveGate,remaining,timeLimit,hasGuard} from './challenge.js';
-import {arenaAction,arenaReady,arenaMeter} from './arena.js';
+import {touchBook,arenaAction,arenaReady,arenaMeter} from './arena.js';
 import {raidFiles,raiders} from './raiders.js';
 import {Battle} from './combat.js';
 import {switchAudio,sound,silenceArts,scoreFor} from './sound.js';
@@ -48,7 +48,7 @@ const onboarding=createOnboarding(view,p,()=>({active:!!battle&&!battle.lane,mod
 let raidRequest=0;
 const events=activities({p,show,save,refresh,sound,say,view,adAudio:active=>switchAudio(active?{...p,sound:false}:p),launch:async d=>{
   // Wait outside the battle clock. Leaving the menu cancels a pending entry.
-  const request=++raidRequest,files=raidFiles(d.kind);
+  const request=++raidRequest,files=d.kind==='archive'?[foeSheet(1),foeArt(1)]:raidFiles(d.kind);
   if(files.some(name=>!atlas[name])){
     say(d.name+' 준비 중…',.8);
     try{await loadArt(files)}
@@ -295,7 +295,7 @@ function orderSpells(){
 }
 function meterHud(g){
   const rail=$('timingRail'),a=g.arena;
-  rail.hidden=!a||a.mine||a.chase||g.state!=='fight';
+  rail.hidden=!a||a.archive||a.mine||a.chase||g.state!=='fight';
   if(rail.hidden)return;
   const m=arenaMeter(g),hit=a.verdict;
   const hold=!m&&hit&&g.time-hit.at<1.15;
@@ -346,7 +346,8 @@ function roadHud(g){
   const l=g.lane;
   view.classList.toggle('onRoad',!!l);
   view.classList.toggle('inArena',!!g.arena);
-  $('arenaSkill').hidden=!g.arena;
+  view.classList.toggle('inArchive',!!g.arena?.archive);
+  $('arenaSkill').hidden=!g.arena||!!g.arena.archive;
   meterHud(g);
   if(!g.arena)$('bossWarning').classList.remove('counter');
   $('profile').disabled=!!l;
@@ -361,11 +362,15 @@ function roadHud(g){
   if(intro){
     const exam=g.trial?.kind==='career'?g.trial:null;
     write($('missionTitle'),exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관');
-    write($('missionGoal'),g.arena?(g.arena.chase?'도적 셋 추격 · 질주할 때 포박':g.arena.mine?'광맥 4개 채굴 · 낙석 쳐내기':
+    write($('missionGoal'),g.arena?(g.arena.archive?'떠다니는 비급을 1번부터 순서대로 누르세요':g.arena.chase?'도적 셋 추격 · 질주할 때 포박':g.arena.mine?'광맥 4개 채굴 · 낙석 쳐내기':
       g.arena.vault?'중앙에 맞춰 금종 울리기':'중앙에 맞춰 받아치기'):
       l.span+'초 안에 '+(exam?exam.target+' 격파':g.elite?'부하 '+(g.total-1)+'명과 '+g.name+' 격파':
         (l.stats?.guard?'정예 포함 ':'')+'적 '+g.total+'명 처치'));
     $('mission').style.opacity=clamp((l.entry-g.time)*3.8,0,1);
+  }
+  if(g.arena?.archive){
+    $('bossWarning').hidden=true;
+    return;
   }
   if(g.arena)return arenaHud(g,intro);
   $('bossWarning').hidden=!warning;
@@ -471,10 +476,10 @@ function hud(){
   const tag=lane?(danger?'두목전':(lane.group+1)+'/'+lane.groups.length+' 무리'):stage===5?'중간 보스':stage===10?'두목':hasGuard(p.step)?'정예':'';
   const exam=g.trial?.kind==='career'?g.trial:null;
   const arena=g.arena,vault=arena?.vault;
-  const task=arena?.mine?'광맥 수호령':arena?.chase?arena.target.raider.name:'';
+  const task=arena?.archive?(arena.open?'수호령 처치':arena.wrong>g.time?'순서가 틀렸어요':(arena.step+1)+'번 비급을 누르세요'):arena?.mine?'광맥 수호령':arena?.chase?arena.target.raider.name:'';
   const score=arena?.mine?'격파':arena?.chase?'포박':'반격';
   write($('stage'),exam?'대련 · '+exam.target:
-    arena?g.trial.name+' '+g.trial.level+'층 · '+(vault?'공세 '+arena.wave+'/'+lane.groups.length:score+' '+arena.counters+'회'):
+    arena?g.trial.name+' '+g.trial.level+'층 · '+(vault||arena.archive?'공세 '+arena.wave+'/'+lane.groups.length:score+' '+arena.counters+'회'):
     p.round+'회차  ·  '+stageNum+(tag?'  ·  '+tag:''));
   write($('location'),arena?(vault?'금고 방어':task||g.name):g.trial?g.trial.name:danger?g.name:act.name);
   $('chapter').classList.toggle('danger',danger);
@@ -1080,6 +1085,12 @@ $('menu').onclick=()=>{if(!modal){sound('ui');gameMenu()}};
 $('expand').onclick=toggleFullscreen;
 canvas.addEventListener('pointerdown',e=>{
   if(!battle||modal||pointer)return;
+  if(battle.arena?.archive){
+    const rect=canvas.getBoundingClientRect(),box=viewRect(battle,w,h);
+    if(touchBook(battle,box.x+(e.clientX-rect.left)*box.vw/rect.width,box.y+(e.clientY-rect.top)*box.vh/rect.height)){
+      hud();return;
+    }
+  }
   canvas.setPointerCapture(e.pointerId);
   pointer={id:e.pointerId,x:e.clientX,y:e.clientY};
   const box=$('battle').getBoundingClientRect();

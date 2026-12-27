@@ -171,7 +171,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     const a=p.activities,left=available(p,'archive'),off=adSource('archive')==='off';
     return `<article class="chamber chamber-archive">
       <div class="gate">
-        <button class="trialTitle" data-do="trial:archive"><strong>장경각</strong><span>수호자와 일대일 대결</span></button>
+        <button class="trialTitle" data-do="trial:archive"><strong>장경각</strong><span>비급 봉인 해제 · 수호령 소탕</span></button>
         <span class="keyCount">${keyIcon}${a.keys.archive}</span>
         <button class="keyAd" data-do="extraKey:archive" ${left&&!off?'':'disabled'}>${adIcon}<span>${!left?'오늘 완료':off?'준비 중':'열쇠 +1'}</span></button>
       </div>
@@ -190,10 +190,10 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     const tabs=grades.map((name,i)=>`<button data-do="archive:${i}" aria-pressed="${i===grade}">${name}${a.archives[i]?' ✓':''}</button>`).join('');
     const cards=ids.map(i=>`<button data-do="archive:${grade}:${i}" aria-pressed="${i===selected}">
       ${bookIcon(i)}<span>${books[i].name}</span><small>보유 ${requirements(p,i).have}권</small></button>`).join('');
-    const rule=run&&!clear&&run.guardRate<1?'반격 전 피해 감소 '+Math.round((1-run.guardRate)*100)+'% · 제한 시간 30초':'등급마다 첫 승리 2권 · 이후 소탕 1권';
+    const rule=run&&!clear?run.groups.length+'차 공세 · 순서를 틀리면 한 칸 후퇴':'등급마다 첫 승리 2권 · 이후 소탕 1권';
     const action=!run?'':clear?btn('archiveSweep:'+selected,keys?'소탕 · 열쇠 1개':'열쇠 부족',keys>0):btn('archiveFight:'+selected,'무료 도전');
     show('trialInfo','장경각 · 비급 선택',`<div class="archivePicker chamber-archive">
-      <div class="gate"><strong>${grade+1}층 · ${grades[grade]}</strong><span>${clear?'돌파 완료':'수호자 격파 · 30초'}</span><span class="keyCount">${keyIcon}${keys}</span></div>
+      <div class="gate"><strong>${grade+1}층 · ${grades[grade]}</strong><span>${clear?'돌파 완료':'봉인 해제 · 30초'}</span><span class="keyCount">${keyIcon}${keys}</span></div>
       <div class="archiveTabs">${tabs}</div>
       <div class="archiveGrid">${cards||'<p>이 등급의 무공을 먼저 배워야 해요.</p>'}</div>
       ${run?`<div class="archivePrize">${bookIcon(selected)}<div>${books[selected].name} 비급 +${clear?1:2}권<small>${clear?'소탕할 때마다 다른 비급을 골라도 돼요.':run.help}</small></div></div>`:''}

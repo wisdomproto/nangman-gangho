@@ -115,7 +115,10 @@ export function castArt(g,id,target){
     const bonus=(id===20&&n===2)||(id===24&&n===1);
     const breaksIce=id===43&&impact.last&&e.frozen>g.time;
     if(breaksIce)shatter(g,e,false);
-    const scale=id===47&&impact.last?2.5:
+    const scale=id===51&&impact.last?1+.15*n:
+      id===52&&impact.echo&&n?1.5:
+      id===54&&impact.last&&n===7?2:
+      id===47&&impact.last?2.5:
       id===48&&impact.echo&&e.boss?1.5:
       id===49&&impact.last&&e.burn?1.4:
       breaksIce?1.55:
@@ -216,7 +219,11 @@ export function castArt(g,id,target){
     switch(id){
       case 54:
         show(h,size*1.13,art.span,{follow:h});
-        pulses(art.hits,art.span/art.hits,j=>later(.09,()=>disc(point(h),r,{last:j===art.hits-1})));
+        pulses(art.hits,art.span/art.hits,j=>later(.09,()=>{
+          const last=j===art.hits-1,q=point(h);
+          if(last)show(q,r*2.36,.39,{cross:true,dir:h.angle});
+          disc(q,r,{last});
+        }));
         break;
       case 18:{
         const leg=returning=>{
@@ -405,7 +412,7 @@ export function castArt(g,id,target){
           const seconds=j?.566:Math.min(.67,.21+distance(hand,to)/1260);
           const f=fly(from,to,seconds,last?286:222,{bend:0,seek,sequence:j,onLand:e=>{
             const pos=point(e),radius=r*(last?1.16:.78);
-            g.visual('twinHit',pos,last?.69:.45,{size:radius*1.92,last,side:f.pair.side});
+            g.visual('twinHit',pos,last?.69:.45,{size:radius*1.92,last,sequence:j,side:f.pair.side});
             disc(pos,radius,{last});
             if(!last)later(.103,()=>rush(pos,seek(pos),j+1));
           }});
@@ -610,14 +617,23 @@ export function castArt(g,id,target){
         const span=.15,heading=angle(start,dest),reach=distance(start,dest);
         h.dash={...start,a:heading,at:g.time,span,reach};
         h.guard=Math.max(h.guard,g.time+span+.09);
-        link(start,dest,0,.33);
+        show(start,reach,.42,{flashStep:true,dir:heading,span,skin:g.p.skin,ride:g.p.ride});
         const seen=new Set();
         let prev=start;
         for(let i=1;i<=6;i++)later(i*span/6,()=>{
           const q=offset(start,heading,reach*(1-(1-i/6)**2));
           path(prev,q,r,seen);prev=q;
         });
-        later(.30,()=>{link(start,dest,2,.28);path(start,dest,r,new Set())});
+        // Sweep back from the landing point. Each leg can hit a victim once.
+        later(.22,()=>{
+          const back=new Set(),travel=.17;
+          show(dest,reach,.39,{flashStep:true,echo:true,dir:heading+Math.PI,span:travel});
+          let tail=dest;
+          for(let i=1;i<=8;i++)later(i*travel/8,()=>{
+            const q=offset(dest,heading+Math.PI,reach*i/8);
+            path(tail,q,r,back,{echo:true,last:true});tail=q;
+          });
+        });
         break;
       }
       case 53:{
@@ -626,13 +642,15 @@ export function castArt(g,id,target){
           const core=j>=6,last=j===art.hits-1;
           const q=core?point(p):offset(p,a+Math.PI+j*tau/3+(j>=3?Math.PI/3:0),r*(j<3?.76:.48));
           g.contain(q);
-          if(j&&!core)link(vertices[j-1],q,2,.48);
-          if(j===2||j===5)link(q,vertices[j-2],2,.51);
-          if(core)for(const v of vertices.slice(j===6?3:0,j===7?3:6))link(v,q,2,.38);
-          else vertices.push(q);
-          g.visual('bolt',q,.52,{size:core?392+61*(j-6):302});
+          if(!core)vertices.push(q);
+          later(.085,()=>{
+            if(j&&!core)link(vertices[j-1],q,2,.48);
+            if(j===2||j===5)link(q,vertices[j-2],2,.51);
+            if(core&&!last)for(const v of vertices.slice(j===6?3:0,j===7?3:6))link(v,q,2,.38);
+            disc(q,r*(last?1.35:1),{last,center:p,pull:!core});
+          });
+          g.visual('bolt',q,.52,{size:core?392+61*(j-6):302,cage:true,core,last});
           if(last)g.visual('thunderCage',q,.73,{vertices,radius:r*1.35,under:true});
-          later(.085,()=>disc(q,r*(last?1.35:1),{last}));
         });break;
       }
       case 44:{

@@ -1,3 +1,4 @@
+import {hd} from './hd-effects.js';
 import {drawSuns,gatherSuns} from './nine-suns.js';
 import {prepareDragon,drawDragon,gatherDragon,dragonContact,dragonBurst,dragonWave} from './dragon.js';
 import {preparePrism,prismCharge,prismHit} from './prism.js';
@@ -255,6 +256,7 @@ function makeParticles(){
   });
 }
 function particle(c,name,size,u,alpha){
+  if(name==='embers'&&size>140&&hd(c,'blaze',u*.95,0,0,size,size,alpha))return;
   // Four columns per sheet. Adjacent cells share sub-frame weights, even at row boundaries.
   decal(c,0,0,size,size,name,4,0,u*(lit[name].count-1),alpha);
 }
@@ -586,12 +588,14 @@ function thunderSword(c,f,age,reduced){
   c.save();c.translate(0,16);c.rotate(lean);
   if(last&&!reduced)for(const side of [-1,1]){
     c.save();c.rotate(side*(.36+.54*(1-k)));
-    storm(c,1,0,-65*(1-k),w,w*.56,.26*k+.74*out,alpha);c.restore();
+    if(!hd(c,'bolt',.26*k+.74*out,0,-65*(1-k)-w*.44,w*.56,w,alpha))
+      storm(c,1,0,-65*(1-k),w,w*.56,.26*k+.74*out,alpha);
+    c.restore();
   }
   c.save();c.translate(0,-w*(.43+.62*(1-k*k)));
   emblem(c,42,w*.85,w*.89,2*k+ease(out),alpha);
   c.restore();
-  storm(c,1,0,0,w*1.2,w*.85,.3*k+.7*out,alpha);
+  if(!hd(c,'bolt',.3*k+.7*out,0,-w*.528,w*.85,w*1.2,alpha))storm(c,1,0,0,w*1.2,w*.85,.3*k+.7*out,alpha);
   c.restore();
   if(!out)return;
   burstArt(c,'violet',0,0,w*.78,out);
@@ -632,7 +636,7 @@ function earthRend(c,f,age,u,reduced){
   const k=unit(age/delay),fade=unit((1-u)*4);
   c.translate(0,25);
   if(last){
-    decal(c,0,0,w*1.12,w*.78,'jade-fault',4,0,3*u,fade);
+    if(!hd(c,'fault',u,0,0,w*1.12,w*.78,fade))decal(c,0,0,w*1.12,w*.78,'jade-fault',4,0,3*u,fade);
     if(age<delay){
       for(let i=0;i<6;i++){
         const a=i*tau/6,d=w*.3*(1-k*k);
@@ -765,6 +769,24 @@ function rite(c,f,age,u,reduced){
     if(!reduced&&id!==51&&id!==21&&id!==19&&id!==30&&id!==33)wake(c,f,age,lift);
     if(drawSpirit(c,f,age,k,decal,reduced))return;
     flyingArt(c,f,age,k,reduced);
+    return;
+  }
+  if(f.flashStep){
+    const k=unit(age/f.span),front=size*(f.echo?k:1-(1-k)**2);
+    if(!reduced&&!f.echo)for(const step of [.12,.42,.69]){
+      const lag=age-f.span*(1-Math.sqrt(1-step));
+      if(lag<0||lag>.15)continue;
+      const d=size*step;
+      c.save();c.translate(Math.cos(dir)*d,25+Math.sin(dir)*d);
+      c.globalAlpha=.46*(1-lag/.15);
+      rider(c,f.skin,f.ride,f.at+lag,dir,0,false,{frame:4,tilt:.12});
+      c.restore();
+    }
+    c.rotate(dir);
+    const tail=size*unit((age-f.span)/.18);
+    if(front>tail&&!hd(c,'dash',u,(front+tail)/2,0,front-tail,123))storm(c,f.echo?3:2,(front+tail)/2,0,front-tail,119,u,.96);
+    if(!hd(c,'spark',u,front,0,148))burstArt(c,f.echo?'ice':'violet',front,0,148,u,.94);
+    if(!reduced&&k<1)frames(c,'edge-flow',0,1+3*k,front,0,87,141,.85);
     return;
   }
   if(id===54)return dancingCuts(c,f,age,u,reduced,decal);
@@ -1101,15 +1123,32 @@ function drawFx(c,f,t,g){
     case 'current':
       if(f.len>0){
         c.translate(0,-24);c.rotate(f.dir);
-        if(f.row===2)storm(c,3,0,0,f.len,107,u,fade);
+        if(f.row===2){
+          if(!hd(c,'dash',u,0,0,f.len,107,fade))storm(c,3,0,0,f.len,107,u,fade);
+        }
         else decal(c,0,0,f.len*1.13+8,163,'thunder',4,f.row,ease(u*.85)*3,fade);
       }
       break;
     case 'spark':
       decal(c,0,-f.size*.25,f.size,f.size,'thunder',4,3,u*3,fade);break;
     case 'bolt':
-      storm(c,1,0,-6,f.size,f.size*.72,u*1.38,fade);
-      burstArt(c,'violet',0,-23,f.size*.63,u);break;
+      if(f.cage){
+        const hit=(a-.085)/.43;
+        if(!hd(c,'bolt',u*1.38,0,-6-f.size*.44,f.size*.57,f.size,fade))storm(c,1,0,-6,f.size,f.size*.72,u*1.38,fade);
+        if(f.last&&!g.reducedMotion)for(const side of [-1,1]){
+          c.save();c.rotate(side*.48);
+          if(!hd(c,'bolt',u*1.5,0,-6-f.size*.34,f.size*.39,f.size*.77,.82))storm(c,1,0,-6,f.size*.77,f.size*.39,u*1.5,.82);
+          c.restore();
+        }
+        if(!hd(c,'nova',hit,0,-23,f.size*.74)){
+          burstArt(c,f.core?'ice':'violet',0,-23,f.size*.62,hit,.84);
+          if(!g.reducedMotion)scatter(c,'violet',f.size*.82,hit,.58);
+        }
+      }else{
+        storm(c,1,0,-6,f.size,f.size*.72,u*1.38,fade);
+        burstArt(c,'violet',0,-23,f.size*.63,u);
+      }
+      break;
     case 'mist':
       c.translate(0,-f.lift-14*u);c.rotate(f.dir);
       particle(c,f.warm?'aura':'mist',f.size*(.69+.75*u),u,.85);

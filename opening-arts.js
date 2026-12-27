@@ -1,3 +1,4 @@
+import {hd} from './hd-effects.js';
 import {burstArt} from './impact-art.js';
 
 const clamp=x=>Math.max(0,Math.min(1,x)),out=x=>1-(1-clamp(x))**3;
@@ -191,6 +192,7 @@ export function prepareOpening(){
 }
 export function trail(c,key,u,x,y,w,h,alpha=1){
   if(!strips[key]||u<0||u>=1)return;
+  if((key==='arc'||key==='leaves'||key==='petals')&&hd(c,key,u*(N-1)/N,x,y,w,h,alpha))return;
   const t=u*(N-1),a=c.globalAlpha;
   for(let i=Math.floor(t);i<=Math.ceil(t);i++){
     c.globalAlpha=a*alpha*(1-Math.abs(t-i));

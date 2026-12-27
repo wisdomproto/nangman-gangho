@@ -1,7 +1,8 @@
+import {hd} from './hd-effects.js';
 import {atlas} from './actors.js';
 import {trackDragon} from './dragon-rig.js';
 import {drawDragon} from './dragon.js';
-import {burstArt,scatter,slashArt} from './impact-art.js';
+import {burstArt,scatter,slashArt,rakingCut} from './impact-art.js';
 
 const unit=v=>Math.max(0,Math.min(1,v));
 const smooth=v=>unit(v)**2*(3-2*unit(v));
@@ -31,7 +32,7 @@ export function advancePair(f,time,reduced){
   t.pawX=mix(t.x,pair.x,run);
   t.floor=mix(t.y,pair.y,run);
   t.pawY=t.floor-29-power*(8*Math.sin(run*2*Math.PI)**2+48*Math.sin(Math.PI*unit((k-.6)/.4)));
-  const q=k*(.77+k*.23),height=first?122:final?151:107;
+  const q=k*(.77+k*.23),height=first?122:final?164:f.sequence===1?76:127;
   const x=mix(d.start.x,pair.x,q)-d.mirror*wave*27;
   const y=mix(d.start.y,pair.y-36,q)-power*height*wave;
   const dx=x-d.x,dy=y-d.y,angle=Math.atan2(dy,dx)-d.face;
@@ -71,6 +72,10 @@ export function drawPair(c,f,art,sheet,reduced){
   // The shoulders, whiskers and tail are drawn in the dragon's local
   // coordinates. It folds down over the enemy while the cat stays low.
   c.save();c.translate(dragon.x,dragon.y);
+  if(!reduced){
+    c.save();c.rotate(dragon.face);
+    burstArt(c,'ice',-48,0,164,k,.75);c.restore();
+  }
   drawDragon(c,dragon,dragon.at+(f.start+f.flight-f.at)*k,()=>{},texture,texture.sheet,reduced);
   c.restore();
   const frame=Math.min(15,Math.floor(k*16));
@@ -88,14 +93,26 @@ export function drawPair(c,f,art,sheet,reduced){
 }
 
 export function twinImpact(c,f,u,reduced){
-  const {size,last,side}=f;
+  const {size,last,side,sequence}=f;
   c.translate(0,-30);c.scale(side,1);
+  // Low parallel claw marks meet a descending azure cut on the final pass.
+  const high=sequence%2===0;
   if(!reduced){
-    c.save();c.rotate(-.63);
-    slashArt(c,size*.76,u*1.44);
-    c.restore();
+    if(high||last){
+      c.save();c.rotate(1.05);
+      if(!hd(c,'azure',u*1.34,0,0,size*.91))slashArt(c,size*.91,u*1.34,'#39cfff');c.restore();
+    }
+    if((!high||last)&&!hd(c,'claw',u*1.43,0,0,size*.86))rakingCut(c,size*.86,u*1.43,'#ffb52b');
   }
-  burstArt(c,'ice',-size*.046,-17,size*.72,u,last?.92:.73);
-  burstArt(c,'gold',size*.051,3,size*.84,u*1.18,.97);
-  if(last&&!reduced)scatter(c,'ice',size*1.04,u,.87);
+  if(high){
+    if(!hd(c,'shatter',u*1.19,0,0,size*.73))burstArt(c,'ice',0,0,size*.73,u*1.19);
+  }else{
+    burstArt(c,'gold',0,0,size*.36,u*1.35);
+    if(reduced)hd(c,'claw',u*1.43,0,0,size*.86);
+  }
+  if(last){
+    if(!hd(c,'shatter',(u-.13)*1.15,0,-14,size*.77,size*.77,.77))
+      burstArt(c,'ice',0,-14,size*.77,(u-.13)*1.15,.77);
+    if(!reduced&&!atlas['hd-shatter'])scatter(c,'gold',size*1.1,u,.89);
+  }
 }

@@ -1,3 +1,4 @@
+import {hd} from './hd-effects.js';
 import {atlas} from './actors.js';
 import {burstArt,storm} from './impact-art.js';
 
@@ -51,7 +52,9 @@ export function inkContact(c,size,u){
 
 function current(c,x,y,dx,dy,w,u,alpha){
   c.save();c.translate(x+dx*.5,y+dy*.5);c.rotate(Math.atan2(dy,dx));
-  storm(c,3,0,0,Math.hypot(dx,dy),w,u,alpha);c.restore();
+  const length=Math.hypot(dx,dy);
+  if(!hd(c,'dash',u,0,0,length,w,alpha))storm(c,3,0,0,length,w,u,alpha);
+  c.restore();
 }
 // Carry the energy of the six individual strikes into the last impact.
 // The vertices are the real world-space positions, including wall clamping.
@@ -73,5 +76,5 @@ export function thunderCage(c,f,age,reduced){
     current(c,dx*tail,dy*tail,dx*(front-tail),dy*(front-tail),r*.42,v,.91);
     burstArt(c,i%2?'violet':'ice',dx*front,dy*front,r*.46,v,.74);
   }
-  if(after>=0)burstArt(c,'violet',0,0,1.67*r,u,reduced?.68:.96);
+  if(after>=0&&!hd(c,'nova',u,0,0,1.67*r,1.67*r,reduced?.68:.96))burstArt(c,'violet',0,0,1.67*r,u,reduced?.68:.96);
 }

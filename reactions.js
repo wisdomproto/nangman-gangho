@@ -81,6 +81,13 @@ function react(g,e,id,crit,impact,lift){
   }
   if(id===28&&finish){distance=45;up=19;stun=.21}
   if(id===29&&finish){distance=impact.perfect?72:39;up=17;stun=.21}
+  if(id===53&&impact?.center){
+    const p=impact.center;
+    dir=Math.atan2(e.y-p.y,e.x-p.x);
+    distance=finish?93:impact.pull?-Math.min(63,Math.hypot(e.x-p.x,e.y-p.y)*.32):0;
+    up=finish?48:9;stun=finish?.32:.17;
+  }
+  if(id===54&&finish){distance=62;up=26;stun=.23}
   if(id===47){
     distance=finish?105:-Math.min(104,Math.hypot(e.x-origin.x,e.y-origin.y)*.54);
     up=finish?64:13;stun=finish?.37:.22;

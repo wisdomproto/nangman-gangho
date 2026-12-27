@@ -1,3 +1,4 @@
+import {hd} from './hd-effects.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {atlas} from './actors.js';
@@ -83,5 +84,39 @@ test('golden reprisal animates both convergence and contact on the foe',()=>{
     const f={dir:1,size:376,counter,delay:counter?.085:.115};
     const check=sample((c,u)=>goldenReprisal(c,f,u*(f.delay+.42),reduced));
     check('impact-wisp/3');check('impact-wisp/0');
+  }
+});
+
+test('HD effects keep native cells, blend neighbours and wrap the sword dance',()=>{
+  const cells=[],c={globalAlpha:.8,drawImage(...args){cells.push(args)}};
+  assert.equal(hd(c,'nova',0,0,0,624),false);
+  atlas['hd-nova']={width:4096,height:2048};
+  atlas['hd-dance']={width:2048,height:2048};
+  try{
+    hd(c,'nova',3.5/8,0,0,624);
+    assert.deepEqual(cells.map(row=>row.slice(1,5)),[[3073,1,1022,1022],[1,1025,1022,1022]]);
+    cells.length=0;
+    hd(c,'nova',1,0,0,624);
+    assert.equal(cells.length,0);
+    hd(c,'dance',15.5/16,0,0,428);
+    assert.deepEqual(cells.map(row=>row.slice(1,5)),[[1537,1537,510,510],[1,1,510,510]]);
+    assert.equal(c.globalAlpha,.8);
+  }finally{
+    delete atlas['hd-nova'];delete atlas['hd-dance'];
+  }
+});
+
+test('HD loops wrap and packed sheets preserve impact frames',()=>{
+  const cells=[],c={globalAlpha:.75,drawImage(...args){cells.push(args.slice(1,5))}};
+  for(const [name,n,size] of [['tide',12,832],['arc',18,704],['petals',18,640],['ridge',36,512],['blaze',20,512]]){
+    const cols=name==='arc'?5:name==='blaze'||name==='tide'?4:6,key='hd-'+name;
+    atlas[key]={width:size*cols,height:size*Math.ceil(n/cols)};
+    try{
+      cells.length=0;
+      hd(c,name,(n-.5)/n,0,0,455);
+      assert.deepEqual(cells[0],[((n-1)%cols)*size+1,Math.floor((n-1)/cols)*size+1,size-2,size-2]);
+      assert.equal(cells.length,name==='tide'?2:1);
+      assert.equal(c.globalAlpha,.75);
+    }finally{delete atlas[key]}
   }
 });

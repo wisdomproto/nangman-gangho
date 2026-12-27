@@ -1,3 +1,4 @@
+import {previewHD} from './hd-effects.js';
 import {Battle} from './combat.js';
 import {impactArt} from './impact-art.js';
 import {paint} from './render.js';
@@ -10,6 +11,7 @@ export const battleArt=[...impactArt,'frost-wing','silk-bell','sword-dance','ink
 // Run actual attacks in a private sparring match. Its experience, loot, skill
 // timers and opponents never enter the saved campaign.
 export function practice(el,p,battle,id,variant,sound=()=>{},boss=false){
+  previewHD(id);
   const data={...p,step:battle.info.map*10,owned:p.owned.slice(),auto:false};
   data.owned[id]=Math.max(1,data.owned[id]);
   if(isSupport(id)){

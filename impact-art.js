@@ -1,10 +1,29 @@
+import {hd} from './hd-effects.js';
 import {atlas} from './actors.js';
 
 // The six columns keep the contact point fixed. Only the painted silhouette
 // changes from the spark to the open centre and the falling fragments.
 export const impactArt=['storm-strokes','impact-bloom','impact-wisp','hand-forms','qi-currents','bloom-fall','edge-flow','relic-break'];
 const unit=v=>Math.min(1,Math.max(0,v));
+// Match the original contact, opening and decay phases. Small sparks keep
+// the light six-column sheet even when a large strike has been loaded.
+const detail={
+  'impact-bloom':[null,'fire',null,'frost'],
+  'impact-wisp':['gold','shock','jade'],
+  'qi-currents':['tide','drain'],
+  'hand-forms':[null,null,'palm'],
+  'edge-flow':['sweep'],
+  'bloom-fall':['lotus',null,null,'petals']
+};
 export function frames(c,key,row,frame,x,y,w,h,opacity,loop=false){
+  if(typeof key==='string'&&Math.min(w,h)>175&&frame>=0){
+    const name=detail[key]?.[row];
+    if(name){
+      const count=name==='lotus'?12:name==='petals'?18:8;
+      const phase=loop?frame/12:frame*(count-1)/(count*5);
+      if(hd(c,name,phase,x,y,w,h,opacity))return;
+    }
+  }
   const image=typeof key==='string'?atlas[key]:key;
   if(!image||opacity<.004||frame<0||!(w>0&&h>0))return;
   const step=image.width/6,first=Math.floor(frame),mix=frame-first;
@@ -34,15 +53,17 @@ export function scatter(c,kind,size,u,strength=.88){
   frames(c,impactArt[1+(n>>2)],n%4,f,0,-size*.06*u,size,size,strength*unit(u*9)*unit((1-u)*3));
 }
 const tints=new Map();
-function slashRow(color){
-  if(!color||!atlas[impactArt[2]]||typeof document==='undefined')return;
-  if(tints.has(color))return tints.get(color);
+function slashRow(color,straight=false){
+  const key=straight?'edge-flow':impactArt[2],cacheKey=key+color;
+  if(!color||!atlas[key]||typeof document==='undefined')return;
+  if(tints.has(cacheKey))return tints.get(cacheKey);
   // Retain the highlights and alpha of each drawn blade. Only recolour
   // the gold in the trailing edge. Cache a single small row per element.
-  const img=atlas[impactArt[2]],s=img.width/6,cell=128;
-  const row=document.createElement('canvas');row.width=cell*6;row.height=cell;
+  // Keep the native frame size. Large finishers magnify this cached row.
+  const img=atlas[key],s=img.width/6;
+  const row=document.createElement('canvas');row.width=img.width;row.height=s;
   const ctx=row.getContext('2d');
-  ctx.drawImage(img,0,3*s,img.width,s,0,0,row.width,row.height);
+  ctx.drawImage(img,0,(straight?1:3)*s,img.width,s,0,0,row.width,row.height);
   const pixels=ctx.getImageData(0,0,row.width,row.height),p=pixels.data;
   const rgb=parseInt(color.slice(1),16);
   const r=(rgb>>16)/255,g=((rgb>>8)&255)/255,b=(rgb&255)/255;
@@ -51,8 +72,13 @@ function slashRow(color){
     if(gold<=0)continue;
     p[i]=white+r*gold;p[i+1]=white+g*gold;p[i+2]=white+b*gold;
   }
-  ctx.putImageData(pixels,0,0);tints.set(color,row);
+  ctx.putImageData(pixels,0,0);tints.set(cacheKey,row);
   return row;
+}
+export function rakingCut(c,size,u,color){
+  if(u<0||u>=1)return;
+  const row=slashRow(color,true);
+  frames(c,row||'edge-flow',row?0:1,5*u,0,0,size,size,unit((1-u)*5));
 }
 export function slashArt(c,size,u,color){
   const row=slashRow(color);

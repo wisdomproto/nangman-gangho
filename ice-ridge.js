@@ -1,3 +1,4 @@
+import {hd} from './hd-effects.js';
 // One reusable 36-frame sheet. All facets share a base, but grow, split
 // and tumble on separate clocks. The impact is registered at cell six.
 const unit=n=>Math.max(0,Math.min(n,1));
@@ -36,6 +37,9 @@ function shard(c,i,t){
   }
   c.restore();
 }
+export function drawRidgeFrame(c,t){
+  for(const j of [0,8,2,6,4,1,7,3,5])shard(c,j,t);
+}
 export function prepareRidge(){
   if(sheet)return;
   sheet=document.createElement('canvas');sheet.width=sheet.height=6*size;
@@ -43,7 +47,7 @@ export function prepareRidge(){
   for(let i=0;i<36;i++){
     c.save();c.translate(i%6*size,Math.floor(i/6)*size);
     c.beginPath();c.rect(0,0,size,size);c.clip();c.translate(120,174);
-    for(const j of [0,8,2,6,4,1,7,3,5])shard(c,j,i/35);
+    drawRidgeFrame(c,i/35);
     c.restore();
   }
 }
@@ -51,6 +55,7 @@ export function ridge(c,w,age,span,side,alpha){
   if(!sheet)return;
   const t=age<.106?6*age/.106:6+29*unit((age-.106)/(span-.106));
   c.save();c.scale(side,1);
+  if(hd(c,'ridge',t/36,0,-w*.225,w,w,alpha)){c.restore();return}
   for(let j=0;j<=1;j++){
     const i=Math.floor(t)+j,mix=1-Math.abs(i-t);
     if(mix<.001||i>=36)continue;

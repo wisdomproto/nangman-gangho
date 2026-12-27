@@ -377,4 +377,30 @@ for(const boss of [false,true]){
   assert.ok(hits.slice(1).every(h=>h.e===next));
   assert.equal(hits[7].power,142*1.85);
 }
+// Late finishers count contacts per target, never the cast's global beat.
+for(const [id,base,count,final] of [[51,1360,4,1972],[54,53,8,106]]){
+  const {add,cast,tick,hits}=scene(),boss=add(130,0,true);
+  cast(id,boss);tick(id===51?290:185);
+  const late=add(105,0);
+  tick(60);
+  assert.deepEqual(hits.filter(x=>x.e===boss).map(x=>x.power),[...Array(count-1).fill(base),final]);
+  assert.deepEqual(hits.filter(x=>x.e===late).map(x=>x.power),[base]);
+}
+{
+  const {add,cast,tick,hits}=scene(),near=add(55,0,true),far=add(245,0,true);
+  cast(52,far);tick(34);
+  const late=add(-155,0); // Relative to the hero after the 300-unit dash.
+  tick(60);
+  assert.deepEqual(hits.map(x=>x.e===near?'near':x.e===late?'late':'far'),['near','far','far','late','near']);
+  assert.deepEqual(hits.map(x=>x.power),[112,112,168,112,168]);
+}
+{
+  const {add,cast,tick,hits}=scene(),boss=add(200,0,true),mob=add(50,0);
+  const anchor=boss.x,start=mob.x;
+  cast(53,boss);tick(70);
+  assert.ok(mob.x>start&&mob.x<anchor);
+  tick(310);
+  assert.equal(boss.x,anchor);
+  assert.equal(hits.filter(x=>x.e===boss).length,9);
+}
 console.log('One piercing ray, six angles, all eight directions, moving targets, rotating wind and five hit windows OK');

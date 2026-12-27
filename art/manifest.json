@@ -313,6 +313,131 @@
     "sha256": "5a513c738d96dcb9686f0858acf069415056ff3e84b692ece8d88579fbf4e0d9",
     "versioned": true
   },
+  "hd-arc.webp": {
+    "bytes": 1005042,
+    "sha256": "18cacbe42277d6f46b33d45eb390053299beaab8653276c295549b01411147b8",
+    "versioned": true
+  },
+  "hd-azure.webp": {
+    "bytes": 967656,
+    "sha256": "85d756f48a387d890a8434f9c2b8c59d807f5137e1277c240a64df39ce459126",
+    "versioned": true
+  },
+  "hd-blaze.webp": {
+    "bytes": 1923126,
+    "sha256": "c1d3cec1c51d42e6de186156229c1d1a6c3eeab9683aea8c18f54491ad6ce5de",
+    "versioned": true
+  },
+  "hd-bolt.webp": {
+    "bytes": 922370,
+    "sha256": "3ae12acd5b1651084dd2f28a932a6311ec92c79655c0b7001704b2611d45d5af",
+    "versioned": true
+  },
+  "hd-claw.webp": {
+    "bytes": 737712,
+    "sha256": "1c80d590cfe8bccf61a7f401c648bbbc36e0969acadb8706b31d8026a98ae8b3",
+    "versioned": true
+  },
+  "hd-cross.webp": {
+    "bytes": 284806,
+    "sha256": "37c9e09ea520d62545b1e69da4869e9fa35355849e534775a4c2db012439190d",
+    "versioned": true
+  },
+  "hd-dance.webp": {
+    "bytes": 1623034,
+    "sha256": "d2da369e3dbc5b661696c1acfd05587c85381bca3e79b8a0d0d29c524cd5bc10",
+    "versioned": true
+  },
+  "hd-dash.webp": {
+    "bytes": 965296,
+    "sha256": "9541717545f9822da0c22171715f75b513bd65b36133a0b51be3ece11cbda3ee",
+    "versioned": true
+  },
+  "hd-drain.webp": {
+    "bytes": 2500240,
+    "sha256": "f714de7aa9d505766c5a6fecf55a129ea6461fb873688a60b089d4f92803f7da",
+    "versioned": true
+  },
+  "hd-fault.webp": {
+    "bytes": 1493392,
+    "sha256": "41f2ef272e884ed458afc38976b401e2c883a42dd74d1c453c56d38ac5dfb6e4",
+    "versioned": true
+  },
+  "hd-fire.webp": {
+    "bytes": 1385232,
+    "sha256": "9dfcf01d9fee06fa09d77b03da6e4d7c56f3c4d5fc2b553333b4ae6d7d419a4b",
+    "versioned": true
+  },
+  "hd-frost.webp": {
+    "bytes": 1657160,
+    "sha256": "f9af54f4d50f81cb10501aabc05a32020188779d1d0a6c2f558f2d23be173699",
+    "versioned": true
+  },
+  "hd-gold.webp": {
+    "bytes": 1353614,
+    "sha256": "cf345fe8c5b78ebb532f4d65cb7f1b9052717fdb6006b335471682d1ce53fd01",
+    "versioned": true
+  },
+  "hd-jade.webp": {
+    "bytes": 1152500,
+    "sha256": "327227bb0069601a1390da7e04be1f67d2f1cc9a382b03b4eced95dd388afe63",
+    "versioned": true
+  },
+  "hd-leaves.webp": {
+    "bytes": 266192,
+    "sha256": "0d01fffe55cb16e7c6a5b3f083d57f05583c3971ea72a4d4a1aca6a43ca549ad",
+    "versioned": true
+  },
+  "hd-lotus.webp": {
+    "bytes": 1803824,
+    "sha256": "ad5d466e937cbed0620be8d51704b541fe1a47ef6a041b5824f494b9433206d6",
+    "versioned": true
+  },
+  "hd-nova.webp": {
+    "bytes": 2258822,
+    "sha256": "d86c8efc9b378929fe61eafbe500ac622d63749ec80ca764b5e66d88e37d6ebc",
+    "versioned": true
+  },
+  "hd-palm.webp": {
+    "bytes": 922580,
+    "sha256": "bd8969c0dbd1ab63d02080bf10de3ac570c173f4e65ac8418a8740d66565bbd4",
+    "versioned": true
+  },
+  "hd-petals.webp": {
+    "bytes": 387118,
+    "sha256": "4af4226c258462c0215df76098e755c29afa76b73379f725101d22630c542d29",
+    "versioned": true
+  },
+  "hd-ridge.webp": {
+    "bytes": 1218506,
+    "sha256": "627f068b4ca4142b28029e9b058b2564415b72a0d06f4ba7d56be39aaa1cb3dd",
+    "versioned": true
+  },
+  "hd-shatter.webp": {
+    "bytes": 2221792,
+    "sha256": "f5dde059505af321482875425b6c513110727df95fc8a75419e37b07cd4d57b9",
+    "versioned": true
+  },
+  "hd-shock.webp": {
+    "bytes": 1001034,
+    "sha256": "48ae2ec8ab02561972027ec5af6c64c56d625be049ac4932f7290430f1b75c74",
+    "versioned": true
+  },
+  "hd-spark.webp": {
+    "bytes": 680382,
+    "sha256": "bae7a88f1137cc217703f66648dc21585a1f25a55434963fd1943d454b27e32d",
+    "versioned": true
+  },
+  "hd-sweep.webp": {
+    "bytes": 403916,
+    "sha256": "6cf3bf192c9bc7235dfbe81afe8d7f885ceca19bff2ab02711b07f5c4075c319",
+    "versioned": true
+  },
+  "hd-tide.webp": {
+    "bytes": 4081224,
+    "sha256": "8307825bf54f49c1c3bcab35ab020f82ffcbc430782e6eaf2b184224b8d2a492",
+    "versioned": true
+  },
   "highways.webp": {
     "bytes": 463216,
     "sha256": "391dd2e1977da1b08d6b3932ea2daf7bba40540be550a41faa52dae32c7b0010"

@@ -1,3 +1,4 @@
+import {atlas} from './actors.js';
 import {burstArt,frames} from './impact-art.js';
 
 // Only outgoing floating text uses this scale. Totals are added in combat units.
@@ -146,7 +147,7 @@ function draw(c,f,run,t,x,y,size,reduced,dense){
   c.transform(scale,-scale*(f.critical?.042:.012),-scale*.055,scale,x,y);
   if(sparks){
     const phase=age/.36;
-    frames(c,'impact-wisp',0,phase*5,0,0,width*1.8,190,.92*(1-phase));
+    frames(c,atlas['impact-wisp'],0,phase*5,0,0,width*1.8,190,.92*(1-phase));
     burstArt(c,'gold',-width*.46,-19,finish?175:114,phase,.98);
   }
   const settled=reduced||age>=.12+.009*(chars.length-1);

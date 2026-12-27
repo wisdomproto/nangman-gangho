@@ -1,3 +1,4 @@
+import {equipHD,previewHD} from './hd-effects.js';
 import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
 import {friends,ranks,save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,reward,menuAlerts,fee} from './progress.js';
 import {createScreenWake} from './screen-wake.js';
@@ -274,10 +275,12 @@ function trigger(index){
 }
 function orderSpells(){
   const count=openSlots(p);
+  let changed=false;
   deck(p).forEach((slot,k)=>{
     const entry=controls[k],locked=k>=count,id=locked?-2:slot??-1;
     if(id===entry.id)return;
     entry.id=id;
+    changed=true;
     const el=entry.el,b=books[id];
     el.title=locked?(k+1)+'번 무공 칸 · Lv.'+slotLevels[k]+'에 열림':
       b?(k+1)+' · '+b.name+' · '+techniques[id].note:(k+1)+'번 칸에 무공 편성';
@@ -288,6 +291,7 @@ function orderSpells(){
     el.querySelector('.pic').className=b?'pic glyph g'+b.icon:'pic blankIcon';
     el.querySelector('.caption').textContent=b?.name||'';
   });
+  if(changed)equipHD(deck(p).slice(0,count));
 }
 function arenaHud(g,intro){
   const a=g.arena,b=$('arenaSkill'),gold=!!a.vault;
@@ -499,7 +503,7 @@ function show(mode,title,body,canClose=true){
   const list=mode===modal&&content.querySelector('.activityList');
   const scroll=list?.scrollTop;
   if(!growthModes.includes(mode)){menus.reset();$('settle').hidden=true}
-  if(demoTick)silenceArts();
+  if(demoTick){silenceArts();previewHD(null)}
   stopInput();modal=mode;preview=null;demoTick=null;repeatDemo=null;overlay.hidden=false;panel.dataset.pane=mode;
   setSection(mode);
   $('heading').textContent=title;$('close').hidden=!canClose;content.innerHTML=body;content.scrollTop=0;
@@ -521,7 +525,7 @@ function close(){
     (canCollect(p.huntLoot)?$('huntChest'):$('profile')).focus({preventScroll:true});
   }
   menus.reset();$('settle').hidden=true;
-  if(demoTick)silenceArts();
+  if(demoTick){silenceArts();previewHD(null)}
   modal='';preview=null;demoTick=null;repeatDemo=null;overlay.hidden=true;lastTime=performance.now();accum=0;
   setSection('');
   if(fromMenu){

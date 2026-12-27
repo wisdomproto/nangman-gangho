@@ -1,6 +1,7 @@
+import {hd} from './hd-effects.js';
 import {atlas} from './actors.js';
 import {danceTurns} from './choreography.js';
-import {frames,burstArt,scatter,storm,slashArt} from './impact-art.js';
+import {frames,burstArt,scatter,storm,slashArt,rakingCut} from './impact-art.js';
 
 const unit=n=>Math.min(1,Math.max(0,n));
 const ease=n=>1-(1-unit(n))**3;
@@ -398,6 +399,19 @@ export function goldenReprisal(c,f,age,reduced){
 }
 
 export function dancingCuts(c,f,age,u,reduced,decal){
+  if(f.cross){
+    if(hd(c,'cross',u,0,0,f.size))return;
+    c.rotate(f.dir);
+    for(const side of [-1,1]){
+      const t=(age-(side+1)*.021)/.34;
+      c.save();c.scale(side,1);
+      const d=f.size*(ease(t*2)-.68)*.17;
+      c.translate(d,-d);
+      rakingCut(c,f.size,t,side>0?'#ff459e':'#24ffdf');c.restore();
+    }
+    if(!reduced)scatter(c,'jade',f.size*1.14,u);
+    return;
+  }
   const w=f.size,beat=age/.2,j=Math.floor(beat);
   const fade=unit(age*18)*unit((1-u)*10);
   // Each half turn snaps through contact at 90 ms. Alternate the cutting
@@ -405,16 +419,16 @@ export function dancingCuts(c,f,age,u,reduced,decal){
   const turn=danceTurns(age)*2;
   c.save();
   if(!reduced)c.rotate(.24*Math.sin(pi*turn));
-  decal(c,0,-9,w,w,'sword-dance',4,0,(turn*8)%16,fade);
+  const painted=hd(c,'dance',turn/2,0,-9,w,w,fade);
+  if(!painted)decal(c,0,-9,w,w,'sword-dance',4,0,(turn*8)%16,fade);
   c.restore();
   if(reduced)return;
   for(let i=Math.max(0,j-1);i<=Math.min(j,7);i++){
     const p=(beat-i)/1.53;
     if(p>=1)continue;
     c.save();c.rotate(f.dir+i*2.4);
-    const span=w*(i===7?1.25:.95);
-    edge(c,p,span,w*(.27*ease(p)-.14),0,fade);
-    if(i===7){c.rotate(pi);edge(c,p,span,0,0,fade)}
+    const span=w*.95;
+    if(!painted)edge(c,p,span,w*(.27*ease(p)-.14),0,fade);
     burstArt(c,i%2?'plum':'jade',w*.36,0,w*.45,(p-.25)*1.4,fade);
     c.restore();
   }

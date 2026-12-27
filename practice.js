@@ -14,6 +14,7 @@ export const battleArt=[...impactArt,'frost-wing','silk-bell','sword-dance','ink
 export function practice(el,p,battle,id,variant,sound=()=>{},boss=false,mode){
   previewHD(id);
   const data={...p,step:battle.info.map*10,owned:p.owned.slice(),auto:false};
+  if(mode)data.damageNumbers=false;
   data.owned[id]=Math.max(1,data.owned[id]);
   if(isSupport(id)){
     data.preset=0;
@@ -24,7 +25,7 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false,mode){
   const ray=id===2||id===26,dragon=id===4,sun=id===3;
   const dir=[0,2,4,26,44,50].includes(id)?variant*Math.PI/4:0,distance=dragon?378:id===0?130:id>=12?Math.min(174,techniques[id].range-18):200;
   g.preview=true;g.reducedMotion=battle.reducedMotion;
-  const center={x:980,y:battle.poseOnly||sun||dragon||ray||id===44||id>=48&&id!==52?835:365};
+  const center={x:980,y:mode||battle.poseOnly||sun||dragon||ray||id===44||id>=48&&id!==52?835:365};
   const dx=Math.cos(dir)*distance,dy=Math.sin(dir)*distance;
   const pursuit=[
     [[66,-29],[106,20],[150,-8]],
@@ -70,9 +71,10 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false,mode){
       id===1?center.x-189:id===3||id===8||id===9?center.x:center.x-136,
     y:offset?center.y-Math.sin(dir)*offset:id===0||id===44?center.y-dy/2:center.y
   };
-  const size=sun?984:dragon?(boss?956:1066):ray?(id===2?894:698):id===41?862:id===54?782:id===28?799:id===40?794:id===50?1210:id===48?900:id===44?Math.max(822,434*el.width/el.height):id===53?991:id===51?946:id===1?895:id===49?977:id>=18?Math.max(homing?795:678,techniques[id].radius*2.67+102):id===0?574:[1,2,3,4].includes(id)?710:525;
+  const framing=mode&&({16:632,17:710,24:760,27:1040,30:850,31:904,36:924})[id];
+  const size=framing?framing:sun?984:dragon?(boss?956:1066):ray?(id===2?894:698):id===41?862:id===54?782:id===28?799:id===40?794:id===50?1210:id===48?900:id===44?Math.max(822,434*el.width/el.height):id===53?991:id===51?946:id===1?895:id===49?977:id>=18?Math.max(homing?795:678,techniques[id].radius*2.67+102):id===0?574:[1,2,3,4].includes(id)?710:525;
   const vh=size*el.height/el.width;
-  const lift=dragon?27:sun?35:ray?25:id===44?75:id===41?114:id===40?78:id===48?112:id===53||id===51?69:id===blinkId||id===seekerId?29:42;
+  const lift=framing?({17:73,24:67,27:10,30:86,31:12,36:88}[id]??30):dragon?27:sun?35:ray?25:id===44?75:id===41?114:id===40?78:id===48?112:id===53||id===51?69:id===blinkId||id===seekerId?29:42;
   const box={slam:id===44,x:center.x-size/2+(id===54&&!battle.poseOnly?65:0),y:center.y-vh*.5-lift,vw:size,vh,solo:battle.poseOnly};
   // Rotate the sparring targets around the actor rather than rotating
   // the canvas. Pursuit and retargeting still determine the later blows.

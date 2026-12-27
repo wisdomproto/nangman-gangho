@@ -1,4 +1,4 @@
-import {pairs,activePairs} from './links.js';
+import {pairs,activePairs,pairLevel,newPair,unlocked} from './links.js';
 import {books,techniques,skins,steeds,isSupport,seekerId,fingerRay,sixSwords,sunStats} from './codex.js';
 import {artRole,specialty,studyPaths,schoolNames,artScale,artRate} from './masters.js';
 import {statusText} from './elements.js';
@@ -33,21 +33,26 @@ const gearIcon=(s,id)=>{
   return s===3?jewel(grade):`<span class="glyph arsenal" style="background-position:${grade*20}% ${s*50}%"></span>`;
 };
 
-function artBanner(p,id,previous=null){
+function discovery(p,q){
+  if(!q||!unlocked(p,q))return '';
+  return '<span class="discovery">✦ '+q.name+' '+(activePairs(p).includes(q)?'발동 시작':'편성 가능')+
+    '<small>'+books[q.id].name+' + '+books[q.partner].name+'</small></span>';
+}
+function artBanner(p,id,previous=null,notice=''){
   const upgrade=previous!==null;
   const detail=upgrade?`Lv.${previous} → <b>Lv.${tier(p,id)}</b>`:'무공 메뉴에서 보기 ›';
   const star=Array.from({length:11},(_,j)=>`<i style="--a:${j*137}deg;--dist:${46+j%3*14}px;--delay:${j*32}ms"></i>`).join('');
   return `<div class="artReveal${upgrade?' artUpgrade':''}" role="status"><div class="artGlow">${artIcon(id)}${star}</div>
-    <div><small>${upgrade?'강화 성공':'습득 가능'}</small><strong>${books[id].name}</strong><span>${detail}</span></div></div>`;
+    <div><small>${upgrade?'강화 성공':'습득 가능'}</small><strong>${books[id].name}</strong><span>${detail}</span>${notice}</div></div>`;
 }
-function revealLesson(dialog,id){
+function revealLesson(dialog,id,notice){
   const shelf=dialog.querySelector('.singleArt .shelf');
   shelf.scrollTop=0;
   shelf.insertAdjacentHTML('beforeend',`<div class="honorStage artResult lessonWon" role="status">
     <canvas aria-hidden="true"></canvas>
     <div class="honorTitle">새 무공 습득</div>
     <div class="honorIcon">${artIcon(id)}</div>
-    <div class="honorReward"><strong>${books[id].name}</strong><span>장착하면 전투에서 사용할 수 있어요</span></div>
+    <div class="honorReward"><strong>${books[id].name}</strong>${notice||'<span>장착하면 전투에서 사용할 수 있어요</span>'}</div>
   </div>`);
   const layer=shelf.lastElementChild;
   dialog.querySelector('[data-menu^="equip:"]').classList.add('newEquip');
@@ -56,13 +61,14 @@ function revealLesson(dialog,id){
 }
 function artCost(r){
   if(!r.level)return '비급 1권 + 여분 '+gear[r.slot][r.item]+' 1개 소모';
+  if(!r.left)return '전용 비급 '+r.need+'권 소모 · 공용 비급 미사용';
   const manuals=r.need-r.left;
-  return [manuals&&'비급 '+manuals+'권',r.left&&'수련점 '+r.left+'점'].filter(Boolean).join(' + ')+' 소모';
+  return [manuals&&'전용 비급 '+manuals+'권',r.left&&'공용 비급 '+r.left+'권'].filter(Boolean).join(' + ')+' 소모';
 }
 export function rewardCards(items){
   const currency={
     coins:['금화',glyph(13),4],xp:['경험치','<i class="glyph drop experience"></i>',1],
-    stones:['소환석',jewel(12),2],ore:['강화석',jewel(12),3],insight:['수련점',jewel(14),4]
+    stones:['소환석',jewel(12),2],ore:['강화석',jewel(12),3],insight:['공용 비급',jewel(14),4]
   };
   return '<div class="rewardCards" role="list">'+items.map(({kind,slot,id,qty},k)=>{
     const [name,icon,grade]=kind==='gear'?[gear[slot][id],gearIcon(slot,id),gearGrade(id)]:
@@ -814,10 +820,10 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
 
   function formation(moving=-1,target=-1){
     const editing=moving>=0||target>=0;
-    const open=activeDeck(p);
+    const open=activeDeck(p),freshPair=pairs.findIndex(q=>newPair(p,q));
     const barTop=editing?head(target>=0?'아래에서 무공 선택':'장착할 자리 선택','편성 '+(p.preset+1)):
       head('무공 편성　'+open.filter(i=>i!==null).length+' / '+open.length+
-        btn('links:0','조합 '+activePairs(p).length,'pairOpen')+
+        btn('links:'+Math.max(0,freshPair),freshPair<0?'조합 '+activePairs(p).length:'새 조합','pairOpen'+(freshPair<0?'':' notify'))+
         '<button class="lineageHelp" data-menu="legacy" aria-label="무공 등급과 계보, 보유 효과" title="무공 등급과 계보, 보유 효과">?</button>',tabRow('preset',presetNames,p.preset,'presets'));
     const linked=activePairs(p);
     const cells=deck(p).map((id,k)=>{
@@ -849,9 +855,10 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       const b=books[i];
       const req=requirements(p,i),{level,need,have}=req;
       const on=slots.indexOf(i);
-      const label=level?have+' / '+need:req.ready?'습득 가능':req.prior===undefined?oneBased(req.stage)+' 돌파':
+      const available=Math.min(need,have+p.insight);
+      const label=level?available+' / '+need:req.ready?'습득 가능':req.prior===undefined?oneBased(req.stage)+' 돌파':
         p.level<req.lv?'Lv.'+req.lv:Math.floor(100*req.done/req.total)+'%';
-      const meter=pos>=0?'':`<span class="artMeter">${level?bar(have,need):bar(req.done,req.total,'unlearned')}<small>${label}</small></span>`;
+      const meter=pos>=0?'':`<span class="artMeter">${level?bar(available,need):bar(req.done,req.total,'unlearned')}<small>${label}</small></span>`;
       const tag=level?`<span class="artState" aria-hidden="true">${on>=0?'<b>'+(on+1)+'</b>장착':'보유'}</span>`:'';
       const status=level?'Lv.'+level+(on>=0?' '+(on+1)+'번 칸 장착 중':' 보유 중, 미장착'):'미습득';
       const quick=pos<0&&level&&on<0?`<button class="slotStep plus" data-menu="equip:${i}" aria-label="${b.name} ${rankLabel(i)} 장착">+</button>`:'';
@@ -867,17 +874,22 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const pair=pairs[index],ids=[pair.id,pair.partner],selected=activePairs(p);
     const missing=ids.filter(id=>!assigned(p,id)),unlearned=ids.find(id=>!p.owned[id]);
     const ready=selected.includes(pair),free=activeDeck(p).filter(id=>id===null).length;
-    const tabs=pairs.map((q,n)=>btn('links:'+n,artIcon(q.id), 'linkTab'+(n===index?' chosen':'')+(selected.includes(q)?' paired':''))).join('');
-    const card=id=>btn('detail:'+id,artIcon(id)+'<span>'+books[id].name+'<small>'+
+    const total=pairLevel(p,pair),low=tier(p,pair.id)<=tier(p,pair.partner)?pair.id:pair.partner;
+    const groups=['입문','중급','절정'].map((name,i)=>{
+      const first=pairs.findIndex(q=>q.group===i&&newPair(p,q));
+      return btn('links:'+(first<0?i*5:first),name,'linkGroup'+(pair.group===i?' chosen':'')+(first<0?'':' notify'));
+    }).join('');
+    const tabs=pairs.map((q,n)=>q.group!==pair.group?'':btn('links:'+n,artIcon(q.id), 'linkTab'+(n===index?' chosen':'')+(newPair(p,q)?' notify':selected.includes(q)?' paired':''))).join('');
+    const card=id=>btn('detail:'+id,artIcon(id)+'<span>'+books[id].name+'<small>'+(p.owned[id]?'Lv.'+tier(p,id)+' · ':'')+
       (assigned(p,id)?(deck(p).indexOf(id)+1)+'번 장착':p.owned[id]?'보유 · 미장착':'미습득 · Lv.'+requirements(p,id).lv)+'</small></span>','linkMember');
     const header=head('무공 조합　'+selected.length+' / '+pairs.length,solo?'기본 시연':'조합 시연')+
-      '<div class="linkTabs">'+tabs+'</div>';
+      '<div class="linkGroups">'+groups+'</div><div class="linkTabs">'+tabs+'</div>';
     const view='<div class="linkPair">'+ids.map(card).join('<b>+</b>')+'</div>'+
-      head(pair.name,ready?'✦ 발동 중':'두 무공을 함께 편성하세요')+
+      head(pair.name,'레벨 합계 '+total+'/'+pair.need+' · '+(ready?'✦ 발동 중':unlearned!==undefined?'습득 필요':total<pair.need?(pair.need-total)+' 부족':'함께 편성'))+
       '<div class="spar"><canvas id="demonstration" width="900" height="540" aria-label="'+pair.name+' 미리보기"></canvas></div>'+
       '<div class="linkDesc"><b>'+books[pair.id].name+' 사용 시</b> '+pair.effect+'</div>';
     const action=ready?go('back','편성 완료'):unlearned!==undefined?go('detail:'+unlearned,books[unlearned].name+' 보기'):
-      free>=missing.length?go('pairEquip:'+index,'빈칸에 편성'):go('place:'+missing[0],'교체할 칸 선택');
+      total<pair.need?go('detail:'+low,books[low].name+' 보기'):free>=missing.length?go('pairEquip:'+index,'빈칸에 편성'):go('place:'+missing[0],'교체할 칸 선택');
     screen('book','무공 조합',header,view,row(go('links:'+index+':'+(solo?0:1),solo?'조합 시연':'기본 시연',true,'secondary')+action),'linkBook');
     demo(pair.id,0,solo?'solo':'link');
   }
@@ -895,7 +907,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       `<div class="gradeKey" aria-label="낮은 등급부터 높은 등급 순">${key}</div>`+
       tabRow('branch',schoolNames,branch,'lineages')+
       head(schoolNames[branch]+' 계보 · '+known+' / '+track.length+' 습득','강화하면 무공 레벨만 올라요'),
-      paths+note('강화할 때 비급이 부족하면 1권당 수련점 1점을 써요. 두목을 처치하거나 장비를 10회 소환하면 수련점 1점을 얻어요.'),
+      paths+note('무공 강화에는 전용 비급을 먼저 쓰고 부족한 만큼 공용 비급을 써요. 공용 비급은 장비 소환 10회마다, 각 장 5·10관문 돌파 때마다 1권씩 받아요. 새 무공을 배울 때는 쓸 수 없어요.'),
       head('보유 효과','적 처치 경험치 +'+xpBonus(p)+'%')+
       note('배운 무공 한 종류당 경험치 +'+xpPerArt+'%예요. 보조 무공의 지속 효과는 현재 편성에 넣어야 적용돼요.'),'curriculum');
   }
@@ -905,7 +917,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const title=job.event==='mastery'?'무공 레벨 합계 '+job.count+' / '+job.goal:'무공 · Lv.'+p.level;
     const hiddenLesson=bookView!==0&&nextLesson(p)!==undefined;
     const tools=`<div class="subhead bookTools"><strong>습득 ${n} / ${books.length}</strong>
-      ${tabRow('bookView',bookTabs,bookView,'bookOrder',[hiddenLesson])}${chip(14,'수련점 '+p.insight)}</div>`;
+      ${tabRow('bookView',bookTabs,bookView,'bookOrder',[hiddenLesson])}${chip(14,'공용 비급 '+p.insight)}</div>`;
     screen('book',title,formation()+tools,scrolls(),'','manuals');
   }
   function place(i){
@@ -938,9 +950,10 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const plus=Number(isSupport(i));
     let actions,lesson,cost='';
     if(level){
-      lesson=line('강화 비급 '+have+' / '+need+'권',left?'수련점 '+p.insight+' / '+left+'점':'강화 가능')+bar(have,need)+
+      lesson=line('강화에 '+need+'권 필요','전용 '+have+'권 · 공용 '+p.insight+'권 보유')+
+        bar(Math.min(need,have+p.insight),need)+
         line(is?(deck(p).indexOf(i)+1)+'번 장착 중':'미장착',is?btn('place:'+i,'위치 변경 ›','subtle'):'장착하면 전투에서 사용해요.');
-      cost=ready?artCost(r):'비급 '+(left-p.insight)+'권 또는 수련점 '+(left-p.insight)+'점 부족';
+      cost=ready?artCost(r):'전용 또는 공용 비급 '+(left-p.insight)+'권 부족';
       actions=go('upgrade:'+i,'강화',ready,ready?'green notify':'green')+
         go((is?'remove:':'equip:')+i,is?'해제':'장착',true,is?'releaseArt':'');
     }else if(prior===undefined){
@@ -965,7 +978,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     }
     const pairIndex=pairs.findIndex(q=>q.id===i||q.partner===i);
     const linkInfo=pairIndex<0?'':btn('links:'+pairIndex,'✦ '+pairs[pairIndex].name+' · '+
-      (activePairs(p).includes(pairs[pairIndex])?'조합 발동 중':'조합 보기')+' ›','pairInfo');
+      (activePairs(p).includes(pairs[pairIndex])?'발동 중':unlocked(p,pairs[pairIndex])?'편성 가능':'조합 보기')+' ›','pairInfo'+(newPair(p,pairs[pairIndex])?' notify':''));
     const manual=loop+linkInfo+block(line((isSupport(i)&&!is?'편성 시 ':'')+art(i,Math.max(1,level)+plus),metric)+
       (artRole(i)?line(artRole(i)==='두목'?'두목 특화':'일반 적 특화','피해 +'+Math.round((specialty(i,artRole(i)==='두목')-1)*100)+'%'):'')+
       (!isSupport(i)?line('강화당 기본 위력 +'+Math.round(100*artRate(i))+'%',level?'다음 '+art(i,level+1):'습득 Lv.'+lv):'')+
@@ -1084,7 +1097,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const status=run?`<div class="runReport">${fmt(run.count)}회 · 보관 ${fmt(run.kept)} · 판매 ${fmt(run.sold)}　+${fmt(run.gold)}냥 · 경험치 +${fmt(run.xp)}</div>`:'';
     const meter=`<div class="summonSummary"><div><strong>장비 소환</strong>${detail}</div>
       <div class="summonMeter"><b>연우 Lv.${p.level}</b>${next?bar(p.level,next):bar(1,1)}<span>${next?'Lv.'+next+'에 소환 Lv.'+(level+1)+' 자동 승급':'최고 레벨'}</span></div>
-      <small>${untilStudy}회 뒤 수련점 +1</small>${status}</div>`;
+      <small>${untilStudy}회 뒤 공용 비급 +1권</small>${status}</div>`;
     const autoLabel=run?.active?'자동 소환 중지':canDraw(p)?'자동 소환 시작':'소환석 부족';
     const buttons=r?row(go('compare','장비 비교  ›',true,'green notify')):
       `<div class="drawTerms">장비 1개당 ${stone(drawCost)}<span>소환석이 떨어질 때까지 계속 소환</span></div>`+
@@ -1166,7 +1179,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       progress+
       `<div class="rates${next?'':' finalRates'}"><b>등급</b><b>Lv.${level}</b>${next?'<b>다음 Lv.'+next+'</b>':''}${rows.join('')}</div>`+
       note('무기 · 방어구 · 옥패 · 반지 각 25%<br>같은 부위와 등급 안에서 여섯 종류가 나올 확률은 각각 1/6이에요.'),
-      head('누적 소환 '+fmt(p.draws)+'회',untilStudy+'회 뒤 수련점 +1'));
+      head('누적 소환 '+fmt(p.draws)+'회',untilStudy+'회 뒤 공용 비급 +1권'));
   }
   function commit(text,rebuild=true){
     const ok=save(p);refresh();sound('up');
@@ -1184,10 +1197,16 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       case 'catalog':navigate('collection:'+i,true);return;
       case 'seeRate':if(i>0&&i<=maxDrawLevel)navigate('rates:'+i,true);return;
       case 'links':
-        if(pairs[i])navigate(key,route.startsWith('links:'));
+        if(pairs[i]){
+          if(newPair(p,pairs[i])){
+            (p.seenPairs??={})[pairs[i].id]=true;
+            save(p);refresh();
+          }
+          navigate(key,route.startsWith('links:'));
+        }
         return;
       case 'pairEquip':{
-        const pair=pairs[i];if(!pair)return;
+        const pair=pairs[i];if(!pair||pairLevel(p,pair)<pair.need)return;
         const needed=[pair.id,pair.partner].filter(id=>!assigned(p,id));
         if(needed.some(id=>!p.owned[id])||activeDeck(p).filter(id=>id===null).length<needed.length)return;
         for(const id of needed)put(p,id,activeDeck(p).indexOf(null));
@@ -1364,14 +1383,16 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       case 'exitBook':exit();return;
       case 'learnNow':case 'upgrade':{
         const learning=op==='learnNow';
+        const candidate=pairs.find(q=>(q.id===i||q.partner===i)&&!unlocked(p,q));
         if(!books[i]||route!=='art:'+i)return;
         const {level,ready,fund}=requirements(p,i);
         if(!ready||learning!==(level===0)||!learn(p,i,fund))return;
         const saved=save(p);
         refresh();render();
         sound(learning?'learn':'up');
-        if(learning)revealLesson(dialog,i);
-        else playUpgrade(dialog,artBanner(p,i,level));
+        const notice=discovery(p,candidate);
+        if(learning)revealLesson(dialog,i,notice);
+        else playUpgrade(dialog,artBanner(p,i,level,notice));
         if(!saved)info('저장 공간을 확인해 주세요');
         return;
       }

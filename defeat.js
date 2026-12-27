@@ -3,13 +3,13 @@ import {books,activeDeck,rankedArts,studyOrder,requirements,nextLesson,forgeInde
 import {characterAlerts,fee,forgeAlerts,growthState,spare,recommended} from './progress.js';
 import {readyXPQuest} from './economy.js';
 
-const titles={gold:'방어 실패',xp:'대련 패배',chase:'추격 실패',mine:'채굴 실패',gate:'도전 실패'};
+const titles={archive:'장경각 돌파 실패',gold:'방어 실패',xp:'대련 패배',chase:'추격 실패',mine:'채굴 실패',gate:'도전 실패'};
 const percent=e=>Math.ceil(Math.min(1,Math.max(0,e.hp/e.max))*100);
 
 // Read the finished fight before the next begin() resets kills, arena and clock.
 export function lossReport(g){
   const {trial,arena,boss,lane,reason,kills,total,info}=g;
-  const {map,stage,act}=info,kind=trial?.kind??'gate';
+  const {map,stage,act}=info,kind=trial?.manual!=null?'archive':trial?.kind??'gate';
   const heading=trial?trial.name+' · '+trial.level+'층':(map+1)+'-'+stage+' · '+act.name;
   const elapsed=(lane.span-remaining(g)).toFixed(1);
   const title=!trial&&g.elite?(stage===5?'중간 보스전 실패':'보스전 실패'):titles[kind];
@@ -17,7 +17,7 @@ export function lossReport(g){
   let record;
   switch(kind){
     case 'gold':record='금고 내구도 '+percent(arena.vault)+'%';break;
-    case 'xp':record='받아치기 '+arena.counters+'회';break;
+    case 'archive':case 'xp':record='받아치기 '+arena.counters+'회';break;
     case 'chase':record='포박 '+arena.counters+'회';break;
     case 'mine':record='낙석 격파 '+arena.counters+'회';break;
     default:record=boss?'부하 '+kills+'명 처치':(lane.group+1)+' / '+lane.groups.length+'차 공세';

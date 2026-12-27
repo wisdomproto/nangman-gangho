@@ -1,3 +1,4 @@
+import {pairs,newPair} from './links.js';
 import {emptyCareer,restoreCareer,paths,examState,careerRun,careerBonus,cleared,hasSeal} from './career.js';
 export {paths,cleared};
 export {nextHuntGate} from './codex.js';
@@ -63,7 +64,7 @@ export function fresh(){
     autoArts:techniques.map(()=>true),fieldKills:0,continuous:false,owned:books.map((_,i)=>Number(i===12||i===13)),pages:empty(books.length),bag:parts.map(bagRow),wear:empty(4),
     draws:0,summon:defaultSummon(),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
     optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
-    huntLoot:emptyHunt(),preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,
+    huntLoot:emptyHunt(),seenPairs:{},preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,
     showHints:true,keepAwake:true,challengeTaught:false,xpCurve:2};
   resetPeriods(player);return player;
 }
@@ -528,7 +529,7 @@ export function rollGrade(level,roll=Math.random()){
 }
 export const canDraw=(p,n=1)=>!p.summon.pending&&(n===1||n===10)&&p.stones>=drawCost*n;
 export function menuAlerts(p){
-  return {character:characterAlerts(p).any,book:books.some((_,i)=>requirements(p,i).ready),
+  return {character:characterAlerts(p).any,book:pairs.some(q=>newPair(p,q))||books.some((_,i)=>requirements(p,i).ready),
     gear:gearAlert(p),shop:!!p.summon.pending||canDraw(p)};
 }
 export function compareDraw(p,{slot,id}){

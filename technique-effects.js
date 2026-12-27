@@ -1,5 +1,5 @@
 import {shatter} from './elements.js';
-import {bladeWind,quake} from './links.js';
+import {bladeWind,quake,openingLink,starFall} from './links.js';
 import {launchWind} from './whirlwind.js';
 import {erupt} from './rupture.js';
 import {summon} from './volley.js';
@@ -217,6 +217,7 @@ export function castArt(g,id,target){
     const hand=offset(start,a,Math.min(36,distance(start,p)*.42));
     const end=offset(start,a,art.range+74);
     g.sound('cast',id,a);
+    if(act.link)openingLink(g,act,start,p,a,base);
     switch(id){
       case 54:
         show(h,size*1.13,art.span,{follow:h});
@@ -589,6 +590,7 @@ export function castArt(g,id,target){
         show(p,r*2.5,1.44,{stars,period,under:true});
         pulses(7,period,j=>{
           const last=j===6,q={x:p.x+stars[j].x,y:p.y+stars[j].y};
+          if(act.link)starFall(g,q,base,last,j);
           show(q,r*(last?1.98:1.14),last?.54:.31,{burst:true,last,turn:j*.89});
           later(.093,()=>disc(q,r,{last}));
         });break;

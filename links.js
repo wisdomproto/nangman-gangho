@@ -1,16 +1,30 @@
+import {tier} from './masters.js';
 import {activeDeck} from './codex.js';
 
 // First art is the trigger. The partner remains independently usable.
 export const pairs=[
+  {id:12,partner:13,name:'낙엽참',effect:'세 갈래 잎새 검기가 적을 관통해요. 같은 적은 한 번만 베어요.'},
+  {id:14,partner:15,name:'매화폭권',effect:'주먹이 닿은 자리에 매화가 세 번 피어나요. 마지막 꽃은 더 넓게 폭발해요.'},
+  {id:16,partner:18,name:'월영비각',effect:'발끝에서 초승달 두 개가 갈라져 날아가고 다시 만나 두 번 벨 수 있어요.'},
+  {id:17,partner:19,name:'파천권',effect:'주먹 앞에서 지면이 차례로 솟아올라 일직선으로 적을 휩쓸어요.'},
+  {id:22,partner:20,name:'귀영살',effect:'축지한 자리에서 그림자 세 개가 가까운 적을 나눠 덮쳐요. 한 명만 있으면 공격이 집중돼요.'},
+  {id:24,partner:52,name:'뇌광십자',effect:'두 검로를 따라 번개가 흐르고 교차점에 벼락이 떨어져요.'},
+  {id:27,partner:28,name:'빙익천파',effect:'좌우로 퍼지는 얼음 날개를 따라 빙주가 솟아요. 양쪽 날개에 각각 한 번씩 맞아요.'},
+  {id:30,partner:11,name:'설화검우',effect:'적을 나눠 노린 서리검 네 자루가 차례로 떨어져 얼음 파편을 퍼뜨려요.'},
+  {id:31,partner:33,name:'만침귀원',effect:'두 차례 은침이 안으로 휘감기며 적을 꿰뚫고 중심에서 한 번 더 폭발해요.'},
+  {id:36,partner:37,name:'칠성화겁',effect:'일곱 별마다 불덩이가 떨어져요. 마지막 별은 더 크게 폭발하며 화상을 입혀요.'},
   {id:26,partner:43,name:'빙화쇄성',effect:'탄지신통이 처음 맞힌 적 3명까지 얼음 파편이 터져요. 빙결된 적은 얼음을 깨며 파편 피해가 2배가 돼요.'},
   {id:4,partner:3,name:'태양화룡',effect:'세 용이 태양의 불꽃을 두르고, 마지막으로 물어뜯은 자리에 화염 폭발과 화상을 남겨요.'},
   {id:40,partner:48,name:'만검회풍',effect:'회오리 안에서 비검 여덟 자루가 회전해요. 돌풍 사이에 네 번 더 베고 마지막에는 바깥으로 쇄도해요.'},
   {id:44,partner:50,name:'천마지진',effect:'착지한 자리에서 여섯 갈래 균열이 세 번 뻗어요. 갈라지는 지점을 따라 적이 다시 맞아요.'},
   {id:2,partner:32,name:'육맥뇌광',effect:'여섯 검기가 처음 맞힌 적에서 뇌격이 갈라져 가까운 적을 네 번까지 타격해요. 주변에 적이 없으면 첫 대상에 낙뢰가 떨어져요.'}
-];
+].map((q,i)=>({...q,group:Math.floor(i/5),need:3+2*Math.floor(i/5)}));
+export const pairLevel=(p,q)=>tier(p,q.id)+tier(p,q.partner);
+export const unlocked=(p,q)=>!!(p.owned[q.id]&&p.owned[q.partner]&&pairLevel(p,q)>=q.need);
+export const newPair=(p,q)=>unlocked(p,q)&&!p.seenPairs?.[q.id];
 export function activePairs(p){
   const deck=activeDeck(p);
-  return pairs.filter(({id,partner})=>deck.includes(id)&&deck.includes(partner)&&p.owned[id]&&p.owned[partner]);
+  return pairs.filter(q=>deck.includes(q.id)&&deck.includes(q.partner)&&unlocked(p,q));
 }
 const valid=(g,e)=>e.hp>0&&!(e.seal>g.time);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -99,5 +113,92 @@ export function quake(g,floor,dir,base){
       g.sound('impact',50,0);
       if(!g.reducedMotion)g.shake=Math.max(g.shake,2+n);
     });
+  }
+}
+
+const shift=(p,a,r)=>({x:p.x+r*Math.cos(a),y:p.y+r*Math.sin(a)});
+const form=(g,p,kind,time,dir=0,size=0,path)=>g.visual('linkForm',p,time,{kind,dir,size,path});
+export function starFall(g,q,base,last,j){
+  form(g,q,'meteor',.31,j%2?.48:-.48,last?270:160);
+  later(g,.31,()=>{
+    form(g,q,'flare',.52,0,last?320:198);
+    burst(g,q,last?145:88,base*(last?.88:.39),37,'meteor');
+  });
+}
+export function openingLink(g,act,start,p,a,power){
+  const id=act.id,side=a+Math.PI/2;
+  function hit(q,r,k,art=id,seen){burst(g,q,r,k*power,art,act.link.name,seen)}
+  // The renderer samples the same world curve as the collision checks.
+  function fly(kind,path,time,r,k,seen,art=id){
+    form(g,start,kind,time,0,0,path);
+    for(let i=1;i<=14;i++)later(g,time*i/14,()=>hit(path(i/14),r,k,art,seen));
+  }
+  switch(id){
+    case 12:{
+      const seen=new Set();
+      for(const sign of [-1,0,1])fly('leaf',t=>shift(shift(start,a,335*t),side,sign*122*t+13*Math.sin(7*t)),.41,36,.76,seen);
+      break;
+    }
+    case 14:
+      for(let j=0;j<3;j++)later(g,.094*j+.048,()=>{
+        const q=shift(p,side,[34,-34,0][j]);
+        form(g,q,'petals',.46,a+j*2,j===2?225:130);
+        hit(q,j===2?105:62,j===2?.62:.35);
+      });
+      break;
+    case 16:
+      for(const sign of [-1,1])fly('moon',t=>shift(shift(start,a,360*t),side,sign*65*Math.sin(Math.PI*t)),.43,55,.46,new Set());
+      break;
+    case 17:{
+      const seen=new Set();
+      for(let j=0;j<6;j++)later(g,j*.062,()=>{
+        const q=shift(start,a,55+j*62);
+        form(g,q,'earth',.49,a,140+j*24);
+        hit(q,66+j*6,.78,id,seen);
+      });
+      break;
+    }
+    case 22:case 30:{
+      const claw=id===22,used=new Set();
+      for(let j=0;j<(claw?3:4);j++)later(g,claw?.12+.105*j:.18+.19*j,()=>{
+        if(claw&&(act.cancelled||g.hero.dash?.manual))return;
+        const pool=g.mobs.filter(e=>valid(g,e)&&distance(e,p)<(claw?230:320));
+        pool.sort((x,y)=>Number(used.has(x))-Number(used.has(y))||distance(x,p)-distance(y,p));
+        const e=pool[0];if(!e)return;
+        used.add(e);
+        const q=point(e),angle=a+j*2.4;
+        if(claw)form(g,q,'claw',.34,angle,173);
+        else form(g,q,'sleet',.28,j%2?.4:-.4,204);
+        later(g,claw?.08:.28,()=>{
+          if(!claw)form(g,q,'ice',.43,0,168);
+          hit(q,claw?74:85,claw?.31:.39,claw?20:27);
+        });
+      });
+      break;
+    }
+    case 24:
+      for(let j=0;j<2;j++)later(g,.17*j,()=>{
+        const dir=a+(j?-.76:.76);
+        fly('spark',t=>shift(p,dir,390*t-195),.23,42,.37,new Set(),52);
+      });
+      later(g,.39,()=>{form(g,p,'bolt',.49,0,238);hit(p,113,.63,52)});
+      break;
+    case 27:
+      for(const sign of [-1,1]){
+        const seen=new Set();
+        for(let j=0;j<5;j++)later(g,.075*j+.1,()=>{
+          const q=shift(shift(p,side,sign*j*46),a,6*j*j);
+          form(g,q,'wing',.56,a+sign*.85,117+21*j);
+          hit(q,67,.42,id,seen);
+        });
+      }
+      break;
+    case 31:
+      for(let j=0;j<2;j++)later(g,.42*j,()=>{
+        const seen=new Set();
+        for(let n=0;n<8;n++)fly('needle',t=>shift(p,n*Math.PI/4+j*.38+(j?-1:1)*1.9*t,234*(1-t)),.53,47,.49,seen);
+      });
+      later(g,.96,()=>{form(g,p,'nova',.52,0,311);hit(p,152,.91)});
+      break;
   }
 }

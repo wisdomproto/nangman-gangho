@@ -1295,3 +1295,31 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 .linkDesc b{color:#07735d}
 #view .linkBook .spar canvas{width:100%;height:auto;display:block}
 #view .deckCell .linkStar{position:absolute;left:-4px;bottom:-2px;display:grid;place-items:center;width:23px;height:23px;background:#076755;border:2px solid #ffe19a;border-radius:50%;color:#ffed9a;font:17px/1 sans-serif;z-index:2;pointer-events:none}
+
+.linkGroups{display:flex;gap:6px}
+#view .linkBook .linkGroup{flex:1;background:#ffdda0;color:#713719;border:1px solid #c68b4e;border-radius:10px;padding:6px}
+#view .linkBook .linkGroup.chosen{background:#783c24;color:#fff2bb}
+
+#view :is(.pairOpen,.linkGroup,.pairInfo).notify{position:relative}
+#view :is(.pairOpen,.linkGroup,.pairInfo,.linkTab).notify:after{right:-4px;top:-4px;z-index:2}
+#view .artReveal>div:last-child>.discovery,#view .honorReward .discovery{color:#ffe177;font-size:19px;line-height:1.18}
+#view .discovery small{display:block;font-size:16px;letter-spacing:0;color:#fff4cb}
+#view .honorReward .discovery{text-align:center}
+
+.chamber-archive .gate{background-position:center,100% 58%;background-image:linear-gradient(90deg,#231336f2,#43134670,#21112bba),url('/murim/art/arenas.webp')}
+.chamber-archive .trialPrize .glyph{width:44px;height:44px}
+.archivePicker .gate{min-height:72px;border-radius:14px;justify-content:space-between;font-size:17px}
+.archivePicker .gate strong{font-size:23px}
+.archiveTabs,.archiveGrid{display:grid;gap:6px;margin:12px 0;grid-template-columns:repeat(3,minmax(0,1fr))}
+.archiveTabs button,.archiveGrid button{background:#fff3d1;border:2px solid #c88a51;border-radius:12px;padding:8px 2px;color:#612b19;font-size:18px}
+.archiveTabs button[aria-pressed=true]{background:#693324;color:#ffe7a0;border-color:#47201b}
+.archiveGrid{grid-template-columns:repeat(4,minmax(0,1fr));max-height:32vh;overflow:auto}
+.archiveGrid button{display:grid;justify-items:center;gap:4px;font-size:16px}
+.archiveGrid button[aria-pressed=true]{background:#fff1a0;border-color:#117060;box-shadow:inset 0 0 0 2px #23aa87}
+.archiveGrid small{font-size:14px;color:#775332}
+.archiveGrid p{grid-column:1/-1;text-align:center}
+.archivePicker .glyph{width:59px;height:59px}
+.archivePrize{display:flex;align-items:center;gap:11px;padding:10px 14px;border-radius:14px;background:#51302b;color:#ffdd80;font-size:21px}
+.archivePrize small{display:block;color:#fff1d5;font-size:16px;margin-top:4px}
+.archivePicker p{text-align:center;font-size:17px;margin:12px 0}
+.archivePicker .foot .go{flex:1}

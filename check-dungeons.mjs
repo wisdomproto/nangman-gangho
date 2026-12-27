@@ -1,8 +1,9 @@
+import {artGrade,grades} from './codex.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {activities} from './activities.js';
 import {fresh} from './progress.js';
-import {complete, dungeon, rewardTicket, trials} from './economy.js';
+import {archiveRun,awardManual,resetPeriods,complete, dungeon, rewardTicket, trials} from './economy.js';
 
 // This test file runs in its own process. Treat ads as local previews throughout.
 globalThis.window={location:{hostname:'127.0.0.1'}};
@@ -51,7 +52,7 @@ test('Sweep shows its own reward before spending and leaves no receipt on other 
   assert.match(screen.html,/흑풍채 1층 소탕 · 열쇠 1개 · 소환석 1,000개/);
   ui.command('sweep:chase');
   assert.equal(p.stones-before,dungeon('chase',1).amount);
-  assert.deepEqual(p.activities.keys,{gold:2,xp:2,chase:1,mine:2});
+  assert.deepEqual(p.activities.keys,{gold:2,xp:2,chase:1,mine:2,archive:2});
   const receipts=screen.html.split('</section>').filter(card=>card.includes('role="status"'));
   assert.equal(receipts.length,1);
   assert.match(receipts[0],/chamber-chase[\s\S]*소탕 완료 · 소환석 1,000개 획득/);
@@ -89,7 +90,7 @@ test('Only a victory can start a streak and returning to the list cancels its co
   assert.doesNotMatch(screen.html,/연속 중단/);
   ui.tickClear(4);
   assert.deepEqual(runs.map(d=>[d.kind,d.level]),[['xp',1],['xp',2],['xp',3],['mine',1]]);
-  assert.deepEqual(p.activities.keys,{gold:2,xp:2,chase:2,mine:2});
+  assert.deepEqual(p.activities.keys,{gold:2,xp:2,chase:2,mine:2,archive:2});
 });
 
 test('a blocked chapter links to both requirements and shows the optional ad after training',()=>{
@@ -108,4 +109,58 @@ test('a blocked chapter links to both requirements and shows the optional ad aft
   ui.command('offer:seal');
   assert.match(screen.html,/data-do="watch:seal"/);
   assert.match(screen.html,/data-do="entry"/);
+});
+
+test('Archive first win and sweeps pay only the chosen learned art and share a daily key pool',()=>{
+  const {ui,runs,p,screen}=board();
+  ui.dungeons();
+  ui.command('trial:archive');
+  ui.command('archiveFight:14');
+  assert.equal(runs.length,0);
+  ui.command('archiveFight:12');
+  assert.equal(runs[0].manual,12);
+  assert.equal(p.pages[12],0);
+  ui.result(runs[0],{counters:1},'10');
+  assert.equal(p.pages[12],2);
+  assert.equal(p.activities.best.xp,0);assert.equal(p.xp,0);
+  assert.equal(p.activities.keys.archive,2);
+  ui.result(runs[0],{},'10');
+  assert.equal(p.pages[12],2);
+  ui.command('archive:0:13');
+  assert.match(screen.html,/소탕 · 열쇠 1개/);
+  for(let i=0;i<3;i++)ui.command('archiveSweep:13');
+  assert.equal(p.pages[13],2);assert.equal(p.activities.keys.archive,0);
+  assert.equal(p.activities.keys.xp,2);
+  assert.ok(rewardTicket(p,'archive').grant());
+  assert.equal(p.activities.keys.archive,1);
+  assert.ok(rewardTicket(p,'archive').grant());
+  assert.equal(rewardTicket(p,'archive'),null);
+});
+test('Archive save failure keeps the key and the original page count',()=>{
+  const {ui,p}=board(false);
+  ui.dungeons();p.activities.archives[0]=true;
+  ui.command('archive:0:12');ui.command('archiveSweep:12');
+  assert.equal(p.activities.keys.archive,2);assert.equal(p.pages[12],0);
+});
+
+test('Archive grades get harder and each pays once regardless of chosen book or day',()=>{
+  const p=fresh(),today=Date.now();
+  p.owned.fill(1);
+  let hp=0,attack=0;
+  for(const grade of grades.keys()){
+    const ids=p.owned.map((_,id)=>id).filter(id=>artGrade(id)===grade);
+    const d=archiveRun(p,ids[0]);
+    assert.ok(d.hp>hp&&d.attack>attack);
+    hp=d.hp;attack=d.attack;
+    assert.equal(awardManual(p,d,true,today),0);
+    assert.equal(awardManual(p,d,false,today),2);
+    assert.equal(awardManual(p,archiveRun(p,ids[1]),false,today),0);
+  }
+  assert.equal(p.activities.keys.archive,2);
+  const run=archiveRun(p,12);
+  assert.equal(awardManual(p,run,true,today),1);
+  assert.equal(p.activities.keys.archive,1);
+  resetPeriods(p,today+86400000);
+  assert.equal(p.activities.keys.archive,2);
+  assert.equal(awardManual(p,run,false,today+86400000),0);
 });

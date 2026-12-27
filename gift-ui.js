@@ -4,7 +4,7 @@ import {rewardCards} from './menus.js';
 import {adSource} from './rewarded.js';
 
 const fmt=n=>n.toLocaleString('ko-KR');
-const names={stones:'소환석',ore:'강화석',coins:'금화',xp:'경험치',insight:'수련점'};
+const names={stones:'소환석',ore:'강화석',coins:'금화',xp:'경험치',insight:'공용 비급'};
 const items=loot=>Object.entries(loot).map(([kind,qty])=>({kind,qty}));
 const icons={stones:'crystal',coins:'glyph g13',ore:'drop ore',xp:'drop experience',insight:'lotusPoint'};
 const labels={rookie:'신입 협객 7일 선물',weekly:'하루 한 번 · 7일마다 반복',away:'떠나 있던 시간의 몫',mail:'강호에서 온 편지',tasks:'과제를 완수하고 추가 선물을 받으세요',wanted:'제한 시간 안에 적을 처치하세요'};

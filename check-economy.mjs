@@ -178,7 +178,7 @@ assert.equal(a.keys.gold,2);
   const x=fresh(),a=x.activities;
   a.keys={gold:0,xp:1};a.best={gold:4,xp:2};
   resetPeriods(x);
-  assert.deepEqual(a.keys,{gold:0,xp:1,chase:2,mine:2});
+  assert.deepEqual(a.keys,{gold:0,xp:1,chase:2,mine:2,archive:2});
   assert.deepEqual(a.best,{gold:4,xp:2,chase:0,mine:0});
 }
 for(const kind of ['xp','gold','chase','mine']){

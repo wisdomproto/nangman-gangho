@@ -157,7 +157,7 @@ export function playUpgrade(dialog,markup){
   host.insertAdjacentHTML('beforeend',markup);
   const banner=host.lastElementChild;
   banner.classList.add('artResult');
-  const duration=1550;
+  const duration=banner.querySelector('.discovery')?3000:1550;
   const preview=host.querySelector('.spar');
   if(preview){
     const shelf=host.querySelector('.shelf');

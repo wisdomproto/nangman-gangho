@@ -1,7 +1,7 @@
-import {campaignGate,resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claim,claimAll,offers,available,rewardTicket,trials,dungeon,complete,dailyKeys} from './economy.js';
+import {archiveRun,awardManual,campaignGate,resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claim,claimAll,offers,available,rewardTicket,trials,dungeon,complete,dailyKeys} from './economy.js';
 import {canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarget,
   forgeNames,forgeOdds,forgeState,growthNames,growthRate,growthState,powerNames,rankedArts,assigned,requirements,drawProgress} from './progress.js';
-import {books} from './codex.js';
+import {books,grades,artGrade} from './codex.js';
 import {timeLimit} from './challenge.js';
 import {adSource,presentRewarded} from './rewarded.js';
 import {playReveal} from './menu-effects.js';
@@ -131,6 +131,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
   function dungeons(message='',focus=''){
     stopClimb();
     const a=resetPeriods(p);
+    if(!p.owned[chosen])chosen=rankedArts(p)[0]??12;
     const html=Object.keys(trials).map(kind=>{
       const best=a.best[kind],keys=a.keys[kind],d=dungeon(kind,best+1);
       const ready=available(p,kind),off=adSource(kind)==='off';
@@ -157,12 +158,65 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     }).join('');
     const footer=`<div class="trialFoot"><span>깬 층 소탕에만 열쇠 1개 사용<br>매일 자정 던전별 ${dailyKeys}개로 초기화</span>
       <button data-do="world"><i class="navIcon"></i>전장 지도 ›</button></div>`;
-    book('dungeons',sealRow()+html,'',{footer});
-    if(!Object.hasOwn(trials,focus))return;
+    book('dungeons',sealRow()+html+archiveCard(focus==='archive'?message:''),'',{footer});
+    if(focus!=='archive'&&!Object.hasOwn(trials,focus))return;
     const card=view.querySelector('.chamber-'+focus);
     card?.scrollIntoView({behavior:'instant',block:'nearest',inline:'nearest'});
     const toast=card?.querySelector('.trialToast');
     if(toast)setTimeout(()=>toast.remove(),2600);
+  }
+  let chosen=p.activities.manual??12;
+  const bookIcon=id=>'<span class="rankIcon grade'+artGrade(id)+'"><span class="glyph g'+books[id].icon+'"></span></span>';
+  function archiveCard(message){
+    const a=p.activities,left=available(p,'archive'),off=adSource('archive')==='off';
+    return `<article class="chamber chamber-archive">
+      <div class="gate">
+        <button class="trialTitle" data-do="trial:archive"><strong>장경각</strong><span>수호자와 일대일 대결</span></button>
+        <span class="keyCount">${keyIcon}${a.keys.archive}</span>
+        <button class="keyAd" data-do="extraKey:archive" ${left&&!off?'':'disabled'}>${adIcon}<span>${!left?'오늘 완료':off?'준비 중':'열쇠 +1'}</span></button>
+      </div>
+      <div class="trialBar"><span class="trialPrize">${bookIcon(chosen)}<span><small>등급별 첫 돌파 2권</small>전용 비급</span></span>
+        ${btn('trial:archive','비급 선택 ›')}</div>
+      ${message?'<div class="trialToast">'+message+'</div>':''}</article>`;
+  }
+  function archive(grade,id,message=''){
+    dungeonOrigin='archive';
+    const a=resetPeriods(p),known=rankedArts(p);
+    if(!grades[grade])grade=0;
+    const ids=known.filter(i=>artGrade(i)===grade);
+    const selected=ids.includes(id)?id:ids[0],clear=a.archives[grade],keys=a.keys.archive;
+    if(selected!=null)chosen=selected;
+    const run=archiveRun(p,selected);
+    const tabs=grades.map((name,i)=>`<button data-do="archive:${i}" aria-pressed="${i===grade}">${name}${a.archives[i]?' ✓':''}</button>`).join('');
+    const cards=ids.map(i=>`<button data-do="archive:${grade}:${i}" aria-pressed="${i===selected}">
+      ${bookIcon(i)}<span>${books[i].name}</span><small>보유 ${requirements(p,i).have}권</small></button>`).join('');
+    const rule=run&&!clear&&run.guardRate<1?'반격 전 피해 감소 '+Math.round((1-run.guardRate)*100)+'% · 제한 시간 30초':'등급마다 첫 승리 2권 · 이후 소탕 1권';
+    const action=!run?'':clear?btn('archiveSweep:'+selected,keys?'소탕 · 열쇠 1개':'열쇠 부족',keys>0):btn('archiveFight:'+selected,'무료 도전');
+    show('trialInfo','장경각 · 비급 선택',`<div class="archivePicker chamber-archive">
+      <div class="gate"><strong>${grade+1}층 · ${grades[grade]}</strong><span>${clear?'돌파 완료':'수호자 격파 · 30초'}</span><span class="keyCount">${keyIcon}${keys}</span></div>
+      <div class="archiveTabs">${tabs}</div>
+      <div class="archiveGrid">${cards||'<p>이 등급의 무공을 먼저 배워야 해요.</p>'}</div>
+      ${run?`<div class="archivePrize">${bookIcon(selected)}<div>${books[selected].name} 비급 +${clear?1:2}권<small>${clear?'소탕할 때마다 다른 비급을 골라도 돼요.':run.help}</small></div></div>`:''}
+      <p role="status">${message||rule}</p>
+      <div class="foot">${btn('dungeons:archive','던전 목록',true,'')}${action}</div></div>`);
+  }
+  function finishArchive(run,sweep,elapsed){
+    const id=run.manual,grade=run.level-1;
+    const next={...p,pages:p.pages.slice(),activities:structuredClone(p.activities)};
+    const amount=awardManual(next,run,sweep);
+    if(!amount)return archive(grade,id);
+    if(!save(next))return archive(grade,id,'저장 실패 · 열쇠를 쓰지 않았어요.');
+    const seal=next.activities.seals>p.activities.seals;
+    Object.assign(p,next);refresh();sound('towerClear');
+    show('trialClear','장경각 · '+grades[grade],`<div class="honorStage trialWon towerWin">
+      <canvas aria-hidden="true"></canvas><div class="honorTitle">${sweep?'소탕 완료':'돌파 성공'}</div>
+      <div class="honorIcon">${bookIcon(id)}</div>
+      <div class="honorReward"><strong>${books[id].name} 비급 +${amount}권</strong>
+        <span>보유 ${requirements(p,id).have}권${seal?' · 강호패 +1':''}</span></div></div>
+      <div class="trialRecord"><span>${sweep?'열쇠 −1':elapsed+'초'}</span><span>남은 열쇠 ${p.activities.keys.archive}개</span></div>
+      <div class="foot">${btn('dungeons:archive','던전 목록',true,'')}${btn('archive:'+grade+':'+id,'비급 선택')}</div>`);
+    const stage=view.querySelector('#content .trialWon');
+    if(stage)playReveal(stage,'lesson',p.skin);
   }
   function trialInfo(kind){
     dungeonOrigin=kind;
@@ -288,6 +342,15 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       }
       return;
     }
+    if(op==='archive')return archive(Number(key),Number(index));
+    if(op==='trial'&&key==='archive')return archive(artGrade(chosen),chosen);
+    if(op==='archiveFight'||op==='archiveSweep'){
+      const id=Number(key),run=archiveRun(p,id);
+      if(!run||chosen!==id)return;
+      if(op==='archiveSweep')return finishArchive(run,true);
+      if(!p.activities.archives[run.level-1]){stopClimb();launch(run)}
+      return;
+    }
     if(op==='entry')return entry();
     if(op==='jobs')jobs(key);
     if(op==='dungeons')return dungeons('',key);
@@ -319,6 +382,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     }
   }
   function result(d,arena,elapsed){
+    if(d.manual!=null)return finishArchive(d,false,elapsed);
     const seals=p.activities.seals,amount=complete(p,d.kind,d.level);
     if(!amount)return;
     const saved=save(p);
@@ -490,12 +554,13 @@ export function guideCopy(p,job,key){
     case 'learnNow':return [books[i].name+' 습득','먼저 무공을 익혀요.\n전투에 쓰려면 직접 장착해요.'];
     case 'upgrade':{
       const {need,left}=requirements(p,i);
-      const cost=[need>left?'비급 '+(need-left)+'권':'',left?'수련점 '+left+'점':''].filter(Boolean).join(' · ');
+      const cost=[need>left?'전용 비급 '+(need-left)+'권':'',left?'공용 비급 '+left+'권':''].filter(Boolean).join(' · ');
       return [books[i].name+' 강화',cost+' 소모\n무공을 한 단계 강화해요.'];
     }
     case 'world':return [trial.name+' 도전','강호에서 '+trial.name+'에 도전해요.\n'+trial.goal+' · 보상은 '+trial.reward+'예요.'];
     case 'dungeons':return [trial.name+' 입장','새 층은 무료로 도전해요.\n소탕할 때만 열쇠를 써요.'];
     case 'trial':{
+      if(arg==='archive')return ['장경각','배운 무공을 골라 전용 비급을 얻어요.'];
       const run=dungeon(arg,p.activities.best[arg]+1);
       const prize=arg==='gold'?'금화 '+fmt(run.first)+'냥':trialLoot(run,run.first);
       const tactic={gold:'중앙 금빛 칸에서 금종을 울려 금고를 회복해요.',xp:'바늘이 중앙 금빛 칸에 올 때 받아쳐요.',

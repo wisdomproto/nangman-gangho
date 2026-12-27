@@ -1,5 +1,5 @@
 import {parts,forgeNames,powerNames,trainingMax,forgeState,
-  activeDeck,openSlots,nextLesson,huntLevel,forgeIndex,gearGrade} from './codex.js';
+  artGrade,grades,activeDeck,openSlots,nextLesson,huntLevel,forgeIndex,gearGrade} from './codex.js';
 import {tier,bookProgress} from './masters.js';
 import {cleared} from './career.js';
 
@@ -355,10 +355,11 @@ const offers={
   double:{label:'전리품 2배',limit:3,context:true},
   bounty:{label:'현상금 2배',limit:3,context:true},
   revive:{label:'관문 부활',limit:5,context:true},
+  archive:{label:'장경각 열쇠 1개',limit:2,icon:'xp'},
   ...trialFields(t=>({label:t.name+' 열쇠 1개',limit:2,icon:t.icon}))
 };
 function ledger(){
-  return {seals:0,keys:trialFields(()=>dailyKeys),best:trialFields(()=>0),index:0,progress:0,repeat:period(0)};
+  return {seals:0,keys:{...trialFields(()=>dailyKeys),archive:dailyKeys},archives:[],best:trialFields(()=>0),index:0,progress:0,repeat:period(0)};
 }
 export function migrateOrders(p){
   const a=p.activities;
@@ -386,7 +387,9 @@ function resetPeriods(p,time=Date.now()){
     a.best[key]??=0;
     a.keys[key]??=dailyKeys;
   }
+  a.archives??=[];a.keys.archive??=dailyKeys;
   if(!a.daily||day>a.daily.id){
+    a.keys.archive=dailyKeys;
     for(const key of Object.keys(trials))a.keys[key]=dailyKeys;
     a.daily=period(day);a.views={};
   }
@@ -551,7 +554,7 @@ function rewardTicket(p,id,time=Date.now(),context=false){
       if(id==='seal')a.seals++;
       else if(id==='stones')p.stones+=offers.stones.amount;
       else if(id==='fortune'||id==='training')a[id]=Math.max(t,a[id]||0)+1800000;
-      else if(Object.hasOwn(trials,id))a.keys[id]++;
+      else if(id==='archive'||Object.hasOwn(trials,id))a.keys[id]++;
       record(p,'ad',1,t);
       return true;
     }
@@ -595,3 +598,25 @@ function complete(p,kind,level,sweep=false,time=Date.now()){
 }
 
 export {ledger,resetPeriods,mainJob,listJobs,claim,record,offers,available,rewardTicket,trials,dungeon,complete};
+
+// Use the duel combat rules, with independent clears and no tower XP.
+export function archiveRun(p,id){
+  const grade=artGrade(id);
+  if(!Number.isInteger(id)||grade==null||!p.owned[id])return null;
+  const depth=[1,3,6,12,17,20][grade],base=dungeon('xp',depth);
+  return {...base,manual:id,guardRate:[1,1,.85,.65,.4,.18][grade],level:grade+1,name:'장경각 · '+grades[grade],span:30,
+    help:grade>=4?'반격으로 방어를 깨세요. 놓치면 수호자가 체력 5%를 회복해요.':'수호자의 일격을 받아친 뒤 무공을 집중하세요.'};
+}
+export function awardManual(p,run,sweep=false,time=Date.now()){
+  const a=resetPeriods(p,time),d=archiveRun(p,run.manual);
+  if(!d||d.level!==run.level)return 0;
+  const grade=d.level-1;
+  if(sweep?!a.archives[grade]||a.keys.archive<1:a.archives[grade])return 0;
+  if(sweep)a.keys.archive--;
+  else a.archives[grade]=true;
+  const qty=sweep?1:2;
+  p.pages[d.manual]+=qty;
+  a.manual=d.manual;
+  record(p,'dungeon',1,time);
+  return qty;
+}

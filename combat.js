@@ -1,4 +1,4 @@
-import {activePairs} from './links.js';
+import {activePairs,openingLink} from './links.js';
 import {makeLane,constrain,entrance,laneClear,bossStep,resolve,remaining} from './challenge.js';
 import {arenaFoe,updateArena} from './arena.js';
 import {sunBursts} from './nine-suns.js';
@@ -227,6 +227,7 @@ export class Battle{
     if(!dot)power*=specialty(type,e.boss);
     if(this.arena?.vault&&this.arena.surge>this.time)power*=this.arena.boost;
     if(e.boss&&this.arena?.broken>this.time)power*=this.arena.exposed??1.65;
+    else if(e.boss&&this.trial?.guardRate!=null)power*=this.trial.guardRate;
     else if(e.boss&&this.trial?.kind==='xp'&&this.trial.level>=5)power*=.72;
     if(e.bound>this.time)power*=1.45;
     if(!dot&&this.trial?.kind==='career'&&this.trial.path===1&&techniques[type]?.category==='검법')power*=1.5;
@@ -344,6 +345,7 @@ export class Battle{
       const p={x:target.x,y:target.y};
       const face=Math.cos(dir)<0?-1:1;
       this.sound('cast',id,dir);
+      if(action.link)openingLink(this,action,{x:hero.x,y:hero.y},p,dir,force);
       if(id===12){
         this.visual('sweep',hero,.295,{dir,size:radius,kind:id});
         for(const e of this.mobs){

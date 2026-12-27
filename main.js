@@ -967,6 +967,7 @@ function command(key){
       if(modal==='defeat')close();
       events.command(key);break;
     case 'entry':case 'jobs':case 'supply':case 'claim':case 'claimAll':case 'trial':case 'sweep':
+    case 'archive':case 'archiveFight':case 'archiveSweep':
     case 'offer':case 'extraKey':case 'watch':case 'adMute':case 'skip':case 'climb':case 'trialInfo':events.command(key);break;
     case 'map':openMap();break;
     case 'journal':journal();break;

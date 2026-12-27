@@ -1241,7 +1241,7 @@ function drawFx(c,f,t,g){
       }
       break;
     }
-    case 'linkFan':case 'linkArc':case 'linkSun':case 'linkRift':case 'linkIce':drawLink(c,f,u,decal,g.reducedMotion);break;
+    case 'linkForm':case 'linkFan':case 'linkArc':case 'linkSun':case 'linkRift':case 'linkIce':drawLink(c,f,u,decal,g.reducedMotion);break;
     case 'beam':drawRay(c,f,a,decal,g.reducedMotion);break;
     case 'sun':drawSuns(c,f,t,decal,g.reducedMotion);break;
     case 'dragonBurst':dragonBurst(c,f,u,decal);break;

@@ -1278,3 +1278,20 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
  @keyframes giftStamp{from{opacity:0;transform:translateY(18px) scale(.35);filter:brightness(3)}}
  @keyframes giftBob{50%{translate:0 -4px;filter:drop-shadow(0 3px 6px #efa62e)}}
 }
+
+#view .pairOpen,#view .pairInfo{background:linear-gradient(#157968,#095044);color:#fff2bc;border:2px solid #f9c16c;border-radius:14px;box-shadow:0 2px #38190d;font-size:16px;padding:6px 9px;white-space:nowrap}
+#view .pairInfo{display:block;width:100%;margin:0 0 10px;min-height:40px}
+.linkTabs,.linkPair,.linkMember{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#view .linkBook .linkTabs{background:linear-gradient(#502b22,#351b1a);border-radius:15px;padding:8px 11px;margin-top:4px}
+#view .linkBook .linkTab{padding:5px;position:relative;border:2px solid transparent;border-radius:15px}
+#view .linkBook .linkTab.chosen{background:#c0822a;border-color:#ffed98;box-shadow:0 0 10px #ffce54}
+.linkBook .linkTab.paired:after{content:"✓";position:absolute;right:-2px;bottom:0;color:#fff;background:#00855f;border-radius:50%;width:20px}
+#view .linkBook .rankIcon .glyph{width:51px;height:51px;border-radius:11px;border-width:3px}
+#view .linkMember{border:2px solid #cb945d;border-radius:15px;color:#562b1e;background:#fff0cb;padding:8px;flex:1;justify-content:center;font-size:19px;min-height:75px}
+.linkMember small{display:block;font-size:14px;color:#87532b;margin-top:4px}
+.linkBook .subhead{padding:4px 1px}
+.linkBook .subhead span{color:#087056;font-size:16px}
+.linkDesc{color:#623524;background:#fff5db;border:2px solid #dda765;padding:10px 14px;line-height:1.42;border-radius:14px}
+.linkDesc b{color:#07735d}
+#view .linkBook .spar canvas{width:100%;height:auto;display:block}
+#view .deckCell .linkStar{position:absolute;left:-4px;bottom:-2px;display:grid;place-items:center;width:23px;height:23px;background:#076755;border:2px solid #ffe19a;border-radius:50%;color:#ffed9a;font:17px/1 sans-serif;z-index:2;pointer-events:none}

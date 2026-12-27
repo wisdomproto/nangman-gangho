@@ -1,3 +1,4 @@
+import {windBlades,drawLink} from './link-art.js';
 import {hd} from './hd-effects.js';
 import {drawSuns,gatherSuns} from './nine-suns.js';
 import {prepareDragon,drawDragon,gatherDragon,dragonContact,dragonBurst,dragonWave} from './dragon.js';
@@ -1240,6 +1241,7 @@ function drawFx(c,f,t,g){
       }
       break;
     }
+    case 'linkFan':case 'linkArc':case 'linkSun':case 'linkRift':case 'linkIce':drawLink(c,f,u,decal,g.reducedMotion);break;
     case 'beam':drawRay(c,f,a,decal,g.reducedMotion);break;
     case 'sun':drawSuns(c,f,t,decal,g.reducedMotion);break;
     case 'dragonBurst':dragonBurst(c,f,u,decal);break;
@@ -1610,6 +1612,7 @@ export function paint(canvas,map,g,w,h,view=null){
   const lights=lamps(g);illuminate(c,lights);
   for(const f of g.fx){
     if(f.under)drawFx(c,f,t,g);
+    if(f.swords)windBlades(c,f,t,false,decal);
     if(f.type==='whirlwind')drawWind(c,f,t,false,g.reducedMotion,decal,lit.whirlwind.sheet);
   }
   refract(c,g,x,y,vw,vh);
@@ -1671,7 +1674,10 @@ export function paint(canvas,map,g,w,h,view=null){
   for(const f of g.fx)if((f.type==='fade'||f.type==='mist')&&canSee(f))drawFx(c,f,t,g);
   for(const f of g.fx){
     if((f.type==='coin'||f.type==='shatter')&&!canSee(f))continue;
-    if(f.type==='whirlwind')drawWind(c,f,t,true,g.reducedMotion,decal,lit.whirlwind.sheet);
+    if(f.type==='whirlwind'){
+      drawWind(c,f,t,true,g.reducedMotion,decal,lit.whirlwind.sheet);
+      if(f.swords)windBlades(c,f,t,true,decal);
+    }
     else if(f.type!=='dragon'&&!f.under&&!['name','text','danger','fade','contact','gather','blink','mist','finisher'].includes(f.type))drawFx(c,f,t,g);
   }
   for(const f of g.fx)if(f.type==='gather'&&!behindHero(f))drawFx(c,f,t,g);

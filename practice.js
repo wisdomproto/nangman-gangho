@@ -1,3 +1,4 @@
+import {pairs} from './links.js';
 import {previewHD} from './hd-effects.js';
 import {Battle} from './combat.js';
 import {impactArt} from './impact-art.js';
@@ -10,7 +11,7 @@ export const battleArt=[...impactArt,'frost-wing','silk-bell','sword-dance','ink
 
 // Run actual attacks in a private sparring match. Its experience, loot, skill
 // timers and opponents never enter the saved campaign.
-export function practice(el,p,battle,id,variant,sound=()=>{},boss=false){
+export function practice(el,p,battle,id,variant,sound=()=>{},boss=false,mode){
   previewHD(id);
   const data={...p,step:battle.info.map*10,owned:p.owned.slice(),auto:false};
   data.owned[id]=Math.max(1,data.owned[id]);
@@ -19,6 +20,7 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false){
     data.decks=[[id,...Array(7).fill(null)]];
   }
   const g=new Battle(data,undefined,sound),h=g.hero;
+  if(mode)g.links=mode==='link'?pairs.filter(q=>q.id===id):[];
   const ray=id===2||id===26,dragon=id===4,sun=id===3;
   const dir=[0,2,4,26,44,50].includes(id)?variant*Math.PI/4:0,distance=dragon?378:id===0?130:id>=12?Math.min(174,techniques[id].range-18):200;
   g.preview=true;g.reducedMotion=battle.reducedMotion;

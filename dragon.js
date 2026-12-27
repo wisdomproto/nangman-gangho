@@ -1,3 +1,4 @@
+import {solarBite} from './links.js';
 import {arts} from './codex.js';
 import {dragonPose,trackDragon,releaseTime} from './dragon-rig.js';
 import {palmAnchor} from './forms.js';
@@ -62,7 +63,7 @@ export function launchDragon(g,origin,action,hit){
   for(const wing of [0,-1,1]){
     const start={x:origin.x+palm.x,y:origin.y+palm.y,s:0};
     const f=g.visual('dragon',origin,4.05,{dir,heading:dir,origin,wing,team,pass:0,visited:new Set(),
-      hit,group:g.lane?.group,camp:action.target.camp,start,path:[start],palm,travel:0});
+      hit,solar:!!action.link,group:g.lane?.group,camp:action.target.camp,start,path:[start],palm,travel:0});
     const enemy=!wing&&viable(g,f,action.target)?action.target:quarry(g,f);
     if(!enemy){f.done=true;continue}
     team.push(f);dive(f,enemy,g.time);
@@ -102,13 +103,17 @@ export function stepDragon(g,f,dt,strikeHeight){
     f.hit(other,direct?power:power*.61,{origin:center,dir:direct?f.dir:undefined,
       glance:!first&&!final,wing:f.wing,pass:f.pass});
   }
+  if(final&&f.solar)solarBite(g,center,f);
   g.visual('dragonWave',center,first?.56:.39,{radius,lift:f.lift,under:true});
   if(!final){
     g.visual('dragonBurst',center,first?.47:.34,{lift:f.lift,size:first?342:204});
     f.pass++;
     const next=quarry(g,f);
     if(next)dive(f,next,g.time);
-    else {f.withdraw=true;f.impactAt=g.time;f.duration=g.time-f.at+.36}
+    else {
+      if(f.solar)solarBite(g,center,f);
+      f.withdraw=true;f.impactAt=g.time;f.duration=g.time-f.at+.36;
+    }
   }
 }
 
@@ -253,6 +258,13 @@ export function drawDragon(c,f,t,decal,art,sheet,reduced){
   if(flow>.01)decal(c,f.start.x-f.x,f.start.y-f.y,72,72,fx,4,0,2.94,flow*.9);
   c.save();
   c.translate(jaw.x-f.x,jaw.y-f.y);c.rotate(f.face);c.scale(1,f.mirror);
+  if(f.solar&&pose.step>2){
+    for(let j=0;j<spine.length;j+=reduced?9:4){
+      const pos=spine[j],w=size*(1-j/spine.length*.58);
+      decal(c,pos.x,pos.y,w*1.52,w*1.33,'fissure',4,1,(age*10+j*.31)%3,.84*stream);
+    }
+    decal(c,0,0,size*1.48,size*1.48,'nine-suns',4,2,(age*8)%3,stream);
+  }
   if(!reduced&&pose.step>2){
     const mid=spine[Math.floor(spine.length*.54)];
     c.save();c.translate(mid.x,mid.y);c.rotate(mid.a*.55);

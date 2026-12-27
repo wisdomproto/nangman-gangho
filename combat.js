@@ -1,3 +1,4 @@
+import {activePairs} from './links.js';
 import {makeLane,constrain,entrance,laneClear,bossStep,resolve,remaining} from './challenge.js';
 import {arenaFoe,updateArena} from './arena.js';
 import {sunBursts} from './nine-suns.js';
@@ -30,6 +31,7 @@ export class Battle{
   }
   refresh(){
     const before=this.status?.max||0;
+    this.links=activePairs(this.p);
     this.status=stats(examProfile(this.p,this.trial));
     if(this.trial?.kind==='career'){
       if(this.trial.path===2)this.status.crit=Math.min(1,this.status.crit+.20);
@@ -86,7 +88,8 @@ export class Battle{
   // neither steering nor a new automatic cast can steal the stance.
   stance(id,target,dir,wind,delay){
     const h=this.hero,at=this.time,art=techniques[id],hold=art?.hold||0;
-    const action=h.state={at,wind,id,a:dir,hold,target};
+    const link=this.links.find(pair=>pair.id===id);
+    const action=h.state={at,wind,id,a:dir,hold,target,link};
     h.followThrough=null;
     h.angle=dir;
     if(hold){
@@ -97,7 +100,7 @@ export class Battle{
     }
     if(art){
       this.cds[id]=at+art.cd*this.status.cooldown;
-      this.visual('name',h,Math.max(.74,wind+.34),{txt:books[id].name,action});
+      this.visual('name',h,Math.max(.74,wind+.34),{txt:link?.name??books[id].name,action});
     }
     this.cooldown=at+wind+Math.max(hold,delay);
     return action;
@@ -402,7 +405,7 @@ export class Battle{
     this.event(wind,()=>{
       if(action.cancelled||((id===3||id===4)&&wave!==this.lane?.group))return;
       this.sound('cast',id,action.a);
-      const hit=(e,n,impact)=>this.damage(e,n*mult,id,impact);
+      const hit=(e,n,impact)=>this.damage(e,n*mult,impact?.link==='sun'?3:id,impact);
       if(roaming){origin.x=h.x;origin.y=h.y}
       if(id===0){
         const victim=this.aimSword(action);

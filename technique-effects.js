@@ -1,4 +1,5 @@
 import {shatter} from './elements.js';
+import {bladeWind,quake} from './links.js';
 import {launchWind} from './whirlwind.js';
 import {erupt} from './rupture.js';
 import {summon} from './volley.js';
@@ -340,8 +341,11 @@ export function castArt(g,id,target){
         });
         break;
       }
-      case 40:
-        launchWind(g,start,end,art,disc,later);break;
+      case 40:{
+        const wind=launchWind(g,start,end,art,disc,later);
+        if(act.link)bladeWind(g,wind,base,r,later);
+        break;
+      }
       case 31:{
         const period=(art.span-.36)/3;
         show(p,size,art.span+.16,{period,sequence:0,under:true,vortex:true});
@@ -664,6 +668,7 @@ export function castArt(g,id,target){
           if(act.cancelled||h.state!==act)return;
           act.landedAt=g.time;
           const floor=point(h);
+          if(act.link)quake(g,floor,a,base);
           show(floor,2*r,.52,{under:true,ground:true});
           show(floor,2*r,.48,{impact:true,under:true});
           // The contact and the expanding fault line are one hit per victim.

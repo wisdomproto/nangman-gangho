@@ -40,8 +40,8 @@ const menus=createMenus({p,show,refresh,sound,say,exit:close,
   launchExam(run){
     announcement=0;battle.begin(true,true,run);close();
   },
-  demo(i,variant){
-    repeatDemo=()=>{silenceArts();demoTick=practice(i,variant);demoTick(0)};
+  demo(i,variant,mode){
+    repeatDemo=()=>{silenceArts();demoTick=practice(i,variant,mode);demoTick(0)};
     repeatDemo();
   }});
 const onboarding=createOnboarding(view,p,()=>({active:!!battle&&!battle.lane,modal,summoning:menus.summoning}),stopInput);
@@ -582,8 +582,8 @@ function world(){
     </div>${foot(action('dungeons','‹ 던전 목록')+action('journal','강호록')+action('map','전체 지도','green'))}</div></div>`);
   paintMap($('regionMap'),battle,w,h,true);
 }
-function practice(id,variant){
-  return showPractice($('demonstration'),p,battle,id,variant,sound);
+function practice(id,variant,mode){
+  return showPractice($('demonstration'),p,battle,id,variant,sound,false,mode);
 }
 function openMap(){
   const {act,stage,map}=battle.info;

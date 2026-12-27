@@ -1,3 +1,4 @@
+import {iceBlast,thunderChain} from './links.js';
 import {techniques,sixSwords,fingerRay} from './codex.js';
 import {burstArt} from './impact-art.js';
 import {drawPrism} from './prism.js';
@@ -68,7 +69,7 @@ function castRays(g,id,target){
       // The early colours linger until the fan opens. Hit timing still ends
       // at the advancing front, and the final ray keeps its original lifetime.
       const afterglow=(art.pulses-1-index)*art.interval*.82;
-      g.visual('beam',origin,art.life+afterglow,{id,dir,index,ray,wave,angle,ux,uy,view,
+      g.visual('beam',origin,art.life+afterglow,{id,dir,index,ray,wave,angle,ux,uy,view,link:action.link,
         speed:art.speed,width:art.width,power,front:0,hit:new Set()});
     };
     fire(0);
@@ -104,7 +105,9 @@ function focusRay(g,f,next,strikeHeight){
   contacts.sort((a,b)=>(a.d-a.e.r)-(b.d-b.e.r));
   for(const {e,d} of contacts){
     f.hit.add(e);
+    const frozen=e.frozen>g.time;
     g.damage(e,f.power,26,{dir:f.angle,last:false});
+    if(f.link)iceBlast(g,f,e,frozen);
     if(e.hp<=0)continue;
     f.front=Math.max(1,Math.min(ray.length,d));
     f.lock=e;f.lockAt=g.time;f.count=1;
@@ -125,6 +128,7 @@ function stepRay(g,f,strikeHeight){
     if(along<f.front-e.r-12||along>next+e.r)continue;
     if(Math.abs(dx*uy-dy*ux)>e.r+f.width)continue;
     f.hit.add(e);
+    if(f.link&&!ray.chained){ray.chained=true;thunderChain(g,e,f.power)}
     const offset=f.view.dy*(1-1.38*Math.max(0,along)/ray.length);
     g.damage(e,f.power,f.id,{dir:f.angle,raise:Math.min(e.size*.4,-offset),index:f.index});
   }
@@ -134,7 +138,11 @@ function drawRay(c,f,age,decal,reduced){
   if(f.done||f.front<1)return;
   c.translate(f.view.x,f.view.y);
   c.rotate(f.view.a);
-  if(f.id===2)return drawPrism(c,f,age,decal,reduced);
+  if(f.id===2){
+    drawPrism(c,f,age,decal,reduced);
+    if(f.link)decal(c,0,0,f.front*f.view.scale,100,'thunder',4,0,3*age/f.duration,1-age/f.duration,0);
+    return;
+  }
   const front=f.front*f.view.scale,k=age/f.duration;
   const fade=1-Math.min(1,Math.max(0,(k-.53)/.47));
   const reach=Math.min(1,f.front/f.ray.length);
@@ -145,7 +153,8 @@ function drawRay(c,f,age,decal,reduced){
   const core=(reduced?6:7.2+2*Math.sin(k*Math.PI))*(.58+.42*fade);
   decal(c,0,-height*.02,front,height,'meridian-rays',4,0,phase,fade,0);
   c.save();
-  c.globalAlpha=fade*.88;c.fillStyle='#fd178e';
+  if(f.link)decal(c,0,0,front,108,'glacier',4,2,phase,fade*.85,0);
+  c.globalAlpha=fade*.88;c.fillStyle=f.link?'#27dfff':'#fd178e';
   c.fillRect(0,-core*.9,front,core*1.8);
   c.globalAlpha=fade;c.fillStyle='#fff6ff';
   c.fillRect(0,-core*.5,front,core);

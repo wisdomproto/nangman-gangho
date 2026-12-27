@@ -28,6 +28,7 @@ function launchWind(g,start,end,art,disc,later){
       disc({x:f.x,y:f.y},art.radius,{pull:!last,last,drift,dir:last?f.dir:undefined});
     });
   }
+  return f;
 }
 
 // Helical flow in screen space. z is height above the foot, sin(angle) gives

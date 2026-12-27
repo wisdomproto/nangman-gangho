@@ -5,7 +5,7 @@ import {burstArt,storm} from './impact-art.js';
 const unit=v=>Math.min(1,Math.max(0,v));
 const ease=v=>1-(1-unit(v))**3;
 const pi=Math.PI;
-function ink(c,row,x,y,w,phase,alpha){
+export function ink(c,row,x,y,w,phase,alpha){
   const img=atlas['ink-blades'],sw=img.width/4,sh=img.height/4,h=w*sh/sw;
   if(hd(c,'ink'+row,Math.min(3,phase)*7/24,x,y,w,h,alpha))return;
   const col=Math.floor(phase),blend=phase-col;

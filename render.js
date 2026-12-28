@@ -1363,7 +1363,7 @@ function drawFx(c,f,t,g){
       const size=f.actor.size*(1-.59*u);
       const img=f.actor.raider?atlas[f.actor.raider.sheet]:f.actor.region!=null&&atlas[foeSheet(f.actor.region)];
       if(img)drawFallen(c,img,f.actor,size,-f.side);
-      else if(!f.actor.chief||!masterBody(c,f.actor,-f.side,null,size))
+      else if((!f.actor.chief&&f.actor.rival==null)||!masterBody(c,f.actor,-f.side,null,size))
         cell(c,f.actor.sheet,f.actor.type,0,0,0,size,-f.side);
       break;
     }

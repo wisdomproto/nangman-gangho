@@ -760,6 +760,31 @@
     "bytes": 195170,
     "sha256": "9c702cf17f4dafab0dc1ccbbf98f63d32f653f442748ca3c3055c8f699048057"
   },
+  "rivals-0.webp": {
+    "bytes": 990618,
+    "sha256": "11ad86b7679b0b3ffa005ced3c2054cafa51a6d29d0f9fd7eca6ac2f5590009f",
+    "versioned": true
+  },
+  "rivals-1.webp": {
+    "bytes": 977784,
+    "sha256": "7ca3bf3d7e1dae8869a467b7a1f118692cb044f459f34a9592138c1cb7a8078a",
+    "versioned": true
+  },
+  "rivals-2.webp": {
+    "bytes": 932028,
+    "sha256": "e44f2c28f6d60acf4af9533351ffb2e737ef065fa21320dc678426957837ab58",
+    "versioned": true
+  },
+  "rivals-3.webp": {
+    "bytes": 910678,
+    "sha256": "56eea0f83675ce93505271930443a018a0138f2516a52de6f80e5373dec5a5c2",
+    "versioned": true
+  },
+  "rivals-4.webp": {
+    "bytes": 960476,
+    "sha256": "b6af330c00d993d01d675f661a2a155ba4588c5b95cb6ca820e7062ded0f7bb2",
+    "versioned": true
+  },
   "scene.webp": {
     "bytes": 319034,
     "sha256": "a68c6d681e64d86a84658b4d8d84d5385ee4c45e3b08b509879217bd93e07609"

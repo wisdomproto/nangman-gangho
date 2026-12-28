@@ -31,6 +31,7 @@ import {Battle} from './combat.js';
 import {switchAudio,sound,silenceArts,scoreFor} from './sound.js';
 import {clamp} from './terrain.js';
 
+import {rivalMenu} from './rival-ui.js';
 const $=id=>document.getElementById(id);
 const p=restore(),screenEl=$('screen'),view=$('view'),cover=$('cover'),canvas=$('field');
 const overlay=$('overlay'),content=$('content'),panel=$('panel');
@@ -44,6 +45,10 @@ const menus=createMenus({p,show,refresh,sound,say,exit:close,
     repeatDemo=()=>{silenceArts();demoTick=practice(i,variant,mode);demoTick(0)};
     repeatDemo();
   }});
+const album=rivalMenu({p,content,show,save,refresh,sound,
+  preview:tick=>{demoTick=tick;tick(0)},
+  launch:run=>{announcement=0;battle.begin(true,true,run);close()}
+});
 const onboarding=createOnboarding(view,p,()=>({active:!!battle&&!battle.lane,modal,summoning:menus.summoning}),stopInput);
 let raidRequest=0;
 const events=activities({p,show,save,refresh,sound,say,view,adAudio:active=>switchAudio(active?{...p,sound:false}:p),launch:async d=>{
@@ -360,7 +365,7 @@ function roadHud(g){
   $('chain').setAttribute('aria-pressed',String(p.continuous));
   $('mission').hidden=!intro;
   if(intro){
-    const exam=g.trial?.kind==='career'?g.trial:null;
+    const exam=['career','rival'].includes(g.trial?.kind)?g.trial:null;
     write($('missionTitle'),exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관');
     write($('missionGoal'),g.arena?(g.arena.archive?'떠다니는 비급을 1번부터 순서대로 누르세요':g.arena.chase?'도적 셋 추격 · 질주할 때 포박':g.arena.mine?'광맥 4개 채굴 · 낙석 쳐내기':
       g.arena.vault?'중앙에 맞춰 금종 울리기':'중앙에 맞춰 받아치기'):
@@ -474,7 +479,7 @@ function hud(){
   const entry=campaignGate(p);
   write($('targetStage'),entry.locked?(entry.tower<entry.goal?'연무탑 '+entry.goal+'층':'강호패 '+entry.seals+'/'+entry.need):stageNum+'  ·  '+timeLimit+'초');
   const tag=lane?(danger?'두목전':(lane.group+1)+'/'+lane.groups.length+' 무리'):stage===5?'중간 보스':stage===10?'두목':hasGuard(p.step)?'정예':'';
-  const exam=g.trial?.kind==='career'?g.trial:null;
+  const exam=['career','rival'].includes(g.trial?.kind)?g.trial:null;
   const arena=g.arena,vault=arena?.vault;
   const task=arena?.archive?(arena.open?'수호령 처치':arena.wrong>g.time?'순서가 틀렸어요':(arena.step+1)+'번 비급을 누르세요'):arena?.mine?'광맥 수호령':arena?.chase?arena.target.raider.name:'';
   const score=arena?.mine?'격파':arena?.chase?'포박':'반격';
@@ -613,6 +618,7 @@ function changeAudio(channel){
   if(modal==='pause')pause();
   if(demoTick){
     const button=view.querySelector('[data-do="audio:effects"]');
+    if(!button)return;
     button.textContent=p.sound&&p.effects?'효과음 켬':'효과음 끔';
     button.setAttribute('aria-pressed',String(p.sound&&p.effects));
     if(p.sound&&p.effects)repeatDemo();
@@ -829,7 +835,8 @@ function next(){
     const run=battle.trial,arena=battle.arena;
     const elapsed=(battle.lane.span-remaining(battle)).toFixed(1);
     returnField();
-    if(run.kind==='career')menus.examResult(run,'',elapsed);
+    if(run.kind==='rival')album.result(run,'',elapsed);
+    else if(run.kind==='career')menus.examResult(run,'',elapsed);
     else events.result(run,arena,elapsed);
     return;
   }
@@ -870,6 +877,10 @@ function lost(){
   const {trial,boss,reason}=battle;
   if(!trial)coachGate(p);
   save(p);
+  if(trial?.kind==='rival'){
+    const message=reason+' · 상대 체력 '+Math.ceil(100*boss.hp/boss.max)+'% 남음';
+    returnField();album.result(trial,message);return;
+  }
   if(trial?.kind==='career'){
     const message=reason+' · '+trial.target+' 체력 '+Math.ceil(boss.hp/boss.max*100)+'% 남음';
     returnField();menus.examResult(trial,message);return;
@@ -966,6 +977,9 @@ function command(key){
     case 'challenge':if(modal==='victory')crossGate(()=>challenge(true));else challenge();break;
     case 'title':goHome();break;
     case 'pause':pause();break;
+    case 'rivals':album.open(value===undefined?undefined:i);break;
+    case 'moveRival':album.move(i);break;
+    case 'fightRival':album.fight(i);break;
     case 'world':world();break;
     case 'shop':menus.home('shop');break;
     case 'dungeons':
@@ -1072,7 +1086,8 @@ $('leaveLane').onclick=()=>{
   if(modal)return;
   const run=battle.trial;save(p);
   if(battle.arena)events.stopClimb();
-  if(run?.kind==='career'){returnField();menus.examResult(run,'시험 중단')}
+  if(run?.kind==='rival'){returnField();album.result(run,'비무 중단')}
+  else if(run?.kind==='career'){returnField();menus.examResult(run,'시험 중단')}
   else returnField('도전을 중단했어요');
 };
 $('chain').onclick=()=>{

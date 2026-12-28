@@ -49,7 +49,7 @@ export function castDuel(g,e,chosen){
   const reach=e.chief?e.size*.78:61;
   const land=limit(aim-dir*reach),through=limit(aim+dir*82);
   const travel=rush?through:jump||row===0?land:sx;
-  const a=e.cast={art,at,impact,dir,rank,path,map,sx,sy,x:aim,y,travel,rush,jump,grand,
+  const a=e.cast={art,rival:book.rival,tint:book.tint,at,impact,dir,rank,path,map,sx,sy,x:aim,y,travel,rush,jump,grand,
     signature:'duel',done:false,beats:[],legs:[]};
   function leg(when,from,to){
     const span=rush?.246:jump?wind*.81:.23;
@@ -118,6 +118,31 @@ export function castDuel(g,e,chosen){
       if(style==='cross')beat(1.18,'thunder',aim,75);
       break;
     default:throw Error('Unknown duel attack '+style);
+  }
+  if(art.pattern){
+    const after=a.beats.at(-1)-impact+.39;
+    const fan=(type,offsets,pace,radius)=>offsets.forEach((offset,i)=>
+      beat(after+i*pace,type,limit(aim+offset*dir),radius));
+    switch(art.pattern){
+      case '꽃':fan('cut',[48,-48,0],.21,58);break;
+      case '산':fan('pillar',[-98,-49,0,49,98],.12,52);break;
+      case '파':beat(after,'beam',sx,37,limit(sx+dir*398));beat(after+.42,'land',aim,79);break;
+      case '음':fan('shade',[95,0,-95,0],.27,65);break;
+      case '조':fan('cross',[72,36,0,-36,-72],.106,49);break;
+      case '월':{
+        const from=a.legs.at(-1)?.to??sx;
+        a.rush=true;
+        leg(impact+after,from,through);
+        beat(after,'cut',aim,68);
+        leg(impact+after+.38,through,land);
+        beat(after+.38,'dash',through,42,land,-dir);
+        break;
+      }
+      case '별':fan('stone',[117,-117,58,-58,0],.17,64);break;
+      case '침':fan('blade',[-108,108,-54,54,0],.128,48);break;
+      case '풍':fan('thunder',[86,0,-86,0],.19,54);break;
+      case '룡':spirit(after,-dir);spirit(after+.37,dir);beat(after+.82,'land',aim,85);break;
+    }
   }
   // Rapid contacts share a damage budget. Hero invulnerability after taking
   // damage still applies to overlapping circles, exactly as in gate battles.

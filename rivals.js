@@ -1,0 +1,67 @@
+// Each entry supplies the signature's movement, additional contact sequence,
+// and the two techniques that alternate with it. Index is the save identity.
+import {masterArts} from './duel.js';
+export const volumes=['꽃비 내리는 길','등불 나루','안개 협곡','연화루','천등사','청죽림','철벽관','적운봉','금월궁','천외천'];
+const roster=[
+ ['연비','꽃비검','cut','plum','꽃',1,'return','rain'],
+ ['강묵','금강쇄','punch','gold','산',2,'drop','dash'],
+ ['류현','쌍류지','beam','ice','파',1,'storm','ridge'],
+ ['소담','죽림청음','shade','jade','음',3,'echo','storm'],
+ ['진응','매발톱','dash','gold','조',2,'punch','beast'],
+ ['설린','월하쌍도','return','violet','월',3,'cross','dash'],
+ ['유진도','북두유성검','cage','ice','별',1,'cut','return'],
+ ['자영','오흔마조','echo','violet','조',3,'dash','shade'],
+ ['설아','한천빙침','rain','ice','침',1,'ridge','storm'],
+ ['윤하','자등십자검','cross','plum','꽃',3,'cut','echo'],
+ ['단유','적선회풍','return','fire','풍',2,'blast','dash'],
+ ['초연','벽옥타구','drop','jade','산',1,'return','ridge'],
+ ['화진','만등지','beam','fire','별',2,'blast','meteor'],
+ ['무진','철산붕','ridge','gold','산',2,'punch','drop'],
+ ['금란','유성회마창','dash','gold','침',2,'return','ridge'],
+ ['죽옹','취죽연환','ridge','jade','풍',1,'dash','rain'],
+ ['홍야','매영분신','eclipse','plum','월',3,'echo','cross'],
+ ['사월','자전사무','storm','violet','파',3,'shade','beast'],
+ ['백강','단악중검','drop','ice','별',1,'cage','cut'],
+ ['용화','삼룡합장','beast','gold','룡',2,'beam','punch'],
+ ['철륜','금륜귀환','cross','gold','풍',3,'return','storm'],
+ ['도화','취검구절','rain','plum','조',1,'return','dash'],
+ ['한적','염룡진천','inferno','fire','룡',2,'dash','blast'],
+ ['해란','구일낙성','meteor','fire','별',2,'beam','inferno'],
+ ['채령','공작쌍선','echo','plum','침',3,'storm','eclipse'],
+ ['엽무','일엽천검','winter','jade','침',1,'cage','return'],
+ ['월궁주','월식천뢰','storm','gold','월',3,'echo','cross'],
+ ['청후','창해무량','winter','ice','파',1,'beast','ridge'],
+ ['무허','음양귀일','shade','jade','룡',3,'storm','return'],
+ ['적련제','천라혈검','eclipse','fire','별',3,'cross','echo']
+];
+const arts=[1,2,3].flatMap(path=>masterArts(path,9));
+export const rivals=roster.map(([name,signature,style,tint,pattern,path,...moves],id)=>{
+  const chapter=Math.floor(id/3);
+  const school=masterArts(path,9);
+  const art=s=>school.find(a=>a.style===s)??arts.find(a=>a.style===s);
+  const special={...art(style),name:signature,pattern};
+  const deck=moves.slice(0,chapter<2?1:2).map(art);
+  if(chapter>=6)deck.push(masterArts(path,9)[chapter===9?9:7]);
+  const unique=deck.filter((a,i)=>a.style!==style&&deck.findIndex(b=>b.style===a.style)===i);
+  return {id,name,chapter,path,tint,signature,arts:[...unique,special]};
+});
+export function rivalRun(id){
+  const r=rivals[id];
+  if(!r)return null;
+  const level=r.chapter+1;
+  const hp=[1600,10500,45000,137000,390000,1100000,3200000,8900000,24100000,66000000][r.chapter];
+  return {kind:'rival',rival:id,path:r.path,tint:r.tint,portrait:1,rank:level,level,name:volumes[r.chapter],target:r.name,
+    groups:[1],span:45,boss:true,hp:hp*(1+.41*(id%3))/640,
+    attack:.95*1.64**r.chapter*(1+.18*(id%3)),arts:r.arts};
+}
+export function prize(id){
+  return {stones:300+100*rivals[id].chapter,insight:id%3===2?2:0};
+}
+export function settleRival(p,id,save){
+  if(!rivals[id]||id!==(p.rivalWins??0))return false;
+  const {stones,insight}=prize(id);
+  const next={...p,rivalWins:id+1,stones:p.stones+stones,insight:p.insight+insight};
+  if(!save(next))return false;
+  Object.assign(p,next);
+  return true;
+}

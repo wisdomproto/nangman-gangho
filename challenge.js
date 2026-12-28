@@ -63,7 +63,7 @@ function makeLane(g,intro=entry){
   g.startCount=g.total;g.name=g.elite?(stage===5?g.info.act.mid:g.info.act.boss):'';
   if(g.trial)g.name=g.trial.name;
   g.cds.fill(0);g.nextEnemy=lane.entry+.25;
-  if(g.trial&&g.trial.kind!=='career')return openArena(g);
+  if(g.trial&&g.trial.kind!=='career'&&g.trial.kind!=='rival')return openArena(g);
   const h=g.hero;
   Object.assign(h,{x:110,y:midY,angle:0,hp:g.status.max,stride:0,guard:lane.entry+.5});
   g.camera={x:h.x+96,y:midY};g.cooldown=lane.entry+.05;
@@ -81,7 +81,8 @@ function release(g){
   const camp={awake:false};
   if(boss){
     const e=g.spawn({x,y:midY},3,true);
-    if(g.trial?.kind==='career'){
+    if(g.trial?.kind==='career'||g.trial?.kind==='rival'){
+      e.rival=g.trial.rival;
       e.sheet='cast';e.type=g.trial.portrait;e.master=g.trial.path;
       e.size=duelistHeight;e.r=30;
     }else if(!g.trial&&g.info.stage===10){

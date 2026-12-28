@@ -1323,3 +1323,26 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 .archivePrize small{display:block;color:#fff1d5;font-size:16px;margin-top:4px}
 .archivePicker p{text-align:center;font-size:17px;margin:12px 0}
 .archivePicker .foot .go{flex:1}
+
+#view .trialFoot .albumOpen{background:linear-gradient(#ab4032,#822335);color:#ffedb0;border-color:#6c281e;padding:6px 12px;margin-left:auto}
+#view .trialFoot:has(.albumOpen){gap:6px;font-size:15px}
+#view #panel:is([data-pane=rivals],[data-pane=rivalEnd]){width:min(100%,508px)}
+.album{text-align:center;color:#62301e}
+.albumTurn,.albumCards,.albumMoves{display:flex;align-items:center;justify-content:space-between;gap:7px;margin:9px 0}
+.albumTurn{font-size:21px}
+.albumTurn button{background:#8b4226;color:#ffe9a9;font-size:29px;width:46px;height:40px;border-radius:13px}
+.albumCards button{flex:1;padding:3px;border:3px solid #995d40;background:radial-gradient(ellipse at 50% 70%,#dfaf65,#7b422a 75%);border-radius:16px;overflow:hidden;box-shadow:0 3px #633121}
+.albumCards button.picked{background:radial-gradient(#fff8c3,#df9225);border-color:#ffed80;box-shadow:0 0 0 2px #a33b19,0 4px #a33b19}
+.albumCards canvas,.albumStage canvas{width:100%;display:block}
+.albumCards span{display:block;padding:4px 0;background:#461e1fe0;border-radius:11px;color:#fff1be;font-size:18px}
+.albumStage{position:relative;overflow:hidden;border-radius:15px;border:3px solid #80482a;margin-top:14px;background:#583025}
+.albumStage span{position:absolute;top:0;left:0;border-bottom-right-radius:14px;color:#fff4bd;background:#301327cb;font-size:17px;padding:6px 12px}
+.albumMoves{flex-wrap:wrap}
+.albumMoves button{flex:1;min-height:42px;background:#ffe7b9;border:2px solid #c78945;border-radius:11px;white-space:nowrap;font-size:16px;color:#6a3019;padding:5px 3px}
+.albumMoves button.picked{background:#096b59;border-color:#044235;color:#ffed97}
+.album p{font-size:18px;line-height:1.35;margin:11px 0}
+.albumPrize{padding:9px;background:#623220;color:#ffe5ad;border-radius:11px;font-size:18px}
+.album .foot{display:flex;gap:10px;padding-top:13px}
+.album .foot .go{flex:1}
+.album.verdict canvas{width:55%;margin:auto;display:block;filter:drop-shadow(0 5px 4px #672b1844)}
+.album.verdict h2{color:#992f22}

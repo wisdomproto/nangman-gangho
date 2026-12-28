@@ -157,7 +157,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
         </div>${status}</section>`;
     }).join('');
     const footer=`<div class="trialFoot"><span>깬 층 소탕에만 열쇠 1개 사용<br>매일 자정 던전별 ${dailyKeys}개로 초기화</span>
-      <button data-do="world"><i class="navIcon"></i>전장 지도 ›</button></div>`;
+      <button class="albumOpen" data-do="rivals">비무첩 ›</button><button data-do="world"><i class="navIcon"></i>전장 지도 ›</button></div>`;
     book('dungeons',sealRow()+html+archiveCard(focus==='archive'?message:''),'',{footer});
     if(focus!=='archive'&&!Object.hasOwn(trials,focus))return;
     const card=view.querySelector('.chamber-'+focus);

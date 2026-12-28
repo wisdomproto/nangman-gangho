@@ -1,3 +1,4 @@
+import {rivalPose,rivalSprite} from './rival-art.js';
 import {atlas,loadArt} from './actors.js';
 import {duelPosition} from './duel.js';
 import {masterStance,chiefStance,duelStance,drawStance} from './stances.js';
@@ -104,6 +105,7 @@ function sprite(c,path,size,row,frame,dir,opacity=1){
 // The leap goes up and down on one continuous arc. Hold only the weapon
 // pose at the apex. The rest of the body is never suspended in space.
 export function masterPose(a,t){
+  if(a.rival!=null)return rivalPose(a,t);
   const stance=duelStance(a,t,atlas);
   if(stance)return stance;
   // Keep the original six-column motion while a new sheet is in flight.
@@ -145,6 +147,7 @@ export function masterPose(a,t){
 
 export function masterBody(c,e,dir,m,size=e.size){
   if(m){c.translate(m.x*dir,0);c.rotate(m.lean*dir)}
+  if(e.rival!=null)return rivalSprite(c,e.rival,dir,size,m?.frame??(e.moving?[1,2,1,0][Math.floor(e.stride*4)%4]:0));
   if(m?.sheet){
     drawStance(c,atlas,m,size,dir);
     return true;
@@ -367,6 +370,11 @@ export function duelStrike(c,z,t,reduced,decal,sheet){
   const size=z.r*2.6+28,scale=1+rank*.035;
   const contact=effect==='beam'||effect==='dash'?z.focus:x;
   c.save();c.translate(contact,y);
+  if(a.art.pattern&&!pre){
+    burstArt(c,a.tint,0,-30,size*1.12,u,fade);
+    if(a.tint==='plum')frames(c,'bloom-fall',3,u*5,0,-35,size*1.4,size*1.4,fade);
+    if(a.tint==='jade')frames(c,'impact-wisp',2,u*5,0,-35,size*1.25,size,fade);
+  }
   if(effect==='emblem'){
     emblem(c,z,k,u,fade,sheet,decal,reduced);
     c.restore();return;
@@ -409,7 +417,8 @@ export function duelStrike(c,z,t,reduced,decal,sheet){
     const alpha=.68*unit(k*3)*fade;
     const frame=pre?Math.floor(4*k):u<.24?4:5;
     const pose=duelStance(a,t,atlas);
-    if(pose?.sheet){
+    if(a.rival!=null){c.globalAlpha*=alpha;rivalSprite(c,a.rival,dir,clone,pre?2:3)}
+    else if(pose?.sheet){
       c.globalAlpha*=alpha;
       masterBody(c,z.boss,dir,pose,clone);
     }else if(a.map!=null)chiefSprite(c,a.map,clone,frame,dir,alpha);

@@ -56,6 +56,7 @@ export class Battle{
     this.hero.guard=this.time+.65;this.timer=this.time+.25;this.cooldown=this.time+.19;
     this.mobs=[];this.fx=[];this.tickets=[];this.haveBoss=false;this.boss=null;this.ally=false;this.second=false;
     this.kills=0;this.combo=0;this.sweep=null;this.xpBurst=null;this.nextEnemy=this.time+.45;
+    if(trial?.kind==='rival')this.info.map=trial.level-1;
     this.elite=challenge&&(trial?trial.kind==='xp'||!!trial.boss:stage%5===0);
     if(challenge){makeLane(this,intro);return}
     this.name='';

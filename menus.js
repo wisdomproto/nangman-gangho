@@ -41,10 +41,10 @@ function discovery(p,q){
 }
 function artBanner(p,id,previous=null,notice=''){
   const upgrade=previous!==null;
-  const detail=upgrade?`Lv.${previous} → <b>Lv.${tier(p,id)}</b>`:'무공 메뉴에서 보기 ›';
+  const detail=upgrade?`Lv.${previous} → <b>Lv.${tier(p,id)}</b>`:'Lv.1 · 무공 편성하기 ›';
   const star=Array.from({length:11},(_,j)=>`<i style="--a:${j*137}deg;--dist:${46+j%3*14}px;--delay:${j*32}ms"></i>`).join('');
   return `<div class="artReveal${upgrade?' artUpgrade':''}" role="status"><div class="artGlow">${artIcon(id)}${star}</div>
-    <div><small>${upgrade?'강화 성공':'습득 가능'}</small><strong>${books[id].name}</strong><span>${detail}</span>${notice}</div></div>`;
+    <div><small>${upgrade?'강화 성공':'새 무공 습득'}</small><strong>${books[id].name}</strong><span>${detail}</span>${notice}</div></div>`;
 }
 function revealLesson(dialog,id,notice){
   const shelf=dialog.querySelector('.singleArt .shelf');
@@ -110,6 +110,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   const body=document.getElementById('content'),panel=document.getElementById('panel');
   const back=document.getElementById('back'),pop=document.getElementById('flash');
   let route='',stack=[],timer,slot=0,dir=0,scene=0,animated=null,stamp='';
+  let newLessons=[];
   let jobPath=1,jobTier=1,report=null;
   let fused=null,attribute=-1,beforeAscent=null;
   let branch=0,bookView=0,portraitAt=-1,mount=p.ride,skin=p.skin,ally=p.friend,viewing=false;
@@ -353,9 +354,9 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       case 'source':source(i);break;
       case 'library':library();break;
       case 'learnable':{
-        const ids=studyOrder.filter(id=>syllabus[id][1]===p.level&&!p.owned[id]&&requirements(p,id).ready);
-        screen('character','새 무공 습득 가능',head('연우 Lv.'+p.level+' 달성',opensSlot(p)?openSlots(p)+'번 무공 칸 열림':'성장 포인트 +1'),
-          ids.map(id=>btn('detail:'+id,artBanner(p,id),'artLink')).join(''),row(go('back','나중에 배우기',true,'secondary')));
+        const ids=newLessons;
+        screen('character','무공 습득 완료',head('연우 Lv.'+p.level+' 달성',opensSlot(p)?openSlots(p)+'번 무공 칸 열림':'성장 포인트 +1'),
+          ids.map(id=>btn('detail:'+id,artBanner(p,id),'artLink')).join(''),row(go('back','확인',true,'green')));
         break;
       }
       case 'links':linkPage(i,j);break;
@@ -421,12 +422,16 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   }
   function character(i){
     const s=stats(p);
+    const upcoming={...p,level:p.level+1};
+    const cost=studyOrder.filter(id=>!p.owned[id]&&syllabus[id][1]===upcoming.level)
+      .map(id=>({id,...requirements(upcoming,id)})).filter(r=>r.ready&&r.advanced)
+      .map(r=>books[r.id].name+' 자동 습득 · '+gear[r.slot][r.item]+' 1개와 비급 1권 사용').join('<br>');
     const summary=`<div class="heroStrip">
       ${btn('profile',face('face')+'<small>정보 ›</small>','headPic')}
       <div><div class="heroName">Lv.${p.level} 연우 <span>${titles[p.rank]}</span></div>
       <div class="xpBand">${bar(p.xp,levelXP(p),'xpMeter')}<span>경험치　<b data-bind="xp"></b></span></div>
       <div class="worth"><span>전투력 <b>${fmt(s.strength)}</b></span>${purse()}</div></div>
-      ${go('levelUp','레벨업<small data-bind="levelHint"></small>',p.xp>=levelXP(p),'green raiseLevel')}</div>`;
+      ${go('levelUp','레벨업<small data-bind="levelHint"></small>',p.xp>=levelXP(p),'green raiseLevel')}</div>`+(cost?note(cost):'');
     const center=[training,growth,elevation,career][i]();
     panel.dataset.branch=String(i);
     const barTabs=tabRow('char',tabs,i,'',characterAlerts(p).tabs);
@@ -1219,11 +1224,16 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         commit('꾸미기 적용 완료');return;
       case 'levelUp':{
         const oldLevel=drawLevel(p);
-        if(levelUp(p)){
-          const unlocked=studyOrder.some(id=>syllabus[id][1]===p.level&&!p.owned[id]&&requirements(p,id).ready);
+        const next={...p,owned:p.owned.slice(),pages:p.pages.slice(),bag:p.bag.map(row=>row.slice()),
+          activities:structuredClone(p.activities)},learned=[];
+        if(levelUp(next,learned)){
+          if(!save(next)){info('저장 공간이 부족해 레벨업하지 못했어요');return}
+          Object.assign(p,next);newLessons=learned;
+          const unlocked=learned.length>0;
           const slot=opensSlot(p)?' · '+openSlots(p)+'번 무공 칸 열림':'';
-          commit(p.level===2?'전직 시험 개방 · 캐릭터 → 전직에서 사부에게 도전하세요':unlocked?'':'연우 Lv.'+p.level+' 달성! · 성장 포인트 +1'+slot);
+          refresh();render();sound(unlocked?'learn':'up');
           if(unlocked)navigate('learnable');
+          else info(p.level===2?'전직 시험 개방 · 캐릭터 → 전직에서 사부에게 도전하세요':'연우 Lv.'+p.level+' 달성! · 성장 포인트 +1'+slot);
           if(drawLevel(p)>oldLevel)info('소환 레벨 상승! Lv.'+oldLevel+' → Lv.'+drawLevel(p)+(slot||' · 상위 등급 확률 상승'));
         }
         return;

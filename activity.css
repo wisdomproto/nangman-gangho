@@ -1353,3 +1353,87 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 .optList button.keep{background:#d5f4d5;box-shadow:inset 0 0 0 2px #158570;border-color:#095d4b}
 .trials .examDetail>div:first-child span{font-size:17px;line-height:1.3;word-break:keep-all}
 .trials .examCards{margin-top:8px}
+
+/* Keep touch targets in CSS pixels even when the 526-unit playfield scales down. */
+#view.portrait{--control:clamp(56px,var(--tap),73px)}
+#view.menuOpen #feedback{display:none}
+#view.portrait.onRoad #feedback{top:calc(var(--edge-top,0px) + 140px)}
+#view.portrait #system{gap:8px;top:8px;right:11px}
+#view.portrait #system .round{width:var(--control);height:var(--control);border-width:2px}
+#view.portrait #openMap{top:calc(var(--control) + 21px)}
+#view.portrait #battle{--drawBottom:195px;--drawRight:16px}
+#view.portrait #challenge{bottom:286px;right:var(--drawRight);min-height:var(--control)}
+#view.portrait #shop{min-height:var(--control)}
+#view.portrait #summonTools{right:calc(var(--drawRight) + 182px);bottom:var(--drawBottom);height:max(68px,var(--control));width:155px;gap:8px}
+#view.portrait #summonTools button{min-width:var(--control);height:var(--control);border-width:2px}
+#view.portrait #summonLevel{flex:1;border-radius:22px;font-size:21px;gap:6px}
+#view.portrait #summonSettings svg{width:32px;height:32px}
+#view.portrait #adRewards{left:var(--left);top:341px;bottom:auto;min-height:var(--control);width:76px}
+#view.portrait:not(.onRoad) #auto{bottom:79px;left:13px}
+#view.portrait:not(.onRoad) #dash{bottom:79px;left:94px}
+#view.portrait :is(#auto,#dash){min-width:var(--control);min-height:var(--control)}
+#view.portrait:not(.onRoad) #skills .action:after{content:'';position:absolute;inset:-5px -3px}
+#view.portrait #roadControls :is(#leaveLane,#chain){min-height:var(--control)}
+#view.portrait.menuOpen #panel :is(#back,#close){min-height:var(--control);min-width:var(--control);top:1px}
+#view.portrait.menuOpen #panel #close{right:3px}
+#view.portrait.menuOpen #panel[data-school] #back{left:3px}
+#view.portrait .popupClose{min-width:var(--control);min-height:var(--control)}
+#view.portrait .dojo .drill .go{height:auto;min-height:var(--control)}
+#view.portrait .dojo :is(.filter,.presets,.bookOrder) .pickTab,
+#view.portrait .activity .tab,#view.portrait .dojo .optList button{min-height:var(--control)}
+#view.portrait .dojo .presets .pickTab{min-width:min(58px,var(--control));padding-inline:6px}
+#view.portrait .manuals .bookTools{display:grid;grid-template-columns:1fr auto;row-gap:8px}
+#view.portrait .manuals .bookOrder{grid-column:1/-1;grid-row:2;display:flex;width:100%}
+#view.portrait .manuals .bookOrder button{font-size:20px;flex:1}
+#view.portrait .manuals .slotWrap .slotStep{height:53px;width:53px;top:-14px}
+#view.portrait .manuals .slotWrap .slotStep:before{inset:11px 9px}
+#view.portrait .manuals .formation :is(.lineageHelp,[data-menu^="links:"]){min-height:50px;min-width:50px}
+#view.portrait .manuals .formation .subhead strong{gap:4px}
+#view.portrait .barActions .go,#view.portrait .foot .go,#view.portrait .giftControls .go{min-height:var(--control)}
+#view .go:is([data-menu="decide:sell"],[data-menu^="salvageNow"],[data-menu^="remove:"],[data-do="reset"]):enabled{background:linear-gradient(#ffa77b,#e44427);box-shadow:inset 0 -4px #ae341c,0 3px #642819;color:white;text-shadow:0 2px #8d2a13}
+#view .go:disabled{cursor:not-allowed;filter:saturate(.32);box-shadow:inset 0 -3px #68452d38,0 2px #6b4a33}
+#view button:enabled:active{filter:brightness(1.15) saturate(1.12)}
+#view button:focus-visible{outline:3px solid #108ac4;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+ #view button:is(.go,.pickTab,.round,.tab,.slotStep,#shop,#challenge,#summonLevel,#summonSettings):enabled:active{scale:.96}
+}
+#view .giftReveal.receipt{padding:13px 2px;gap:7px;margin:12px 0}
+#view .giftReveal.receipt strong{font-size:26px}
+#view .giftReveal.receipt .rewardCards{display:flex;flex-wrap:wrap;justify-content:center}
+#view .giftDays .justPaid{background:#b5f2c2;box-shadow:inset 0 0 0 3px #168565}
+#view .giftDays .justPaid b{right:-4px;top:-6px;font-size:22px;line-height:25px;width:31px;border-width:2px}
+#view .giftDays .justPaid .miniLoot{opacity:1}
+#view.short #panel[data-pane=gifts] .giftHall{height:76px}
+#view.short .giftDays{margin:9px 0}
+#view.portrait.menuOpen #panel[data-page=char]:not([data-branch="3"]){--height:808px}
+#view.portrait.menuOpen #panel[data-page=library]{--height:815px}
+#view.portrait.menuOpen #panel[data-page=armory]{--height:752px}
+#view.portrait .dojo .rail>.switches .pickTab,
+#view.portrait .activity :is([data-do^="claim"],[data-do^="trial:"],[data-do^="extraKey:"],[data-do^="rivals"]),
+#view.portrait .dojo :is([data-menu^="forge:"],[data-menu="merge"],[data-menu="collection"]){min-height:var(--control)}
+#view.portrait.compact.menuOpen #panel:is([data-page=char],[data-page=library]){max-height:calc(100% - 103px)}
+#view.compact.menuOpen:has(#panel:is([data-page=char],[data-page=library])) :is(#openMap,#chapter,#combo){display:none}
+#view.portrait.compact .trainGrid .drill{padding-block:4px;font-size:17px;line-height:1.12}
+#view.portrait.compact .trainGrid .drill>div>span{display:inline;font-size:16px}
+#view.portrait.compact .trainGrid{gap:7px}
+#view.portrait.compact .trainGrid .drill .go{min-height:58px}
+#view.portrait.compact .cultivate .shelf{padding-block:5px 8px}
+#view.portrait.compact .cultivate .rail>.switches .pickTab{min-height:55px}
+#view.portrait:not(.menuOpen) #panel #close:after{content:"";position:absolute;inset:-8px}
+#view.portrait .go[data-menu^="forge:"]:enabled{background:linear-gradient(#fff8b7,#ffc337 50%,#ffac18 51%);color:#653609;text-shadow:0 2px #fff5bc;box-shadow:inset 0 -4px #e37618,0 3px #60341a}
+#view.portrait .activityList[data-list=dungeons]:has(>.sealRow:first-child){grid-template-rows:auto;grid-auto-rows:minmax(160px,auto)}
+#view.portrait .activityList .sealRow{margin-bottom:0;min-height:var(--control)}
+#view.portrait .activityList:not([data-list=dungeons]) .sealRow{margin-bottom:8px}
+#view.portrait .activityList button.job[data-do^="claim:"]{background:linear-gradient(110deg,#fff9dd,#dcffcb);border-color:#158066;box-shadow:0 3px #288260}
+#view.portrait .job.paid .go:disabled{background:#d7edcf;color:#16534b;opacity:1;filter:none;text-shadow:none}
+#view.portrait #panel .market .shopTools,#view.portrait #panel .market .shopTools button{min-height:var(--control)}
+#view.portrait .market .shopTools{margin-bottom:8px}
+#view.portrait .manuals .presets .pickTab{min-width:min(64px,var(--control))}
+#view.portrait.compact .manuals .presets .pickTab{min-width:55px}
+#view.portrait .manuals .formation .lineageHelp{position:relative}
+#view.portrait .manuals .formation .lineageHelp:after{content:'';position:absolute;inset:-7px -3px}
+#view.portrait #feedback{min-width:var(--control);min-height:var(--control)}
+#view.portrait #system:has(#expand:not([hidden])) .round{max-width:49px;max-height:53px}
+#view.portrait #system:has(#expand:not([hidden])){gap:4px}
+#view.portrait .manuals .formation .slotWrap .slotStep.minus{right:calc(50% - 60px);top:-9px}
+#view.portrait.compact .manuals .formation .slotWrap .slotStep.minus{right:calc(50% - 57px);top:-8px;width:46px;height:46px}

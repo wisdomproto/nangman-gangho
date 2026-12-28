@@ -11,8 +11,8 @@ const labels={rookie:'신입 협객 7일 선물',weekly:'하루 한 번 · 7일�
 const clock=ms=>[Math.floor(ms/60000),Math.floor(ms/1000)%60].map(n=>String(n).padStart(2,'0')).join(':');
 const button=(op,text,cls='green')=>`<button class="go ${cls}" data-do="gift:${op}">${text}</button>`;
 const mini=loot=>items(loot).map(({kind,qty})=>`<span class="miniLoot" aria-label="${names[kind]} ${fmt(qty)}"><i class="${icons[kind]}"></i>${fmt(qty)}</span>`).join('');
-function days(rows){
-  return '<div class="giftDays">'+rows.map((r,i)=>`<div class="${r.done?'stamped':r.ready?'today':''}">
+function days(rows,received=0){
+  return '<div class="giftDays">'+rows.map((r,i)=>`<div class="${received===i+1?'justPaid ':''}${r.done?'stamped':r.ready?'today':''}">
     <span>${r.label}</span>${mini(r.loot)}${r.done?'<b>✓</b>':r.ready?'<em>오늘</em>':''}</div>`).join('')+'</div>';
 }
 function line(r){
@@ -21,14 +21,14 @@ function line(r){
 }
 export function createGifts({p,show,close,refresh,sound,say,events,view}){
   const badge=view.querySelector('#gifts'),system=view.querySelector('#system'),battle=view.querySelector('#battle');
-  let queue=[],after=null,page='',tab=0,last='',timer,receipt=false;
+  let queue=[],after=null,page='',tab=0,last='',receipt=false;
   function open(title,body){
     system.inert=battle.inert=true;
     show('gifts',title,body);
     view.querySelector('#content button.green')?.focus({preventScroll:true});
   }
   function finish(){
-    clearTimeout(timer);receipt=false;page='';queue=[];
+    receipt=false;page='';queue=[];
     system.inert=battle.inert=false;
     const done=after||close;after=null;done();
   }
@@ -49,13 +49,13 @@ export function createGifts({p,show,close,refresh,sound,say,events,view}){
         return `<button data-do="gift:open:${id}" class="${ready.includes(id)?'available notify':''}">${name}<b>${status}</b></button>`;
       }).join('')+'</div><p class="giftNote">매일 한국 시간 자정에 새 하루가 시작돼요.</p>');
   }
-  function detail(key,dayIndex){
+  function detail(key,dayIndex,loot=null){
     const now=Date.now(),g=giftState(p,now),rows=giftPage(p,key,now),w=g.wanted;
     const ready=rows.filter(r=>r.ready);
     let body='',note='',extra='';
     page=key;
     if(calendar[key]){
-      body=days(rows);
+      body=days(rows,loot?1+(g[key]-1)%7:0);
       note=key==='rookie'?'하루 한 번, 일곱 번째 선물까지 받을 수 있어요.':'하루를 쉬어도 이어서 받아요. 7일차 다음은 다시 1일차예요.';
       if(ready.length)note='오늘의 선물 · '+items(ready[0].loot).map(v=>names[v.kind]+' '+fmt(v.qty)).join(' + ');
       else if(g[key]>=7&&key==='rookie')note='일곱 번의 여정을 모두 마쳤어요.';
@@ -63,7 +63,7 @@ export function createGifts({p,show,close,refresh,sound,say,events,view}){
       const unlocked=Math.min(4,dayAt(now)-g.first);
       const first=rows.slice(0,15).findIndex(r=>r.ready);
       tab=dayIndex??(first<0?unlocked:Math.floor(first/3));
-      body='<div class="giftTabs">'+Array.from({length:5},(_,i)=>`<button data-do="gift:tab:${i}" aria-pressed="${tab===i}" class="${rows.slice(i*3,i*3+3).some(r=>r.ready)?'notify':''}">${i+1}일</button>`).join('')+'</div>'+
+      body='<div class="giftTabs">'+Array.from({length:5},(_,i)=>`<button ${loot?'disabled':''} data-do="gift:tab:${i}" aria-pressed="${tab===i}" class="${rows.slice(i*3,i*3+3).some(r=>r.ready)?'notify':''}">${i+1}일</button>`).join('')+'</div>'+
         (tab>unlocked?'<p class="giftNote">아직 열리지 않은 과제예요.</p>':'')+
         rows.slice(tab*3,tab*3+3).map(line).join('')+
         '<div class="giftMilestones">'+rows.slice(15).map(r=>`<div>${r.label}${r.done?'<b>✓ 완료</b>':mini(r.loot)}</div>`).join('')+'</div>';
@@ -81,6 +81,18 @@ export function createGifts({p,show,close,refresh,sound,say,events,view}){
       body=rows.map(line).join('');
       note='첫 관문과 첫 전장을 돌파하면 새 편지가 도착해요.';
     }
+    if(loot){
+      const sparks=Array.from({length:18},(_,i)=>`<i style="--angle:${i*20}deg;--range:${82+i%4*20}px;--delay:${i%5*36}ms"></i>`).join('');
+      const day=calendar[key]?1+(g[key]-1)%7:0;
+      const label=day?day+'일차 선물 수령 완료':'보상 수령 완료';
+      open(gifts[key],`<div class="giftHall ${key}">${labels[key]}</div>${body}
+        <div class="giftReveal receipt" role="status"><div class="giftRays"></div>${sparks}
+          <strong>${label}</strong>${rewardCards(items(loot))}</div>
+        <div class="giftControls">${button('back',after&&queue.length?'다음 선물 ›':'확인')}</div>`);
+      const c=view.querySelector('#content');
+      if(c)c.scrollTop=c.scrollHeight;
+      return;
+    }
     const controls=(ready.length?button('claim',ready.length>1?'모두 받기 · '+ready.length:'받기'):'')+extra;
     open(gifts[key],`<div class="giftHall ${key}">${labels[key]}</div>${body}<p class="giftNote">${note}</p>
       <div class="giftControls">${controls}</div>
@@ -93,16 +105,12 @@ export function createGifts({p,show,close,refresh,sound,say,events,view}){
     finish();
   }
   function endReceipt(){
-    clearTimeout(timer);receipt=false;
+    receipt=false;
     if(after)advance();else home();
   }
   function celebrate(loot){
     receipt=true;last='';refresh();sound('gift');
-    const sparks=Array.from({length:24},(_,i)=>`<i style="--angle:${i*15}deg;--range:${118+i%4*29}px;--delay:${i%5*36}ms"></i>`).join('');
-    open('수령 완료',`<div class="giftReveal"><div class="giftRays"></div>${sparks}
-      <strong>선물 획득</strong>${rewardCards(items(loot))}<span>${gifts[page]}</span></div>
-      <button class="giftBack" data-do="gift:back">${after&&queue.length?'다음 선물 ›':'확인'}</button>`);
-    timer=setTimeout(endReceipt,1850);
+    detail(page,tab,loot);
   }
   function command(key){
     const [,op,arg]=key.split(':');

@@ -65,7 +65,7 @@ export function fresh(){
     draws:0,summon:defaultSummon(),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
     optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
     huntLoot:emptyHunt(),seenPairs:{},preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,
-    showHints:true,keepAwake:true,challengeTaught:false,xpCurve:2};
+    showHints:true,haptics:false,keepAwake:true,challengeTaught:false,xpCurve:2};
   resetPeriods(player);return player;
 }
 export function restore(){
@@ -762,10 +762,16 @@ export function gain(p,elite,field=false,now=Date.now()){
   return earned;
 }
 // Reaching the threshold unlocks a manual level, preserving surplus XP.
-export function levelUp(p){
+export function levelUp(p,learned=[]){
   const cost=levelXP(p);
   if(p.xp<cost)return false;
   p.xp-=cost;p.level++;record(p,'level');
+  // Gate-only lessons and older unclaimed books remain in the library.
+  for(const id of studyOrder){
+    if(p.owned[id]||syllabus[id][1]!==p.level)continue;
+    const r=requirements(p,id);
+    if(r.ready&&learn(p,id,r.fund))learned.push(id);
+  }
   return true;
 }
 export function reward(p){

@@ -172,6 +172,7 @@ function resize(){
   Object.assign(view.style,{width:w+'px',height:h+'px',transform:'scale('+scale+')'});
   onboarding.schedule();
   cssW=vw;cssH=vh;sizeField();
+  view.style.setProperty('--tap',Math.ceil(44/scale)+'px');
   view.style.setProperty('--logo',uiHeight*(portrait?.26:.58)+'px');
   view.style.setProperty('--fall',h*1.3+'px');
   $('map').width=portrait?170:212;$('map').height=portrait?202:128;
@@ -637,7 +638,7 @@ function menuProfile(showReset=false){
 }
 function syncMenu(saved=true){
   const reduced=battle?.reducedMotion??motionPreference.matches;
-  const values={music:p.sound&&p.music,effects:p.sound&&p.effects,damageNumbers:p.damageNumbers,screenShake:!reduced&&p.screenShake,showHints:p.showHints,keepAwake:screenWake.supported&&p.keepAwake};
+  const values={haptics:!!p.haptics,music:p.sound&&p.music,effects:p.sound&&p.effects,damageNumbers:p.damageNumbers,screenShake:!reduced&&p.screenShake,showHints:p.showHints,keepAwake:screenWake.supported&&p.keepAwake};
   for(const button of content.querySelectorAll('[role="switch"]:not([data-do="fullscreen"])')){
     const key=button.dataset.do.split(':')[1],enabled=values[key];
     button.disabled=(key==='screenShake'&&reduced)||(key==='keepAwake'&&!screenWake.supported);
@@ -666,6 +667,7 @@ function gameMenu(){
     option('display:screenShake','흔들림·굴절','<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 8l-1 4 1 4m18-8 1 4-1 4m-10 1h2"/>')+
     option('display:showHints','지령 안내','<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01"/>')+
     (canExpand?option('fullscreen','전체 화면','<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>'):'')+
+    (navigator.vibrate?option('display:haptics','버튼 진동','<rect x="7" y="4" width="10" height="16" rx="2"/><path d="M4 7v10m16-10v10M1 9v6m22-6v6"/>'):'')+
     option('display:keepAwake','자동 사냥 중 화면 유지','<circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/>')+
     '</div><p id="fullscreenHint" class="hint" role="status"'+(canExpand||installed||!touchScreen?' hidden':'')+
     '>전체 화면을 지원하지 않는 브라우저에서는 홈 화면에 추가한 뒤 앱으로 열어 보세요.</p>'+
@@ -1098,6 +1100,10 @@ $('chain').onclick=()=>{
 $('auto').onclick=()=>{p.auto=!p.auto;syncScreenWake();save(p);refresh();say(p.auto?'자동 전투':'수동 전투 · 드래그로 이동')};
 $('menu').onclick=()=>{if(!modal){sound('ui');gameMenu()}};
 $('expand').onclick=toggleFullscreen;
+view.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.pointerType!=='touch'||!e.target.closest('button:enabled'))return;
+  if(p.haptics&&navigator.vibrate)navigator.vibrate(9);
+},{capture:true,passive:true});
 canvas.addEventListener('pointerdown',e=>{
   if(!battle||modal||pointer)return;
   if(battle.arena?.archive){

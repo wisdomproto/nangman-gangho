@@ -1,3 +1,4 @@
+import {discipline} from './discipline.js';
 import {pairs,activePairs,pairLevel,newPair,unlocked} from './links.js';
 import {books,techniques,skins,steeds,isSupport,seekerId,fingerRay,sixSwords,sunStats} from './codex.js';
 import {artRole,specialty,studyPaths,schoolNames,artScale,artRate} from './masters.js';
@@ -5,7 +6,7 @@ import {statusText} from './elements.js';
 import {mainJob} from './economy.js';
 import {growthCap,growthRate,growthNames,growthBonus,growthState,investGrowth,advanceGrowth,refundGrowth,characterAlerts} from './progress.js';
 import {prepareExam,trialWeapon,commitCareer} from './progress.js';
-import {examState,currentRank,lastRank,hasSeal,licensed,pathTitle,careerWin,claimSeal,careerBonus} from './career.js';
+import {examState,currentRank,lastRank,schoolRank,licensed,pathTitle,careerWin,careerBonus} from './career.js';
 import {playMenuEffect,playAscension,playUpgrade,playReveal} from './menu-effects.js';
 import {loadForms,avatar,cell} from './actors.js';
 import {loadDuel} from './duel-art.js';
@@ -113,7 +114,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   let fused=null,attribute=-1,beforeAscent=null;
   let branch=0,bookView=0,portraitAt=-1,mount=p.ride,skin=p.skin,ally=p.friend,viewing=false;
   const dialogs=new Set(['gear','sets','art','source','rates','drawOptions','compare','forge','forgeHelp','merge',
-    'guideInfo','ascended','exam','examEnd','examHelp','promoted','optionRates','fused','salvage','salvaged','collection','legacy','place','choose','learnable','links']);
+    'guideInfo','ascended','exam','examEnd','examHelp','optionRates','fused','salvage','salvaged','collection','legacy','place','choose','learnable','links']);
   const isDialog=key=>dialogs.has(key.split(':')[0]);
   const view=document.getElementById('view');
   // The drill buttons are replaced every time a level is paid for. Capture a
@@ -333,7 +334,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       case 'examEnd':examEnd();break;
       case 'examHelp':examHelp();break;
       case 'guideInfo':guideInfo(which);break;
-      case 'promoted':showAscent(true);break;
+
       case 'refund':refundDialog();break;
       case 'profile':profile();break;
       case 'dress':dress(false);break;
@@ -489,13 +490,14 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   }
   const gradeSeal=letter=>`<b class="gradeSeal grade-${letter}" aria-label="${letter}등급">${letter}</b>`;
   function elevation(){
-    const after=ranks[p.rank+1],ready=cleared(p)>=after,level=optionLevel(p);
+    const after=ranks[p.rank+1],ready=cleared(p)>=after,level=optionLevel(p),kept=p.locks.filter(Boolean).length;
     return head(titles[p.rank]+' '+helpLink('realm','경지 돌파')+' · 공격력과 체력 +'+p.rank*4+'%',go('ascend',!after?'최고 경지':ready?'경지 돌파':oneBased(after)+' 돌파 필요',ready,ready?'green notify':'green'))+
       (p.rank?head('돌파 옵션 Lv.'+level+btn('optionRates:'+level,'등급 확률','rateLink'),tabRow('option',presetNames,p.optionPage,'presets')):'')+
       `<div class="optList">${p.options.map((v,i)=>btn('lock:'+i,
-        (p.rank?gradeSeal(optionGrade(p,i)):'')+jewel(6+i)+powerNames[i]+'<strong>'+powerText(i,v)+'</strong><span>'+(p.locks[i]?'잠금':'열림')+'</span>',p.locks[i]?'keep':'',!!p.rank)).join('')}</div>`+
-      (p.rank?row(p.locks.every(Boolean)?go('roll','잠금을 풀어 주세요',false):paid('roll',chip(16,'옵션 변경')+cash(optionFee(p)),optionFee(p),'go'))+
-        note('지킬 옵션을 눌러 잠그세요. 잠금 한 줄마다 변경 비용이 20냥 늘어요.'):note('관문을 깨고 무료 돌파 · 공격력과 체력 +4%, 추가 능력치 5줄 개방'));
+        (p.rank?gradeSeal(optionGrade(p,i)):'')+jewel(6+i)+powerNames[i]+'<strong>'+powerText(i,v)+'</strong>'+
+        (p.rank?'<span class="lockChip"><i></i>'+(p.locks[i]?'잠김':'잠그기')+'</span>':''),p.locks[i]?'keep':'',!!p.rank)).join('')}</div>`+
+      (p.rank?row(kept===5?go('roll','모두 잠김 · 한 줄 이상 풀어 주세요',false):paid('roll',chip(16,(5-kept)+'줄 변경')+cash(optionFee(p)),optionFee(p),'go'))+
+        note('잠금 '+kept+' / 5 · 잠긴 줄은 유지돼요. 잠금당 +20냥'):note('관문을 깨고 무료 돌파 · 공격력과 체력 +4%, 추가 능력치 5줄 개방'));
   }
   function optionRates(level){
     const levels=[1,2].map(n=>pick('optionRates:'+n,'Lv.'+n+(n===optionLevel(p)?' · 현재':''),level===n)).join('');
@@ -506,12 +508,12 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       note('삼류 무사부터 Lv.1, 이류 무사부터 Lv.2가 적용돼요. 기존 옵션은 변경하기 전까지 등급과 수치가 유지돼요.')+
       note('치명타 확률과 피해 감소는 %p 단위로 적용돼요.'),row(go('back','확인')));
   }
-  function showAscent(promotion=false){
+  function showAscent(){
     const now=stats(p),old=beforeAscent;
     const gain=(name,a,b)=>line(name,fmt(a)+' <i>›</i> <b>'+fmt(b)+'</b>');
-    const unlock=promotion?'모든 무기 · 공격력과 체력 +30%':['','돌파 옵션 5개 개방','돌파 옵션 Lv.2 개방'][p.rank];
-    const banner=promotion?'전직 승급':'경지 돌파';
-    const from=promotion?'세 계열 통과':titles[p.rank-1],to=promotion?p.career.rank+'단계 완성':titles[p.rank];
+    const unlock=['','돌파 옵션 5개 개방','돌파 옵션 Lv.2 개방'][p.rank];
+    const banner='경지 돌파';
+    const from=titles[p.rank-1],to=titles[p.rank];
     screen('character',banner,'',
       `<div class="ascendSky"><canvas width="800" height="430" class="ascentStage"></canvas>
         <div class="ascendTitle">${banner}</div>
@@ -521,24 +523,24 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     playAscension(active().querySelector('.ascentStage'),p.skin,sound);
   }
   function chooseExam(prefer=p.path||1){
-    jobTier=currentRank(p);
-    const order=[...new Set([prefer,1,2,3])];
-    const tests=order.map(id=>examState(p,id));
-    jobPath=(tests.find(s=>s.open)||tests.find(s=>!s.passed)||tests[0]).path;
+    jobPath=prefer;jobTier=currentRank(p,jobPath);
   }
   function careerStrip(){
     return `<div class="careerStrip">${btn('profile',face('face')+`Lv.${p.level}　${pathTitle(p)} ›`)}
-      <span>${p.path?paths[p.path][1]:'사부 1명 격파 → 첫 전직'}</span>${btn('examHelp','?','examHelp')}</div>`;
+      <span>${p.path?discipline(p.path,schoolRank(p,p.path)).name+' · '+schoolRank(p,p.path)+'단':'사부 1명 격파 → 첫 전직'}</span>${btn('examHelp','?','examHelp')}</div>`;
   }
   function examHelp(){
     const bonus=careerBonus(p,gearLine(p.wear[0]));
-    screen('character','전직 안내',head('전직 시험','승급 '+p.career.rank+' / '+lastRank),
-      block(line('모든 무기','공격력 · 체력 +'+bonus.common+'%')+
+    screen('character','전직 안내',head('직업별 독립 승급','최고 '+Math.max(...p.career.levels)+' / '+lastRank+'단계'),
+      block(line('최고 단계 보너스','공격력 · 체력 +'+bonus.common+'%')+
         line(gear[0][p.wear[0]]+' 계열','공격력 · 체력 +'+bonus.weapon+'%'))+
-      note('레벨과 관문 조건을 채우고 시험에 도전하세요. 60초 동안 사부와 일대일로 겨뤄요. 시험용 무기는 종료 후 원래 장비로 돌아와요. 단계가 오를 때마다 사부의 무공이 하나씩 늘어나요.')+
-      note('사부를 이기면 해당 계열로 전직할 수 있어요. 첫 직업은 자동으로 적용되고, 이후에는 계열을 눌러 바꿀 수 있어요.')+
-      note('세 계열을 모두 통과한 뒤 승급하면 공격력과 체력이 30%씩 올라요. 시험 보너스는 누적되고 직업 효과는 선택한 하나만 적용돼요.'),
+      note('선택한 사부만 60초 안에 이기면 즉시 승급해요. 첫 직업은 자동 적용되고, 이후에는 배운 직업으로 자유롭게 바꿀 수 있어요.')+
+      block([1,2,3].map(id=>line(schoolsFor(id),paths[id][1])).join(''))+
+      note('직업 효과는 현재 직업 하나만 적용돼요. 공통 능력치는 가장 높은 단계 기준이고, 착용 무기 계열은 해당 시험 한 단계마다 10%가 더해져요.'),
       row(go('back','확인')));
+  }
+  function schoolsFor(id){
+    return [1,3,6,9].map(n=>examState(p,id,n).title).join(' › ');
   }
   function examReward(s){
     return '공격력 · 체력　'+(s.common?'공통 +'+s.common+'% · ':'')+s.school.weapon+' +10%';
@@ -547,37 +549,33 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     // Keep duel-only graphics out of field startup. Until they arrive the
     // standard teacher poses and the shared impact sheets remain available.
     loadDuel(jobPath).then(prepareSpirits).catch(()=>{});
-    const tests=[1,2,3].map(id=>examState(p,id,jobTier)),s=tests[jobPath-1];
-    const done=tests.filter(x=>x.passed).length,ready=s.now&&hasSeal(p);
-    const prev=jobTier-1,next=jobTier+1;
-    const tier=`<div class="examTier">${btn('tier:'+prev,'‹','tierArrow',prev>0)}
-        <div><b>${jobTier}단계</b><small>${s.now?'진행 중':jobTier<=p.career.rank?'승급 완료':'다음 단계'}</small></div>
-        ${btn('tier:'+next,'›','tierArrow',next<=lastRank)}
-        ${ready?go('seal:'+jobTier,'승급하기',true,'green notify'):`<div class="tierStatus">${jewel(14)} 사부 ${done} / 3</div>`}</div>`;
-    const cards=tests.map(x=>{
-      const passed=x.passed;
-      const hint=passed?'✓ 통과':x.open?'일대일 대련':p.level<x.level?'Lv.'+x.level+' 필요':!s.now?'준비 중':oneBased(x.gate)+' 돌파';
-      return pick('examPath:'+x.path,`<b>${x.title}</b>${face('teacher',x.school.portrait)}
-        <span class="steps">${x.school.mentor}</span>
-        <small>${hint}</small>`,x.path===jobPath,'examCard art'+x.path+(x.open?' notify':'')+(passed?' passed':''));
+    const s=examState(p,jobPath,jobTier),rank=schoolRank(p,jobPath);
+    const style=discipline(jobPath,jobTier);
+    const cards=[1,2,3].map(id=>{
+      const x=examState(p,id),n=schoolRank(p,id);
+      const hint=p.path===id?'사용 중':licensed(p,id)?'변경 가능':x.open?'첫 전직':'Lv.'+x.level+' 개방';
+      return pick('examPath:'+id,`<b>${pathTitle(p,id)}</b>${face('teacher',x.school.portrait)}
+        <span class="steps">${x.school.mentor} · ${n}단</span><small>${hint}</small>`,id===jobPath,
+        'examCard art'+id+(x.open?' notify':'')+(id===p.path?' passed':''));
     }).join('');
-    const weapon=trialWeapon(p,s.path),{passed,name}=s;
+    const tier=`<div class="examTier">${btn('tier:'+(jobTier-1),'‹','tierArrow',jobTier>1)}
+        <div><b>${jobTier}단계</b><small>${s.passed?'승급 완료':s.now?'다음 시험':'미리보기'}</small></div>
+        ${btn('tier:'+(jobTier+1),'›','tierArrow',jobTier<lastRank)}
+        <div class="tierStatus">${s.title} · ${s.school.mentor}</div></div>`;
     const req=[];
-    if(!s.now&&jobTier>p.career.rank)req.push(prev+'단계 승급');
+    if(!s.now&&!s.passed)req.push((jobTier-1)+'단계 승급');
     if(p.level<s.level)req.push('Lv.'+s.level);
     if(cleared(p)<s.gate)req.push(oneBased(s.gate)+' 돌파');
-    const change=licensed(p,jobPath)&&jobPath!==p.path;
-    const action=change?go('path:'+jobPath,pathTitle(p,jobPath)+' 전직',true,'secondary'):'';
-    const prompt=passed?(ready?'세 사부를 모두 이겼어요. 승급하세요!':jobTier<=p.career.rank?'이 단계의 시험을 모두 통과했어요.':'다른 사부에게도 도전하세요.'):
-      s.open?gear[0][weapon.id]+' · '+weapon.label:req.join(' · ')+' 필요';
+    const action=licensed(p,jobPath)&&jobPath!==p.path?go('path:'+jobPath,pathTitle(p,jobPath)+' 전직',true,'secondary'):'';
+    const prompt=s.passed?schoolsFor(jobPath):s.open?examReward(s):req.join(' · ')+' 필요';
     const detail=`<div class="examDetail">
-        <div>${gearIcon(0,weapon.id)}<div><b>${name}　${passed?'통과':'무공 '+(s.rank+1)+'종'}</b>
-        <span>${examReward(s)}</span></div></div>
-        <small>${prompt}</small>
-        ${row(action+(!passed?go('exam',s.open?'시험 도전':'도전 조건 미달',s.open,s.open?'green notify':'green'):
-            !action?go('examHelp',p.path===jobPath?'현재 직업 · '+paths[jobPath][1]:'전직 효과 보기',true,'secondary'):''))}
+      <div>${gearIcon(0,trialWeapon(p,jobPath).id)}<div><b>${style.name} · ${paths[jobPath][1]}</b>
+      <span>${style.detail}</span></div></div>
+      <small>${prompt}</small>
+      ${row(action+(!s.passed?go('exam',s.open?(rank?'승급 시험':'전직 시험'):'도전 조건 미달',s.open,s.open?'green notify':'green'):
+      rank<lastRank?go('tier:'+(rank+1),'다음 시험'):go('examHelp','최고 단계',true,'secondary')))}
       </div>`;
-    return tier+`<div class="examCards">${cards}</div>`+detail;
+    return `<div class="examCards">${cards}</div>`+tier+detail;
   }
   function examIntro(){
     const s=examState(p,jobPath),run=prepareExam(p,jobPath),weapon=trialWeapon(p,jobPath);
@@ -601,7 +599,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   function examEnd(){
     const {run,reason,seconds,old,before}=report,now=stats(p);
     const s=examState(p,run.path,run.rank),win=!reason;
-    const title=win?'시험 통과':reason==='시험 중단'?'시험 중단':'시험 실패';
+    const title=win?(run.rank>1?'승급 완료':before?'직업 개방':'전직 완료'):reason==='시험 중단'?'시험 중단':'시험 실패';
     const result=`<div class="examVerdict art${run.path}">${face('teacher',run.portrait)}
       <div><small>${run.name}</small><b>${title}</b>${win?seconds+'초 · '+run.target+' 격파':reason===title?'전장으로 복귀했어요':reason}</div></div>`;
     const equipped=gearLine(p.wear[0])===s.school.family;
@@ -609,13 +607,11 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       ?line(s.school.weapon+' 계열 누적','공격력 · 체력 +'+careerBonus(p,s.school.family).weapon+'%')
       :line('전투력',fmt(old.strength)+' › '+fmt(now.strength));
     const gains=line('획득',examReward({...s,common:run.common}))+
-      line(!before?'전직 완료':run.rank>1?'새 칭호':'전직 개방',run.title)+
+      line(!before?'전직 완료':run.rank>1?'승급 완료':'전직 개방',run.title+' '+run.rank+'단계')+
       change;
-    const message=hasSeal(p)?'세 계열을 모두 통과했어요. 승급할 수 있어요.':
-      !equipped?'장비에서 '+s.school.weapon+' 계열 무기를 착용하면 보너스가 적용돼요.':
-      '선택한 직업의 효과가 적용돼요.';
+    const message=(p.path===run.path?'현재 직업 · '+pathTitle(p):'현재 '+pathTitle(p)+' · 시험 목록에서 '+run.title+' 전직 가능')+'<br>'+discipline(run.path,run.rank).detail;
     screen('character',title,'',result+(win?block(gains)+note(message):note('이전 시험 기록은 유지돼요. 다시 도전할 수 있어요.')),
-      row(win?go('back',hasSeal(p)?'승급하러 가기':'시험 목록'):go('back','시험 목록',true,'secondary')+go('retryExam','다시 도전')),'examDialog');
+      row(win?go('back','시험 목록'):go('back','시험 목록',true,'secondary')+go('retryExam','다시 도전')),'examDialog');
   }
 
   function gearTabs(i){
@@ -1267,7 +1263,12 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         }return;
       case 'optionRates':navigate(key,route.startsWith('optionRates:'));return;
       case 'option':if(selectOptions(p,i)){save(p);refresh();render()}return;
-      case 'lock':p.locks[i]=!p.locks[i];save(p);render();return;
+      case 'lock':{
+        if(!p.rank||!Number.isInteger(i)||i<0||i>=5)return;
+        const locks=p.locks.slice();locks[i]=!locks[i];
+        if(!save({...p,locks})){info('잠금을 저장할 수 없어요');return}
+        p.locks=locks;render();return;
+      }
       case 'roll':
         if(!roll(p)){info('열린 옵션이 필요해요');return}
         commit('');
@@ -1279,7 +1280,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         if(i>=1&&i<=lastRank){jobTier=i;render(0)}
         return;
       case 'examPath':
-        if(i>=1&&i<=3){jobPath=i;render()}
+        if(i>=1&&i<=3){jobPath=i;jobTier=currentRank(p,i);render()}
         return;
       case 'guideInfo':case 'examHelp':navigate(key);return;
       case 'exam':
@@ -1292,10 +1293,6 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         if(run)launchExam(run);
         return;
       }
-      case 'seal':
-        beforeAscent=stats(p);
-        if(!commitCareer(p,claimSeal(p,i))){info('승급을 저장할 수 없어요');return}
-        chooseExam();refresh();navigate('promoted');return;
       case 'path':
         if(!licensed(p,i)||p.path===i)return;
         if(!commitCareer(p,{...p,path:i})){info('전직을 저장할 수 없어요');return}

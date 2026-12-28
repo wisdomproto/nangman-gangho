@@ -1032,6 +1032,34 @@ function drawFx(c,f,t,g){
   const stamp=(row,w,h,frame,x=0,y=0,alpha=fade)=>decal(c,x,y,w,h,'forces',4,row,frame,alpha);
   c.save();c.translate(f.x,f.y);
   switch(f.type){
+    case 'pathBlade':{
+      c.translate(0,-35);c.rotate(f.dir);
+      const x=f.length*u;
+      trail(c,f.reverse?'sunEdge':'nightEdge',u,x-51,0,181,85,fade);
+      trail(c,'spiritBlade',u,x-28,0,99,91,fade);
+      break;
+    }
+    case 'pathFist':{
+      c.translate(0,-34);
+      burstArt(c,f.last?'fire':'gold',0,0,f.last?f.radius*1.65:73,u);
+      if(f.last){
+        frames(c,'hand-forms',1,u*5.3,0,-38*(1-ease(u)),169,169,fade);
+      }else{
+        c.rotate(f.dir);
+        frames(c,'hand-forms',0,1.1+u*4,-96+94*ease(unit(u*1.8)),0,138,128,fade);
+      }
+      if(f.last&&!g.reducedMotion)scatter(c,'gold',f.radius*1.5,u,fade);
+      break;
+    }
+    case 'pathRune':{
+      const w=f.radius*2;
+      c.save();c.scale(1,.44);c.rotate(u*1.2);
+      frames(c,'qi-currents',f.element==='ice'?0:f.element==='fire'?3:1,5*u,0,0,w,w,.78*fade);
+      c.restore();
+      burstArt(c,f.element,0,-32,w*.84,u,.9);
+      if(f.element==='violet'&&!g.reducedMotion)storm(c,1,0,-85,174,84,u,fade);
+      break;
+    }
     case 'volley':swords(c,f,t,g.reducedMotion,g.p.ride!==4);break;
     case 'afterglow':
       if(!g.reducedMotion)ribbon(c,f,t,1-u);

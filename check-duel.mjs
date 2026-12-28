@@ -8,7 +8,7 @@ import {masterPose} from './duel-art.js';
 import {heroHeight,duelistHeight} from './codex.js';
 
 function match(step,path=0){
-  const p=fresh();p.step=step;p.level=200;p.auto=false;p.career.rank=8;
+  const p=fresh();p.step=step;p.level=200;p.auto=false;p.career.levels.fill(8);
   const g=new Battle(p);
   g.preview=true;
   g.begin(true,true,path?prepareExam(p,path):null,.01);

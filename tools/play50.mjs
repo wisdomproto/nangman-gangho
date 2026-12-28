@@ -11,7 +11,7 @@ import {fresh,save,restore,stats,train,levelUp,levelXP,huntLevel,spare,investGro
   reward,ranks,gear,tier} from '../progress.js';
 import {campaignGate,resetPeriods,rewardTicket,claim,claimAll,mainJob,dungeon,complete} from '../economy.js';
 import {books,isSupport} from '../codex.js';
-import {careerWin,claimSeal} from '../career.js';
+import {careerWin} from '../career.js';
 const out=process.argv[2],seed=Number(process.env.SEED||81),maxTime=Number(process.env.LIMIT||14400);
 const hz=Number(process.env.HZ||120),campaign=process.env.CAMPAIGN==='1',target=campaign?Infinity:Number(process.env.TARGET||50);
 const pace=Number(process.env.PACE||35);
@@ -131,7 +131,6 @@ function battle(trial=null){
     if(!trial){credit('gates',()=>reward(p));if(p.step===99)p.won=true;else p.step++}
     else if(trial.kind==='career'){
       assert.ok(commitCareer(p,careerWin(p,trial)));
-      const seal=claimSeal(p,p.career.rank+1);if(seal)assert.ok(commitCareer(p,seal));
     }else result.prize=credit('tower',()=>complete(p,trial.kind,trial.level));
   }
   if(trial)note('trial',{...result,trial:trial.kind,floor:trial.level??trial.rank,win});

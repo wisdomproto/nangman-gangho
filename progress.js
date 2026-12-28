@@ -1,5 +1,5 @@
 import {pairs,newPair} from './links.js';
-import {emptyCareer,restoreCareer,paths,examState,careerRun,careerBonus,cleared,hasSeal} from './career.js';
+import {emptyCareer,restoreCareer,paths,examState,careerRun,careerBonus,cleared} from './career.js';
 export {paths,cleared};
 export {nextHuntGate} from './codex.js';
 import {trainingCost,ledger,resetPeriods,record,drawCost,forgeFee,levelXP,gateXP,convertLegacyXP,migrateOrders} from './economy.js';
@@ -239,7 +239,7 @@ export function characterAlerts(p){
   const rank=cleared(p)>=ranks[p.rank+1];
   const newPaths=paths.map((_,id)=>id>0&&examState(p,id).open);
   const training=p.training.some((n,i)=>n<trainingMax[i]&&p.coins>=fee(p,i));
-  const tabs=[level||training,growth,rank,hasSeal(p)||newPaths.some(Boolean)];
+  const tabs=[level||training,growth,rank,newPaths.some(Boolean)];
   return {level,tabs,newPaths,any:tabs.some(Boolean)};
 }
 export const friends=[

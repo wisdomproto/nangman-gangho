@@ -1,3 +1,4 @@
+import {resetStyle,followArt,fistContact,replayArt} from './discipline.js';
 import {activePairs,openingLink} from './links.js';
 import {makeLane,constrain,entrance,laneClear,bossStep,resolve,remaining} from './challenge.js';
 import {arenaFoe,updateArena} from './arena.js';
@@ -31,6 +32,7 @@ export class Battle{
   }
   refresh(){
     const before=this.status?.max||0;
+    if(this.style?.path!==this.p.path||this.style?.rank!==this.p.career.levels[this.p.path-1])resetStyle(this);
     this.links=activePairs(this.p);
     this.status=stats(examProfile(this.p,this.trial));
     if(this.trial?.kind==='career'){
@@ -49,7 +51,7 @@ export class Battle{
     this.hunt=null;this.lane=null;this.arena=null;this.reason='';this.refresh();
     const {act,map,stage}=stageOf(this.p);
     this.info={act,map,stage,crowd:trial?0:this.p.round>1?9:map};
-    this.state='fight';this.ticks=0;this.pursuit=null;this.pending=-1;
+    resetStyle(this);this.state='fight';this.ticks=0;this.pursuit=null;this.pending=-1;
     this.hold=0;this.nextStop=0;this.hero.shieldUntil=0;this.hero.counter=null;this.hero.recoil=null;this.hero.combo=null;
     this.shake=0;this.hero.hurt=0;this.hero.state=null;this.hero.followThrough=null;this.hero.dash=null;this.hero.moving=false;
     this.hero.hp=this.status.max;
@@ -101,9 +103,10 @@ export class Battle{
     }
     if(art){
       this.cds[id]=at+art.cd*this.status.cooldown;
-      this.visual('name',h,Math.max(.74,wind+.34),{txt:link?.name??books[id].name,action});
+      this.visual('name',h,Math.max(.74,wind+.34),{txt:(this.style?.repeating?'환술 · ':'')+(link?.name??books[id].name),action});
     }
     this.cooldown=at+wind+Math.max(hold,delay);
+    followArt(this,action);
     return action;
   }
   // A combo can outlive the .21s movement state. Keep its last pose on
@@ -243,7 +246,8 @@ export class Battle{
     if(e.camp)e.camp.awake=true;
     if(!dot){
       react(this,e,type,crit,impact,strikeHeight(e));
-      if(!impact?.iceBreak)onContact(this,e,type,power);
+      if(!impact?.iceBreak&&!impact?.discipline)onContact(this,e,type,power);
+      if(!impact?.discipline&&!impact?.iceBreak)fistContact(this,e,crit);
       this.sound('impact',type,e.x-this.hero.x);
     }
     const label=this.text(e,String(raw),dot?'burn':shock?'shock':crit?'crit':'normal',undefined,impact?.sunIndex!==undefined);
@@ -557,6 +561,7 @@ export class Battle{
     h.moving=d>.02;h.stride+=d/72;
     if(this.time>this.until)this.pending=-1;
     if(h.dash||this.cooldown>this.time||(!closest&&!roaming))return;
+    if(replayArt(this))return;
     // Let a wide rank get into the portrait frame before the first ranged
     // auto-cast. Never delay manual input, a boss or a chase after a straggler.
     if(this.lane&&this.info.crowd&&this.p.auto&&!controlled&&this.pending<0&&

@@ -1,6 +1,4 @@
 import {masterArts} from './duel.js';
-// A single duel now awards the outstanding credits for that school. Keep the
-// original credit scale so partially cleared saves retain their exact bonuses.
 export const paths=[
   ['견습 무인','첫 무공을 수련 중',1],
   ['검객','공격력 +12%',2],
@@ -10,13 +8,13 @@ export const paths=[
 export const schools=[null,
   {weapon:'검',family:0,mentor:'설무백',portrait:2,condition:'검법 위력 +50%',
     advice:'첫 검은 비켜 내고, 다음 검으로 틈을 노려라.',
-    titles:['검객','검사','검호','검수','검협','검공','검왕','검성','검선']},
+    titles:['검객', '검객', '검호', '검호', '검호', '검성', '검성', '검성', '검신']},
   {weapon:'권갑',family:2,mentor:'진무혁',portrait:3,condition:'치명타 확률 +20%p',
     advice:'내 주먹이 땅에 닿기 전에 파고들어 봐라!',
-    titles:['권사','권수','권호','권협','권장','권왕','권성','권제','권신']},
+    titles:['권사', '권사', '권호', '권호', '권호', '권성', '권성', '권성', '권신']},
   {weapon:'도',family:1,mentor:'흑월',portrait:1,condition:'무공 재사용 시간 −20%',
     advice:'그림자에 속지 마라. 칼끝을 따라가면 길이 보여.',
-    titles:['도사','도객','도호','도협','도군','도왕','도성','도제','도선']}
+    titles:['도사', '도사', '진인', '진인', '진인', '천사', '천사', '천사', '신선']}
 ];
 // Minimum level, last cleared gate, instructor HP and attack scale.
 // These are tuned for Gangho. Nothing scales up in response to player strength.
@@ -33,46 +31,41 @@ export const exams=[
 ];
 export const lastRank=exams.length;
 export const cleared=p=>(p.round-1)*100+p.step+Number(p.won);
-const credits=rank=>rank<3?2:3;
-export const emptyCareer=(legacy=0)=>({rank:0,wins:[0,0,0],legacy});
+export const emptyCareer=(legacy=0)=>({levels:[0,0,0],legacy});
 export function restoreCareer(prior){
-  if(!prior.career)return emptyCareer(prior.path||0);
-  const {rank,wins,legacy}=prior.career;
-  const valid=Number.isInteger(rank)&&rank>=0&&rank<=lastRank;
-  if(!valid||!Array.isArray(wins))return emptyCareer(prior.path||0);
-  const result=emptyCareer(schools[legacy]?legacy:0);
-  result.rank=rank;
-  if(rank<lastRank)result.wins=result.wins.map((_,i)=>
-    Number.isInteger(wins[i])?Math.max(0,Math.min(credits(rank+1),wins[i])):0);
+  const old=prior.career;
+  if(!old)return emptyCareer(prior.path||0);
+  const result=emptyCareer(schools[old.legacy]?old.legacy:0);
+  const valid=n=>Number.isInteger(n)&&n>=0&&n<=lastRank;
+  if(Array.isArray(old.levels)){
+    result.levels=result.levels.map((_,i)=>valid(old.levels[i])?old.levels[i]:0);
+  }else if(valid(old.rank)&&Array.isArray(old.wins)){
+    // Old seals represented three finished schools. A pending seal is already earned.
+    const n=old.rank;
+    result.levels=result.levels.map((_,i)=>n+Number(n<lastRank&&old.wins[i]>=(n<2?2:3)));
+    const partial=old.wins.slice(0,3).reduce((v,w)=>v+(w>=1?5:0)+(n>=2&&w>=2?10:0),0);
+    if(partial&&Math.max(...result.levels)===n)result.credit=partial;
+  }
+  if(old.levels&&Number.isInteger(old.credit)&&old.credit>0&&old.credit<=45)result.credit=old.credit;
   return result;
 }
-export const currentRank=p=>Math.min(lastRank,p.career.rank+1);
-export const hasSeal=p=>p.career.rank<lastRank&&p.career.wins.every(n=>n===credits(currentRank(p)));
-export function schoolRank(p,id){
-  if(!schools[id])return 0;
-  const {rank,wins}=p.career;
-  return rank+Number(rank<lastRank&&wins[id-1]===credits(rank+1));
-}
+export const schoolRank=(p,id)=>p.career.levels[id-1]||0;
+export const currentRank=(p,id=p.path||1)=>Math.min(lastRank,schoolRank(p,id)+1);
 export const licensed=(p,id)=>!!schools[id]&&(p.career.legacy===id||schoolRank(p,id)>0);
 export const pathTitle=(p,id=p.path)=>schools[id]?.titles[Math.max(0,schoolRank(p,id)-1)]||paths[0][0];
+const shared=n=>45*n+30*Math.max(0,n-2);
 export function careerBonus(p,weaponFamily){
-  const {rank,wins}=p.career;
-  // Earlier cleared rounds are implicit, so a seal cannot pay its nodes twice.
-  let common=rank*30+3*(rank*5+Math.max(0,rank-2)*10);
-  for(const count of wins)common+=(count>=1?5:0)+(rank>=2&&count>=2?10:0);
-  const path=[1,3,2][weaponFamily];
-  const weapon=10*schoolRank(p,path);
+  const common=shared(Math.max(...p.career.levels))+(p.career.credit||0);
+  const weapon=10*schoolRank(p,[1,3,2][weaponFamily]);
   return {common,weapon,total:common+weapon};
 }
-export function examState(p,path,rank=currentRank(p)){
+export function examState(p,path,rank=currentRank(p,path)){
   const school=schools[path],row=exams[rank-1];
   if(!school||!row)return null;
-  const now=rank===p.career.rank+1;
-  const earned=rank<=p.career.rank?credits(rank):now?p.career.wins[path-1]:0;
-  const passed=earned===credits(rank);
+  const now=rank===schoolRank(p,path)+1,passed=rank<=schoolRank(p,path);
   const level=Math.max(row[0],paths[path][2]),gate=row[1];
-  const open=now&&!passed&&p.level>=level&&cleared(p)>=gate;
-  const common=(earned<1?5:0)+(rank>=3&&earned<2?10:0);
+  const open=now&&p.level>=level&&cleared(p)>=gate;
+  const common=Math.max(0,shared(rank)-careerBonus(p,school.family).common);
   return {path,rank,passed,now,open,level,gate,school,common,
     name:school.weapon+'의 시험 '+rank+'단계',title:school.titles[rank-1],bonus:common+10};
 }
@@ -89,11 +82,8 @@ export function careerWin(p,run){
   if(run?.kind!=='career')return null;
   const state=examState(p,run.path);
   if(!state?.open||state.rank!==run.rank)return null;
-  const wins=p.career.wins.slice();wins[run.path-1]=credits(run.rank);
-  const path=p.path||run.path;
-  return {...p,path,career:{...p.career,wins}};
-}
-export function claimSeal(p,rank){
-  if(!hasSeal(p)||rank!==p.career.rank+1)return null;
-  return {...p,career:{rank,wins:[0,0,0],legacy:0}};
+  const career={...p.career,levels:p.career.levels.slice()};
+  if(run.rank>Math.max(...career.levels))delete career.credit;
+  career.levels[run.path-1]=run.rank;
+  return {...p,path:p.path||run.path,career};
 }

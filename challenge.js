@@ -63,6 +63,7 @@ function makeLane(g,intro=entry){
   g.startCount=g.total;g.name=g.elite?(stage===5?g.info.act.mid:g.info.act.boss):'';
   if(g.trial)g.name=g.trial.name;
   g.cds.fill(0);g.nextEnemy=lane.entry+.25;
+  if(g.trial?.kind==='training')return g.trial.enter(g);
   if(g.trial&&g.trial.kind!=='career'&&g.trial.kind!=='rival')return openArena(g);
   const h=g.hero;
   Object.assign(h,{x:110,y:midY,angle:0,hp:g.status.max,stride:0,guard:lane.entry+.5});

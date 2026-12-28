@@ -25,12 +25,12 @@ const random=(min,max)=>min+Math.random()*(max-min);
 const around=(p,a,d)=>({x:p.x+Math.cos(a)*d,y:p.y+Math.sin(a)*d});
 export const strikeHeight=e=>e.size*.48+(e.kind===1?8:0);
 export class Battle{
-  constructor(profile,notify=()=>{},sound=()=>{},challenge=false){
+  constructor(profile,notify=()=>{},sound=()=>{},challenge=false,trial=null){
     this.p=profile;this.notify=notify;this.sound=sound;this.time=0;
     this.hero={x:W/2,y:H/2,r:17,angle:.6,stride:0,guard:0,hurt:0};
     this.camera={x:W/2,y:H/2-32};
     this.cds=Array(dashId+1).fill(0);this.pending=-1;this.fx=[];this.tickets=[];this.shake=0;
-    this.combo=0;this.chain=0;this.input={x:0,y:0};this.begin(true,challenge);
+    this.combo=0;this.chain=0;this.input={x:0,y:0};this.begin(true,challenge,trial,trial?.intro);
   }
   refresh(){
     const before=this.status?.max||0;
@@ -244,18 +244,20 @@ export class Battle{
     else if(e.boss&&this.trial?.kind==='xp'&&this.trial.level>=5)power*=.72;
     if(e.bound>this.time)power*=1.45;
     if(!dot&&this.trial?.kind==='career'&&this.trial.path===1&&techniques[type]?.category==='검법')power*=1.5;
-    const crit=!dot&&Math.random()<this.status.crit;
+    const crit=!dot&&(this.trial?.critRoll?.()??Math.random())<this.status.crit;
     const shock=!dot&&e.shocked>this.time;
     let raw=Math.max(1,Math.round(power*this.status.attack*(crit?this.status.critPower:1)*(shock?1.12:1)));
     if(this.arena?.archive&&!this.arena.open){
       raw=Math.min(raw,e.hp-Math.ceil(e.max*.45));
       if(raw<=0)return;
     }
+    // Credit the life actually removed, before an extra hit or a kill can run.
+    this.trial?.recordHit?.(type,Math.min(e.hp,raw),impact);
     e.hp-=raw;e.hurt=this.time+.088;
     if(e.camp)e.camp.awake=true;
     if(!dot){
       react(this,e,type,crit,impact,strikeHeight(e));
-      if(!impact?.iceBreak&&!impact?.discipline)onContact(this,e,type,power);
+      if(!impact?.iceBreak&&!impact?.discipline)onContact(this,e,type,power,impact?.link);
       if(!impact?.discipline&&!impact?.iceBreak)fistContact(this,e,crit);
       this.sound('impact',type,e.x-this.hero.x);
     }
@@ -442,7 +444,7 @@ export class Battle{
           this.visual('cut',h,.225,{dir:a,tap,ride:this.p.ride,
             endX:victim.x,endY:victim.y,lift:strikeHeight(victim)});
           hit(victim,28,{dir:a,tap});
-          if(this.status.points[6])this.event(.10,()=>hit(victim,19*this.status.points[6]));
+          if(this.status.points[6])this.event(.10,()=>hit(victim,19*this.status.points[6],{credit:6}));
         }else this.visual('cut',origin,.32,{dir:a});
       }else if(id===1){
         const point={x:target.x,y:target.y};
@@ -752,6 +754,7 @@ export class Battle{
       }else this.updateFoe(e,dt);
     }
     if(this.lane)resolve(this);
+    this.trial?.refill?.(this);
     if(this.ticks%2===0)this.separate();
     if(this.arena){
       updateArena(this);

@@ -43,7 +43,7 @@ export function aidFromCave(g,a){
       }
       const dir=Math.atan2(target.y-start.y,target.x-start.x);
       g.visual('moonBloom',target,.38,{dir,lift:target.size*.48});
-      g.damage(target,moonPower,-1,{dir,discipline:true});
+      g.damage(target,moonPower,-1,{dir,discipline:true,credit:'moon'});
     }
     g.event(flight,()=>land(victim,0));
   });

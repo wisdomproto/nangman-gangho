@@ -13,7 +13,7 @@ export function statusText(id){
   if(electric.has(id))return '감전 · 1.2초 안에 다음 직접 타격의 피해가 12% 늘어요.';
   return '';
 }
-export function onContact(g,e,id,base){
+export function onContact(g,e,id,base,link){
   const t=g.time;
   if(e.shocked>t){
     e.shocked=0;
@@ -31,7 +31,7 @@ export function onContact(g,e,id,base){
     // Preserve the next tick on refresh. Rapid hits must never suppress a tick
     // or create a separate repeating timer for each overlapping eruption.
     const b=e.burn;
-    if(!b||base>=b.base)e.burn={base,id,left:3,next:b?.next??t+tick};
+    if(!b||base>=b.base)e.burn={base,id,link,left:3,next:b?.next??t+tick};
     else b.left=3;
   }
 }
@@ -48,6 +48,6 @@ export function updateElements(g,e){
   if(burn&&g.time+1e-7>=burn.next){
     burn.next+=tick;
     if(--burn.left===0)e.burn=null;
-    g.damage(e,burn.base*.06,burn.id,{periodic:true});
+    g.damage(e,burn.base*.06,burn.id,{periodic:true,burnLink:burn.link});
   }
 }

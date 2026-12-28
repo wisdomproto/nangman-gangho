@@ -74,7 +74,7 @@ export function stepSignature(g){
       mark.x=mark.e.x;mark.y=mark.e.y;
       if(t<z.impact)continue;
       z.resolved=true;z.hit=true;
-      g.damage(mark.e,s.power,-1,{discipline:true,dir:Math.atan2(mark.y-s.oy,mark.x-s.ox),last:z.impact===s.a.last});
+      g.damage(mark.e,s.power,-1,{discipline:true,credit:'signature',dir:Math.atan2(mark.y-s.oy,mark.x-s.ox),last:z.impact===s.a.last});
       continue;
     }
     if(t<z.impact)continue;
@@ -85,7 +85,7 @@ export function stepSignature(g){
       const x=e.x-s.ox,y=e.y-s.oy,along=x*s.dx+y*s.dy,side=y*s.dx-x*s.dy;
       if(Math.hypot(side,Math.max(0,lo-along,along-hi))>z.r+e.r*.7)continue;
       z.hit=true;
-      g.damage(e,s.power,-1,{discipline:true,dir:s.angle,last:z.impact===s.a.last});
+      g.damage(e,s.power,-1,{discipline:true,credit:'signature',dir:s.angle,last:z.impact===s.a.last});
     }
   }
   if(t>=s.finish)g.signatureCast=null;

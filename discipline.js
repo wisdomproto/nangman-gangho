@@ -18,7 +18,7 @@ export function resetStyle(g){
 const valid=(g,s,wave)=>g.style===s&&g.p.path===s.path&&g.lane?.group===wave&&g.hero.hp>0&&g.state==='fight';
 const live=(g,e)=>e&&e.hp>0&&!e.ore&&!(e.seal>g.time);
 function strike(g,e,n,dir,finish=false){
-  g.damage(e,n,-1,{dir,last:finish,discipline:true});
+  g.damage(e,n,-1,{dir,last:finish,discipline:true,credit:'career'});
 }
 function blade(g,s,a){
   const h=g.hero,x=h.x,y=h.y,dir=a.a,dx=Math.cos(dir),dy=Math.sin(dir);

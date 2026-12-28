@@ -1597,3 +1597,137 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
   @keyframes fateShine{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
   @keyframes fateCall{50%{box-shadow:0 0 0 2px #7a3a1f,0 4px #57302e,0 0 18px 5px #fff091}}
 }
+
+/* Training hall: outcome rows stay above the scrollable damage breakdown. */
+#openHall{display:none}
+#view #panel[data-page=library] #openHall{
+  position:absolute;display:block;z-index:2;top:6px;left:13px;min-height:40px;padding:2px 14px 3px;
+  border-radius:13px;border:2px solid #5b281b;background:linear-gradient(#fff6b9,#ffb740);color:#552312;
+  box-shadow:inset 0 2px #fffad5,0 3px #532115;font-size:19px
+}
+#view.menuOpen #panel[data-page=library] #heading{padding-inline:103px 58px;font-size:24px;white-space:nowrap}
+#view.menuOpen #panel[data-page=library] #heading::before,#view.menuOpen #panel[data-page=library] #heading::after{margin-inline:9px}
+#view #panel[data-pane=sparring]{
+  display:flex;width:min(100%,526px);height:min(96%,991px);max-height:96%;padding:0;
+  border:4px solid #522819;box-shadow:0 5px #481d14,inset 0 0 0 4px #ffbe5c,0 12px 48px #34121c72;
+  background:linear-gradient(#ffdf9d,#fff2cf 52%,#ffe2a5);border-radius:24px
+}
+#view #panel[data-pane=sparring] #heading{
+  flex:none;font-size:27px;line-height:56px;margin:0;color:#ffedb5;text-shadow:0 3px #632816;
+  border-radius:20px 20px 0 0;background:linear-gradient(90deg,#743120,#b6512e 50%,#743120);
+  box-shadow:inset 0 3px #ffc868,inset 0 -3px #662c16,0 2px #ffcf74
+}
+#panel[data-pane=sparring] #heading::before,#panel[data-pane=sparring] #heading::after{content:"◆";margin:0 15px;color:#ffd573;font-size:13px;vertical-align:5px}
+#panel[data-pane=sparring] #close{z-index:2;top:4px;right:7px;width:48px;height:46px;color:#ffedbf;background:transparent;border:0;box-shadow:none;text-shadow:0 2px #492111}
+#view #panel[data-pane=sparring] #content{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;padding:12px 13px 15px}
+.trainingHall{display:flex;flex-direction:column;min-height:0;flex:1;color:#642d1b;font-size:18px;--grid:119px repeat(3,minmax(0,1fr))}
+.trainingHall>*{flex:none}
+.trainingHall .tone0{--bar:#0c9478;--pale:#b1ffe0;--ink:#056551}
+.trainingHall .tone1{--bar:#497ade;--pale:#badaff;--ink:#234a9a}
+.trainingHall .tone2{--bar:#b34a94;--pale:#ffc1e1;--ink:#8d2666}
+.trainingHall button{color:inherit}
+.trainingHall .glyph,.testEmpty{display:grid;place-items:center;flex:none;border-radius:9px;border:2px solid var(--rim,#ffcd6b);box-shadow:0 0 0 1px #52261c;width:35px;height:35px}
+.testEmpty{font-style:normal;background:#4e2920;color:#d09761;border-color:#a56942}
+.hallScore{border:3px solid #66321d;border-radius:17px;overflow:hidden;box-shadow:0 3px #ba733c;background:#fff7e1}
+.hallDecks,.hallTotals,.hallColumns,.hallRow{display:grid;align-items:stretch;grid-template-columns:var(--grid);width:100%;padding:0;gap:0}
+.hallDecks{background:linear-gradient(#813f2c,#512723);color:#ffeac1;min-height:87px}
+.hallDecks>div,.hallTeam,.hallTotals strong,.hallTotals>span,.hallValue,.hallDash{display:flex;align-items:center;justify-content:center;flex-direction:column}
+.hallDecks>div{font-size:16px;line-height:1.35;color:#ffdeb0}
+.hallDecks>div b{font-size:24px;color:#ffe881}
+.hallTeam{gap:6px;padding:6px 0 9px;background:transparent;border-left:1px solid #ffebbe35;box-shadow:inset 0 4px var(--bar)}
+.hallTeam b{font-size:18px;line-height:24px;color:var(--pale)}
+.hallTeam em{font-size:13px;color:#55230f;background:#ffe29a;border-radius:5px;padding:1px 4px;margin-left:4px;vertical-align:1px;font-style:normal}
+.hallTeam span{display:flex;flex-wrap:wrap;justify-content:center;width:102px;gap:4px}
+.hallTeam :is(.glyph,.testEmpty){width:22px;height:22px;border-width:1px;border-radius:5px}
+.hallTotals{color:#6a351e;background:#fff6de;border-top:2px solid #eab36b;padding:0;min-height:65px}
+.hallTotals[aria-pressed=true]{background:#ffedbb}
+.hallTotals strong{font-size:20px;gap:2px}
+.hallTotals small{display:block;font-size:15px;line-height:1.32}
+.hallTotals>span{border-left:1px solid #deb071;gap:1px;font-size:20px;white-space:nowrap;position:relative}
+.hallTotals b{color:var(--ink);font-size:20px}
+.hallTotals .hallBest{background:linear-gradient(#fff6ad,#ffcd5f);box-shadow:inset 0 0 0 2px #ea8d26}
+.hallBest svg{width:17px;height:17px;vertical-align:-2px;margin-right:2px;color:#a54a0c}
+.hallTotals .hallMissing{font-size:16px;color:#95683d}
+.hallLine,.hallModes,.hallPresets,.hallJoins{display:flex;align-items:center;justify-content:center;gap:7px}
+.hallLine{justify-content:space-between;margin:11px 1px 8px;min-height:46px}
+.hallLine strong{font-size:21px}
+.hallModes,.hallPresets{gap:0;background:#693723;padding:3px;box-shadow:0 2px #4f2517;border-radius:13px}
+.trainingHall :is(.hallModes,.hallPresets) button{border-radius:10px;line-height:1.1;min-height:39px;padding:4px 14px;font-size:18px;background:transparent;color:#ffe7bc}
+.trainingHall .hallPresets button{padding-inline:10px;font-size:17px}
+.trainingHall :is(.hallModes,.hallPresets) [aria-pressed=true]{background:linear-gradient(#fff2a5,#ffb039);color:#592b15;box-shadow:inset 0 2px #ffffcd,0 2px #33120f}
+.hallLine .hallHelp,.hallLine .hallMinor,.hallJoins button{border:2px solid #9f552a;border-radius:12px;min-height:42px;padding:3px 12px;font-size:17px;background:linear-gradient(#fffcdd,#ffd480);box-shadow:0 2px #8d4b23}
+.hallLine .hallHelp{width:39px;height:39px;min-height:0;padding:0;font-size:22px;border-radius:50%;margin-right:auto}
+.hallColumns{background:#693927;color:white;border-radius:13px 13px 0 0}
+.hallColumns button{background:transparent;color:var(--pale,#f9dcab);padding:9px 0;font-size:17px;min-height:42px}
+.hallColumns button[aria-pressed=true]{color:#fff18b}
+.hallScroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;border:2px solid #cd8c51;border-radius:0 0 14px 14px;
+  background:#fff9e6;scrollbar-width:thin;scrollbar-color:#bb7240 transparent}
+.hallRow{text-align:center;padding:0;min-height:75px;background:transparent;border-bottom:1px solid #e2bc82}
+.hallRow:nth-child(even),.hallLive>div:nth-child(even){background:#ffedc9}
+.hallRow[aria-expanded=true]{background:#ffe1a5}
+.hallSource{min-width:0;display:flex;text-align:left;align-items:center;gap:6px;padding-left:5px;font-size:16px;word-break:normal;line-height:1.17}
+.trainingHall .hallStrike{background:url('/murim/art/vault.webp') 0 75.6%/605% 605% no-repeat}
+.hallLinked{display:block;position:relative;flex:none;width:35px;height:39px}
+.hallLinked .glyph{position:absolute;width:26px;height:26px;border-radius:7px;top:0;left:0}
+.hallLinked .glyph+.glyph{left:9px;top:13px}
+.hallSource>span{max-width:72px;overflow-wrap:anywhere}
+.hallSource small{display:block;font-size:13px;color:#a04223;margin-bottom:2px}
+.hallValue{font-size:17px;border-left:1px solid #ecc79173;line-height:1.17}
+.hallValue b{font-size:18px;white-space:nowrap}
+.hallValue small{font-size:16px;color:var(--ink)}
+.hallValue>i,.hallLive span>i{display:block;background:#e6d3b0;border-radius:10px;width:82%;height:8px;overflow:hidden;margin:4px 0;box-shadow:inset 0 1px #6b312444}
+.hallValue>i>i,.hallLive span>i>i{display:block;background:var(--bar);border-radius:10px;height:100%;box-shadow:inset 0 2px #ffffff45}
+.hallDash{color:#a8845a;font-size:19px}
+.hallDetail{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 16px;background:#693825;color:#ffeece;text-align:left;padding:9px 12px;font-size:16px}
+.hallDetail span{display:flex;justify-content:space-between;width:100%}
+.hallDetail b{color:#ffe995}
+.hallTip{font-size:16px;color:#87522d;line-height:1.3;margin:9px auto 0}
+.hallTip b{color:#69311a}
+#view.portrait #panel[data-pane=sparring]:has(.hallColumns):not(:has(.hallRow:nth-child(5))){height:min(96%,804px)}
+.trainingHall .foot{padding:11px 0 2px;gap:9px;flex-wrap:nowrap}
+#view #panel[data-pane=sparring] .foot .go{flex:1;min-width:0;min-height:55px;padding:5px 8px 8px;font-size:21px}
+#view #panel[data-pane=sparring] .foot .go.green{flex:1.38}
+.trainingHall .hallRules{border-radius:16px;padding:0 20px 18px;line-height:1.5;text-align:left}
+.hallRules h3{font-size:24px;text-align:center;margin:15px 0}
+.hallRules b{color:#086958;font-size:20px}
+.hallRules p{margin:4px 0 15px}
+.hallBlank,.hallBusy{margin:auto;text-align:center;line-height:1.6;padding:36px 10px}
+.hallBusy>div{display:flex;justify-content:center;gap:6px;margin-bottom:24px}
+.hallBusy b,.hallBusy small{display:block}
+.hallBusy progress{width:240px;accent-color:#10795a}
+.hallSlots,.hallChoices{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;padding:10px}
+.hallSlots{border-radius:17px;background:#5e3021;border:3px solid #8b4c31;margin-top:10px}
+.hallSlots .testSkill{background:#8c5237;color:#fff3cd;border-color:#a46640}
+.testSkill{display:flex;flex-direction:column;justify-content:center;gap:6px;padding:7px 0;min-height:93px;position:relative;align-items:center;border:2px solid #ebbd7a;background:#ffefcc;border-radius:13px}
+.testSkill small{font-size:16px;line-height:1.1;white-space:nowrap}
+.testSkill .glyph,.testSkill .testEmpty{height:54px;width:54px;font-size:28px;border-radius:11px}
+.hallChoices em{position:absolute;right:4px;top:4px;font-style:normal;font-size:13px;color:white;background:#763819;border:1px solid #ffe7bc;border-radius:7px;padding:2px 4px}
+.hallChoices .testSkill:has(em):not([aria-pressed=true]){color:#613424}
+.hallSlots .bonded{border-color:#ffbd55;box-shadow:inset 0 0 13px #ff7522}
+.testSkill[aria-pressed=true]{color:#fffbe5;background:#108568;border-color:#5effcf;box-shadow:inset 0 0 0 2px #18563b}
+.hallJoins{gap:5px;margin:10px 0 2px;flex-wrap:wrap}
+.hallJoins button{padding-inline:9px;font-size:16px}
+.hallJoins [aria-pressed=true]{background:#19745f;color:#fff3c6}
+.hallLine strong+.hallMinor{margin-left:auto}
+.hallStage{position:relative;border-radius:17px;border:3px solid #61311b;overflow:hidden}
+.hallStage canvas{display:block;width:100%}
+.hallStage>b,.hallStage>span{position:absolute;border-radius:11px;background:#351722de;top:9px;right:9px;font-size:19px;color:#fff2ad;padding:5px 10px}
+.hallStage>span{top:42%;left:50%;right:auto;transform:translateX(-50%);font-size:24px;padding:11px 23px}
+.hallStage>i{position:absolute;left:0;bottom:0;height:6px;background:#28d797;box-shadow:0 -1px 3px #07382b}
+.hallResult{display:flex;justify-content:space-around;background:#613524;border-radius:14px;padding:10px 0;margin-top:10px;color:#fff1ca}
+.hallResult span{flex:1;font-size:16px}
+.hallResult span+span{border-left:1px solid #e3b27c66}
+.hallResult b{display:block;color:#ffdf72;font-size:23px;margin-top:3px}
+.hallLive>div{display:flex;align-items:center;gap:9px;padding:8px 12px;font-size:18px}
+.hallLive span{flex:1;text-align:left}
+.hallLive span>i{width:100%}
+.hallLive small{min-width:65px;color:var(--ink)}
+.hallLive,.hallLine+.hallScroll{border-radius:14px}
+#view.compact .trainingHall .hallLine{min-height:39px;margin-block:6px}
+#view.compact .hallTotals{min-height:54px}
+#view.compact .hallRow{min-height:65px}
+#view.compact .hallJoins button{min-height:34px}
+#view.compact .hallSlots .testSkill{min-height:70px}
+#view.compact .hallSlots .glyph,#view.compact .hallSlots .testEmpty{height:40px;width:40px}
+#view:not(.portrait) #panel[data-pane=sparring] #content{overflow:auto}
+#view:not(.portrait) .trainingHall{min-height:720px}

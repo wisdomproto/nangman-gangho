@@ -36,6 +36,7 @@ import {loadRival,portraitRival} from './rival-art.js';
 import {castSignature} from './signature.js';
 import {mountFlames,paintFlames} from './link-flame.js';
 import {pairBadge} from './links.js';
+import {trainingHall} from './training-ui.js';
 import {fortuneMenu} from './fortune-ui.js';
 import {nextFortune,hasFortune} from './fortunes.js';
 import {rivalMenu} from './rival-ui.js';
@@ -52,6 +53,11 @@ const menus=createMenus({p,show,refresh,sound,say,exit:close,
     repeatDemo=()=>{silenceArts();demoTick=practice(i,variant,mode);demoTick(0)};
     repeatDemo();
   }});
+const hall=trainingHall({p,show,content,sound,silence:silenceArts,say,back:()=>menus.home('book')});
+$('openHall').onclick=()=>{
+  if(modal!=='book'||panel.dataset.page!=='library')return;
+  sound('ui');hall.open();
+};
 function launchDuel(run){announcement=0;battle.begin(true,true,run);close()}
 const album=rivalMenu({p,content,show,save,refresh,sound,say,backToBook:()=>menus.home('book'),
   preview:tick=>{demoTick=tick;tick(0)},launch:launchDuel
@@ -580,6 +586,7 @@ function stopInput(){
   if(battle)battle.input={x:0,y:0};
 }
 function show(mode,title,body,canClose=true){
+  if(modal==='sparring')hall.stop();
   raidRequest++;
   const list=mode===modal&&content.querySelector('.activityList');
   const scroll=list?.scrollTop;
@@ -594,6 +601,7 @@ function show(mode,title,body,canClose=true){
   }
 }
 function close(){
+  if(modal==='sparring')hall.stop();
   raidRequest++;
   if(modal==='defeat'){
     if(battle?.state==='lost')battle.begin(true);
@@ -1250,6 +1258,7 @@ function loop(now){
   const dt=Math.min(battle?.lane?battle.lane.span+5:.2,Math.max(0,(now-lastTime)/1000));lastTime=now;
   if(!document.hidden)paintFlames(now,battle?.reducedMotion);
   if(demoTick&&!document.hidden)demoTick(dt);
+  if(modal==='sparring'&&!document.hidden)hall.tick(dt);
   if(preview)avatar(preview,draft.skin,draft.ride,now/1000);
   if(battle&&!document.hidden){
     if(modal==='story'&&storyCountdown>0){

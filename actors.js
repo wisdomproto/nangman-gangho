@@ -50,6 +50,16 @@ export function cell(c,key,row,col,x,y,size,flip=1,tilt=0){
   c.drawImage(atlas[key],sx,sy,sw,sh,-pivot*scale,-sh*scale,sw*scale,sh*scale);
   c.restore();
 }
+// Nonuniform bounds keep the neighbouring tail out of each frame.
+const sookX=[0,444,889,1331,1774];
+export function spiritSprite(c,t,x,y,width,dir=1){
+  if(!atlas.sook)return;
+  const index=Math.floor(t*10)%8,col=index%4,row=index<4?0:1;
+  const sx=sookX[col],sw=sookX[col+1]-sx;
+  c.save();c.translate(x,y);c.scale(width/444*dir,width/444);
+  c.drawImage(atlas.sook,sx,row*444,sw,443,-sw/2,-221,sw,443);
+  c.restore();
+}
 export function shadow(c,x,y,w){
   c.save();
   c.fillStyle='#51212845';

@@ -1,4 +1,4 @@
-import {rivals,volumes,rivalRun,prize,settleRival,rivalsOpen,equipSignature,learnedSignature,forms,signatureForm,chooseForm} from './rivals.js';
+import {rivals,volumes,rivalRun,prize,settleRival,rivalsOpen,equipSignature,learnedSignature,forms,signatureForm,chooseForm,canUseForm} from './rivals.js';
 import {portraitRival,loadRival} from './rival-art.js';
 import {Battle} from './combat.js';
 import {castDuel} from './duel.js';
@@ -24,6 +24,8 @@ export function sparring(canvas,p,id,move,ally=false,group=false){
         }
       }
       castSignature(g);
+      // Let the opening hit defeat the first dummy so the hand-off is visible.
+      if(g.signatureCast.form==='pursuit')g.boss.hp=g.boss.max=1;
       until=g.signatureCast.finish+.48;
     }else{
       const a=castDuel(g,g.boss,art);
@@ -46,6 +48,7 @@ const hints={꽃:'꽃잎이 양쪽을 베고 중앙으로 돌아와요.',산:'�
   풍:'세 곳에 번개가 떨어지고 가운데를 다시 쳐요.',룡:'양쪽에서 영물이 날아든 뒤 지면이 터져요.'};
 
 const formNotes={
+  pursuit:'한 적을 집중 공격하다 쓰러지면 남은 타격을 주변 적에게 이어가요. 최대 5명까지 추적해요.',
   base:'원래 초식대로 공격해요. 범위 안의 적이 모두 맞아요.',
   focus:'두목을 먼저 노려요. 모든 타격이 한 적의 움직임을 따라가요.',
   spread:'가까운 적을 최대 셋까지 골라 한 타씩 번갈아 공격해요.'
@@ -146,10 +149,10 @@ export function rivalMenu({p,show,content,save,refresh,sound,launch,preview,say,
     }
   }
   let lesson;
-  async function encounter(id){
+  async function encounter(id,preferred){
     if(!learnedSignature(p,id))return;
     const r=rivals[id],{power,cd}=signatureStats(p,id);
-    const choices=Object.entries(forms).map(([key,label])=>
+    const choices=Object.entries(forms).filter(([key])=>canUseForm(p,key)).map(([key,label])=>
       `<button data-do="tryForm:${key}">${label}</button>`).join('');
     show('encounter','기연 · 다시 만난 '+r.name,`<div class="album formLesson">
       <div class="formStory"><canvas width="188" height="170"></canvas>
@@ -162,7 +165,7 @@ export function rivalMenu({p,show,content,save,refresh,sound,launch,preview,say,
       <div class="foot">${button('signatures:'+id,'절기 목록','go secondary')}${button('keepForm','초식 적용','go green')}</div></div>`);
     const host=content.querySelector('.formLesson');
     lesson={id,host,ready:false};
-    tryForm(p.signatureForms[id]??'focus');
+    tryForm(preferred??p.signatureForms[id]??'focus');
     try{
       await loadRival(id);
       if(!host.isConnected)return;
@@ -174,7 +177,7 @@ export function rivalMenu({p,show,content,save,refresh,sound,launch,preview,say,
     }
   }
   function tryForm(form){
-    if(!lesson?.host.isConnected||!Object.hasOwn(forms,form))return;
+    if(!lesson?.host.isConnected||!canUseForm(p,form))return;
     const {host,id}=lesson;
     lesson.form=form;
     for(const btn of host.querySelectorAll('.formTabs button')){

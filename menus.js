@@ -10,12 +10,13 @@ import {growthCap,growthRate,growthNames,growthBonus,growthState,investGrowth,ad
 import {prepareExam,trialWeapon,commitCareer} from './progress.js';
 import {examState,currentRank,lastRank,schoolRank,licensed,pathTitle,careerWin,careerBonus} from './career.js';
 import {playMenuEffect,playAscension,playUpgrade,playReveal} from './menu-effects.js';
-import {loadForms,avatar,cell} from './actors.js';
+import {hasFortune,spiritFriend} from './fortunes.js';
+import {loadForms,avatar,cell,spiritSprite,loadArt,atlas} from './actors.js';
 import {loadDuel} from './duel-art.js';
 import {prepareSpirits} from './render.js';
 import {save,stats,tier,deck,activeDeck,openSlots,slotLevels,assigned,put,learn,levelXP,levelUp,huntLevel,nextHuntGate,huntRoom,xpBonus,xpPerArt,studyOrder,syllabus,bookGroups,artGrade,rankedArts,requirements,nextLesson,
  parts,gear,gearOrder,gearSeries,variantOffset,gearLine,gearGrade,gearBonus,mythicFusionLevel,gearNames,gearPercent,setName,setSkill,sets,grades,equip,best,recommended,combine,fusionPlan,salvage,salvageValue,
- forgeFee,forgeOdds,enhance,optionFee,optionTables,optionLevel,optionGrade,paths,ranks,titles,friends,cleared,fee,spare,train,roll,selectOptions,
+ forgeFee,forgeOdds,enhance,optionFee,optionTables,optionLevel,optionGrade,paths,ranks,titles,friends,friendAvailable,cleared,fee,spare,train,roll,selectOptions,
  forgeIndex,forgeStep,forgeNames,forgeState,forgeDisplay,forgeValue,advanceForge,forgeAlerts,gearAlert,
  powerNames,trainingRate,trainingMax,canDraw,drawProgress,drawLevel,summonLevels,maxDrawLevel,drawCost,drawOdds,gradeOpensAt,
  drawBatches,batchUnlock,createAutoSummon,compareDraw,setDrawPreference,saleValue} from './progress.js';
@@ -214,7 +215,13 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     }else if(kind==='friend'){
       const c=canvas.getContext('2d');c.clearRect(0,0,336,320);
       if(id===0)avatar(canvas,p.skin,p.ride,t,'skin');
-      else cell(c,id===4?'cast':'foes',id===4?0:id-1,0,168,279,212);
+      else if(id===spiritFriend){
+        if(atlas.sook)spiritSprite(c,t,168,160,285);
+        else if(!canvas.dataset.loading){
+          canvas.dataset.loading='true';
+          loadArt(['sook']).then(()=>{if(canvas.isConnected)paintAvatar(canvas,0)}).catch(()=>{});
+        }
+      }else cell(c,id===4?'cast':'foes',id===4?0:id-1,0,168,279,212);
     }else if(kind==='skin')avatar(canvas,id,p.ride,t,'skin');
     else if(kind==='mount')avatar(canvas,p.skin,id,t,'mount');
     else avatar(canvas,kind==='outfit'?skin:p.skin,kind==='steed'?mount:p.ride,t,kind==='face'?'face':'full');
@@ -287,7 +294,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     if(section==='gear'){slot=0;ally=p.friend;mount=p.ride}
     navigate(({character:'char:0',gear:'armory',book:'library',shop:'market',profile:'profile'})[section]);
     // Field shortcuts return directly to the field without resolving a pending drop.
-    if(section==='shop'&&shortcut)navigate(shortcut,true);
+    if(section==='gear'&&shortcut==='spirit'){ally=spiritFriend;navigate('friend',true)}
+    else if(section==='shop'&&shortcut)navigate(shortcut,true);
     else if(section==='shop'&&p.summon.pending)navigate('compare');
   }
   function previous(){
@@ -389,6 +397,9 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       ['치명타 확률',pct(s.crit)],['치명타 피해',pct(s.critPower)],['피해 감소',pct(1-s.resist)],
       ['이동 속도',Math.round(s.speed)],['경공 재사용',Number(s.dash.toFixed(2))+'초'],
       ['전직 효과','공격력 · 체력 +'+careerBonus(p,gearLine(p.wear[0])).total+'%']];
+    if(hasFortune(p,'cave'))fields.push(['숨은 무공','잔월비검 · 자동 발동']);
+    if(hasFortune(p,'doctor'))fields.push(['체질','청명지체']);
+    if(p.friend)fields.push(['동행',friends[p.friend][0]]);
     screen('profile','소협 정보',headshot,block(fields.map(([n,v])=>line(n,v)).join(''))+
       note('모아 둔 경험치와 전리품 경험치도 사냥 한도에 포함돼요.<br>한도에 도달하면 임무와 연무탑에서 경험치를 얻어요.'),
       row(go('dress','의상 바꾸기',true,'')+go('char:0','수련하러 가기')));
@@ -409,8 +420,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         '삼류 무사부터 추가 능력치 5줄이 열려요. 이류 무사가 되면 옵션 수치와 S등급 확률이 올라요.',
         '옵션 변경은 40냥부터 시작해요. 남길 줄을 눌러 잠그면 한 줄마다 20냥이 추가돼요. 열려 있는 줄만 바뀌어요.'],
       friend:['동료',head('현재 동행',friends[p.friend][0]),
-        '관문을 깨면 동료가 합류해요. 얼굴을 고르고 동행하기를 누르세요. 함께 다니는 한 명의 효과만 적용돼요.',
-        block(friends.slice(1).map(([name,effect,gate])=>line(oneBased(gate)+' · '+name,effect)).join('')),
+        '관문 돌파나 기연으로 동료가 합류해요. 얼굴을 고르고 동행하기를 누르세요. 함께 다니는 한 명의 효과만 적용돼요.',
+        block(friends.slice(1).map(([name,effect,gate])=>line((gate===null?'기연':oneBased(gate))+' · '+name,effect)).join('')),
         '공격이 부족하면 너굴이, 생존이 어렵다면 산돼지를 골라 보세요. 무료로 바꿀 수 있어요.'],
       mount:['탈것',head('현재 이동 방식',steeds[p.ride]),
         '처음부터 모든 탈것을 무료로 탈 수 있어요. 원하는 모습을 고르고 탑승 적용을 누르세요.',
@@ -820,10 +831,10 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         line('현재 상한','+'+cap)+line('강화 효과','+'+bonus+'%')),row(go('back','확인')));
   }
   function partner(){
-    const [name,effect,need]=friends[ally],ready=cleared(p)>=need;
+    const [name,effect,need]=friends[ally],ready=friendAvailable(p,ally);
     const list=`<div class="showGrid">${friends.map(([n],i)=>pick('ally:'+i,face('friend',i)+n,i===ally,p.friend===i?'isOn':'')).join('')}</div>`;
-    screen('gear','동료',`<div class="landscape">${face('friend',ally)}<div><h3>${name} ${helpLink('friend','동료')}</h3>${effect}</div></div>`,
-      list+row(go('allySet',ready?(ally===p.friend?'동행 중':ally?'동행하기':'혼자 다니기'):oneBased(need)+' 돌파 필요',ready&&ally!==p.friend))+note('관문을 깨면 합류해요. 동행 중인 한 명의 효과만 적용돼요.'),gearTabs(1));
+    screen('gear','동료',`<div class="landscape">${face('friend',ally,ally===spiritFriend?'animated':'')}<div><h3>${name} ${helpLink('friend','동료')}</h3>${effect}</div></div>`,
+      list+row(go('allySet',ready?(ally===p.friend?'동행 중':ally?'동행하기':'혼자 다니기'):ally===spiritFriend?'5-10 이후 · 신비한 영물 기연 필요':oneBased(need)+' 돌파 필요',ready&&ally!==p.friend))+note('관문 돌파나 기연으로 합류해요. 동행 중인 한 명의 효과만 적용돼요.'),gearTabs(1));
   }
 
   function formation(moving=-1,target=-1){
@@ -1406,7 +1417,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         playMenuEffect(active(),p.forge[slot]>level?'success':'fail',sound);return;
       }
       case 'ally':ally=i;render();return;
-      case 'allySet':if(cleared(p)>=friends[ally][2]){p.friend=ally;commit('동료 변경 완료')}return;
+      case 'allySet':if(friendAvailable(p,ally)){p.friend=ally;commit('동료 변경 완료')}return;
       case 'preset':p.preset=i;save(p);refresh();render();return;
       case 'bookView':bookView=i;render(0);return;
       case 'detail':

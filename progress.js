@@ -1,4 +1,5 @@
-import {learnedSignature,rivals,forms} from './rivals.js';
+import {readEncounters,fieldFortune,hasFortune,spiritFriend} from './fortunes.js';
+import {learnedSignature,rivals,canUseForm} from './rivals.js';
 import {pairs,newPair,activePairs,maintainPairs} from './links.js';
 import {emptyCareer,restoreCareer,paths,examState,careerRun,careerBonus,cleared} from './career.js';
 export {paths,cleared};
@@ -61,7 +62,7 @@ export const nextHuntTarget=p=>huntTargets[Math.min(huntTargets.length-1,Math.fl
 export const huntTarget=p=>p.huntLoot.target??nextHuntTarget(p);
 const emptyHunt=()=>({kills:0,target:null,at:null,elapsed:0,carry:0,coins:0,xp:0,ore:0,stones:0});
 export function fresh(){
-  const player={signature:null,signatureForms:{},rivalWins:0,step:0,round:1,level:1,xp:0,xpRemainder:0,coins:500,stones:1000,activities:ledger(),school:2,insight:0,skin:0,ride:4,auto:true,sound:true,music:true,effects:true,damageNumbers:true,screenShake:true,
+  const player={encounters:readEncounters(),signature:null,signatureForms:{},rivalWins:0,step:0,round:1,level:1,xp:0,xpRemainder:0,coins:500,stones:1000,activities:ledger(),school:2,insight:0,skin:0,ride:4,auto:true,sound:true,music:true,effects:true,damageNumbers:true,screenShake:true,
     autoArts:techniques.map(()=>true),fieldKills:0,continuous:false,owned:books.map((_,i)=>Number(i===12||i===13)),pages:empty(books.length),bag:parts.map(bagRow),wear:empty(4),
     draws:0,summon:defaultSummon(),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
     optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
@@ -73,10 +74,12 @@ export function restore(){
   try{
     const prior=JSON.parse(localStorage.getItem(saveKey)||'{}');
     const p=Object.assign(fresh(),prior);
+    p.encounters=readEncounters(prior.encounters);
+    if(!friendAvailable(p,p.friend))p.friend=0;
     if(!Number.isInteger(p.rivalWins)||p.rivalWins<0||p.rivalWins>rivals.length)p.rivalWins=0;
     if(!learnedSignature(p,p.signature))p.signature=null;
     p.signatureForms=Object.fromEntries(Object.entries(prior.signatureForms??{}).filter(([key,form])=>
-      String(Number(key))===key&&learnedSignature(p,Number(key))&&typeof form==='string'&&Object.hasOwn(forms,form)));
+      String(Number(key))===key&&learnedSignature(p,Number(key))&&canUseForm(p,form)));
     restoreSummon(p,prior);
     p.huntLoot={...emptyHunt(),...prior.huntLoot};
     if(prior.huntLoot&&prior.huntLoot.kills===undefined){
@@ -253,8 +256,13 @@ export const friends=[
   ['너굴이','공격력 +5%',1],
   ['부엉이','재사용 가속 +8%',5],
   ['산돼지','체력 +15%',10],
-  ['소하 사저','피해 감소 +8%p',60]
+  ['소하 사저','피해 감소 +8%p',60],
+  ['비취룡 소옥','공격력 +2% · 체력 +5%',null]
 ];
+export function friendAvailable(p,id){
+  if(id===spiritFriend)return hasFortune(p,'spirit');
+  return Number.isInteger(id)&&!!friends[id]&&cleared(p)>=friends[id][2];
+}
 export const optionFee=p=>40+20*p.locks.filter(Boolean).length;
 // Two observed tables. Gangho applies the attack/health ranges to all five
 // fixed stat rows. A kept row remembers the table it was rolled on.
@@ -388,9 +396,10 @@ export function stats(p){
   plus[0]+=boost;plus[1]+=boost;
   const [atk,hp,haste,critBonus]=p.wear.map((g,i)=>gearPercent(i,g,p));
   const {pair,full}=sets(p.wear);
+  const spirit=p.friend===spiritFriend&&friendAvailable(p,p.friend);
   const attack=(1+(p.level-1)*.047)*(1+atk/100)*(1+Math.max(0,p.round-1)*.23)*
-    (1+(plus[0]+pair*4+p.rank*4+(p.path===1?12:0)+(p.friend===1?5:0))/100);
-  const max=Math.round((246+p.level*6)*(1+hp/100)*(1+(plus[1]+full*8+p.rank*4+(p.friend===3?15:0))/100));
+    (1+(plus[0]+pair*4+p.rank*4+(p.path===1?12:0)+(p.friend===1?5:spirit?2:0))/100);
+  const max=Math.round((246+p.level*6)*(1+hp/100)*(1+(plus[1]+full*8+p.rank*4+(p.friend===3?15:spirit?5:0))/100));
   const crit=Math.min(.85,(15+plus[3]+(p.path===2?10:0))/100),critPower=(163+critBonus+plus[2])/100;
   const resist=(1-Math.min(75,plus[4]+(p.friend===4?8:0))/100)/(1+.18*points[8]);
   const speed=227*(1+.16*Math.min(6,points[7])+plus[5]/100);
@@ -765,6 +774,7 @@ export function gain(p,elite,field=false,now=Date.now()){
   const room=huntRoom(p),earned=Math.min(room,Math.floor(units/100));
   p.xp+=earned;
   if(room)p.xpRemainder=earned===room?0:units%100;
+  if(field&&fieldFortune(p))save(p);
   return earned;
 }
 // Reaching the threshold unlocks a manual level, preserving surplus XP.

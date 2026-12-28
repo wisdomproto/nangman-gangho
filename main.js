@@ -36,6 +36,8 @@ import {loadRival,portraitRival} from './rival-art.js';
 import {castSignature} from './signature.js';
 import {mountFlames,paintFlames} from './link-flame.js';
 import {pairBadge} from './links.js';
+import {fortuneMenu} from './fortune-ui.js';
+import {nextFortune,hasFortune} from './fortunes.js';
 import {rivalMenu} from './rival-ui.js';
 const $=id=>document.getElementById(id);
 const p=restore(),screenEl=$('screen'),view=$('view'),cover=$('cover'),canvas=$('field');
@@ -50,9 +52,9 @@ const menus=createMenus({p,show,refresh,sound,say,exit:close,
     repeatDemo=()=>{silenceArts();demoTick=practice(i,variant,mode);demoTick(0)};
     repeatDemo();
   }});
+function launchDuel(run){announcement=0;battle.begin(true,true,run);close()}
 const album=rivalMenu({p,content,show,save,refresh,sound,say,backToBook:()=>menus.home('book'),
-  preview:tick=>{demoTick=tick;tick(0)},
-  launch:run=>{announcement=0;battle.begin(true,true,run);close()}
+  preview:tick=>{demoTick=tick;tick(0)},launch:launchDuel
 });
 const onboarding=createOnboarding(view,p,()=>({active:!!battle&&!battle.lane,modal,summoning:menus.summoning}),stopInput);
 let raidRequest=0;
@@ -285,15 +287,16 @@ function trigger(index){
   battle.request(id);
 }
 const invitation=$('encounter');
-invitation.onclick=()=>{if(battle&&!battle.lane&&!modal)album.encounter(0)};
+const fortunesUI=fortuneMenu({p,invitation,content,show,save,sound,say,refresh,launch:launchDuel});
+invitation.onclick=()=>{
+  if(!battle||battle.lane||modal)return;
+  const id=nextFortune(p);
+  if(id)fortunesUI.scene(id);else album.encounter(0);
+};
 const secret=$('signature'),secretTime=secret.querySelector('b'),secretFace=secret.querySelector('canvas');
 let shownSecret;
 function signatureHud(g){
-  invitation.hidden=!!g.lane||!rivalsOpen(p)||!p.rivalWins||Object.hasOwn(p.signatureForms,0);
-  if(!invitation.hidden&&!invitation.dataset.ready){
-    invitation.dataset.ready='true';
-    loadRival(0).then(()=>portraitRival(invitation.querySelector('canvas'),0)).catch(()=>{});
-  }
+  fortunesUI.hud(g);
   secret.hidden=!rivalsOpen(p)||!p.rivalWins||p.signature==null&&!!g.lane;
   if(secret.hidden)return;
   const id=p.signature;
@@ -882,12 +885,16 @@ function returnField(message){
   battle.begin(true);close();
   if(message)say(message,2.55);
 }
+function settleDuel(run,reason,elapsed){
+  if(run.fortune==='hermit')fortunesUI.result(reason,elapsed);
+  else album.result(run,reason,elapsed);
+}
 function next(){
   if(battle.trial){
     const run=battle.trial,arena=battle.arena;
     const elapsed=(battle.lane.span-remaining(battle)).toFixed(1);
     returnField();
-    if(run.kind==='rival')album.result(run,'',elapsed);
+    if(run.kind==='rival')settleDuel(run,'',elapsed);
     else if(run.kind==='career')menus.examResult(run,'',elapsed);
     else events.result(run,arena,elapsed);
     return;
@@ -897,7 +904,7 @@ function next(){
   const clearedNow=map*10+stage;
   const ally=p.round===1&&friends.find(([, ,gate])=>gate===clearedNow);
   const unlocks=[
-    p.round===1&&clearedNow===50&&'강호 → 비무첩 개방 · 고수에게 절기를 전수받으세요',
+    p.round===1&&clearedNow===50&&'강호 → 비무첩 · 기연록 개방<br>기본 전장에서 사냥하면 기연을 발견할 수 있어요.',
     ally&&('장비 → 동료 · '+ally[0]+' 동행 가능 ('+ally[1]+')'),
     p.round===1&&ranks.includes(clearedNow)&&'캐릭터 → 돌파 · 공격력과 체력 +4%'
   ].filter(Boolean).join('<br>');
@@ -932,7 +939,7 @@ function lost(){
   save(p);
   if(trial?.kind==='rival'){
     const message=reason+' · 상대 체력 '+Math.ceil(100*boss.hp/boss.max)+'% 남음';
-    returnField();album.result(trial,message);return;
+    returnField();settleDuel(trial,message);return;
   }
   if(trial?.kind==='career'){
     const message=reason+' · '+trial.target+' 체력 '+Math.ceil(boss.hp/boss.max*100)+'% 남음';
@@ -1030,6 +1037,11 @@ function command(key){
     case 'challenge':if(modal==='victory')crossGate(()=>challenge(true));else challenge();break;
     case 'title':goHome();break;
     case 'pause':pause();break;
+    case 'fortune':
+      if(value==='friend'&&hasFortune(p,'spirit'))menus.home('gear','spirit');
+      else if(value==='form'&&hasFortune(p,'hermit')&&p.rivalWins)album.encounter(p.signature??0,'pursuit');
+      else fortunesUI.command(value);
+      break;
     case 'rivals':album.open(value===undefined?undefined:i);break;
     case 'encounter':album.encounter(i);break;
     case 'tryForm':album.tryForm(value);break;
@@ -1145,7 +1157,7 @@ $('leaveLane').onclick=()=>{
   if(modal)return;
   const run=battle.trial;save(p);
   if(battle.arena)events.stopClimb();
-  if(run?.kind==='rival'){returnField();album.result(run,'비무 중단')}
+  if(run?.kind==='rival'){returnField();settleDuel(run,'비무 중단')}
   else if(run?.kind==='career'){returnField();menus.examResult(run,'시험 중단')}
   else returnField('도전을 중단했어요');
 };

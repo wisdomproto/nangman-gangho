@@ -28,14 +28,14 @@ export function castSignature(g){
   const id=g.p.signature,t=g.time;
   if(!learnedSignature(g.p,id)||g.preview||g.state!=='fight'||g.hero.hp<=0||
      g.signatureCast||g.hero.dash||g.signatureReady>t||g.lane?.entry>t)return false;
-  const form=signatureForm(g.p,id),targets=chooseTargets(g,form==='spread'?3:1),target=targets[0];
+  const form=signatureForm(g.p,id),targets=chooseTargets(g,form==='spread'?3:form==='pursuit'?5:1),target=targets[0];
   if(!target)return false;
   const {x:ox,y:oy}=g.hero,angle=Math.atan2(target.y-oy,target.x-ox);
   const aim={x:Math.hypot(target.x-ox,target.y-oy),y:0};
   const run=rivalRun(id),art=run.arts.at(-1),zones=[];
   const a=planDuel(run,{x:0,y:0,size:84},aim,art,t,{left:-1000,end:1000,hazards:zones},false,true);
   if(form!=='base')zones.forEach((zone,index)=>{
-    const e=targets[index%targets.length];
+    const e=form==='pursuit'?target:targets[index%targets.length];
     zone.mark={e,x:e.x,y:e.y};
   });
   const {cd,power}=signatureStats(g.p,id);

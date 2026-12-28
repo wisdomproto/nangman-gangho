@@ -16,7 +16,7 @@ import {drawDamage,prepareDigits} from './damage-art.js';
 import {dancingCuts,craneWings,frostBreak,tidalPalm,goldenReprisal,swordWheel,hammerFist,innerArt,groundedArt,flyingArt,iceSpire,comet} from './flow-art.js';
 import {azureRig,drawPair,twinImpact} from './twin-flight.js';
 import {inkDraw,nineBlades,inkContact,thunderCage} from './finishing-arts.js';
-import {atlas,cell,shadow,rider} from './actors.js';
+import {atlas,cell,shadow,rider,spiritSprite} from './actors.js';
 import {prepareRidge,ridge} from './ice-ridge.js';
 import {cel} from './spirit-flight.js';
 import {drawFoe,drawFallen,foeSheet} from './foes.js';
@@ -1034,6 +1034,29 @@ function drawFx(c,f,t,g){
   const stamp=(row,w,h,frame,x=0,y=0,alpha=fade)=>decal(c,x,y,w,h,'forces',4,row,frame,alpha);
   c.save();c.translate(f.x,f.y);
   switch(f.type){
+    case 'moonBlade':{
+      if(f.group!==g.lane?.group)break;
+      const {victim:v}=f,dx=v.x-f.x,dy=v.y-v.size*.48-f.y;
+      const k=f.turn?u:u*u,lift=f.turn?18:74;
+      if(!f.turn)burstArt(c,'ice',0,-8,94,u,.82);
+      c.translate(dx*k,dy*k-lift*4*k*(1-k));
+      c.rotate(Math.atan2(dy-4*lift*(1-2*k),dx));
+      trail(c,'nightEdge',u,-46,0,161,68,Math.min(1,u*7));
+      trail(c,'spiritBlade',u,-18,0,116,89,1);
+      break;
+    }
+    case 'moonBloom':{
+      c.translate(0,-f.lift);c.rotate(f.dir);
+      burstArt(c,'slash',0,0,160,u);
+      burstArt(c,'ice',0,0,121,u);
+      break;
+    }
+    case 'jadePulse':{
+      c.translate(g.hero.x-f.x,g.hero.y-f.y-28);
+      frames(c,'qi-currents',1,5*u,0,0,144,114,.84);
+      burstArt(c,'jade',0,-28*u,125,u);
+      break;
+    }
     case 'pathBlade':{
       c.translate(0,-35);c.rotate(f.dir);
       const x=f.length*u;
@@ -1650,7 +1673,7 @@ function drawSignature(c,s,t,reduced,demo){
   c.restore();
   if(!demo&&age<1){
     c.save();c.globalAlpha=fade*unit((1-age)*4);
-    lettering(c,'절기 · '+a.art.name,ox,oy-128-(reduced?0:age*18),19,'#fff3a0','#3d174b');
+    lettering(c,(s.form==='pursuit'?'추혼식 · ':'절기 · ')+a.art.name,ox,oy-128-(reduced?0:age*18),19,'#fff3a0','#3d174b');
     c.restore();
   }
 }
@@ -1716,6 +1739,11 @@ export function paint(canvas,map,g,w,h,view=null){
       const size=a.radius*2.24;
       hostile(c,e.kind===2?2:3,0,a.x,a.y+3,size,size*(.15+.14*k),.24+.74*k);
     }
+  }
+  if(g.pet&&!g.preview){
+    const {x,y,dir}=g.pet;
+    shadow(c,x,y+12,13);
+    spiritSprite(c,t,x,y-19+Math.sin(5*t)*3,43,dir);
   }
   if(g.signatureCast)drawSignature(c,g.signatureCast,t,g.reducedMotion,view);
   const behindHero=f=>f.id===2||f.id===3||f.id===4||f.id!==48&&Math.sin(f.action.a)<-.48;

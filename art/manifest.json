@@ -148,6 +148,11 @@
     "bytes": 497162,
     "sha256": "bf94b849035925362788bc926abb333782d018625268272ffc3a703a7a5c3ff0"
   },
+  "encounters.webp": {
+    "bytes": 622664,
+    "sha256": "e8e963c689136c2a1179c80e129bb7f64fa9c876cf1a9a1a0fd02ba5e9436330",
+    "versioned": true
+  },
   "expedition-items.webp": {
     "bytes": 175802,
     "sha256": "734f31ce6bb860ae53b4781ddac6a7463c67335b36578909c41e1ad91448d538",
@@ -825,6 +830,11 @@
   "solar-burst.webp": {
     "bytes": 232076,
     "sha256": "c0f4fafc362df9d21e59b610e0ef5adc47ac65071fed989a351b53ae0509cb27"
+  },
+  "sook.webp": {
+    "bytes": 457274,
+    "sha256": "0c97e692c1d4696b43763e9e7a94ed0690c24ea26b71f81df7b2e61fcee0f3ab",
+    "versioned": true
   },
   "spirit-motion.webp": {
     "bytes": 271042,

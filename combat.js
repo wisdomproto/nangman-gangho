@@ -1,3 +1,4 @@
+import {aidFromCave,doctorPulse,followSpirit} from './fortune-combat.js';
 import {stepSignature} from './signature.js';
 import {resetStyle,followArt,fistContact,replayArt} from './discipline.js';
 import {activePairs,openingLink} from './links.js';
@@ -49,6 +50,7 @@ export class Battle{
   }
   begin(reset=false,challenge=false,trial=null,intro){
     this.trial=trial;this.linkPulse=null;
+    this.moonCount=0;this.moonReady=0;this.nextPulse=0;this.pet=null;
     this.signatureCast=null;this.signatureReady=this.time;this.nextSignatureScan=0;
     this.hunt=null;this.lane=null;this.arena=null;this.reason='';this.refresh();
     const {act,map,stage}=stageOf(this.p);
@@ -112,6 +114,7 @@ export class Battle{
     }
     this.cooldown=at+wind+Math.max(hold,delay);
     followArt(this,action);
+    aidFromCave(this,action);
     return action;
   }
   // A combo can outlive the .21s movement state. Keep its last pose on
@@ -195,6 +198,7 @@ export class Battle{
     const damage=Math.ceil(power*scale*this.status.resist);
     h.hp=Math.max(0,h.hp-damage);h.guard=this.time+.31;h.hurt=this.time+.12;
     playerRecoil(this,source);this.text(h,'−'+damage,'bad',source);this.sound('hurt');
+    doctorPulse(this);
   }
   contain(p){
     if(this.lane)constrain(this,p);else limit(p);
@@ -712,6 +716,7 @@ export class Battle{
     if(this.hunt&&!this.preview)replenish(this);
     this.moveHero(dt);
     stepSignature(this);
+    followSpirit(this,dt);
     for(let i=0;i<this.tickets.length;){
       if(this.tickets[i].when>t){i++;continue}
       this.tickets.splice(i,1)[0].fn();

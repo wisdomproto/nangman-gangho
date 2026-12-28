@@ -1,5 +1,6 @@
 // Each entry supplies the signature's movement, additional contact sequence,
 // and the two techniques that alternate with it. Index is the save identity.
+import {cleared} from './career.js';
 import {masterArts} from './duel.js';
 export const volumes=['꽃비 내리는 길','등불 나루','안개 협곡','연화루','천등사','청죽림','철벽관','적운봉','금월궁','천외천'];
 const roster=[
@@ -45,20 +46,30 @@ export const rivals=roster.map(([name,signature,style,tint,pattern,path,...moves
   const unique=deck.filter((a,i)=>a.style!==style&&deck.findIndex(b=>b.style===a.style)===i);
   return {id,name,chapter,path,tint,signature,arts:[...unique,special]};
 });
+// The roster order is permanent. Older victories unlock their techniques too.
+export const rivalsOpen=p=>cleared(p)>=50;
+export const learnedSignature=(p,id)=>Number.isInteger(id)&&!!rivals[id]&&id<p.rivalWins&&rivalsOpen(p);
+export function equipSignature(p,id,save){
+  if(id!==null&&!learnedSignature(p,id))return false;
+  if(!save({...p,signature:id}))return false;
+  p.signature=id;
+  return true;
+}
 export function rivalRun(id){
   const r=rivals[id];
   if(!r)return null;
   const level=r.chapter+1;
-  const hp=[1600,10500,45000,137000,390000,1100000,3200000,8900000,24100000,66000000][r.chapter];
+  const curve=[390000,620000,980000,1650000,2850000,5250000,10000000,20000000,42000000,85000000,170000000];
+  const base=curve[r.chapter],hp=Math.round(base*(curve[level]/base)**((id%3)/3));
   return {kind:'rival',rival:id,path:r.path,tint:r.tint,portrait:1,rank:level,level,name:volumes[r.chapter],target:r.name,
-    groups:[1],span:45,boss:true,hp:hp*(1+.41*(id%3))/640,
-    attack:.95*1.64**r.chapter*(1+.18*(id%3)),arts:r.arts};
+    groups:[1],span:45,boss:true,hp:hp/640,
+    attack:12*1.25**(id/3),arts:r.arts};
 }
 export function prize(id){
   return {stones:300+100*rivals[id].chapter,insight:id%3===2?2:0};
 }
 export function settleRival(p,id,save){
-  if(!rivals[id]||id!==(p.rivalWins??0))return false;
+  if(!rivalsOpen(p)||!rivals[id]||id!==(p.rivalWins??0))return false;
   const {stones,insight}=prize(id);
   const next={...p,rivalWins:id+1,stones:p.stones+stones,insight:p.insight+insight};
   if(!save(next))return false;

@@ -1,19 +1,27 @@
-import {rivals,volumes,rivalRun,prize,settleRival} from './rivals.js';
+import {rivals,volumes,rivalRun,prize,settleRival,rivalsOpen,equipSignature,learnedSignature} from './rivals.js';
 import {portraitRival,loadRival} from './rival-art.js';
 import {Battle} from './combat.js';
 import {castDuel} from './duel.js';
-import {paint} from './render.js';
+import {castSignature,signatureStats} from './signature.js';
+import {paint,prepareSpirits} from './render.js';
 
-export function sparring(canvas,p,id,move){
+export function sparring(canvas,p,id,move,ally=false){
   const run=rivalRun(id),art=run.arts[move];
-  const g=new Battle({...p,auto:false,damageNumbers:false,screenShake:false});
+  const g=new Battle({...p,signature:ally?id:null,auto:false,damageNumbers:false,screenShake:false});
   let until;
   function reset(){
     g.begin(true,true,run,0);
     g.hero.x=350;g.hero.hp=g.status.max=1e8;g.boss.x=532;g.boss.hp=g.boss.max=1e9;
     g.cooldown=Infinity;
-    const a=castDuel(g,g.boss,art);
-    until=a.until+.44;
+    if(ally){
+      // A neutral target makes the friendly echo easy to distinguish.
+      Object.assign(g.boss,{speed:0,rival:null,master:null,sheet:'foes',type:0,size:72});
+      castSignature(g);
+      until=g.signatureCast.finish+.48;
+    }else{
+      const a=castDuel(g,g.boss,art);
+      until=a.until+.44;
+    }
     g.boss.next=Infinity;
   }
   reset();
@@ -25,15 +33,15 @@ export function sparring(canvas,p,id,move){
 }
 const button=(cmd,label,css='')=>`<button class="${css}" data-do="${cmd}">${label}</button>`;
 const loot=id=>'소환석 '+prize(id).stones+(prize(id).insight?' · 공용 비급 2권':'');
-const hints={꽃:'꽃잎이 양쪽을 베고 중앙으로 돌아와요.',산:'기둥이 차례로 솟아요. 지나간 자리로 피하세요.',
+const hints={꽃:'꽃잎이 양쪽을 베고 중앙으로 돌아와요.',산:'지면을 따라 바위 기둥이 차례로 솟아요.',
   파:'직선 공격 뒤 처음 자리에서 한 번 더 터져요.',음:'메아리가 왼쪽과 오른쪽을 오가요.',조:'연속으로 긁으며 앞쪽을 훑어요.',
   월:'첫 베기 뒤 반대 방향으로 돌아와요.',별:'바깥에서 중앙으로 운석이 모여요.',침:'양쪽에서 검기가 좁혀 와요.',
   풍:'세 곳에 번개가 떨어지고 가운데를 다시 쳐요.',룡:'양쪽에서 영물이 날아든 뒤 지면이 터져요.'};
 
-export function rivalMenu({p,show,content,save,refresh,sound,launch,preview}){
+export function rivalMenu({p,show,content,save,refresh,sound,launch,preview,say,backToBook}){
   let selected=-1;
   async function open(id=Math.min(29,p.rivalWins||0),move){
-    const r=rivals[id];if(!r)return;
+    const r=rivals[id];if(!r||!rivalsOpen(p))return;
     selected=id;
     const win=p.rivalWins||0,chapter=r.chapter,run=rivalRun(id);
     const offset=chapter*3,locked=id>win,done=id<win;
@@ -49,13 +57,14 @@ export function rivalMenu({p,show,content,save,refresh,sound,launch,preview}){
       <div class="albumStage"><canvas width="880" height="403"></canvas><span>${r.name} · ${r.arts[move].name}</span></div>
       <div class="albumMoves">${list}</div>
       <p>${move===r.arts.length-1?hints[r.arts[move].pattern]:'대표 무공 ✦ '+r.signature+' · 체력이 절반으로 줄면 다시 사용해요.'}</p>
-      <div class="albumPrize">${done?'첫 승 보상 수령 완료':locked?rivals[id-1].name+'에게 승리하면 도전 가능':'첫 승 · '+loot(id)}</div>
+      <div class="albumPrize">${done?button('signatures:'+id,'✦ '+r.signature+' 전수 완료 · '+(p.signature===id?'장착 중':'장착하기')+' ›','learned'):locked?rivals[id-1].name+'에게 승리하면 도전 가능':'첫 승 · '+r.signature+' 전수<br>'+loot(id)}</div>
       <div class="foot">${button('dungeons','강호','go')}${locked?button('rivals:'+win,'현재 상대 보기','go green'):button('fightRival:'+id,done?'다시 겨루기':'비무 시작 · '+run.span+'초','go green')}</div></div>`);
     const host=content.querySelector('.album'),go=host.querySelector('[data-do^="fightRival"]');
     if(go)go.disabled=true;
     try{
       await loadRival(id);
       if(!host.isConnected)return;
+      prepareSpirits();
       host.querySelectorAll('.albumCards canvas').forEach((c,i)=>portraitRival(c,offset+i));
       preview(sparring(host.querySelector('.albumStage canvas'),p,id,move));
       if(go)go.disabled=false;
@@ -73,10 +82,62 @@ export function rivalMenu({p,show,content,save,refresh,sound,launch,preview}){
     show('rivalEnd','비무첩',`<div class="album verdict"><canvas width="350" height="300"></canvas>
       <h2>${run.target} · ${reason?'비무 종료':id===29?'천하제일':'비무 승리'}</h2>
       <p>${reason||elapsed+'초 · '+(won?loot(id)+' 획득':'재대결 완료')}</p>
+      ${won?button('signatures:'+id,'✦ '+rivals[id].signature+' 전수 · 장착하기 ›','prizeArt'):''}
       <div class="foot">${button('rivals:'+id,'비무첩','go')}${button('rivals:'+next,next===id?'다시 준비':'다음 고수','go green')}</div></div>`);
     portraitRival(content.querySelector('.verdict canvas'),id);
   }
-  return {open,result,move:i=>open(selected,i),fight:id=>{
-    if(selected===id&&id<=(p.rivalWins||0)&&content.querySelector('.album [data-do^="fightRival"]:enabled'))launch(rivalRun(id));
+  async function signatures(id=p.signature??p.rivalWins-1){
+    if(!rivalsOpen(p))return;
+    if(!p.rivalWins){
+      show('signatures','전수 절기',`<div class="album">
+        <p>비무첩에서 고수를 이기면 그 고수의 절기를 전수받아요.</p>
+        <div class="albumPrize">일반 무공 8칸과 별도로 절기 1개를 장착해요.<br>모든 편성에서 함께 사용해요.</div>
+        <div class="foot">${button('backToBook','무공','go')}${button('rivals:0','첫 고수 만나기','go green')}</div></div>`);
+      return;
+    }
+    if(!learnedSignature(p,id))return;
+    const r=rivals[id],{cd,power}=signatureStats(p,id),on=p.signature===id;
+    const rows=rivals.slice(0,p.rivalWins);
+    const scroll=content.querySelector('.secretList')?.scrollTop;
+    const cards=rows.map(q=>button('signatures:'+q.id,
+      `<canvas width="156" height="124"></canvas><span>${q.signature}</span>${p.signature===q.id?'<i>장착</i>':''}`,q.id===id?'picked':'')).join('');
+    show('signatures','전수 절기 · '+p.rivalWins+' / '+rivals.length,`<div class="album secretBook">
+      <div class="secretHead">공용 1칸　${p.signature==null?'미장착':rivals[p.signature].signature+' 장착 중'}${button('rivals:'+id,'비무첩 ›')}</div>
+      <div class="albumStage"><canvas width="880" height="403"></canvas><span>${r.name} · ${r.signature}</span></div>
+      <div class="secretStats"><b>총 위력 ${power.toLocaleString('ko-KR')}</b><b>재사용 ${cd}초</b></div>
+      <p>${hints[r.arts.at(-1).pattern]}<br>전수받을수록 모든 절기의 위력이 올라요.</p>
+      <div class="secretList">${cards}</div>
+      <p>모든 편성에 공통 적용 · 자동 전투 시 자동 발동<br>수동 전투에서는 고수 초상화를 눌러요.</p>
+      <div class="foot">${button('backToBook','무공','go')}${button('equipSignature:'+(on?'off':id),on?'해제':p.signature!=null?'절기 교체':'절기 장착','go '+(on?'':'green'))}</div>
+      </div>`);
+    const host=content.querySelector('.secretBook'),list=host.querySelector('.secretList');
+    if(scroll!=null)list.scrollTop=scroll;
+    else list.scrollTop=list.querySelector('.picked').offsetTop-4;
+    const play=async()=>{
+      await loadRival(id);
+      if(!host.isConnected)return;
+      prepareSpirits();
+      preview(sparring(host.querySelector('.albumStage canvas'),p,id,r.arts.length-1,true));
+    };
+    const icons=[...list.querySelectorAll('canvas')];
+    for(let start=0;start<rows.length;start+=6){
+      loadRival(start).then(()=>{
+        if(!host.isConnected)return;
+        for(let i=start;i<Math.min(start+6,icons.length);i++)portraitRival(icons[i],i);
+      }).catch(()=>{});
+    }
+    try{await play()}catch(error){
+      console.error(error);
+      if(host.isConnected)host.querySelector('.albumStage').innerHTML=button('signatures:'+id,'시연 다시 불러오기','go');
+    }
+  }
+  function equip(id){
+    if(!content.querySelector('.secretBook')||!rivalsOpen(p))return;
+    if(!equipSignature(p,id,save)){say('절기를 저장할 수 없어요');return}
+    refresh();backToBook();
+    say(id===null?'절기 해제':rivals[id].signature+' 장착');
+  }
+  return {open,result,signatures,equip,move:i=>open(selected,i),fight:id=>{
+    if(rivalsOpen(p)&&selected===id&&id<=(p.rivalWins||0)&&content.querySelector('.album [data-do^="fightRival"]:enabled'))launch(rivalRun(id));
   }};
 }

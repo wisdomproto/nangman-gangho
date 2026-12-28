@@ -1,3 +1,5 @@
+import {duelPosition} from './duel.js';
+import {rivalSprite,rivalPose} from './rival-art.js';
 import {windBlades,drawLink} from './link-art.js';
 import {hd} from './hd-effects.js';
 import {drawSuns,gatherSuns} from './nine-suns.js';
@@ -1615,6 +1617,37 @@ export function viewRect(g,w,h){
   // Match the backing store used for the exposed part of a portrait field.
   return {x,y,vw,vh:g.peek?Math.min(vh,(g.peek+28)/zoom):vh};
 }
+// Keep descending effects and the mentor upright in the field. Only line
+// attacks rotate with the aim, around the actual contact line at chest height.
+function drawSignature(c,s,t,reduced,demo){
+  const {a,ox,oy,dx,dy}=s,face=dx<0?-1:1;
+  for(const z of s.zones){
+    if(t<z.at||t>=z.impact+z.duration)continue;
+    c.save();
+    if(z.ex!==z.x){
+      c.translate(ox,oy-35);c.rotate(s.angle);c.scale(1,face);c.translate(0,35);
+    }else{
+      c.translate(ox+dx*z.x,oy+dy*z.x);c.scale(face,1);c.translate(-z.x,0);
+    }
+    duelStrike(c,z,t,reduced,decal,lit['duel-spirits']?.sheet);
+    if(z.hit)duelContact(c,z,t,reduced,decal);
+    c.restore();
+  }
+  const pos=duelPosition(a,t),m=rivalPose(a,t),dir=face*pos.dir;
+  const age=t-a.at,fade=unit(age*8)*unit((a.until-t)*4);
+  if(!fade)return;
+  c.save();c.translate(ox+dx*pos.x+dir*m.x,oy+dy*pos.x-m.air-20);
+  if(!reduced&&age<.66)frames(c,'qi-currents',1,age*7.5,0,-40,149,151,fade*.84);
+  c.globalAlpha=fade*.88;
+  c.rotate(dir*m.lean);rivalSprite(c,a.rival,dir,84,m.frame);
+  c.restore();
+  if(!demo&&age<1){
+    c.save();c.globalAlpha=fade*unit((1-age)*4);
+    lettering(c,'절기 · '+a.art.name,ox,oy-128-(reduced?0:age*18),19,'#fff3a0','#3d174b');
+    c.restore();
+  }
+}
+
 export function paint(canvas,map,g,w,h,view=null){
   const c=canvas.getContext('2d'),t=g.time;
   if(view?.solo){
@@ -1677,6 +1710,7 @@ export function paint(canvas,map,g,w,h,view=null){
       hostile(c,e.kind===2?2:3,0,a.x,a.y+3,size,size*(.15+.14*k),.24+.74*k);
     }
   }
+  if(g.signatureCast)drawSignature(c,g.signatureCast,t,g.reducedMotion,view);
   const behindHero=f=>f.id===2||f.id===3||f.id===4||f.id!==48&&Math.sin(f.action.a)<-.48;
   for(const f of g.fx)if(f.type==='blink'||f.type==='gather'&&behindHero(f))drawFx(c,f,t,g);
   c.imageSmoothingQuality='medium';

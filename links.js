@@ -1,5 +1,5 @@
 import {tier} from './masters.js';
-import {activeDeck} from './codex.js';
+import {activeDeck,deck} from './codex.js';
 
 // First art is the trigger. The partner remains independently usable.
 export const pairs=[
@@ -22,9 +22,101 @@ export const pairs=[
 export const pairLevel=(p,q)=>tier(p,q.id)+tier(p,q.partner);
 export const unlocked=(p,q)=>!!(p.owned[q.id]&&p.owned[q.partner]&&pairLevel(p,q)>=q.need);
 export const newPair=(p,q)=>unlocked(p,q)&&!p.seenPairs?.[q.id];
+// Eligibility is permanent. The player's explicit connections belong to a preset.
+const inRow=i=>i>=0&&i%4!==3;
+const member=(q,id)=>id===q.id||id===q.partner;
+function chosenPairs(p,slots){
+  const ids=p.linkedArts?.[p.preset];
+  if(!Array.isArray(ids))return [];
+  return pairs.filter(q=>ids.includes(q.id)&&unlocked(p,q)&&slots.includes(q.id)&&slots.includes(q.partner));
+}
 export function activePairs(p){
-  const deck=activeDeck(p);
-  return pairs.filter(q=>deck.includes(q.id)&&deck.includes(q.partner)&&unlocked(p,q));
+  const slots=activeDeck(p);
+  return chosenPairs(p,slots).filter(q=>{
+    const i=slots.indexOf(q.id);
+    return inRow(i)&&slots[i+1]===q.partner;
+  }).sort((a,b)=>slots.indexOf(a.id)-slots.indexOf(b.id));
+}
+
+// At most four pairs. Try legal two-slot runs, keeping other arts in order.
+// Prefer existing bonds and place the new one where its first member used to be.
+function arrange(slots,links,moved){
+  const single=slots.filter(id=>!links.some(q=>member(q,id)));
+  const plan=Array(slots.length);
+  let best,cost=Infinity;
+  function place(k,score){
+    if(score>=cost)return;
+    if(k===links.length){
+      let pos=0;
+      const next=Array.from(plan,(id,i)=>{
+        if(id!==undefined)return id;
+        const value=single[pos++];
+        if(value!==null)score+=Math.abs(slots.indexOf(value)-i)*(value===moved?50:1);
+        return value;
+      });
+      if(score<cost){best=next;cost=score}
+      return;
+    }
+    const q=links[k],a=slots.indexOf(q.id),b=slots.indexOf(q.partner);
+    for(let i=0;i<slots.length-1;i++){
+      if(!inRow(i)||plan[i]!==undefined||plan[i+1]!==undefined)continue;
+      const shift=Math.abs(a-i)+Math.abs(b-i-1);
+      const goal=moved===q.id?a:moved===q.partner?b-1:Math.min(a,b);
+      const weight=member(q,moved)?50:inRow(a)&&a+1===b?18:3;
+      plan[i]=q.id;plan[i+1]=q.partner;
+      place(k+1,score+shift+weight*Math.abs(i-goal));
+      plan[i]=plan[i+1]=undefined;
+    }
+  }
+  place(0,0);
+  return best;
+}
+export function maintainPairs(p,moved){
+  const slots=activeDeck(p),links=chosenPairs(p,slots);
+  p.linkedArts[p.preset]=links.map(q=>q.id);
+  if(links.length)deck(p).splice(0,slots.length,...arrange(slots,links,moved));
+}
+export function neededSlots(p,q){
+  const slots=activeDeck(p);
+  return Math.max(0,[q.id,q.partner].filter(id=>!slots.includes(id)).length-slots.filter(id=>id===null).length);
+}
+export function changePair(p,q,enable,removed,save){
+  if(!pairs.includes(q)||!unlocked(p,q)||activePairs(p).includes(q)===enable)return false;
+  const slots=activeDeck(p),key=p.preset;
+  const list=deck(p).slice(),linkedArts=p.linkedArts.slice(),decks=p.decks.slice();
+  if(enable){
+    if(removed.length!==neededSlots(p,q)||new Set(removed).size!==removed.length)return false;
+    for(const id of removed){
+      if(id==null||member(q,id)||!slots.includes(id))return false;
+      list[slots.indexOf(id)]=null;
+    }
+    for(const id of [q.id,q.partner]){
+      if(slots.includes(id))continue;
+      // An older save may already have this art in a currently locked slot.
+      const dormant=list.indexOf(id,slots.length);
+      if(dormant>=0)list[dormant]=null;
+      const free=list.indexOf(null);
+      if(free<0||free>=slots.length)return false;
+      list[free]=id;
+    }
+    const open=list.slice(0,slots.length),links=[...chosenPairs(p,open).filter(r=>r!==q),q];
+    const order=arrange(open,links);
+    if(!order)return false;
+    list.splice(0,slots.length,...order);
+    linkedArts[key]=links.map(r=>r.id);
+  }else linkedArts[key]=linkedArts[key].filter(id=>id!==q.id);
+  decks[key]=list;
+  const seenPairs={...p.seenPairs,[q.id]:true};
+  if(!save({...p,decks,linkedArts,seenPairs}))return false;
+  Object.assign(p,{decks,linkedArts,seenPairs});
+  return true;
+}
+// One number per active pair in this preset, independent of slot order.
+export function pairBadge(index,trigger){
+  if(index<0)return '';
+  return '<span class="pairBadge pair'+index+'" aria-hidden="true">'+
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M9 14l6-5M9 8l4-4a5 5 0 0 1 7 7l-4 4M15 16l-4 4a5 5 0 0 1-7-7l4-4"/></svg>'+
+    (index+1)+(trigger?'<span class="pairTrigger"></span>':'')+'</span>';
 }
 const valid=(g,e)=>e.hp>0&&!(e.seal>g.time);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);

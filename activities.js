@@ -1,3 +1,4 @@
+import {rivalsOpen} from './rivals.js';
 import {archiveRun,awardManual,campaignGate,resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claim,claimAll,offers,available,rewardTicket,trials,dungeon,complete,dailyKeys} from './economy.js';
 import {canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarget,
   forgeNames,forgeOdds,forgeState,growthNames,growthRate,growthState,powerNames,rankedArts,assigned,requirements,drawProgress} from './progress.js';
@@ -156,8 +157,8 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
           ${sweep}${btn('trial:'+kind,d.level+'층 도전<small>재도전도 무료</small>',true,'green tryFloor')}
         </div>${status}</section>`;
     }).join('');
-    const footer=`<div class="trialFoot"><span>깬 층 소탕에만 열쇠 1개 사용<br>매일 자정 던전별 ${dailyKeys}개로 초기화</span>
-      <button class="albumOpen" data-do="rivals">비무첩 ›</button><button data-do="world"><i class="navIcon"></i>전장 지도 ›</button></div>`;
+    const footer=`<div class="trialFoot"><span>소탕 시 열쇠 1개 사용<br>매일 자정 던전별 ${dailyKeys}개로 초기화</span>
+      <button class="albumOpen" data-do="rivals" ${rivalsOpen(p)?'':'disabled'}>${rivalsOpen(p)?'비무첩 ›':'비무첩<br><small>5-10 돌파 후</small>'}</button><button data-do="world"><i class="navIcon"></i>전장 지도 ›</button></div>`;
     book('dungeons',sealRow()+html+archiveCard(focus==='archive'?message:''),'',{footer});
     if(focus!=='archive'&&!Object.hasOwn(trials,focus))return;
     const card=view.querySelector('.chamber-'+focus);

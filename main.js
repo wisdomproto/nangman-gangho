@@ -31,6 +31,11 @@ import {Battle} from './combat.js';
 import {switchAudio,sound,silenceArts,scoreFor} from './sound.js';
 import {clamp} from './terrain.js';
 
+import {rivals,rivalsOpen} from './rivals.js';
+import {loadRival,portraitRival} from './rival-art.js';
+import {castSignature} from './signature.js';
+import {mountFlames,paintFlames} from './link-flame.js';
+import {pairBadge} from './links.js';
 import {rivalMenu} from './rival-ui.js';
 const $=id=>document.getElementById(id);
 const p=restore(),screenEl=$('screen'),view=$('view'),cover=$('cover'),canvas=$('field');
@@ -45,7 +50,7 @@ const menus=createMenus({p,show,refresh,sound,say,exit:close,
     repeatDemo=()=>{silenceArts();demoTick=practice(i,variant,mode);demoTick(0)};
     repeatDemo();
   }});
-const album=rivalMenu({p,content,show,save,refresh,sound,
+const album=rivalMenu({p,content,show,save,refresh,sound,say,backToBook:()=>menus.home('book'),
   preview:tick=>{demoTick=tick;tick(0)},
   launch:run=>{announcement=0;battle.begin(true,true,run);close()}
 });
@@ -279,25 +284,61 @@ function trigger(index){
   }
   battle.request(id);
 }
+const secret=$('signature'),secretTime=secret.querySelector('b'),secretFace=secret.querySelector('canvas');
+let shownSecret;
+function signatureHud(g){
+  secret.hidden=!rivalsOpen(p)||!p.rivalWins||p.signature==null&&!!g.lane;
+  if(secret.hidden)return;
+  const id=p.signature;
+  if(shownSecret!==id){
+    shownSecret=id;
+    secretFace.getContext('2d').clearRect(0,0,secretFace.width,secretFace.height);
+    secret.title=id===null?'절기 장착':rivals[id].signature+' · 절기 사용 (9)';
+    secret.setAttribute('aria-label',secret.title);
+    secret.classList.toggle('vacant',id===null);
+    if(id!==null)loadRival(id).then(()=>{
+      prepareSpirits();
+      if(shownSecret===id)portraitRival(secretFace,id);
+    }).catch(()=>say('절기 그림을 불러오지 못했어요'));
+  }
+  const left=id===null?0:Math.max(0,g.signatureReady-g.time);
+  secret.classList.toggle('waiting',left>0);
+  secret.classList.toggle('firing',!!g.signatureCast);
+  write(secretTime,id===null?'+':left?String(Math.ceil(left)):'');
+}
+secret.onclick=()=>{
+  if(!battle||modal||secret.hidden)return;
+  if(p.signature==null){album.signatures();return}
+  if(!castSignature(battle))say(battle.signatureReady>battle.time?'절기 재사용 대기 중':'가까운 적이 있어야 절기를 쓸 수 있어요');
+};
 function orderSpells(){
   const count=openSlots(p);
   let changed=false;
   deck(p).forEach((slot,k)=>{
     const entry=controls[k],locked=k>=count,id=locked?-2:slot??-1;
-    if(id===entry.id)return;
+    const pairIndex=battle.links.findIndex(q=>q.id===id||q.partner===id);
+    const pair=battle.links[pairIndex];
+    if(id===entry.id&&entry.pair===pair&&entry.pairIndex===pairIndex)return;
+    entry.pair=pair;entry.pairIndex=pairIndex;
+    entry.el.querySelector('.pairBadge')?.remove();
+    entry.el.querySelector('.pairFlame')?.remove();
+    if(pair&&pair.id===id){
+      entry.el.insertAdjacentHTML('beforeend',pairBadge(pairIndex,true)+'<canvas class="pairFlame" aria-hidden="true"></canvas>');
+    }
     entry.id=id;
     changed=true;
     const el=entry.el,b=books[id];
     el.title=locked?(k+1)+'번 무공 칸 · Lv.'+slotLevels[k]+'에 열림':
       b?(k+1)+' · '+b.name+' · '+techniques[id].note:(k+1)+'번 칸에 무공 편성';
-    el.setAttribute('aria-label',b?.name||el.title);
+    if(pair)el.title+=' · '+pair.name+' · '+books[pair.id].name+' 사용 시 자동 발동';
+    el.setAttribute('aria-label',pair?el.title:b?.name||el.title);
     el.classList.toggle('empty',!b);
     el.classList.toggle('locked',locked);el.disabled=locked;
     if(locked)write(entry.number,'Lv.'+slotLevels[k]);
     el.querySelector('.pic').className=b?'pic glyph g'+b.icon:'pic blankIcon';
     el.querySelector('.caption').textContent=b?.name||'';
   });
-  if(changed)equipHD(deck(p).slice(0,count));
+  if(changed){mountFlames($('skills'));equipHD(deck(p).slice(0,count))}
 }
 function meterHud(g){
   const rail=$('timingRail'),a=g.arena;
@@ -512,8 +553,10 @@ function hud(){
   }
   if(sweep)write(burst,sweep+'명 격파!');
   if(g.time>=announcement)write($('callout'),'');
-  orderSpells();
-  controls.forEach(({el,shade,number,id:i})=>{
+  orderSpells();signatureHud(g);
+  const pulse=g.linkPulse&&g.time-g.linkPulse.at<.5?g.linkPulse.pair:null;
+  controls.forEach(({el,shade,number,id:i,pair})=>{
+    el.classList.toggle('linkFire',pair===pulse);
     if(i===-2)return;
     const left=i<0?0:g.cds[i]-g.time,cool=left>0;
     const duration=i===dashId?s.dash:i<0?1:techniques[i].cd*s.cooldown;
@@ -847,6 +890,7 @@ function next(){
   const clearedNow=map*10+stage;
   const ally=p.round===1&&friends.find(([, ,gate])=>gate===clearedNow);
   const unlocks=[
+    p.round===1&&clearedNow===50&&'강호 → 비무첩 개방 · 고수에게 절기를 전수받으세요',
     ally&&('장비 → 동료 · '+ally[0]+' 동행 가능 ('+ally[1]+')'),
     p.round===1&&ranks.includes(clearedNow)&&'캐릭터 → 돌파 · 공격력과 체력 +4%'
   ].filter(Boolean).join('<br>');
@@ -980,6 +1024,9 @@ function command(key){
     case 'title':goHome();break;
     case 'pause':pause();break;
     case 'rivals':album.open(value===undefined?undefined:i);break;
+    case 'signatures':album.signatures(value===undefined?undefined:i);break;
+    case 'equipSignature':album.equip(value==='off'?null:i);break;
+    case 'backToBook':menus.home('book');break;
     case 'moveRival':album.move(i);break;
     case 'fightRival':album.fight(i);break;
     case 'world':world();break;
@@ -1156,6 +1203,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Space'){e.preventDefault();battle.request(dashId)}
   if(e.code==='KeyE'&&!e.repeat&&battle.arena)$('arenaSkill').click();
   if(e.code==='KeyF')$('auto').click();
+  if(e.key==='9'&&!e.repeat)secret.click();
   if(/^[1-8]$/.test(e.key))trigger(Number(e.key)-1);
 });
 window.addEventListener('keyup',e=>{if(keys.delete(e.code))steer()});
@@ -1178,6 +1226,7 @@ function loop(now){
   // Allow a slow field frame to catch up without changing the fixed tick or
   // advancing the game through a suspended tab. Trials keep their real deadline.
   const dt=Math.min(battle?.lane?battle.lane.span+5:.2,Math.max(0,(now-lastTime)/1000));lastTime=now;
+  if(!document.hidden)paintFlames(now,battle?.reducedMotion);
   if(demoTick&&!document.hidden)demoTick(dt);
   if(preview)avatar(preview,draft.skin,draft.ride,now/1000);
   if(battle&&!document.hidden){

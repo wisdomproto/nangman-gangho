@@ -1,6 +1,8 @@
 import {discipline} from './discipline.js';
-import {pairs,activePairs,pairLevel,newPair,unlocked} from './links.js';
-import {books,techniques,skins,steeds,isSupport,seekerId,fingerRay,sixSwords,sunStats} from './codex.js';
+import {mountFlames,joinAnimation} from './link-flame.js';
+import {rivals,rivalsOpen} from './rivals.js';
+import {pairs,activePairs,pairBadge,pairLevel,newPair,unlocked,changePair,maintainPairs,neededSlots} from './links.js';
+import {awakened,awakeningLevel,combatLevel,books,techniques,skins,steeds,isSupport,seekerId,fingerRay,sixSwords,sunStats} from './codex.js';
 import {artRole,specialty,studyPaths,schoolNames,artScale,artRate} from './masters.js';
 import {statusText} from './elements.js';
 import {mainJob} from './economy.js';
@@ -36,15 +38,16 @@ const gearIcon=(s,id)=>{
 
 function discovery(p,q){
   if(!q||!unlocked(p,q))return '';
-  return '<span class="discovery">✦ '+q.name+' '+(activePairs(p).includes(q)?'발동 시작':'편성 가능')+
+  return '<span class="discovery">✦ '+q.name+' '+(activePairs(p).includes(q)?'조합 중':'조합 가능')+
     '<small>'+books[q.id].name+' + '+books[q.partner].name+'</small></span>';
 }
 function artBanner(p,id,previous=null,notice=''){
   const upgrade=previous!==null;
+  const awaken=upgrade&&previous===awakeningLevel-1&&awakened(id,tier(p,id));
   const detail=upgrade?`Lv.${previous} → <b>Lv.${tier(p,id)}</b>`:'Lv.1 · 무공 편성하기 ›';
   const star=Array.from({length:11},(_,j)=>`<i style="--a:${j*137}deg;--dist:${46+j%3*14}px;--delay:${j*32}ms"></i>`).join('');
-  return `<div class="artReveal${upgrade?' artUpgrade':''}" role="status"><div class="artGlow">${artIcon(id)}${star}</div>
-    <div><small>${upgrade?'강화 성공':'새 무공 습득'}</small><strong>${books[id].name}</strong><span>${detail}</span>${notice}</div></div>`;
+  return `<div class="artReveal${awaken?' awakenReveal':upgrade?' artUpgrade':''}" role="status"><div class="artGlow">${artIcon(id)}${star}</div>
+    <div><small>${awaken?'무공 각성':upgrade?'강화 성공':'새 무공 습득'}</small><strong>${books[id].name}</strong><span>${detail}${awaken?' · 전투 효과 +1단계':''}</span>${notice}</div></div>`;
 }
 function revealLesson(dialog,id,notice){
   const shelf=dialog.querySelector('.singleArt .shelf');
@@ -110,12 +113,12 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   const body=document.getElementById('content'),panel=document.getElementById('panel');
   const back=document.getElementById('back'),pop=document.getElementById('flash');
   let route='',stack=[],timer,slot=0,dir=0,scene=0,animated=null,stamp='';
-  let newLessons=[];
+  let newLessons=[],replacing=[];
   let jobPath=1,jobTier=1,report=null;
   let fused=null,attribute=-1,beforeAscent=null;
   let branch=0,bookView=0,portraitAt=-1,mount=p.ride,skin=p.skin,ally=p.friend,viewing=false;
   const dialogs=new Set(['gear','sets','art','source','rates','drawOptions','compare','forge','forgeHelp','merge',
-    'guideInfo','ascended','exam','examEnd','examHelp','optionRates','fused','salvage','salvaged','collection','legacy','place','choose','learnable','links']);
+    'guideInfo','ascended','exam','examEnd','examHelp','optionRates','fused','salvage','salvaged','collection','legacy','place','choose','learnable','links','pairPick']);
   const isDialog=key=>dialogs.has(key.split(':')[0]);
   const view=document.getElementById('view');
   // The drill buttons are replaced every time a level is paid for. Capture a
@@ -219,12 +222,13 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   function screen(section,title,top,center,foot='',classes=''){
     const page=`<div class="dojo ${classes}">${top?`<div class="pin">${top}</div>`:''}<div class="shelf">${center}</div>${foot?`<div class="rail">${foot}</div>`:''}</div>`;
     if(isDialog(route)){
-      showDialog(title,page);
+      showDialog(title,page);mountFlames(dialog);
       for(const c of dialog.querySelectorAll('[data-portrait]'))paintAvatar(c,0);
       stamp='';sync(0);return;
     }
     viewing=true;panel.dataset.school=section;panel.dataset.page=route.split(':')[0];
     show(section,title,page);
+    mountFlames(body);
     back.hidden=!stack.length;
     for(const c of body.querySelectorAll('[data-portrait]'))paintAvatar(c,0);
     animated=body.querySelector('.animated');
@@ -300,15 +304,17 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   }
   function finishSlot(id,index,remove=false){
     if(index<0||index>=openSlots(p))return;
-    const current=deck(p)[index];
+    const current=deck(p)[index],before=activePairs(p);
     if(remove){
       if(current!==id)return;
-      deck(p)[index]=null;
+      deck(p)[index]=null;maintainPairs(p);
     }else if(current===id||!put(p,id,index))return;
     const ok=save(p);refresh();returnToBook();
-    const cell=body.querySelectorAll('.deckCell')[index];
+    const placed=remove?index:deck(p).indexOf(id);
+    const after=activePairs(p),broken=before.find(q=>!after.includes(q));
+    const cell=body.querySelectorAll('.deckCell')[placed];
     cell?.classList.add(remove?'justRemoved':'justSet');
-    const msg=remove?books[id].name+' 해제':index+1+'번 · '+books[id].name+(current===null?' 장착':' 교체');
+    const msg=broken?broken.name+' 조합 해제':remove?books[id].name+' 해제':placed+1+'번 · '+books[id].name+(current===null?' 장착':' 교체');
     info(ok?msg:'저장 공간을 확인해 주세요');
     sound('equip');
   }
@@ -360,6 +366,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         break;
       }
       case 'links':linkPage(i,j);break;
+      case 'pairPick':pickReplacement(i);break;
       case 'legacy':legacy();break;
       case 'art':detail(i);break;
       case 'place':place(i);break;
@@ -821,24 +828,29 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
 
   function formation(moving=-1,target=-1){
     const editing=moving>=0||target>=0;
-    const open=activeDeck(p),freshPair=pairs.findIndex(q=>newPair(p,q));
+    const open=activeDeck(p),linked=activePairs(p),freshPair=pairs.findIndex(q=>newPair(p,q));
+    const candidate=pairs.findIndex(q=>unlocked(p,q)&&open.includes(q.id)&&open.includes(q.partner)&&!linked.includes(q));
+    const focus=candidate>=0?candidate:freshPair>=0?freshPair:Math.max(0,pairs.indexOf(linked[0]));
     const barTop=editing?head(target>=0?'아래에서 무공 선택':'장착할 자리 선택','편성 '+(p.preset+1)):
-      head('무공 편성　'+open.filter(i=>i!==null).length+' / '+open.length+
-        btn('links:'+Math.max(0,freshPair),freshPair<0?'조합 '+activePairs(p).length:'새 조합','pairOpen'+(freshPair<0?'':' notify'))+
+      head('편성 '+open.filter(i=>i!==null).length+'/'+open.length+
+        btn('links:'+focus,candidate>=0?'조합 가능':freshPair<0?'조합 '+linked.length:'새 조합','pairOpen'+(freshPair<0?'':' notify'))+
         '<button class="lineageHelp" data-menu="legacy" aria-label="무공 등급과 계보, 보유 효과" title="무공 등급과 계보, 보유 효과">?</button>',tabRow('preset',presetNames,p.preset,'presets'));
-    const linked=activePairs(p);
     const cells=deck(p).map((id,k)=>{
       if(k>=open.length)return `<div class="slotWrap"><button class="deckCell empty locked" disabled
         aria-label="${k+1}번 무공 칸 · Lv.${slotLevels[k]}에 열림"><i>Lv.${slotLevels[k]}</i></button></div>`;
       const book=books[id];
       const key=moving>=0?'put:'+moving+':'+k:target>=0||!book?'choose:'+k:'detail:'+id;
       const pair=linked.find(q=>q.id===id||q.partner===id);
-      const text=book?artIcon(id)+(pair?'<span class="linkStar" aria-hidden="true">✦</span>':''):'<i>+</i>';
+      const leader=pair&&pair.id===id;
+      const text=book?artIcon(id)+(leader?'<span class="firstArt" aria-hidden="true">▶</span>':''):'<i>+</i>';
+      const chain=leader&&!editing?`<button class="bondKey" data-menu="links:${pairs.indexOf(pair)}"
+        aria-label="${pair.name} 조합 정보와 해제">${pairBadge(linked.indexOf(pair),false)}</button>`:'';
+      const fire=leader?'<canvas class="pairFlame" aria-hidden="true"></canvas>':'';
       const mark=target===k||moving===id;
       const remove=!editing&&book?`<button class="slotStep minus" data-menu="remove:${id}" aria-label="${k+1}번 ${book.name} 해제">−</button>`:'';
       const prompt=moving>=0?(book?'교체':'장착'):!book?'무공 고르기':'상세';
-      return `<div class="slotWrap"><button class="deckCell${book?'':' empty'}${mark?' moving':''}" data-menu="${key}"
-        aria-label="${k+1}번 ${book?book.name+' '+rankLabel(id):'빈칸'} ${pair?.name||''} ${prompt}" ${mark||target>=0&&book?'disabled':''}>${text}</button>${remove}</div>`;
+      return `<div class="slotWrap" data-art="${id??''}">${fire}<button class="deckCell${book?'':' empty'}${mark?' moving':''}" data-menu="${key}"
+        aria-label="${k+1}번 ${book?book.name+' '+rankLabel(id):'빈칸'} ${pair?pair.name+(pair.id===id?' 자동 발동':' 연결'):''} ${prompt}" ${mark||target>=0&&book?'disabled':''}>${text}</button>${remove}${chain}</div>`;
     }).join('');
     return `<div class="formation${moving>=0?' placing':''}">${barTop}<div class="deckGrid">${cells}</div></div>`;
   }
@@ -871,10 +883,33 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     }).join('');
     return `<div class="scrolls">${items}</div>`;
   }
+  function pickReplacement(index){
+    const q=pairs[index],need=neededSlots(p,q);
+    const cards=activeDeck(p).map((id,n)=>{
+      const locked=id==null||id===q.id||id===q.partner;
+      return `<button data-menu="pairSwap:${index}:${n}" aria-pressed="${replacing.includes(id)}" ${locked?'disabled':''}>
+        ${id==null?'<span>＋</span>':artIcon(id)}<small>${id==null?'빈칸':books[id].name}</small></button>`;
+    }).join('');
+    const broken=activePairs(p).filter(a=>replacing.includes(a.id)||replacing.includes(a.partner));
+    const warning=broken.length?broken.map(a=>a.name).join(' · ')+' 조합이 해제돼요.':'교체해도 보유 무공은 사라지지 않아요.';
+    screen('book','교체할 무공 선택',head(q.name+' 조합',replacing.length+' / '+need+'개 선택'),
+      '<div class="linkPair">'+[q.id,q.partner].map(id=>'<div class="linkMember">'+artIcon(id)+books[id].name+'</div>').join('<b>+</b>')+'</div>'+
+      '<div class="pairSlots">'+cards+'</div>'+note(warning),
+      row(go('back','취소',true,'secondary')+go('pairConfirm:'+index,'조합하기',replacing.length===need,'green')),'linkBook');
+  }
+  function finishPair(index,enable,removed){
+    const q=pairs[index],before=activeDeck(p);
+    const starts=[...dialog.querySelectorAll('.linkMember .glyph')].map(el=>el.getBoundingClientRect());
+    if(!changePair(p,q,enable,removed,save)){info('조합 조건과 저장 공간을 확인해 주세요');return}
+    refresh();returnToBook();
+    joinAnimation(body,before,activeDeck(p),q,enable,starts);
+    info(q.name+(enable?' 조합 완료 · '+books[q.id].name+' 사용 시 발동':' 조합 해제 · 장착 유지'));
+    sound(enable?'learn':'equip');
+  }
   function linkPage(index,solo){
     const pair=pairs[index],ids=[pair.id,pair.partner],selected=activePairs(p);
-    const missing=ids.filter(id=>!assigned(p,id)),unlearned=ids.find(id=>!p.owned[id]);
-    const ready=selected.includes(pair),free=activeDeck(p).filter(id=>id===null).length;
+    const unlearned=ids.find(id=>!p.owned[id]);
+    const ready=selected.includes(pair),replace=neededSlots(p,pair);
     const total=pairLevel(p,pair),low=tier(p,pair.id)<=tier(p,pair.partner)?pair.id:pair.partner;
     const groups=['입문','중급','절정'].map((name,i)=>{
       const first=pairs.findIndex(q=>q.group===i&&newPair(p,q));
@@ -883,14 +918,15 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const tabs=pairs.map((q,n)=>q.group!==pair.group?'':btn('links:'+n,artIcon(q.id), 'linkTab'+(n===index?' chosen':'')+(newPair(p,q)?' notify':selected.includes(q)?' paired':''))).join('');
     const card=id=>btn('detail:'+id,artIcon(id)+'<span>'+books[id].name+'<small>'+(p.owned[id]?'Lv.'+tier(p,id)+' · ':'')+
       (assigned(p,id)?(deck(p).indexOf(id)+1)+'번 장착':p.owned[id]?'보유 · 미장착':'미습득 · Lv.'+requirements(p,id).lv)+'</small></span>','linkMember');
-    const header=head('무공 조합　'+selected.length+' / '+pairs.length,solo?'기본 시연':'조합 시연')+
+    const header=head('편성 '+(p.preset+1)+' · 조합 '+selected.length+'개',solo?'기본 시연':'조합 시연')+
       '<div class="linkGroups">'+groups+'</div><div class="linkTabs">'+tabs+'</div>';
     const view='<div class="linkPair">'+ids.map(card).join('<b>+</b>')+'</div>'+
-      head(pair.name,'레벨 합계 '+total+'/'+pair.need+' · '+(ready?'✦ 발동 중':unlearned!==undefined?'습득 필요':total<pair.need?(pair.need-total)+' 부족':'함께 편성'))+
+      head(pair.name,'레벨 합계 '+total+'/'+pair.need+' · '+(ready?'연결 완료':unlearned!==undefined?'습득 필요':total<pair.need?(pair.need-total)+' 부족':'조합 가능'))+
       '<div class="spar"><canvas id="demonstration" width="900" height="540" aria-label="'+pair.name+' 미리보기"></canvas></div>'+
-      '<div class="linkDesc"><b>'+books[pair.id].name+' 사용 시</b> '+pair.effect+'</div>';
-    const action=ready?go('back','편성 완료'):unlearned!==undefined?go('detail:'+unlearned,books[unlearned].name+' 보기'):
-      total<pair.need?go('detail:'+low,books[low].name+' 보기'):free>=missing.length?go('pairEquip:'+index,'빈칸에 편성'):go('place:'+missing[0],'교체할 칸 선택');
+      '<div class="linkDesc"><b>▶ '+books[pair.id].name+' 사용 시 '+pair.name+' 자동 발동</b><br>'+pair.effect+
+      '<small>'+(ready?'해제해도 두 무공은 그대로 장착돼요.':replace?'조합하려면 교체할 무공 '+replace+'개를 선택하세요.':'조합하면 두 무공이 나란히 장착돼요. 재료 소모 없음')+'</small></div>';
+    const action=ready?go('pairOff:'+index,'조합 해제',true,'releaseArt'):unlearned!==undefined?go('detail:'+unlearned,books[unlearned].name+' 보기'):
+      total<pair.need?go('detail:'+low,books[low].name+' 보기'):go('pairEquip:'+index,replace?'교체 후 조합 ›':'조합하기',true,'green');
     screen('book','무공 조합',header,view,row(go('links:'+index+':'+(solo?0:1),solo?'조합 시연':'기본 시연',true,'secondary')+action),'linkBook');
     demo(pair.id,0,solo?'solo':'link');
   }
@@ -917,7 +953,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const n=p.owned.filter(Boolean).length,job=mainJob(p);
     const title=job.event==='mastery'?'무공 레벨 합계 '+job.count+' / '+job.goal:'무공 · Lv.'+p.level;
     const hiddenLesson=bookView!==0&&nextLesson(p)!==undefined;
-    const tools=`<div class="subhead bookTools"><strong>습득 ${n} / ${books.length}</strong>
+    const secret=rivalsOpen(p)?`<button class="secretSlot${p.signature==null&&p.rivalWins?' notify':''}" data-do="signatures">절기　${rivals[p.signature]?.signature??'＋'}</button>`:'';
+    const tools=`<div class="subhead bookTools"><strong>습득 ${n} / ${books.length}</strong>${secret}
       ${tabRow('bookView',bookTabs,bookView,'bookOrder',[hiddenLesson])}${chip(14,'공용 비급 '+p.insight)}</div>`;
     screen('book',title,formation()+tools,scrolls(),'','manuals');
   }
@@ -945,7 +982,9 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const turns=[0,2,4,26,44,50].includes(i),height=i===2||i===4||i===26?directionalHeight(i,dir):i===3||i===50?704:i===40?468:[48,49,51,53].includes(i)?609:i===44?540:i===43?423:360;
     const hear=p.sound&&p.effects;
     const loop=`<div class="spar"><button data-do="audio:effects" class="hear" aria-pressed="${hear}">효과음 ${hear?'켬':'끔'}</button><canvas id="demonstration" width="900" height="${height}" aria-label="${b.name} 시연"></canvas>${turns?btn('turn:'+i,'방향 바꾸기 ⟳'):tracks?btn('pursuit:'+i,(scene?pursuitScenes[scene]:caption)+' ⟳','pursuit'):''}</div>`;
-    const sun=i===3?sunStats(level):null;
+    const actual=combatLevel(i,level),sun=i===3?sunStats(actual):null;
+    const wake=advanced?'<div class="awakenHint'+(awakened(i,level)?' lit':'')+'">'+
+      (awakened(i,level)?'✦ 각성 · 전투 효과 +1단계 적용 중':'Lv.'+awakeningLevel+' 각성 · 전투 효과 +1단계')+'</div>':'';
     const metric=i===4?'첫 반경 '+a.radius:sun?'열기 반경 '+sun.radius+' · 폭발 반경 '+sun.blastRadius:i===26?'관통 '+fingerRay.reach:i>=18?(i===32?'연쇄 거리 ':i===18||i===19||i===33?'폭 ':i===30?'추적 거리 ':'반경 ')+
       (i===30?a.range:[18,19,33].includes(i)?Math.round((i===33?1.68:2)*a.radius):a.radius):a.radius?'반경 '+a.radius:i===2?'관통 '+sixSwords.reach:'사거리 '+a.range;
     const plus=Number(isSupport(i));
@@ -979,10 +1018,10 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     }
     const pairIndex=pairs.findIndex(q=>q.id===i||q.partner===i);
     const linkInfo=pairIndex<0?'':btn('links:'+pairIndex,'✦ '+pairs[pairIndex].name+' · '+
-      (activePairs(p).includes(pairs[pairIndex])?'발동 중':unlocked(p,pairs[pairIndex])?'편성 가능':'조합 보기')+' ›','pairInfo'+(newPair(p,pairs[pairIndex])?' notify':''));
-    const manual=loop+linkInfo+block(line((isSupport(i)&&!is?'편성 시 ':'')+art(i,Math.max(1,level)+plus),metric)+
+      (activePairs(p).includes(pairs[pairIndex])?books[pairs[pairIndex].id].name+' 사용 시 자동 발동':unlocked(p,pairs[pairIndex])?'조합하기':'조합 보기')+' ›','pairInfo'+(newPair(p,pairs[pairIndex])?' notify':''));
+    const manual=loop+linkInfo+wake+block(line((isSupport(i)&&!is?'편성 시 ':'')+art(i,Math.max(1,actual)+plus),metric)+
       (artRole(i)?line(artRole(i)==='두목'?'두목 특화':'일반 적 특화','피해 +'+Math.round((specialty(i,artRole(i)==='두목')-1)*100)+'%'):'')+
-      (!isSupport(i)?line('강화당 기본 위력 +'+Math.round(100*artRate(i))+'%',level?'다음 '+art(i,level+1):'습득 Lv.'+lv):'')+
+      (!isSupport(i)?line('강화당 기본 위력 +'+Math.round(100*artRate(i))+'%',level?'다음 '+art(i,combatLevel(i,level+1)):'습득 Lv.'+lv):'')+
       (i>=18||i===4?line('준비 '+a.wind+'초 · 연출 약 '+a.span+'초',i===30?'최대 '+a.hits+'발':'사거리 '+a.range):'')+
       `<p>${a.style?`<b class="artStyle">${a.style}</b> · `:''}${a.note}${sun?' (최대 '+sun.heal+' 회복)':''}</p>`+
       (statusText(i)?`<div class="condition">${statusText(i)}</div>`:'')+
@@ -1206,13 +1245,27 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
           navigate(key,route.startsWith('links:'));
         }
         return;
-      case 'pairEquip':{
-        const pair=pairs[i];if(!pair||pairLevel(p,pair)<pair.need)return;
-        const needed=[pair.id,pair.partner].filter(id=>!assigned(p,id));
-        if(needed.some(id=>!p.owned[id])||activeDeck(p).filter(id=>id===null).length<needed.length)return;
-        for(const id of needed)put(p,id,activeDeck(p).indexOf(null));
-        commit(pair.name+' 발동');return;
+      case 'pairEquip':case 'pairOff':{
+        if(!pairs[i]||!route.startsWith('links:')||Number(route.split(':')[1])!==i)return;
+        if(op==='pairEquip'&&neededSlots(p,pairs[i])){
+          replacing=[];navigate('pairPick:'+i);return;
+        }
+        finishPair(i,op==='pairEquip',[]);return;
       }
+      case 'pairSwap':{
+        if(route!=='pairPick:'+i||!pairs[i])return;
+        const id=activeDeck(p)[j],q=pairs[i];
+        if(id==null||id===q.id||id===q.partner)return;
+        if(replacing.includes(id))replacing=replacing.filter(a=>a!==id);
+        else{
+          if(replacing.length>=neededSlots(p,q))replacing.shift();
+          replacing.push(id);
+        }
+        render();return;
+      }
+      case 'pairConfirm':
+        if(route==='pairPick:'+i)finishPair(i,true,replacing);
+        return;
       case 'legacy':
         if(stack.at(-1)?.route==='legacy'){previous();return}
         navigate('legacy');return;

@@ -1,0 +1,69 @@
+import {learnedSignature,rivalRun,rivals} from './rivals.js';
+import {planDuel} from './duel.js';
+
+// Every technique benefits from further victories, so the early ones stay useful.
+export function signatureStats(p,id){
+  const r=rivals[id],style=r.arts.at(-1).style;
+  const cd=['dash','cut','punch','return','drop'].includes(style)?10:
+    ['winter','eclipse','inferno','meteor','cage'].includes(style)?15:12;
+  const power=Math.round((105+9*p.rivalWins+2*r.chapter)*cd);
+  return {cd,power};
+}
+const valid=(e,t)=>e.hp>0&&!e.ore&&!(e.seal>t)&&!(e.wake>t);
+function chooseTarget(g){
+  let best,cost=Infinity;
+  for(const e of g.mobs){
+    if(!valid(e,g.time))continue;
+    const d=Math.hypot(e.x-g.hero.x,e.y-g.hero.y);
+    if(d>306)continue;
+    const score=d-(e.boss?400:0);
+    if(score<cost){cost=score;best=e}
+  }
+  return best;
+}
+export function castSignature(g){
+  const id=g.p.signature,t=g.time;
+  if(!learnedSignature(g.p,id)||g.preview||g.state!=='fight'||g.hero.hp<=0||
+     g.signatureCast||g.hero.dash||g.signatureReady>t||g.lane?.entry>t)return false;
+  const target=chooseTarget(g);
+  if(!target)return false;
+  const {x:ox,y:oy}=g.hero,angle=Math.atan2(target.y-oy,target.x-ox);
+  const aim={x:Math.hypot(target.x-ox,target.y-oy),y:0};
+  const run=rivalRun(id),art=run.arts.at(-1),zones=[];
+  const a=planDuel(run,{x:0,y:0,size:84},aim,art,t,{left:-1000,end:1000,hazards:zones},false,true);
+  const {cd,power}=signatureStats(g.p,id);
+  const finish=Math.max(...zones.map(z=>z.impact+z.duration));
+  // Split a cast's power across all actual contacts, including any simultaneous ones.
+  g.signatureCast={a,zones,ox,oy,angle,dx:Math.cos(angle),dy:Math.sin(angle),finish,
+    group:g.lane?.group,power:power/zones.length};
+  g.signatureReady=t+cd;
+  g.sound('windup',art.cue,a.impact-t);
+  return true;
+}
+export function stepSignature(g){
+  const s=g.signatureCast,t=g.time;
+  if(!s){
+    if(g.p.signature!=null&&g.p.auto&&t>=g.signatureReady&&t>=g.nextSignatureScan){
+      g.nextSignatureScan=t+.10;
+      castSignature(g);
+    }
+    return;
+  }
+  if(s.group!==g.lane?.group){g.signatureCast=null;return}
+  if(!s.a.released&&t>=s.a.impact-.08){
+    g.sound('cast',s.a.art.cue,s.angle);s.a.released=true;
+  }
+  for(const z of s.zones){
+    if(z.resolved||t<z.impact)continue;
+    z.resolved=true;
+    const lo=Math.min(z.x,z.ex),hi=Math.max(z.x,z.ex);
+    for(const e of g.mobs){
+      if(!valid(e,t))continue;
+      const x=e.x-s.ox,y=e.y-s.oy,along=x*s.dx+y*s.dy,side=y*s.dx-x*s.dy;
+      if(Math.hypot(side,Math.max(0,lo-along,along-hi))>z.r+e.r*.7)continue;
+      z.hit=true;
+      g.damage(e,s.power,-1,{discipline:true,dir:s.angle,last:z.impact===s.a.last});
+    }
+  }
+  if(t>=s.finish)g.signatureCast=null;
+}

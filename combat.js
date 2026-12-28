@@ -1,3 +1,4 @@
+import {stepSignature} from './signature.js';
 import {resetStyle,followArt,fistContact,replayArt} from './discipline.js';
 import {activePairs,openingLink} from './links.js';
 import {makeLane,constrain,entrance,laneClear,bossStep,resolve,remaining} from './challenge.js';
@@ -5,12 +6,12 @@ import {arenaFoe,updateArena} from './arena.js';
 import {sunBursts} from './nine-suns.js';
 import {launchDragon,stepDragon} from './dragon.js';
 import {castRays,linearTarget,stepRay} from './rays.js';
-import {arts,books,sunHits,sunStats,techniques,dashId,enemies,blinkId,seekerId} from './codex.js';
+import {awakened,arts,books,sunHits,sunStats,techniques,dashId,enemies,blinkId,seekerId} from './codex.js';
 import {launchBlades,guideBlade} from './seeker.js';
 import {startBlink,stepBlink} from './blink.js';
 import {hitMark,onContact,shatter,updateElements} from './elements.js';
 import {castArt,stepArt,canPursue} from './technique-effects.js';
-import {artScale,specialty} from './masters.js';
+import {artScale,specialty,tier} from './masters.js';
 import {stats,examProfile,gain,stageOf,assigned,activeDeck} from './progress.js';
 import {react,contact,playerRecoil,displace} from './reactions.js';
 import {openField,replenish,patrol,navigate,recover} from './hunt.js';
@@ -47,7 +48,8 @@ export class Battle{
     }
   }
   begin(reset=false,challenge=false,trial=null,intro){
-    this.trial=trial;
+    this.trial=trial;this.linkPulse=null;
+    this.signatureCast=null;this.signatureReady=this.time;this.nextSignatureScan=0;
     this.hunt=null;this.lane=null;this.arena=null;this.reason='';this.refresh();
     const {act,map,stage}=stageOf(this.p);
     this.info={act,map,stage,crowd:trial?0:this.p.round>1?9:map};
@@ -93,6 +95,9 @@ export class Battle{
     const h=this.hero,at=this.time,art=techniques[id],hold=art?.hold||0;
     const link=this.links.find(pair=>pair.id===id);
     const action=h.state={at,wind,id,a:dir,hold,target,link};
+    if(link)this.event(wind,()=>{
+      if(!action.cancelled)this.linkPulse={pair:link,at:this.time};
+    });
     h.followThrough=null;
     h.angle=dir;
     if(hold){
@@ -103,7 +108,7 @@ export class Battle{
     }
     if(art){
       this.cds[id]=at+art.cd*this.status.cooldown;
-      this.visual('name',h,Math.max(.74,wind+.34),{txt:(this.style?.repeating?'환술 · ':'')+(link?.name??books[id].name),action});
+      this.visual('name',h,Math.max(.74,wind+.34),{txt:(this.style?.repeating?'환술 · ':'')+(awakened(id,tier(this.p,id))?'✦ ':'')+(link?.name??books[id].name),action});
     }
     this.cooldown=at+wind+Math.max(hold,delay);
     followArt(this,action);
@@ -706,6 +711,7 @@ export class Battle{
     }
     if(this.hunt&&!this.preview)replenish(this);
     this.moveHero(dt);
+    stepSignature(this);
     for(let i=0;i<this.tickets.length;){
       if(this.tickets[i].when>t){i++;continue}
       this.tickets.splice(i,1)[0].fn();

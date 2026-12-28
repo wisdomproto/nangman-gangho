@@ -184,6 +184,11 @@ for(const [path,nodes] of studyPaths.entries()){
     if(rank>=6)lessonGear[id]=syllabus[id][3]+grades.length*(([0,1,2,1,2,0][path]+rank-6)%3);
   }
 }
+// Awakening only applies to the last three steps of each school. Keep the
+// actual level for book costs and combination requirements.
+export const awakeningLevel=5;
+export const awakened=(id,level)=>lessonGear[id]!==undefined&&level>=awakeningLevel;
+export const combatLevel=(id,level)=>level+Number(awakened(id,level));
 export const studyOrder=syllabus.map((_,i)=>i).sort((a,b)=>syllabus[a][1]-syllabus[b][1]||teachings[a]-teachings[b]);
 // The six item grades follow each manual's base unlock level, independent
 // of the nine school steps, the equipment cost and the player's training.

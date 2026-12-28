@@ -39,12 +39,35 @@ export function castDuel(g,e,chosen){
   const art=chosen??arts[l.reprise?arts.length-1:idx];
   if(!l.reprise||idx===arts.length-1)l.turn++;
   l.reprise=false;
+  const a=planDuel(book,e,h,art,at,l,g.second);
+  const {dir}=a,{style,index}=art,wind=a.impact-at;
+  // Rapid contacts share a damage budget. Hero invulnerability after taking
+  // damage still applies to overlapping circles, exactly as in gate battles.
+  // Paired or overlapping strikes cannot bypass the hero's brief guard.
+  // Budget chief damage by separate windows, including a full escape route.
+  let power=(.76+.012*rank+.022*index)*(g.second?1.05:1)/a.beats.length**.8;
+  if(e.chief){
+    let windows=0,next=-Infinity;
+    for(const when of a.beats)if(when>=next){windows++;next=when+.31}
+    power=(.87+map*.029)*(style==='emblem'?1.1:1)*(g.second?1.17:1)/windows**.81;
+  }
+  for(const z of l.hazards)if(z.duel===a)z.power=power;
+  l.spell=art.name;l.bannerUntil=a.last+.22;
+  e.angle=dir<0?Math.PI:0;e.next=a.until+(g.second?.51:.87);
+  g.sound('windup',art.cue,wind);
+  return a;
+}
+
+// The opponent and the learned version share the exact same strokes and beats.
+// Allied coordinates run along the player's aim instead of the arena's x-axis.
+export function planDuel(book,e,h,art,at,l,second=false,allied=false){
+  const {path,rank,map}=book;
   const {style,row,index}=art,dir=h.x<e.x?-1:1;
   const limit=x=>Math.max(l.left,Math.min(l.end,x));
   const aim=h.x,y=h.y,sx=e.x,sy=e.y;
   const grand=longCasts.has(style)||style==='emblem'&&(map>=4||art.rage);
   const rush=rushes.has(style),jump=row===1;
-  const wind=(grand?1.12:jump?.9:rush?.73:.81)+(rank<3?.15:0)-(g.second?.1:0);
+  const wind=(allied?.55:1)*((grand?1.12:jump?.9:rush?.73:.81)+(rank<3?.15:0)-(second?.1:0));
   const impact=at+wind;
   const reach=e.chief?e.size*.78:61;
   const land=limit(aim-dir*reach),through=limit(aim+dir*82);
@@ -144,21 +167,7 @@ export function castDuel(g,e,chosen){
       case '룡':spirit(after,-dir);spirit(after+.37,dir);beat(after+.82,'land',aim,85);break;
     }
   }
-  // Rapid contacts share a damage budget. Hero invulnerability after taking
-  // damage still applies to overlapping circles, exactly as in gate battles.
-  // Paired or overlapping strikes cannot bypass the hero's brief guard.
-  // Budget chief damage by separate windows, including a full escape route.
-  let power=(.76+.012*rank+.022*index)*(g.second?1.05:1)/a.beats.length**.8;
-  if(e.chief){
-    let windows=0,next=-Infinity;
-    for(const when of a.beats)if(when>=next){windows++;next=when+.31}
-    power=(.87+map*.029)*(style==='emblem'?1.1:1)*(g.second?1.17:1)/windows**.81;
-  }
-  for(const z of l.hazards)if(z.duel===a)z.power=power;
   a.last=a.beats.at(-1);a.until=a.last+.36;
-  l.spell=art.name;l.bannerUntil=a.last+.22;
-  e.angle=dir<0?Math.PI:0;e.next=a.until+(g.second?.51:.87);
-  g.sound('windup',art.cue,wind);
   return a;
 }
 

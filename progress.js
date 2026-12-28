@@ -1,9 +1,10 @@
-import {pairs,newPair} from './links.js';
+import {learnedSignature,rivals} from './rivals.js';
+import {pairs,newPair,activePairs,maintainPairs} from './links.js';
 import {emptyCareer,restoreCareer,paths,examState,careerRun,careerBonus,cleared} from './career.js';
 export {paths,cleared};
 export {nextHuntGate} from './codex.js';
 import {trainingCost,ledger,resetPeriods,record,drawCost,forgeFee,levelXP,gateXP,convertLegacyXP,migrateOrders} from './economy.js';
-import {grades,gearGrade,gearSeries,variantOffset,gearLine,forgeIndex,openSlots,deck,assigned,syllabus,studyOrder,teachings,lessonGear,requirements,huntLevel,
+import {grades,gearGrade,gearSeries,variantOffset,gearLine,forgeIndex,openSlots,deck,assigned,syllabus,studyOrder,teachings,lessonGear,combatLevel,requirements,huntLevel,
   acts,books,techniques,isSupport,parts,powerNames,trainingMax,forgeMax,forgeNames,forgeState,forgeStep,forgeStages} from './codex.js';
 export {grades,gearGrade,gearSeries,variantOffset,gearLine,forgeIndex,slotLevels,openSlots,deck,activeDeck,assigned,bookProgress,bookGroups,syllabus,teachings,studyOrder,artGrade,rankedArts,requirements,nextLesson,huntLevel} from './codex.js';
 import {tier,bookProgress} from './masters.js';
@@ -60,11 +61,11 @@ export const nextHuntTarget=p=>huntTargets[Math.min(huntTargets.length-1,Math.fl
 export const huntTarget=p=>p.huntLoot.target??nextHuntTarget(p);
 const emptyHunt=()=>({kills:0,target:null,at:null,elapsed:0,carry:0,coins:0,xp:0,ore:0,stones:0});
 export function fresh(){
-  const player={rivalWins:0,step:0,round:1,level:1,xp:0,xpRemainder:0,coins:500,stones:1000,activities:ledger(),school:2,insight:0,skin:0,ride:4,auto:true,sound:true,music:true,effects:true,damageNumbers:true,screenShake:true,
+  const player={signature:null,rivalWins:0,step:0,round:1,level:1,xp:0,xpRemainder:0,coins:500,stones:1000,activities:ledger(),school:2,insight:0,skin:0,ride:4,auto:true,sound:true,music:true,effects:true,damageNumbers:true,screenShake:true,
     autoArts:techniques.map(()=>true),fieldKills:0,continuous:false,owned:books.map((_,i)=>Number(i===12||i===13)),pages:empty(books.length),bag:parts.map(bagRow),wear:empty(4),
     draws:0,summon:defaultSummon(),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
     optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
-    huntLoot:emptyHunt(),seenPairs:{},preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,
+    huntLoot:emptyHunt(),seenPairs:{},linkedArts:[[],[],[]],preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,
     showHints:true,haptics:false,keepAwake:true,challengeTaught:false,xpCurve:2};
   resetPeriods(player);return player;
 }
@@ -72,7 +73,8 @@ export function restore(){
   try{
     const prior=JSON.parse(localStorage.getItem(saveKey)||'{}');
     const p=Object.assign(fresh(),prior);
-    if(!Number.isInteger(p.rivalWins)||p.rivalWins<0||p.rivalWins>30)p.rivalWins=0;
+    if(!Number.isInteger(p.rivalWins)||p.rivalWins<0||p.rivalWins>rivals.length)p.rivalWins=0;
+    if(!learnedSignature(p,p.signature))p.signature=null;
     restoreSummon(p,prior);
     p.huntLoot={...emptyHunt(),...prior.huntLoot};
     if(prior.huntLoot&&prior.huntLoot.kills===undefined){
@@ -158,6 +160,8 @@ export function restore(){
         }else if(syllabus[id][0]>0&&!p.pages[id])p.pages[id]=1;
       }
     }
+    // Old implicit pairings have no confirmation. Keep their slots unchanged.
+    p.linkedArts=p.decks.map((_,preset)=>activePairs({...p,preset}).map(q=>q.id));
     resetPeriods(p);
     migrateOrders(p);
     storeObsoleteDrop(p);
@@ -339,7 +343,7 @@ export function put(p,i,index){
   if(!(index>=0&&index<count)||!Number.isInteger(index)||!p.owned[i])return false;
   const list=deck(p),before=list.indexOf(i);
   if(before!==-1)list[before]=before<count?list[index]:null;
-  list[index]=i;return true;
+  list[index]=i;maintainPairs(p,i);return true;
 }
 // Check the chosen payment again before consuming anything, including spare equipment.
 export function learn(p,i,fund=''){
@@ -364,7 +368,7 @@ export function stats(p){
   // Collection XP is separate. Only an open slot in the current preset
   // enables a support art, even when its automatic cast is switched off.
   const points=books.map((_,i)=>{
-    const rank=tier(p,i);
+    const rank=combatLevel(i,tier(p,i));
     if(!isSupport(i))return rank;
     return rank&&assigned(p,i)?rank+1:0;
   });

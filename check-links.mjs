@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {pairs,activePairs,thunderChain,newPair} from './links.js';
-import {fresh} from './progress.js';
+import {pairs,activePairs,thunderChain,newPair,changePair,unlocked,neededSlots} from './links.js';
+import {fresh,put,restore,stats,learn} from './progress.js';
+import {lessonGear,books,combatLevel,requirements} from './codex.js';
 import {Battle} from './combat.js';
 
 function scene(pair,enabled=true){
   const p=fresh();p.auto=false;p.level=200;p.owned.fill(10);
   p.decks[0]=[pair.id,enabled?pair.partner:null,...Array(6).fill(null)];
+  if(enabled)assert.ok(changePair(p,pair,true,[],()=>true));
   const g=new Battle(p);
   g.preview=true;g.mobs=[];g.cooldown=Infinity;g.status.attack=1;g.status.crit=0;
   const camp={};
@@ -28,8 +30,12 @@ test('Only known partners in open slots on the current preset activate',()=>{
   const p=fresh();p.owned.fill(10);p.level=1;
   p.decks[0]=[4,null,null,null,3,null,null,null];
   assert.equal(activePairs(p).length,0);
-  p.level=200;assert.equal(activePairs(p)[0].id,4);
-  p.preset=1;assert.deepEqual(activePairs(p).map(q=>q.id),[12]);
+  p.level=200;assert.deepEqual(activePairs(p),[]);
+  assert.ok(changePair(p,pairs.find(q=>q.id===4),true,[],()=>true));
+  assert.equal(activePairs(p)[0].id,4);
+  p.preset=1;assert.deepEqual(activePairs(p),[]);
+  assert.ok(changePair(p,pairs[0],true,[],()=>true));
+  assert.deepEqual(activePairs(p).map(q=>q.id),[12]);
   p.preset=0;p.owned[3]=0;assert.equal(activePairs(p).length,0);
 });
 for(const pair of pairs)test(pair.name+' changes real hits only when paired',()=>{
@@ -37,6 +43,7 @@ for(const pair of pairs)test(pair.name+' changes real hits only when paired',()=
     const {g,hits,advance}=scene(pair,enabled);
     g.cast(pair.id,g.mobs[0]);g.cooldown=Infinity;advance(4.5);
     assert.equal(hits.length>0,enabled);
+    assert.equal(g.linkPulse?.pair,enabled?pair:undefined);
     if(pair.id===2)assert.equal(new Set(hits.map(h=>h.e)).size,hits.length);
     if(pair.id===44)for(const e of g.mobs)assert.ok(hits.filter(h=>h.e===e).length<=3);
   }
@@ -62,6 +69,7 @@ test('A chain cannot jump into a later gate wave',()=>{
 test('Removing a member disables the next cast without affecting other pairs',()=>{
   const {g}=scene(pairs.find(q=>q.id===26));
   g.p.decks[0].splice(2,2,2,32);
+  assert.ok(changePair(g.p,pairs.find(q=>q.id===2),true,[],()=>true));
   g.refresh();
   assert.deepEqual(g.links.map(q=>q.id),[26,2]);
   g.p.decks[0][1]=null;
@@ -78,10 +86,13 @@ test('Every pair unlocks exactly at its combined art level, either member can le
     p.decks[0]=[q.id,q.partner,...Array(6).fill(null)];
     const need=[3,5,7][Math.floor(i/5)];
     for(const id of [q.id,q.partner]){
-      p.owned.fill(1);
+      p.linkedArts[0]=[];p.owned.fill(1);
       p.owned[id]=(need-2)*(need-1)/2;
       assert.deepEqual(activePairs(p),[]);
       p.owned[id]=(need-1)*need/2;
+      assert.equal(unlocked(p,q),true);
+      assert.deepEqual(activePairs(p),[]);
+      assert.ok(changePair(p,q,true,[],()=>true));
       assert.deepEqual(activePairs(p),[q]);
     }
   }
@@ -95,5 +106,100 @@ test('Reading one combination clears only its discovery alert, without changing 
   p.seenPairs[first.id]=true;
   assert.equal(newPair(p,first),false);
   assert.equal(newPair(p,second),true);
-  assert.deepEqual(activePairs(p),[first]);
+  assert.ok(unlocked(p,first));
+  assert.deepEqual(activePairs(p),[]);
+});
+
+test('Joining is explicit, stable within each row, reversible and transactional',()=>{
+  const p=fresh(),q=pairs[0],always=()=>true;
+  p.owned.fill(10);p.level=200;
+  p.decks[0]=[17,16,15,13,12,14,18,19];
+  const original=structuredClone(p.decks);
+  assert.ok(!changePair(p,q,true,[],()=>false));
+  assert.deepEqual(p.decks,original);
+  assert.deepEqual(activePairs(p),[]);
+  assert.ok(changePair(p,q,true,[],always));
+  const first=p.decks[0].indexOf(q.id);
+  assert.notEqual(first%4,3);
+  assert.equal(p.decks[0][first+1],q.partner);
+  assert.deepEqual(p.decks[0].filter(id=>![12,13].includes(id)),[17,16,15,14,18,19]);
+  assert.deepEqual(p.decks.slice(1),original.slice(1));
+  assert.ok(!changePair(p,q,true,[],always));
+  assert.ok(!changePair(p,q,false,[],()=>false));
+  assert.ok(put(p,12,7));
+  assert.deepEqual(p.decks[0].slice(6),[12,13]);
+  const joined=structuredClone(p.decks);
+  assert.ok(changePair(p,q,false,[],always));
+  assert.deepEqual(joined,p.decks);
+  assert.deepEqual(activePairs(p),[]);
+  assert.equal(p.owned[12],10);
+  assert.ok(changePair(p,q,true,[],always));
+  assert.ok(put(p,22,6));
+  assert.deepEqual(activePairs(p),[]);
+  assert.ok(put(p,12,6));
+  assert.deepEqual(activePairs(p),[]);
+});
+
+test('Up to four simultaneous links, replacements require all explicit choices, preserving other pairs',()=>{
+  const p=fresh(),ok=()=>true;
+  p.level=200;p.owned.fill(10);
+  p.decks[0]=[12,17,15,13,26,43,19,14];
+  for(const k of [0,1,3,10])assert.ok(changePair(p,pairs[k],true,[],ok));
+  assert.equal(activePairs(p).length,4);
+  const q=pairs[4],before=structuredClone(p.decks);
+  assert.equal(neededSlots(p,q),2);
+  for(const invalid of [[],[26],[26,26],[null,26],[1,2]])assert.ok(!changePair(p,q,true,invalid,ok));
+  assert.deepEqual(p.decks,before);
+  assert.ok(changePair(p,q,true,[26,43],ok));
+  assert.equal(activePairs(p).length,4);
+  for(const [n,pair] of activePairs(p).entries()){
+    assert.deepEqual(p.decks[0].slice(n*2,n*2+2),[pair.id,pair.partner]);
+  }
+  assert.ok(!activePairs(p).includes(pairs[10]));
+  assert.ok(activePairs(p).includes(q));
+  p.preset=1;
+  assert.deepEqual(activePairs(p),[]);
+});
+
+test('Filling free slots does not open locked slots and does not require another copy',()=>{
+  for(const level of [1,3,6,15,30,60,90]){
+    const p=fresh();p.level=level;p.owned.fill(3);
+    p.decks[0]=[null,12,null,null,null,null,null,44];
+    assert.ok(changePair(p,pairs[0],true,[],()=>true));
+    assert.deepEqual(p.decks[0],[12,13,null,null,null,null,null,44]);
+  }
+});
+
+test('Saving and reopening remembers confirmations separately from seeing a suggestion',t=>{
+  const p=fresh();p.owned.fill(10);p.level=200;
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>JSON.stringify(p),setItem(){}}});
+  t.after(()=>{if(original)Object.defineProperty(globalThis,'localStorage',original);else delete globalThis.localStorage});
+  p.seenPairs[12]=true;
+  assert.deepEqual(activePairs(restore()),[]);
+  assert.ok(changePair(p,pairs[0],true,[],()=>true));
+  assert.deepEqual(activePairs(restore()),[pairs[0]]);
+  assert.ok(changePair(p,pairs[0],false,[],()=>true));
+  assert.deepEqual(activePairs(restore()),[]);
+  delete p.linkedArts;
+  assert.deepEqual(activePairs(restore()),[]);
+});
+
+test('Only 18 advanced arts awaken and the extra step is combat-only',()=>{
+  const p=fresh();p.level=200;
+  const eligible=books.map((_,id)=>id).filter(id=>lessonGear[id]!==undefined);
+  assert.equal(eligible.length,18);
+  for(const id of books.keys()){
+    assert.equal(combatLevel(id,4),4);
+    assert.equal(combatLevel(id,5),eligible.includes(id)?6:5);
+  }
+  p.decks[0]=[26,43,8,null,null,null,null,null];
+  p.owned[8]=15;p.owned[9]=15;p.owned[26]=1;p.owned[43]=10;p.pages[43]=5;
+  assert.equal(stats(p).points[43],4);
+  assert.ok(learn(p,43));
+  assert.equal(stats(p).points[43],6);
+  assert.equal(stats(p).points[8],7);
+  assert.equal(stats(p).points[9],0);
+  assert.equal(requirements(p,43).need,6);
+  assert.ok(!unlocked(p,pairs.find(q=>q.partner===43)));
 });

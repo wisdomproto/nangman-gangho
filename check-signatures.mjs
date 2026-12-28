@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fresh,restore} from './progress.js';
-import {rivals,rivalRun,rivalsOpen,learnedSignature,equipSignature,settleRival} from './rivals.js';
+import {rivals,rivalRun,rivalsOpen,learnedSignature,equipSignature,settleRival,chooseForm,signatureForm} from './rivals.js';
 import {castSignature,stepSignature,signatureStats} from './signature.js';
 import {Battle} from './combat.js';
 
@@ -36,6 +36,8 @@ test('Save upgrade derives the collection from wins and rejects unlearned equipm
   const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>JSON.stringify(p),setItem(){}}});
   t.after(()=>{if(original)Object.defineProperty(globalThis,'localStorage',original);else delete globalThis.localStorage});
+  p.signatureForms={0:'spread',1:'invalid',6:'focus'};
+  assert.deepEqual(restore().signatureForms,{0:'spread'});
   delete p.signature;
   assert.ok(learnedSignature(restore(),2));
   assert.equal(restore().signature,null);
@@ -114,4 +116,67 @@ test('An aimed beam only hits inside its rotated segment. Sealed targets and ore
   stepSignature(g);
   assert.equal(hit.hp,hp);
   for(const e of [miss,behind,ore,sealed])assert.equal(e.hp,e.max);
+});
+
+
+test('Encounter requires 5-10 and the corresponding victory, never grants resources or costs currency',()=>{
+  const p=fresh(),ok=()=>true;
+  p.step=49;p.rivalWins=1;
+  assert.ok(!chooseForm(p,0,'spread',ok));
+  p.step=50;p.rivalWins=0;
+  assert.ok(!chooseForm(p,0,'focus',ok));
+  p.rivalWins=1;
+  const before=structuredClone(p);
+  assert.ok(!chooseForm(p,1,'focus',ok));
+  assert.ok(!chooseForm(p,0,'anything',ok));
+  assert.ok(!chooseForm(p,0,'focus',()=>false));
+  assert.deepEqual(p,before);
+  for(const form of ['focus','spread','base']){
+    assert.ok(chooseForm(p,0,form,ok));
+    assert.equal(signatureForm(p,0),form);
+    assert.deepEqual({...p,signatureForms:{}},before);
+  }
+});
+
+test('All learned forms conserve the number of contacts, total power and cooldown across one or three targets',()=>{
+  for(const r of rivals){
+    const outcomes=[];
+    for(const form of ['focus','spread']){
+      const g=duel(r.id);
+      for(const offset of [65,130,-40])g.spawn({x:g.hero.x+offset,y:g.hero.y+38},0,false);
+      assert.ok(chooseForm(g.p,r.id,form,()=>true));
+      const hits=[];
+      g.damage=(e,power)=>hits.push({e,power});
+      assert.ok(castSignature(g));
+      const s=g.signatureCast;
+      while(g.time<s.finish+.02){g.time+=1/120;stepSignature(g)}
+      assert.equal(hits.length,s.zones.length,r.signature);
+      assert.equal(new Set(hits.map(h=>h.e)).size,form==='focus'?1:3);
+      assert.equal(hits[0].e,g.boss);
+      const {power,cd}=signatureStats(g.p,r.id);
+      assert.ok(Math.abs(hits.reduce((total,h)=>total+h.power,0)-power)<1e-6);
+      assert.equal(g.signatureReady,cd);
+      outcomes.push([hits.length,cd,power]);
+    }
+    assert.deepEqual(...outcomes);
+  }
+});
+
+test('Form aim follows motion until impact, snapshot stays fixed after impact and does not leak into a fresh wave',()=>{
+  const g=duel();
+  chooseForm(g.p,0,'focus',()=>true);
+  assert.ok(castSignature(g));
+  const s=g.signatureCast,z=s.zones[0];
+  g.boss.y+=39;
+  chooseForm(g.p,0,'spread',()=>true);
+  g.time=z.impact;stepSignature(g);
+  const hitY=g.boss.y,hp=g.boss.hp;
+  assert.ok(z.hit&&hp<g.boss.max);
+  assert.equal(s.form,'focus');
+  g.boss.y-=50;stepSignature(g);
+  assert.equal(z.mark.y,hitY);
+  g.lane.group++;
+  g.time=s.a.last;stepSignature(g);
+  assert.equal(g.boss.hp,hp);
+  assert.equal(g.signatureCast,null);
 });

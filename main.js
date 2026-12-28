@@ -284,9 +284,16 @@ function trigger(index){
   }
   battle.request(id);
 }
+const invitation=$('encounter');
+invitation.onclick=()=>{if(battle&&!battle.lane&&!modal)album.encounter(0)};
 const secret=$('signature'),secretTime=secret.querySelector('b'),secretFace=secret.querySelector('canvas');
 let shownSecret;
 function signatureHud(g){
+  invitation.hidden=!!g.lane||!rivalsOpen(p)||!p.rivalWins||Object.hasOwn(p.signatureForms,0);
+  if(!invitation.hidden&&!invitation.dataset.ready){
+    invitation.dataset.ready='true';
+    loadRival(0).then(()=>portraitRival(invitation.querySelector('canvas'),0)).catch(()=>{});
+  }
   secret.hidden=!rivalsOpen(p)||!p.rivalWins||p.signature==null&&!!g.lane;
   if(secret.hidden)return;
   const id=p.signature;
@@ -1024,6 +1031,9 @@ function command(key){
     case 'title':goHome();break;
     case 'pause':pause();break;
     case 'rivals':album.open(value===undefined?undefined:i);break;
+    case 'encounter':album.encounter(i);break;
+    case 'tryForm':album.tryForm(value);break;
+    case 'keepForm':album.keepForm();break;
     case 'signatures':album.signatures(value===undefined?undefined:i);break;
     case 'equipSignature':album.equip(value==='off'?null:i);break;
     case 'backToBook':menus.home('book');break;

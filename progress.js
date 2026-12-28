@@ -1,4 +1,4 @@
-import {learnedSignature,rivals} from './rivals.js';
+import {learnedSignature,rivals,forms} from './rivals.js';
 import {pairs,newPair,activePairs,maintainPairs} from './links.js';
 import {emptyCareer,restoreCareer,paths,examState,careerRun,careerBonus,cleared} from './career.js';
 export {paths,cleared};
@@ -61,7 +61,7 @@ export const nextHuntTarget=p=>huntTargets[Math.min(huntTargets.length-1,Math.fl
 export const huntTarget=p=>p.huntLoot.target??nextHuntTarget(p);
 const emptyHunt=()=>({kills:0,target:null,at:null,elapsed:0,carry:0,coins:0,xp:0,ore:0,stones:0});
 export function fresh(){
-  const player={signature:null,rivalWins:0,step:0,round:1,level:1,xp:0,xpRemainder:0,coins:500,stones:1000,activities:ledger(),school:2,insight:0,skin:0,ride:4,auto:true,sound:true,music:true,effects:true,damageNumbers:true,screenShake:true,
+  const player={signature:null,signatureForms:{},rivalWins:0,step:0,round:1,level:1,xp:0,xpRemainder:0,coins:500,stones:1000,activities:ledger(),school:2,insight:0,skin:0,ride:4,auto:true,sound:true,music:true,effects:true,damageNumbers:true,screenShake:true,
     autoArts:techniques.map(()=>true),fieldKills:0,continuous:false,owned:books.map((_,i)=>Number(i===12||i===13)),pages:empty(books.length),bag:parts.map(bagRow),wear:empty(4),
     draws:0,summon:defaultSummon(),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
     optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
@@ -75,6 +75,8 @@ export function restore(){
     const p=Object.assign(fresh(),prior);
     if(!Number.isInteger(p.rivalWins)||p.rivalWins<0||p.rivalWins>rivals.length)p.rivalWins=0;
     if(!learnedSignature(p,p.signature))p.signature=null;
+    p.signatureForms=Object.fromEntries(Object.entries(prior.signatureForms??{}).filter(([key,form])=>
+      String(Number(key))===key&&learnedSignature(p,Number(key))&&typeof form==='string'&&Object.hasOwn(forms,form)));
     restoreSummon(p,prior);
     p.huntLoot={...emptyHunt(),...prior.huntLoot};
     if(prior.huntLoot&&prior.huntLoot.kills===undefined){

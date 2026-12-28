@@ -1622,16 +1622,23 @@ export function viewRect(g,w,h){
 function drawSignature(c,s,t,reduced,demo){
   const {a,ox,oy,dx,dy}=s,face=dx<0?-1:1;
   for(const z of s.zones){
-    if(t<z.at||t>=z.impact+z.duration)continue;
+    if(z.missed||t<z.at||t>=z.impact+z.duration)continue;
     c.save();
+    const mark=z.mark,side=mark?(mark.x<ox?-1:1):face;
     if(z.ex!==z.x){
-      c.translate(ox,oy-35);c.rotate(s.angle);c.scale(1,face);c.translate(0,35);
+      if(mark){
+        c.translate(mark.x,mark.y-35);c.rotate(Math.atan2(mark.y-oy,mark.x-ox));
+        c.scale(1,side);c.translate(-z.focus,35);
+      }else{
+        c.translate(ox,oy-35);c.rotate(s.angle);c.scale(1,face);c.translate(0,35);
+      }
     }else{
-      c.translate(ox+dx*z.x,oy+dy*z.x);c.scale(face,1);c.translate(-z.x,0);
+      c.translate(mark?.x??ox+dx*z.x,mark?.y??oy+dy*z.x);c.scale(side,1);c.translate(-z.x,0);
     }
     duelStrike(c,z,t,reduced,decal,lit['duel-spirits']?.sheet);
     if(z.hit)duelContact(c,z,t,reduced,decal);
     c.restore();
+    if(mark&&z.hit&&!reduced)burstArt(c,s.form==='focus'?'gold':'jade',mark.x,mark.y-30,103,(t-z.impact)/z.duration,.84);
   }
   const pos=duelPosition(a,t),m=rivalPose(a,t),dir=face*pos.dir;
   const age=t-a.at,fade=unit(age*8)*unit((a.until-t)*4);

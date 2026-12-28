@@ -49,6 +49,19 @@ export const rivals=roster.map(([name,signature,style,tint,pattern,path,...moves
 // The roster order is permanent. Older victories unlock their techniques too.
 export const rivalsOpen=p=>cleared(p)>=50;
 export const learnedSignature=(p,id)=>Number.isInteger(id)&&!!rivals[id]&&id<p.rivalWins&&rivalsOpen(p);
+export const forms=Object.freeze({base:'기본',focus:'일점집중',spread:'분산타격'});
+export function signatureForm(p,id){
+  const choice=p.signatureForms?.[id];
+  return learnedSignature(p,id)&&Object.hasOwn(forms,choice)?choice:'base';
+}
+// An encounter only changes a technique's targeting. No quest, loot or XP hooks.
+export function chooseForm(p,id,form,save){
+  if(!learnedSignature(p,id)||!Object.hasOwn(forms,form))return false;
+  const signatureForms={...p.signatureForms,[id]:form};
+  if(!save({...p,signatureForms}))return false;
+  p.signatureForms=signatureForms;
+  return true;
+}
 export function equipSignature(p,id,save){
   if(id!==null&&!learnedSignature(p,id))return false;
   if(!save({...p,signature:id}))return false;

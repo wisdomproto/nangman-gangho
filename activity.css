@@ -1519,3 +1519,23 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 .artResult.awakenReveal{border-color:#ffcc54;background:radial-gradient(ellipse at 23% 43%,#d57a22,transparent 55%),linear-gradient(115deg,#7f1d37,#411636)}
 #view .awakenReveal small{color:#fff7a7}
 #view .awakenReveal>div:last-child>span{color:#ffe8a3}
+
+#view #encounter{position:absolute;display:flex;align-items:center;left:var(--left);top:172px;height:68px;gap:5px;
+  padding:2px 13px 2px 0;border-radius:35px 14px 14px 35px;border:2px solid #ffe297;box-shadow:0 0 0 2px #532215,0 4px #572d2e;
+  color:#fff5b7;background:linear-gradient(115deg,#bd5634,#7e284a 60%,#512041);font-size:21px}
+#view:is(.menuOpen,.onRoad) #encounter,#view #encounter[hidden]{display:none}
+#encounter canvas{height:64px;width:64px;border-radius:50%;background:radial-gradient(#fff4cb,#ffae48)}
+#encounter small{display:block;margin-top:2px;font-size:15px;color:white}
+#view:not(.portrait) #encounter{left:calc(var(--left) + 92px);top:182px}
+#view #panel[data-pane=encounter]{width:min(100%,508px)}
+.secretStats .formOpen,.formTabs button{background:linear-gradient(#fff4c6,#f8c676);border:2px solid #ae6632;border-radius:12px;color:#783218;padding:7px 10px;box-shadow:0 2px #8f471f}
+.secretStats .formOpen{font-size:16px;min-height:44px;color:white;border-color:#57203f;background:linear-gradient(#964664,#6c2447)}
+.formStory{display:flex;text-align:left;align-items:center;gap:13px;border-radius:16px;background:radial-gradient(at 12% 50%,#e9af61,#733245 42%,#401e37);color:#ffe496}
+.formStory canvas{width:30%}
+.formStory b{font-size:22px}
+.formStory p{color:#fff4db;font-size:17px;margin:6px 0;word-break:keep-all}
+.formTabs{display:flex;gap:7px;margin-top:13px}
+.formTabs button{flex:1;min-height:54px;font-size:20px}
+.formTabs button[aria-pressed=true]{background:linear-gradient(#1a906f,#086352);border-color:#044235;color:#fff4b4;box-shadow:0 2px #044235}
+.formNote{min-height:2.7em;display:grid;align-items:center;word-break:keep-all;color:#0e6952}
+.formLesson small{display:block;font-size:16px}

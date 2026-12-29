@@ -1,6 +1,6 @@
 import {isRelic} from './gear-arts.js';
 import {atlas} from './actors.js';
-import {hd} from './hd-effects.js';
+import {hd,hdRow,hdStream} from './hd-effects.js';
 import {burstArt,frames,scatter,storm} from './impact-art.js';
 import {trail} from './opening-arts.js';
 import {comet,hammerFist,iceSpire,petals} from './flow-art.js';
@@ -194,6 +194,8 @@ export function drawSetShot(c,f,age,u,decal,reduced,art,sheet){
 const lightning=new Map();
 function flash(c,id,row,x,y,w,h,u){
   if(u>=1)return;
+  const phase=5*ease(u*.85),alpha=unit(4*(1-u));
+  if(row===1&&h>140&&hdRow(c,id===28?'volts0':'volts1',id===27?0:1,phase,x,y,w,h,alpha))return;
   const src=atlas['storm-strokes'],key=id*4+row;
   if(!src)return;
   let strip=lightning.get(key);
@@ -206,8 +208,7 @@ function flash(c,id,row,x,y,w,h,u){
     ctx.globalCompositeOperation='lighter';ctx.drawImage(src,0,-row*strip.height);
     lightning.set(key,strip);
   }
-  const phase=5*ease(u*.85);
-  frames(c,strip,0,phase,x,y,w,h,unit(4*(1-u)));
+  frames(c,strip,0,phase,x,y,w,h,alpha);
 }
 export function drawSetBurst(c,f,age,u,decal,reduced){
   const {motif,radius,seq,lift,from}=f,{id,color}=f.outfit.art,tone=tones[id];
@@ -268,7 +269,7 @@ export function drawSetBurst(c,f,age,u,decal,reduced){
     case 'mirror':
       c.save();c.rotate(seq*tau/3-.25);
       trail(c,'sunEdge',u,-51,0,257,117,fade);
-      frames(c,'edge-flow',1,5*u,0,0,270,136,fade);
+      if(!hdRow(c,'talons',1,5*u,0,0,270,136,fade))frames(c,'edge-flow',1,5*u,0,0,270,136,fade);
       burstArt(c,'fire',-94*(1-ease(u)),0,147,u);
       c.restore();break;
     case 'icicle':{
@@ -298,13 +299,15 @@ export function drawSetBurst(c,f,age,u,decal,reduced){
       const k=unit(u*1.34);
       if(rake)for(let i=-1;i<=1;i++){
         const v=k-.064*(i+1);
-        if(v>0)frames(c,'edge-flow',1,v*5,0,17*i,w*1.18,w*.63,unit(5*(1-k)));
+        if(v>0&&!hdRow(c,'talons',0,5*v,0,17*i,w*1.18,w*.63,unit(5*(1-k))))
+          frames(c,'edge-flow',1,v*5,0,17*i,w*1.18,w*.63,unit(5*(1-k)));
       }
       else{
         frames(c,'edge-flow',id===1?3:0,k*5,0,0,w*1.26,w*.87,fade);
         trail(c,id===1?'leaves':'cut',k,0,0,w*1.15,w*.8,.96);
       }
-      if(id===26)storm(c,3,0,0,w*1.18,w*.7,u);
+      if(id===26&&!hdStream(c,'jets',1,u,0,0,w*1.26,w*.7,fade))
+        storm(c,3,0,0,w*1.18,w*.7,u);
       break;
     }
     case 'ice':case 'snow':{
@@ -337,7 +340,12 @@ export function drawSetBurst(c,f,age,u,decal,reduced){
     case 'fist':hammerFist(c,Math.max(w,160),1,u,reduced);break;
     case 'sun':
       decal(c,0,0,w,w,'nine-suns',4,2,3*u,fade);
-      if(!reduced)decal(c,0,0,w*1.12,w,'solar-burst',4,0,15*u,fade*.91);
+      if(!reduced){
+        // Keep the 16-frame moving core inside the separately drawn corona.
+        const rim=hdRow(c,'lord3',1,5*u,0,0,w*1.12,w,fade*.8);
+        const core=rim?w*.89:w*1.12;
+        decal(c,0,0,core,core/1.12,'solar-burst',4,0,15*u,fade*(rim?.69:.91));
+      }
       break;
     case 'fire':case 'thunder':
       decal(c,0,focus,w,w*.52,'fissure',4,0,3*ease(u*.82),fade);

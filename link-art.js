@@ -1,3 +1,4 @@
+import {hdStream} from './hd-effects.js';
 import {ink} from './finishing-arts.js';
 import {frames,burstArt} from './impact-art.js';
 const unit=n=>Math.min(1,Math.max(0,n));
@@ -44,7 +45,8 @@ export function drawLink(c,f,u,decal,reduced){
     const len=Math.hypot(f.dx,f.dy);
     if(len>0){
       c.save();c.rotate(Math.atan2(f.dy,f.dx));
-      decal(c,len*.5,0,len*1.19,142,'thunder',4,0,u*3,out);
+      if(!hdStream(c,'jets',1,u,len*.5,0,len*1.19,142,out))
+        decal(c,len*.5,0,len*1.19,142,'thunder',4,0,u*3,out);
       c.restore();
     }
     if(f.final)frames(c,'storm-strokes',1,u*5,0,-131,163,312,out);

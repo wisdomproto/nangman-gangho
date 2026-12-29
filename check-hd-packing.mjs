@@ -72,3 +72,62 @@ test('a late decode cannot replace a new selection or leak its bitmap',async()=>
     }
   }
 });
+
+test('six-pose hits and paired streaks interpolate within one attack only',async()=>{
+  const {hdRow,hdStream,sheetColumns,sheetCount}=await import('./hd-effects.js');
+  const {atlas}=await import('./actors.js');
+  const calls=[];
+  const c={globalAlpha:.8,drawImage(im,x,y){calls.push([x,y,Math.round(this.globalAlpha*100)])}};
+  assert.equal(hdRow(c,'field2',1,2,0,0,150,130,1),false);
+  atlas['hd-field2']={width:2304,height:768};
+  atlas['hd-jets']={width:1536,height:1024};
+  try{
+    for(const name of ['field0','field9','lord2','talons','omen','duet','volts0','embers','flurry','splinters']){
+      assert.equal(sheetCount(name),12);
+      assert.equal(sheetColumns(name,sheetCount(name)),6);
+    }
+    hdRow(c,'field2',0,5.8,0,0,155,120,1);
+    hdRow(c,'field2',1,2.25,0,0,155,120,1);
+    assert.deepEqual(calls.splice(0),[[1921,1,80],[769,385,60],[1153,385,20]]);
+    hdStream(c,'jets',true,.5,0,0,700,105,1);
+    hdStream(c,'jets',false,1,0,0,700,105,1);
+    assert.deepEqual(calls,[[769,257,40],[769,513,40],[1,769,80]]);
+    assert.equal(c.globalAlpha,.8);
+  }finally{
+    delete atlas['hd-field2'];delete atlas['hd-jets'];
+  }
+});
+
+test('the active field stays loaded through a keeper and is released on dungeon entry',async()=>{
+  const {encounterHD}=await import('./hd-effects.js');
+  const {atlas}=await import('./actors.js');
+  const Image=globalThis.Image;
+  globalThis.Image=class {async decode(){}};
+  try{
+    const g={info:{map:5,stage:4}};
+    await encounterHD(null,g);
+    const field=atlas['hd-field5'];
+    assert.ok(field&&atlas['hd-splinters']);
+    assert.equal(atlas['hd-lord2'],undefined);
+    g.info.stage=5;g.lane={};
+    await encounterHD(null,g);
+    assert.equal(atlas['hd-field5'],field);
+    assert.ok(atlas['hd-lord2']);
+    await encounterHD({kind:'gold'},g);
+    assert.ok(atlas['hd-embers']);
+    assert.equal(atlas['hd-field5'],undefined);
+    assert.equal(atlas['hd-lord2'],undefined);
+    await encounterHD({kind:'journey',encounter:'raid',map:3},g);
+    assert.ok(atlas['hd-field3']&&atlas['hd-embers']);
+    await encounterHD({kind:'journey',encounter:'chief',map:9},g);
+    assert.ok(atlas['hd-omen']&&atlas['hd-jets']&&atlas['hd-glint']);
+    assert.equal(atlas['hd-field3'],undefined);
+    await encounterHD({kind:'bounty',map:8},g);
+    assert.ok(atlas['hd-omen']&&atlas['hd-splinters']&&atlas['hd-glint']);
+    assert.equal(atlas['hd-jets'],undefined);
+  }finally{
+    await encounterHD(null);
+    if(Image===undefined)delete globalThis.Image;
+    else globalThis.Image=Image;
+  }
+});

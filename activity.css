@@ -151,8 +151,6 @@
   transform-origin:50% 90%;filter:drop-shadow(0 2px 0 #87381a)}
 #guide.pay:after{content:'';position:absolute;right:-8px;top:-12px;width:27px;height:30px;
   background:#fff9bb;clip-path:polygon(50% 0,61% 35%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,39% 37%)}
-.portrait #guide{top:206px}
-.portrait #currency{top:13px;max-width:145px}
 .menuOpen #guide,.onRoad #guide{display:none}
 #guideHand{position:absolute;z-index:60;pointer-events:none;box-shadow:0 0 0 220vmax #160d1ca8}
 #guideHand *{pointer-events:none}
@@ -167,6 +165,14 @@
   padding:13px 16px 14px 14px;border:3px solid #77391d;border-radius:21px;
   background:linear-gradient(#fffdf0,#ffebba);color:#532817;box-shadow:0 0 0 2px #ffd875,0 6px 0 #4e231e,0 10px 20px #18070e55;
   text-shadow:0 1px #fff;word-break:keep-all}
+#guideHand.onHunt #guideSpeech{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;padding:13px}
+#guideHand.onHunt .guideCopy{display:contents}
+#guideHand.onHunt .guidePortrait{grid-row:1/3;align-self:center}
+#guideHand.onHunt .guideCopy strong{padding-right:30px;color:#006354}
+#guideHand.onHunt .guideCopy p{margin:0;font-size:18px;line-height:1.25}
+#guideGate{grid-column:1/-1;display:block;padding:9px 5px;border-radius:10px;
+  background:linear-gradient(#197c6a,#075347);color:#ffefa9;text-align:center;
+  text-shadow:0 2px #163832;font-size:20px}
 #guideSpeech:before{content:'';position:absolute;left:var(--tip);bottom:-12px;width:19px;height:19px;
   background:#ffebba;border:solid #77391d;border-width:0 3px 3px 0;transform:translateX(-50%) rotate(45deg);
   border-radius:0 0 4px;box-shadow:2px 2px #ffd875,4px 4px #4e231e}
@@ -1077,23 +1083,34 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 #summonSettings{padding-right:calc(var(--side) - 42px)}
 #summonSettings svg{width:27px;height:27px;filter:drop-shadow(0 2px 0 #251628)}
 #view.portrait #challenge{bottom:calc(var(--drawBottom) + 106px);right:var(--drawRight);min-height:var(--control)}
-#adRewards{position:absolute;bottom:186px;left:166px;display:flex;gap:4px}
-#adRewards button{display:flex;align-items:center;gap:5px;position:relative;isolation:isolate;min-height:var(--control,56px);
- font-size:18px;white-space:nowrap;line-height:1.04;color:#a0ffec;text-shadow:0 2px 1px #271616;letter-spacing:-.4px}
-#adRewards button:before{content:'';position:absolute;inset:50% 0 auto;height:41px;translate:0 -50%;background:#432427dc;
- border:2px solid #ffda8d;border-radius:24px;z-index:-1;box-shadow:0 2px 1px #623320a3}
-#adRewards [data-boost]{width:122px}
-#adRewards [data-boost=fortune]{color:#ffdc7c}
-#adRewards button i{width:38px;height:38px;margin-left:3px}
-#adRewards .adClip{position:absolute;bottom:4px;left:0;width:22px;height:22px}
-#adRewards small{display:block;font-size:15px;color:white}
-#adRewards button.boostLive:before{background:#075546ed;border-color:#9affcc}
-#adRewards .boostLive .adClip,#adRewards .spent .adClip{display:none}
-#adRewards .spent{filter:saturate(.55)}
-#adRewards [data-supply]{width:104px;font-size:17px;color:#fff3c8;gap:6px}
-#adRewards [data-supply]:before{height:30px}
-#adRewards [data-supply] i{width:29px;height:29px}
-#view:is(.menuOpen,.onRoad) #adRewards{display:none}
+#huntCap{display:grid;align-content:center;justify-items:center;gap:3px;width:132px;min-height:max(61px,var(--control));
+  border:2px solid #ffda85;border-radius:14px;background:linear-gradient(#633d2eef,#341d26f2);box-shadow:0 2px #54211b;
+  color:#fff6db;text-shadow:0 1px #361714;line-height:1.1;white-space:nowrap;font-size:16px}
+#huntCap span{display:flex;align-items:center;gap:4px}
+#huntCap b{font-weight:400;color:#ffdc76}
+#huntCap i{display:grid;place-items:center;background:#ffe193;border-radius:50%;color:#5b2c16;width:19px;height:19px;text-shadow:none;font-style:normal}
+#huntCap strong{font-weight:400;color:#95fbe3}
+#view:is(.menuOpen,.onRoad) #huntCap{display:none}
+/* Four shortcuts share one baseline and keep a full touch target per reward. */
+#perks{position:absolute;top:178px;left:var(--left);display:flex;align-items:start;width:var(--perks-width)}
+#view:is(.menuOpen,.onRoad) #perks{display:none}
+#adRewards{display:grid;grid-template-columns:81px 73px 1fr;flex:1}
+#perks button{display:grid;grid-template-rows:53px 21px;justify-items:center;align-items:center;
+  width:100%;min-height:var(--control);position:relative;color:#fff6d2;font-size:18px;white-space:nowrap;
+  line-height:1.05;text-shadow:0 2px #4c2214;paint-order:stroke;-webkit-text-stroke:4px #4c2214}
+#perks #gifts{width:var(--perk-side)}
+#perks button i{display:block;width:46px;height:46px;border-radius:50%;box-shadow:0 0 0 2px #633415,0 0 0 4px #ffe196,0 3px 0 4px #793e21}
+#perks #gifts i{background:url('/murim/art/navigation.webp') 100% 100%/300% 200%;box-shadow:none;
+  width:56px;height:56px;border-radius:0;filter:drop-shadow(0 2px 1px #65351380)}
+#adRewards [data-boost]>span{letter-spacing:-.45px}
+#adRewards .adClip{position:absolute;top:30px;right:6px;width:23px;height:23px;filter:drop-shadow(0 1px 1px #26131c)}
+#adRewards small:not(:empty){position:absolute;top:31px;font-size:15px;line-height:20px;min-width:47px;
+  padding-inline:4px;white-space:nowrap;border-radius:7px;background:#16654d;border:1px solid #b0ffe1;color:white;
+  text-shadow:0 1px #163a22;-webkit-text-stroke:0}
+#adRewards .spent i{filter:grayscale(.7)}
+#adRewards .spent small{background:#4c3225;border-color:#d7b790}
+#adRewards .boostLive i{box-shadow:0 0 0 2px #096555,0 0 0 4px #a2ffcf,0 3px 0 4px #276658}
+#adRewards :is(.boostLive,.spent) .adClip{display:none}
 @media(prefers-reduced-motion:no-preference){
  #summonLevel.raised{animation:drawRank .65s 2 ease-in-out}
  @keyframes drawRank{50%{scale:1.1;filter:brightness(1.45) drop-shadow(0 0 8px #ffdb4b)}}
@@ -1212,13 +1229,9 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 }
 
 /* Daily gifts and arrival sequence */
-#gifts{position:absolute;top:252px;left:var(--left);display:grid;place-items:center;width:76px;color:#fff6b7;font-size:20px;
- text-shadow:0 2px #632009;paint-order:stroke;-webkit-text-stroke:4px #632009}
-#gifts i{width:55px;height:55px;background:url('/murim/art/badges.webp') 0 100%/400% 400%;filter:drop-shadow(0 3px 2px #4b19086b)}
-#gifts.notify:after{content:attr(data-ready);display:grid;place-items:center;right:0;top:-4px;width:23px;height:23px;z-index:2;
+#gifts.notify:after{content:attr(data-ready);display:grid;place-items:center;right:0;top:-1px;width:23px;height:23px;z-index:2;
  font:18px/1 Jua,sans-serif;color:white;-webkit-text-stroke:0;text-shadow:0 1px #850f08;
  background:linear-gradient(#ff6550,#df130d);border:2px solid #fff7d8;box-shadow:0 0 0 2px #7b2516,0 3px 5px #53170988}
-#view:is(.onRoad,.menuOpen) #gifts{display:none}
 #panel[data-pane=gifts]{width:min(475px,98%);background:linear-gradient(#fff7dc,#ffdf9e);padding:15px 15px 13px}
 #panel[data-pane=gifts] #heading{font-size:28px;margin-bottom:13px}
 .giftHall{height:135px;display:grid;place-items:end center;padding:10px;border:3px solid #8e4220;border-radius:18px;
@@ -1431,19 +1444,24 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 .trials .examCards{margin-top:8px}
 
 /* Keep touch targets in CSS pixels even when the 526-unit playfield scales down. */
-#view.portrait{--control:clamp(56px,var(--tap),73px)}
+#view.portrait{--control:clamp(56px,var(--tap),73px);
+  --perk-side:max(64px,var(--control));--perks-width:calc(2 * var(--perk-side) + 154px)}
 #view.menuOpen #feedback{display:none}
 #view.portrait.onRoad #feedback{top:calc(var(--edge-top,0px) + 140px)}
 #view.portrait.inEndless #feedback{top:calc(var(--edge-top,0px) + 225px)}
-#view.portrait #system{gap:8px;top:8px;right:11px}
+#view.portrait #system{gap:8px;top:calc(45px - var(--control) * .5);right:var(--right)}
 #view.portrait #system .round{width:var(--control);height:var(--control);border-width:2px}
-#view.portrait #openMap{top:calc(var(--control) + 21px)}
-#view.portrait #adRewards{left:var(--left);top:339px;bottom:auto;flex-direction:column;gap:0;align-items:start}
-/* Leave the lower left free for the loot chest on shorter screens. */
-#view.portrait.compact:not(.onRoad,.menuOpen) #adRewards{top:334px;display:grid;column-gap:6px;grid-template-columns:122px auto}
-#view.portrait.compact #adRewards [data-supply]{grid-area:1 / 2}
-#view.portrait.short #adRewards [data-supply]{grid-area:2 / 2}
-#view.portrait.compact:not(.short) #adRewards [data-boost=fortune]{grid-area:2 / 1}
+/* A map only reserves vertical space when the player has enabled it. */
+#view.portrait #openMap{top:95px;right:var(--right);height:91px;width:104px}
+#view.portrait #guide{top:98px;width:min(220px,calc(100% - var(--left) - var(--right) - var(--perks-width) - 12px));
+  min-width:0;padding:8px 9px 9px;gap:5px 6px;font-size:17px}
+#view.portrait #battle:has(#openMap:not([hidden])) #guide{top:198px}
+#view.portrait #guide #taskName{white-space:normal;font-size:18px;word-break:keep-all;overflow-wrap:anywhere}
+#view.portrait #guide .taskLoot{gap:5px 9px;flex-wrap:wrap;font-size:16px}
+#view.portrait #guide .taskLoot span{gap:3px}
+#view.portrait #guide .drop{width:20px;height:20px}
+#view.portrait #taskHint{font-size:15px;word-break:keep-all;overflow-wrap:anywhere}
+#view.portrait #xpRoute{font-size:16px}
 #view.portrait:not(.onRoad) #auto{bottom:79px;left:13px}
 #view.portrait:not(.onRoad) #dash{bottom:79px;left:94px}
 #view.portrait :is(#auto,#dash){min-width:var(--control);min-height:var(--control)}
@@ -1578,12 +1596,12 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 #view .awakenReveal small{color:#fff7a7}
 #view .awakenReveal>div:last-child>span{color:#ffe8a3}
 
-#view #encounter{position:absolute;display:flex;align-items:center;left:var(--left);top:172px;height:68px;gap:5px;
-  padding:2px 13px 2px 0;border-radius:35px 14px 14px 35px;border:2px solid #ffe297;box-shadow:0 0 0 2px #532215,0 4px #572d2e;
+#view #encounter{position:absolute;display:flex;align-items:center;left:calc(var(--left) + var(--perks-width) - 146px);top:265px;height:max(62px,var(--control));width:144px;gap:4px;
+  padding:2px 5px 2px 0;border-radius:35px 14px 14px 35px;border:2px solid #ffe297;box-shadow:0 0 0 2px #532215,0 4px #572d2e;
   color:#fff5b7;background:linear-gradient(115deg,#bd5634,#7e284a 60%,#512041);font-size:21px}
 #view:is(.menuOpen,.onRoad) #encounter,#view #encounter[hidden]{display:none}
-#encounter canvas{height:64px;width:64px;border-radius:50%;background:radial-gradient(#fff4cb,#ffae48)}
-#encounter small{display:block;margin-top:2px;font-size:15px;color:white}
+#encounter canvas{height:55px;width:55px;border-radius:50%;background:radial-gradient(#fff4cb,#ffae48)}
+#encounter small{display:block;margin-top:2px;font-size:14px;color:white}
 #view:not(.portrait) #encounter{left:calc(var(--left) + 92px);top:182px}
 #view #panel[data-pane=encounter]{width:min(100%,508px)}
 .secretStats .formOpen,.formTabs button{background:linear-gradient(#fff4c6,#f8c676);border:2px solid #ae6632;border-radius:12px;color:#783218;padding:7px 10px;box-shadow:0 2px #8f471f}

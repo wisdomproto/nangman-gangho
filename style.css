@@ -194,11 +194,22 @@ button.go:disabled{filter:grayscale(.84);opacity:.68}
 .portrait .link{top:92%;margin:0;background:#572a22b8;color:#fff5dc;font-size:21px;text-shadow:0 2px #4f2113;padding:7px 22px;border-radius:19px}
 .portrait #system{gap:6px;top:12px}
 .portrait #system .round{width:44px;height:44px}
-.portrait #profile{top:12px}
-.portrait #profile #face{width:66px;height:66px}
-.portrait .panelInfo{min-width:148px}
-.portrait #currency{top:18px;left:49%;font-size:17px}
-.portrait #currency>span{height:30px;padding-right:8px}
+.portrait #statusBar{
+  position:absolute;top:11px;left:var(--left);right:calc(var(--right) + var(--control)*2 + 18px);
+  display:flex;align-items:center;height:68px;border-radius:20px 15px 15px 20px;
+  background:linear-gradient(#542e24e8,#341d22e8);
+  border:2px solid #4a251b;box-shadow:inset 0 0 0 1px #ffc97b73,0 2px 3px #40190e35}
+.portrait #profile{position:relative;top:0;left:-3px;min-width:0;flex:1;height:max(100%,var(--control))}
+.portrait #profile #face{width:69px;height:69px;flex:none}
+.portrait #lvl{top:calc(50% + 19px);left:6px;width:57px;line-height:19px;font-size:16px}
+.portrait .panelInfo{min-width:0;flex:1;left:0;padding:1px 10px 2px 7px;gap:3px;
+  background:none;border:0}
+.portrait #power{font-size:15px;text-align:right;white-space:nowrap}
+.portrait #nickname{font-size:18px}
+.portrait #currency{position:static;align-content:center;font-size:18px;width:36%;max-width:150px;
+  border-left:1px solid #ffda9680;gap:1px;padding:0 7px 0 9px}
+.portrait #currency>span{height:28px;background:none;border:none;padding:0;gap:6px;white-space:nowrap}
+.portrait #currency b{width:27px;height:27px;border:0;margin:0;box-shadow:0 1px 2px #180c0a}
 .portrait #chapter{top:89px}
 .portrait #openMap{top:73px;right:var(--right);width:85px;height:101px}
 .portrait #callout{top:176px;font-size:21px}
@@ -339,6 +350,25 @@ button.go:disabled{filter:grayscale(.84);opacity:.68}
 .portrait #panel .hint{font-size:19px}
 .portrait .link{background:#562317d9}
 #view.portrait #chapter{top:91px}
+/* The stage and objective share the same width as the reward shortcuts. */
+#view.portrait:not(.onRoad,.menuOpen) #chapter{
+  top:97px;left:var(--left);width:var(--perks-width);transform:none;
+  display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;text-align:left;
+  text-shadow:0 2px 1px #431911;pointer-events:none}
+#view.portrait:not(.onRoad,.menuOpen) #location{grid-area:1/1;font-size:25px;padding:0 0 0 4px}
+#view.portrait:not(.onRoad,.menuOpen) #location:before,
+#view.portrait:not(.onRoad,.menuOpen) #location:after{content:none}
+#view.portrait:not(.onRoad,.menuOpen) #stage{grid-area:1/2;font-size:17px;text-align:right;padding-right:3px;word-break:keep-all;line-height:1.25}
+#view.portrait:not(.onRoad,.menuOpen) #chapter .wave{width:100%;height:21px;margin:0;border-radius:10px;box-shadow:0 1px 1px #fff1b599,inset 0 2px 3px #1c0d09}
+#view.portrait:not(.onRoad,.menuOpen) #chapter .wave b{font-size:16px;line-height:17px}
+#streak{display:contents}
+#view.portrait:not(.onRoad,.menuOpen) #streak{
+  display:flex;flex-direction:column;align-items:start;gap:6px;position:absolute;left:var(--left);top:263px}
+#view.portrait:not(.onRoad,.menuOpen) #combo{position:static;margin-left:4px;font-size:18px;line-height:1.1;transform:rotate(-4deg)}
+#view.portrait:not(.onRoad,.menuOpen) #combo b{font-size:30px}
+#view.portrait:not(.onRoad,.menuOpen) #combo span{font-size:18px;margin-top:2px}
+#view.portrait:not(.onRoad,.menuOpen) #xpGain{position:static;font-size:16px}
+#view.portrait:not(.onRoad,.menuOpen) #callout{top:max(355px,31%);font-size:20px}
 @media(min-aspect-ratio:11/16) and (max-aspect-ratio:9/10){#view.portrait #cover{background-size:100% 110%}}
 
 /* System menu on the title screen, field and timed challenges. */

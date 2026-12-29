@@ -1,4 +1,4 @@
-import {hd} from './hd-effects.js';
+import {hd,hdRow} from './hd-effects.js';
 import {atlas} from './actors.js';
 import {release} from './foes.js';
 import {stamp} from './foe-effects.js';
@@ -75,11 +75,16 @@ function jadeThunder(c,z,k,age,u,reduced){
   const wide=z.id===4;
   // The same contact as the beak. The white core disappears before the
   // emerald feathers fall. On a sweep the two outer forks strike in turn.
-  storm(c,0,x,y-16,291,wide?235:198,age/.315,reduced?.72:1);
+  function fork(px,py,height,width,life,alpha){
+    if(life<0||life>=1)return;
+    if(!hdRow(c,'volts0',0,life*5,px,py-height*.45,width,height,alpha*unit(6*(1-life))))
+      storm(c,0,px,py,height,width,life,alpha);
+  }
+  fork(x,y-16,291,wide?235:198,age/.315,reduced?.72:1);
   if(wide&&!reduced){
     for(const side of [-1,1]){
       const at=x+side*94,v=age-(side===dir?.026:.052);
-      storm(c,0,at,y-13,268,128,v/.232,.77);
+      fork(at,y-13,268,128,v/.232,.77);
       burstArt(c,'feather',at,y-25,142,v/.39,.86);
     }
   }

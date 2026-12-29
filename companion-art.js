@@ -1,4 +1,4 @@
-import {hd} from './hd-effects.js';
+import {hd,hdStream} from './hd-effects.js';
 import {shadow} from './actors.js';
 import {partnerCell,loadPartner} from './companion-sprites.js';
 import {partners} from './companions.js';
@@ -82,21 +82,12 @@ function slash(c,p,angle,size,color,u,straight=false){
   else slashArt(c,size,u,color);
   c.restore();
 }
-// Two parallel four-frame strips. Interpolate down one column, never across
-// the seam between the jade current and the petal trail.
-function stream(c,pink,u,x,w,h,alpha){
-  const phase=unit(u)*3,row=Math.floor(phase),mix=phase-row;
-  const t=(row*2+Number(pink))/8;
-  if(!hd(c,'party-stream',t,x,0,w,h,alpha*(1-mix)))return false;
-  if(mix>0)hd(c,'party-stream',t+.25,x,0,w,h,alpha*mix);
-  return true;
-}
 function ribbon(c,z,u,pink=false,opacity=.85){
   if(u<0||u>=1)return;
   const l=Math.hypot(z.end.x-z.start.x,z.end.y-z.start.y);
   c.save();c.translate(z.start.x,z.start.y-26);c.rotate(z.dir);
   const alpha=opacity*unit(5-5*u);
-  if(!stream(c,pink,u,l*.5,l*1.08,100,alpha))frames(c,'edge-flow',pink?2:3,5*u,l*.48,0,l*1.25,134,alpha);
+  if(!hdStream(c,'party-stream',pink,u,l*.5,0,l*1.08,100,alpha))frames(c,'edge-flow',pink?2:3,5*u,l*.48,0,l*1.25,134,alpha);
   c.restore();
 }
 function afterimage(c,id,pos,face,frame,alpha,elevation=0){
@@ -176,7 +167,7 @@ function strikeFX(c,a,z,t,quiet){
     c.save();c.translate(z.start.x,z.start.y);c.rotate(z.dir);
     const w=l*(.64+.36*ease(u/.26));
     if(z.i%2)c.scale(1,-1);
-    if(!stream(c,false,u,w*.5,w*1.07,duet?139:122,unit(3-3*u))){
+    if(!hdStream(c,'party-stream',0,u,w*.5,0,w*1.07,duet?139:122,unit(3-3*u))){
       frames(c,'edge-flow',3,u*5,w*.5,0,w*1.16,duet?188:143,unit(4-4*u));
       if(duet||!quiet)storm(c,3,w*.5,0,w,102,u,.65);
     }

@@ -76,9 +76,9 @@ export function fresh(){
   const player={encounters:readEncounters(),signature:null,signatureForms:{},rivalWins:0,step:0,round:1,level:1,xp:0,xpRemainder:0,coins:500,stones:1000,activities:ledger(),school:2,insight:0,skin:0,ride:4,auto:true,sound:true,music:true,effects:true,damageNumbers:true,screenShake:true,
     autoArts:techniques.map(()=>true),fieldKills:0,continuous:false,owned:books.map((_,i)=>Number(i===12||i===13)),pages:empty(books.length),bag:parts.map(bagRow),wear:empty(4),
     draws:0,summon:defaultSummon(),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
-    optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
+    optionTarget:'A',optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
     journey:readJourney(),bounty:readBounty(),endlessBest:null,endlessSeason:seasonFor({}),routes:{},presetGear:[null,null,null],battleLog:[],huntLoot:emptyHunt(),seenPairs:{},legacyAwakened:[],artForms:[{},{},{}],linkedArts:[[],[],[]],preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,bonds:empty(partners.length),metFriends:0,
-    showHints:true,showMap:false,haptics:false,keepAwake:true,challengeTaught:false,xpCurve:2};
+    showHints:true,showMap:false,haptics:false,keepAwake:true,challengeTaught:false,huntCapTaught:false,xpCurve:2};
   resetPeriods(player);return player;
 }
 export function restore(){
@@ -86,6 +86,7 @@ export function restore(){
     const prior=JSON.parse(localStorage.getItem(saveKey)||'{}');
     const p=Object.assign(fresh(),prior);
     p.encounters=readEncounters(prior.encounters);
+    if(!optionTargets.includes(p.optionTarget))p.optionTarget='A';
     restoreBonds(p);
     if(!friendAvailable(p,p.friend))p.friend=0;
     if(!Number.isInteger(p.rivalWins)||p.rivalWins<0||p.rivalWins>rivals.length)p.rivalWins=0;
@@ -281,12 +282,12 @@ export function characterAlerts(p){
   return {level,tabs,newPaths,any:tabs.some(Boolean)};
 }
 export const optionFee=p=>40+20*p.locks.filter(Boolean).length;
-// Two observed tables. Gangho applies the attack/health ranges to all five
-// fixed stat rows. A kept row remembers the table it was rolled on.
+// Per unlocked line. Lower S odds shift only to D, preserving A–C odds
+// and all value ranges. Kept rows retain their original option level.
 export const optionLevel=p=>p.rank>=2?2:1;
 export const optionTables={
-  1:[['S',1.5,9,10],['A',5,7,8],['B',30,5,6],['C',30,3,4],['D',33.5,2,2]],
-  2:[['S',2.5,11,12],['A',15,9,10],['B',30,7,8],['C',25,5,6],['D',27.5,3,4]]
+  1:[['S',0.1,9,10],['A',5,7,8],['B',30,5,6],['C',30,3,4],['D',34.9,2,2]],
+  2:[['S',0.2,11,12],['A',15,9,10],['B',30,7,8],['C',25,5,6],['D',29.8,3,4]]
 };
 export const optionGrade=(p,i)=>optionTables[p.optionLevels[i]].find(([, ,min])=>p.options[i]>=min)?.[0]||'D';
 function rollOption(level){
@@ -320,6 +321,49 @@ export function roll(p){
     return rollOption(level);
   });
   p.coins-=cost;return true;
+}
+// Only the target is a preference. A running session never survives leaving the dialog.
+export const optionTargets=['C','B','A','S'];
+export function optionPlan(p,target=p.optionTarget){
+  const threshold=optionTargets.indexOf(target);
+  if(threshold<0||!p.rank)return null;
+  const locks=p.locks.map((kept,i)=>kept||optionTargets.indexOf(optionGrade(p,i))>=threshold);
+  const open=locks.filter(kept=>!kept).length;
+  return {locks,open,fee:open?optionFee({locks}):0};
+}
+export function startOptionRoll(p,store=save){
+  const target=p.optionTarget,page=p.optionPage;
+  if(!p.rank||!optionTargets.includes(target)||p.locks.every(Boolean))return null;
+  const run={count:0,spent:0,reason:'',step,stop};
+  function stop(reason='stopped'){
+    if(!run.reason)run.reason=reason;
+  }
+  function step(batch=1){
+    if(run.reason)return;
+    if(p.optionPage!==page||p.optionTarget!==target||!p.rank)return stop();
+    // Each roll pays the current lock price. Publish the new options, locks
+    // and balance together, even when several rolls share one visual update.
+    const next={...p,optionLevels:p.optionLevels.slice()};
+    let count=0,plan=optionPlan(next,target);
+    next.locks=plan.locks;
+    while(count<batch&&plan.open&&roll(next)){
+      count++;
+      const previous=plan.open;
+      plan=optionPlan(next,target);
+      next.locks=plan.locks;
+      if(plan.open<previous)break;
+    }
+    if(count||next.locks.some((locked,i)=>locked!==p.locks[i])){
+      if(!store(next))return stop('save');
+      run.spent+=p.coins-next.coins;
+      run.count+=count;
+      Object.assign(p,next);
+    }
+    if(!plan.open)stop('locked');
+    else if(p.coins<plan.fee)stop('gold');
+  }
+  step(0);
+  return run;
 }
 export const forgeOdds=(p,i)=>p.miss[i]>=3?100:Math.max(30,100-5*Math.max(0,p.forge[i]-4));
 export function advanceForge(p){

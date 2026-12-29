@@ -398,14 +398,79 @@
     "sha256": "f714de7aa9d505766c5a6fecf55a129ea6461fb873688a60b089d4f92803f7da",
     "versioned": true
   },
+  "hd-duet.webp": {
+    "bytes": 407502,
+    "sha256": "b24ac2273b7fc40d630796548fb0cd029230716b809bec85719b63ed1d06820c",
+    "versioned": true
+  },
+  "hd-embers.webp": {
+    "bytes": 398508,
+    "sha256": "3c48814fc66cf57e89e413cf31d48c8894ea305a12e4a53ca8101d6f3a3cd614",
+    "versioned": true
+  },
   "hd-fault.webp": {
     "bytes": 1493392,
     "sha256": "41f2ef272e884ed458afc38976b401e2c883a42dd74d1c453c56d38ac5dfb6e4",
     "versioned": true
   },
+  "hd-field0.webp": {
+    "bytes": 503176,
+    "sha256": "61ce90c96a56c91a1b70c108714db3a4d9f4b339ddcd6ea663968ce1c8fcd67b",
+    "versioned": true
+  },
+  "hd-field1.webp": {
+    "bytes": 518166,
+    "sha256": "1386599fb0fea8b1c5477ee30ab96e33d82c28773c57e044c15db1fa145f94c5",
+    "versioned": true
+  },
+  "hd-field2.webp": {
+    "bytes": 493072,
+    "sha256": "e335e4901961c819cb9f6c350e17208991cbf9451468856de59623c7748447e9",
+    "versioned": true
+  },
+  "hd-field3.webp": {
+    "bytes": 530786,
+    "sha256": "d9d5044cb383949cdd719c128474280bb31fea9174751c5ca558335668c0ad35",
+    "versioned": true
+  },
+  "hd-field4.webp": {
+    "bytes": 465382,
+    "sha256": "70765f4343d01574d815447ec746653a60a5a83dc645b8c118e930d2d644aec0",
+    "versioned": true
+  },
+  "hd-field5.webp": {
+    "bytes": 589652,
+    "sha256": "d43d8ab177532737d5cd091ce7d4f22375e55659eb1f341bdeb3699c1c4cb192",
+    "versioned": true
+  },
+  "hd-field6.webp": {
+    "bytes": 544566,
+    "sha256": "1aa876aa085c9ccdaa02e77afa6a36409ff222f2e85deb9d582262cb2b17c5c4",
+    "versioned": true
+  },
+  "hd-field7.webp": {
+    "bytes": 536908,
+    "sha256": "30f17a047b77f261c1cb30f6d187f77bdc401a3d6971c42ed7ca5e9902e3eb34",
+    "versioned": true
+  },
+  "hd-field8.webp": {
+    "bytes": 397826,
+    "sha256": "8bdaa323668f77eff28987860524c1c78050b5f4de21af089901663d1aeef4a8",
+    "versioned": true
+  },
+  "hd-field9.webp": {
+    "bytes": 500994,
+    "sha256": "67ea544feacd88b83607bb56b9897d66131651206e04f2ee52d2770689b0c9e8",
+    "versioned": true
+  },
   "hd-fire.webp": {
     "bytes": 1385232,
     "sha256": "9dfcf01d9fee06fa09d77b03da6e4d7c56f3c4d5fc2b553333b4ae6d7d419a4b",
+    "versioned": true
+  },
+  "hd-flurry.webp": {
+    "bytes": 455052,
+    "sha256": "39285a0dcc3fbac66b1d3263840ff731840b8882dc400374a31186f8dfb09444",
     "versioned": true
   },
   "hd-frost.webp": {
@@ -458,9 +523,29 @@
     "sha256": "327227bb0069601a1390da7e04be1f67d2f1cc9a382b03b4eced95dd388afe63",
     "versioned": true
   },
+  "hd-jets.webp": {
+    "bytes": 388864,
+    "sha256": "781e781c071e026e3e69423071e7634c5ea89aea034d908341ffc4c54e4e482f",
+    "versioned": true
+  },
   "hd-leaves.webp": {
     "bytes": 266192,
     "sha256": "0d01fffe55cb16e7c6a5b3f083d57f05583c3971ea72a4d4a1aca6a43ca549ad",
+    "versioned": true
+  },
+  "hd-lord1.webp": {
+    "bytes": 589876,
+    "sha256": "a2f689bf7b0aeac275cbccdd219522d3d2f221dc3a9ca265677473fb400f2cbd",
+    "versioned": true
+  },
+  "hd-lord2.webp": {
+    "bytes": 730372,
+    "sha256": "4e05d4872af09a8449b71b29be4a5bfdf5ad3353ff350bd7a170f1ba2d61de66",
+    "versioned": true
+  },
+  "hd-lord3.webp": {
+    "bytes": 512462,
+    "sha256": "5dbc7892456f79c383d01671feef6227120fd22b3cb20e98580d85631b37ec89",
     "versioned": true
   },
   "hd-lotus.webp": {
@@ -476,6 +561,11 @@
   "hd-nova.webp": {
     "bytes": 2258822,
     "sha256": "d86c8efc9b378929fe61eafbe500ac622d63749ec80ca764b5e66d88e37d6ebc",
+    "versioned": true
+  },
+  "hd-omen.webp": {
+    "bytes": 707002,
+    "sha256": "bb82ad3ad2318e7808e123a70b8ab3cd2bb239a5409ff4a4aaf58ee9435bf45b",
     "versioned": true
   },
   "hd-palm.webp": {
@@ -548,6 +638,11 @@
     "sha256": "bae7a88f1137cc217703f66648dc21585a1f25a55434963fd1943d454b27e32d",
     "versioned": true
   },
+  "hd-splinters.webp": {
+    "bytes": 427808,
+    "sha256": "c5be0db5008e837aae00ad3fe5e9b2725e20a8c82e993c41e360fbf09a14efc2",
+    "versioned": true
+  },
   "hd-sunflare.webp": {
     "bytes": 676180,
     "sha256": "b2990d48f47fcb3ea78ffb61d15e344994773112c53244d3ada3c52ae6d1cd1b",
@@ -563,6 +658,11 @@
     "sha256": "6cf3bf192c9bc7235dfbe81afe8d7f885ceca19bff2ab02711b07f5c4075c319",
     "versioned": true
   },
+  "hd-talons.webp": {
+    "bytes": 347662,
+    "sha256": "58cec8506e83acf00706e46bb9015e760f7b3c1892d48792abc26c9b27368f2b",
+    "versioned": true
+  },
   "hd-tide.webp": {
     "bytes": 4081224,
     "sha256": "8307825bf54f49c1c3bcab35ab020f82ffcbc430782e6eaf2b184224b8d2a492",
@@ -576,6 +676,16 @@
   "hd-vent.webp": {
     "bytes": 579808,
     "sha256": "8259a6014190f59a4ac84203cf6c62bd1f36b550c4033119590563431804cbbf",
+    "versioned": true
+  },
+  "hd-volts0.webp": {
+    "bytes": 419942,
+    "sha256": "d063a7485e2b6a49041f7e3346879a3ee4b4ea89a5b749a295d34924e05c2e9b",
+    "versioned": true
+  },
+  "hd-volts1.webp": {
+    "bytes": 341058,
+    "sha256": "eb39729e2e90d3bb2d31380cd8a5fae4301b7fe664abb0ec12f25a7c792eaba0",
     "versioned": true
   },
   "hd-wildfire.webp": {

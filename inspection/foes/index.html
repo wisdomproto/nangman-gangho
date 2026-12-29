@@ -157,11 +157,12 @@ button.unit b::after{content:"  ›";color:#ffd898}
 <script type="module">
 import {acts,skins,enemies} from '../../codex.js';
 import {fresh} from '../../progress.js';
-import {atlas,loadArt,shadow} from '../../actors.js';
+import {atlas,artUrl,loadArt,shadow} from '../../actors.js';
 import {drawFoe,foeFrame,foeSheet,foeNames} from '../../foes.js';
 import {keeperStance} from '../../stances.js';
 import {lossReport,lossChoices,defeatBody} from '../../defeat.js';
 import {trials,dungeon} from '../../economy.js';
+import {encounterHD} from '../../hd-effects.js';
 import {foePreview,raidPreview} from '../../foe-preview.js';
 import {raiders,raidFiles} from '../../raiders.js';
 import {impactArt} from '../../impact-art.js';
@@ -223,7 +224,7 @@ function setupRaid(){
     const button=addButton('moves','',()=>raid(court,i,action));
     button.innerHTML='<i></i><div><small>'+r.name+'</small>'+r.skill+'</div>';
     const icon=button.firstChild.style;
-    icon.backgroundImage='url("'+atlas[r.sheet].src+'")';
+    icon.backgroundImage='url("'+artUrl(r.sheet)+'")';
     icon.backgroundPosition='0% '+i/3*100+'%';
     select(button,row===i);
   });
@@ -234,6 +235,7 @@ function setupRaid(){
   $('hint').textContent=counter?trials[court].help:sweep?'처음 겨눈 지점의 좌우까지 한 번에 휩쓸어요.':skill.hint;
   for(const key of ['normal','sweep','answer'])select($(key),action===key);
   demo=raidPreview(court,row,{reduced,sound:demoSound,counter,sweep});
+  encounterHD(demo.g.trial,demo.g);
 }
 function setupDemo(){
   const skills=regionSkills[region],names=[...foeNames[region],acts[region].mid];
@@ -242,7 +244,7 @@ function setupDemo(){
   skills.forEach((_,i)=>{
     const row=Math.min(3,i),b=addButton('moves','',()=>attack(region,i));
     b.innerHTML='<i></i><div><small>'+(i<3?roles[i]:'중간 보스 '+(i-2))+'</small>'+title(i)+'</div>';
-    b.firstChild.style.backgroundImage='url("'+atlas[foeSheet(region)].src+'")';
+    b.firstChild.style.backgroundImage='url("'+artUrl(foeSheet(region))+'")';
     b.firstChild.style.backgroundPosition='0% '+row/3*100+'%';
     select(b,move===i);
   });
@@ -250,6 +252,7 @@ function setupDemo(){
   $('attacker').textContent=names[Math.min(3,move)];
   $('hint').textContent=move<3?['가까이 다가가 정면을 빠르게 공격해요.','처음 겨눈 자리를 향해 쏴요. 옆으로 움직여 피할 수 있어요.','앞쪽 지면을 내리쳐 넓은 범위를 공격해요.'][move]:skills[move][3];
   demo=foePreview(region,move,reduced,demoSound);
+  encounterHD(null,demo.g);
 }
 function drawDemo(){
   if(!demo)return;

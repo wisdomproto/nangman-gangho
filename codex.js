@@ -236,10 +236,11 @@ function limitAfter(n){
 export const huntLevel=p=>limitAfter(cleared(p));
 // Some early gates share a hunting cap. Name the gate that will actually
 // raise it so the chest and character screens can give a precise hint.
-export function nextHuntGate(p){
-  const cap=huntLevel(p);
-  let n=cleared(p)+1;
+export function nextHuntRaise(p){
+  const from=cleared(p),cap=limitAfter(from);
+  let n=from+1;
   while(limitAfter(n)<=cap)n++;
   const step=(n-1)%100;
-  return Math.floor(step/10)+1+'-'+(step%10+1);
+  return {gate:Math.floor(step/10)+1+'-'+(step%10+1),remaining:n-from,level:limitAfter(n)};
 }
+export const nextHuntGate=p=>nextHuntRaise(p).gate;

@@ -1,6 +1,7 @@
 import {iceBlast,thunderChain} from './links.js';
 import {techniques,sixSwords,fingerRay} from './codex.js';
 import {burstArt} from './impact-art.js';
+import {hdStream} from './hd-effects.js';
 import {drawPrism} from './prism.js';
 import {pointPose} from './forms.js';
 import {artScale} from './masters.js';
@@ -140,7 +141,11 @@ function drawRay(c,f,age,decal,reduced){
   c.rotate(f.view.a);
   if(f.id===2){
     drawPrism(c,f,age,decal,reduced);
-    if(f.link)decal(c,0,0,f.front*f.view.scale,100,'thunder',4,0,3*age/f.duration,1-age/f.duration,0);
+    if(f.link){
+      const length=f.front*f.view.scale,u=age/f.duration;
+      if(!hdStream(c,'jets',1,u,length*.5,0,length,100,1-u))
+        decal(c,0,0,length,100,'thunder',4,0,3*u,1-u,0);
+    }
     return;
   }
   const front=f.front*f.view.scale,k=age/f.duration;

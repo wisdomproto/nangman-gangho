@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Battle} from './combat.js';
+import {nextHuntRaise} from './codex.js';
 import {claim,complete,mainJob} from './economy.js';
 import {firstStep,guideCopy} from './activities.js';
 import {fresh,gain,huntLevel,nextHuntGate,huntRoom,levelUp,levelXP,huntLimit,huntTarget,nextHuntTarget,canCollect,accrueHunt,collectHunt,
@@ -129,6 +130,9 @@ test('hunting limits never decrease and the named gate is the next actual increa
       assert.ok(next);
       const gate=(p.step+next-1)%100;
       assert.equal(nextHuntGate(p),Math.floor(gate/10)+1+'-'+(gate%10+1));
+      assert.deepEqual(nextHuntRaise(p),{
+        gate:nextHuntGate(p),remaining:next,level:huntLevel({...p,step:p.step+next})
+      });
       last=limit;
     }
     p.step=99;p.won=true;

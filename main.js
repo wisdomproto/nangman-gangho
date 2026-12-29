@@ -519,6 +519,17 @@ function showChest(){
   $('battle').inert=$('system').inert=true;
   updateChest();$('close').focus({preventScroll:true});
 }
+// Keep full balances accessible even when they need a shorter HUD label.
+function showBalance(el,amount){
+  if(el.balance===amount)return;
+  el.balance=amount;
+  const exact=amount.toLocaleString('ko-KR');
+  const unit=amount>=1e8?1e8:amount>=1e6?1e4:1;
+  const label=unit===1?exact:Math.floor(amount/(unit/10))/10+(unit===1e8?'억':'만');
+  write(el,label);
+  el.setAttribute('aria-label',exact);
+  el.title=exact;
+}
 function hud(){
   setHidden($('openMap'),!p.showMap);
   const g=battle,{stage,map,act}=g.info,s=g.status,boss=g.boss;
@@ -529,18 +540,20 @@ function hud(){
   const need=levelXP(p),canLevel=p.xp>=need;
   $('training').style.width=Math.min(100,p.xp/need*100)+'%';
   const xpGain=$('xpGain'),recent=g.xpBurst&&g.time-g.chain<1.2;
-  const capped=!g.lane&&!recent&&!huntRoom(p);
-  xpGain.classList.toggle('visible',!!recent||capped);
-  if(recent||capped){
-    write(xpGain.firstElementChild,capped?'사냥 한도':'경험치');
-    write(xpGain.lastElementChild,capped?'Lv.'+huntLevel(p):'+'+g.xpBurst.amount);
-  }
+  const cap=$('huntCap'),capped=!g.lane&&!huntRoom(p);
+  setHidden(cap,!capped);
+  setHidden(xpGain,capped);
+  xpGain.classList.toggle('visible',!!recent);
+  if(capped){
+    write(cap.querySelector('b'),'Lv.'+huntLevel(p));
+    write(cap.lastElementChild,nextHuntGate(p)+' 돌파 시 증가');
+  }else if(recent)write(xpGain.lastElementChild,'+'+g.xpBurst.amount);
   if($('lvl').classList.contains('ready')!==canLevel){
     $('lvl').classList.toggle('ready',canLevel);
     markGrowth();
   }
-  write($('gold'),p.coins.toLocaleString('ko-KR'));
-  write($('stones'),p.stones.toLocaleString('ko-KR'));
+  showBalance($('gold'),p.coins);
+  showBalance($('stones'),p.stones);
   const day=resetPeriods(p).daily.id;
   const now=Date.now(),bonuses=$('bonuses');
   const active=[];
@@ -1334,7 +1347,9 @@ const boostButtons=Array.from($('adRewards').querySelectorAll('[data-boost]'),bu
   };
   return {key,button,label,status:button.querySelector('small')};
 });
-$('adRewards').querySelector('[data-supply]').onclick=()=>{
+const moreRewards=$('adRewards').querySelector('[data-supply]');
+moreRewards.insertAdjacentHTML('beforeend',adIcon);
+moreRewards.onclick=()=>{
   if(battle&&!modal&&!battle.lane)command('supply');
 };
 $('shop').onclick=()=>{
@@ -1511,7 +1526,7 @@ window.addEventListener('keydown',e=>{
   if(e.repeat||!$('loading').hidden)return;
   if(e.code==='Escape'){if(modal){if(!$('close').hidden){if(growthModes.includes(modal))menus.previous();else dismiss()}}else if(battle)pause();return}
   if(modal){if(modal==='story'&&e.code==='Enter'){e.preventDefault();command('advance')}return}
-  if(e.target===$('menu')&&(e.code==='Enter'||e.code==='Space'))return;
+  if((e.target===$('menu')||e.target===$('huntCap')||e.target===$('guideDismiss'))&&(e.code==='Enter'||e.code==='Space'))return;
   if(!battle){
     if(e.code==='Enter'&&e.target.tagName!=='BUTTON'){e.preventDefault();enter()}
     return;
@@ -1558,7 +1573,7 @@ function loop(now){
         button.textContent=button.textContent.replace(/\d+초$/,Math.ceil(storyCountdown)+'초');
       }
     }
-    menus.tickSummon(dt,!modal&&!battle.lane&&$('guideHand').hidden);
+    menus.tickSummon(dt,!modal&&!battle.lane&&!onboarding.busy);
     if(modal==='trialClear')events.tickClear(dt);
     if(modal==='gifts')presents.tick();
     if(modal==='hunt'&&now-hudAt>200){updateChest();hudAt=now}
@@ -1635,7 +1650,10 @@ async function enter(fitting=false){
       const effects=!fitting&&!ready;
       // Decode alongside the base artwork. Optional HD files must never
       // hold up a slow connection or keep a player out of combat.
-      const hdReady=effects&&equipHD(deck({...p,preset:presetFor(p,'hunt')}).slice(0,openSlots(p)));
+      const hdReady=effects&&Promise.all([
+        equipHD(deck({...p,preset:presetFor(p,'hunt')}).slice(0,openSlots(p))),
+        encounterHD(null,{p,info:stageOf(p)})
+      ]);
       await loadArt(list,(done,total)=>progress(label,(effects?70:99)*done/total));
       if(effects){
         progress('무공 준비 중',70);

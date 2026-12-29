@@ -455,6 +455,36 @@
 .dojo .optList button{min-height:40px;margin-top:4px;padding-block:3px}
 .dojo .optList button .glyph{width:33px;height:33px}
 .dojo .optList+.barActions+.guide{margin:5px auto}
+.rollWallet{display:grid;justify-items:center;gap:3px;min-width:29%;font-size:17px;line-height:1.1;color:#703d20}
+.rollWallet>span{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.rollWallet strong{font-weight:400;font-size:19px;color:var(--sea)}
+.rollWallet:has(+button:disabled) strong{color:#ae311b}
+.dojo .rollWallet~.go{align-self:stretch;min-height:60px;line-height:1.05}
+.dojo .rollWallet+.go{flex-direction:column;gap:2px;padding-block:4px 7px}
+.dojo .rollWallet+.go .cash{font-size:17px}
+.dojo .rollWallet+.go .cash .glyph{width:20px;height:20px}
+.rollSetup .rollTargets{display:flex;gap:8px;margin:5px 0 9px}
+.rollSetup .rollTargets .pickTab{display:flex;align-items:center;justify-content:center;gap:7px;min-height:var(--control,55px);font-size:18px}
+.rollSetup .rollTargets .pickTab:disabled{opacity:1;filter:none}
+.rollTip,.rollMessage{color:#794224;font-size:17px;line-height:1.35}
+.rollLines{display:grid;gap:7px;margin:11px 0 3px}
+.rollLine{display:flex;align-items:center;gap:8px;padding:8px 10px;border:2px solid #daa164;
+ background:#fff5d9;border-radius:13px;font-size:19px;text-align:left}
+.rollLine .glyph{width:34px;height:34px}
+.rollLine strong{margin-left:auto;color:var(--sea)}
+.rollLine .lockChip{display:inline-flex;align-items:center;justify-content:center;gap:7px;
+ min-width:103px;min-height:32px;color:#864726;background:#f3dbaf;border-radius:10px;font-size:16px}
+.rollLine.keep{border-color:#419475;background:#efffe7}
+.rollLine.keep .lockChip{color:#065241;background:#a4e9bf}
+.rollLine.held .lockChip{color:#fffdea;background:#0a715d}
+.rollTotals{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:19px;color:#67341f}
+.rollTotals strong{color:var(--sea)}
+.rollMessage{margin:6px auto 4px}
+@media(prefers-reduced-motion:no-preference){
+ .rollSetup.rolling .rollLine.held .lockChip{animation:sealRoll .42s ease-out}
+ @keyframes sealRoll{40%{scale:1.08;box-shadow:0 0 0 4px #ffcc54}}
+}
+.rollChart+.focusLine{padding-top:10px;border-top:2px solid #d8ab75}
 @media(prefers-reduced-motion:reduce){.radiance{opacity:.4}.deckCell.justSet .glyph,.pickedArt .glyph{animation:none}}
 
 #view .dojo #levelSource{display:block;width:100%;min-height:46px;margin:7px auto 1px;

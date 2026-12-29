@@ -1,4 +1,4 @@
-import {hd,sheetCount} from './hd-effects.js';
+import {hd,hdRow,sheetCount} from './hd-effects.js';
 import {atlas} from './actors.js';
 
 // The six columns keep the contact point fixed. Only the painted silhouette
@@ -16,10 +16,17 @@ const detail={
   'storm-strokes':[null,'bolt'],
   'bloom-fall':['lotus','icebreak','meteor','petals']
 };
+// Open centres keep area attacks readable as the remaining shards drift out.
+const debris={fire:['embers',0],gold:['embers',1],frost:['splinters',0],shock:['splinters',1],plum:['flurry',0],jade:['flurry',1]};
 const fragments={gold:'glint',shock:'blitz',fire:'wildfire',frost:'sleet'};
 export function frames(c,key,row,frame,x,y,w,h,opacity,loop=false){
-  if(typeof key==='string'&&(Math.min(w,h)>155||Math.max(w,h)>205)&&frame>=0){
+  if(typeof key==='string'&&(Math.min(w,h)>=144||Math.max(w,h)>205)&&frame>=0){
     const base=detail[key]?.[row],alt=fragments[base];
+    const spray=debris[base];
+    // A large radial skill can share an element with the current map.
+    // Keep its own full-size texture when it exceeds one 384px debris tile.
+    if(spray&&!loop&&frame<=5&&(Math.max(w,h)<=384||!atlas['hd-'+base])&&
+       hdRow(c,spray[0],spray[1],frame,x,y,w,h,opacity))return;
     const name=alt&&atlas['hd-'+alt]?alt:base;
     if(name){
       const count=sheetCount(name);
@@ -85,7 +92,7 @@ export function rakingCut(c,size,u,color){
   frames(c,row||'edge-flow',row?0:1,5*u,0,0,size,size,unit((1-u)*5));
 }
 export function slashArt(c,size,u,color){
-  const row=slashRow(color,false,size>155);
+  const row=slashRow(color,false,size>=144);
   frames(c,row||impactArt[2],row?0:3,5*unit(u),0,0,size,size,unit((1-u)*5));
 }
 // Rows 0/1 are vertical, registered at the bottom tip. Rows 2/3 are

@@ -330,6 +330,34 @@ test('failed quest saves leave both claim paths available without a success cue'
   assert.deepEqual(p,before);
 });
 
+test('the hunting guide counts the current gate and distinguishes banked XP from player level',()=>{
+  const p=fresh(),copy=()=>guideCopy(p,mainJob(p),'huntCap');
+  p.level=2;p.xp=levelXP(p)-1;p.huntLoot.xp=1;
+  assert.match(copy()[0],/Lv\.3/);
+  assert.match(copy()[1],/아직 안 받은/);
+  assert.match(copy()[1],/금화와 강화석/);
+  assert.match(copy()[1],/임무와 연무탑/);
+  assert.match(copy()[2],/1-2 돌파 시 한도 Lv\.4 · 2관문 남음/);
+  p.step=1;p.huntLoot.xp=0;p.xp++;
+  assert.match(copy()[1],/레벨업 전/);
+  assert.match(copy()[2],/1-2 돌파 시 한도 Lv\.4 · 1관문 남음/);
+  assert.ok(levelUp(p));
+  assert.doesNotMatch(copy()[1],/레벨업 전|아직 안 받은/);
+  p.step=2;
+  assert.match(copy()[2],/1-4 돌파 시 한도 Lv\.5 · 2관문 남음/);
+});
+test('the hunting guide is remembered per save and cleared on a new game',()=>{
+  let stored='{}';
+  globalThis.localStorage={setItem:(_,data)=>{stored=data},getItem:()=>stored};
+  const p=restore();
+  assert.equal(p.huntCapTaught,false);
+  p.huntCapTaught=true;
+  assert.ok(save(p));
+  assert.equal(restore().huntCapTaught,true);
+  assert.ok(resetProgress(p));
+  assert.equal(restore().huntCapTaught,false);
+});
+
 test('first challenge is local, respects settings and never restarts on later missions',()=>{
   let stored;
   globalThis.localStorage={setItem:(_,data)=>{stored=data},getItem:()=>stored};

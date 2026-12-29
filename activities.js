@@ -1,9 +1,9 @@
 import {requirement} from './chapter-unlocks.js';
 import {village} from './village.js';
 import {archiveRun,awardManual,campaignGate,trainingCost,resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claim,claimAll,offers,available,rewardTicket,trials,dungeon,complete,dailyKeys} from './economy.js';
-import {canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarget,
+import {save,canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarget,
   forgeNames,forgeOdds,forgeState,growthNames,growthRate,growthState,powerNames,rankedArts,assigned,requirements,drawProgress} from './progress.js';
-import {books,grades,artGrade,activeDeck} from './codex.js';
+import {books,grades,artGrade,activeDeck,huntLevel,nextHuntRaise} from './codex.js';
 import {timeLimit} from './challenge.js';
 import {adSource,presentRewarded} from './rewarded.js';
 import {playReveal} from './menu-effects.js';
@@ -49,7 +49,7 @@ export function levelHint(p,first){
   if(!huntRoom(p)){
     if(p.huntLoot.xp&&!canCollect(p.huntLoot))return '전리품까지 '+fmt(huntTarget(p)-p.huntLoot.kills)+'명';
     if(p.gifts?.away?.xp)return '자리 비움 보상 받기 ›';
-    return '사냥 한도 도달';
+    return nextHuntRaise(p).gate+' 돌파 시 사냥 한도 증가';
   }
   if(!p.auto)return '자동 사냥을 켜 보세요';
   return first?'적을 잡으면 바로 획득\n경험치 '+fmt(p.xp)+' / '+fmt(levelXP(p)):
@@ -550,6 +550,16 @@ export function guideCopy(p,job,key){
   const stat=powerNames[job.slot??0];
   const trial=trials[event];
   switch(action){
+    case 'huntCap':{
+      const {gate,remaining,level}=nextHuntRaise(p);
+      const limit=huntLevel(p);
+      const stored=p.level>=limit?'':p.huntLoot.xp||p.gifts?.away.xp?
+        '아직 안 받은 사냥 경험치도 포함돼요.\n':'레벨업 전 경험치도 포함돼요.\n';
+      return ['사냥 경험치 한도 Lv.'+limit,
+        '적을 잡아도 경험치는 늘지 않아요.\n'+stored+
+        '금화와 강화석은 계속 쌓여요.\n임무와 연무탑에서 경험치를 더 얻어요.',
+        gate+' 돌파 시 한도 Lv.'+level+' · '+remaining+'관문 남음'];
+    }
     case 'guide':
       return event==='kill'
         ? ['첫 지령 완료!', '여기서 금화와 소환석을 받으면\n다음 지령이 열려요.']
@@ -639,11 +649,20 @@ export function createOnboarding(view,p,state,stopInput){
   const hint=view.querySelector('#taskHint'),route=view.querySelector('#xpRoute'),order=view.querySelector('#guide');
   const dismiss=hand.querySelector('#guideDismiss');
   const speech=hand.querySelector('#guideSpeech'),title=speech.querySelector('strong'),copy=speech.querySelector('p');
-  const field=view.querySelector('#battle');
-  let pending=false,last='',target=null,walked=0,requested=0;
+  const field=view.querySelector('#battle'),cap=view.querySelector('#huntCap'),gate=view.querySelector('#guideGate');
+  let pending=false,last='',target=null,walked=0,requested=0,capRequested=false;
   const stop=()=>{
     target?.removeAttribute('aria-describedby');
-    target=null;hand.hidden=true;
+    if(target===cap){
+      cap.setAttribute('aria-expanded','false');
+      schedule(); // Resume any pending order after the explanation.
+    }
+    capRequested=false;target=null;hand.hidden=true;
+  };
+  cap.onclick=()=>{
+    if(target===cap)stop();
+    else capRequested=true;
+    schedule();
   };
   // Returning players opt in for one order by tapping it. Do not replay the
   // mandatory tutorial, or block other actions while showing a reminder.
@@ -662,7 +681,7 @@ export function createOnboarding(view,p,state,stopInput){
     // before committing any stones.
     if((target.id==='shop'||target.dataset.menu==='autoDraw')&&
        e.target.closest('#summonLevel,#summonSettings,.shopTools [data-menu]'))return;
-    if(requested||target.classList.contains('newEquip')){
+    if(hand.classList.contains('onRequest')){
       if(e.type!=='click'||target.contains(e.target))return;
       if(e.target.closest('.touchPoint')){
         e.stopImmediatePropagation();e.preventDefault();target.click();return;
@@ -685,9 +704,10 @@ export function createOnboarding(view,p,state,stopInput){
   for(const name of ['pointerdown','click','wheel','touchmove']){
     view.addEventListener(name,guard,{capture:true,passive:false});
   }
+  document.addEventListener('visibilitychange',schedule);
   window.addEventListener('keydown',e=>{
     if(!target||e.metaKey||e.ctrlKey||e.altKey||e.target.closest?.('#note,#feedback'))return;
-    if(requested||target.classList.contains('newEquip')){
+    if(hand.classList.contains('onRequest')){
       if(e.code==='Escape'){
         e.stopImmediatePropagation();e.preventDefault();
         target.classList.remove('newEquip');requested=0;stop();
@@ -718,13 +738,18 @@ export function createOnboarding(view,p,state,stopInput){
   }
   function explain(job,frame,scale,x,y,w,h,above,point){
     const key=target.id||target.dataset.menu||target.dataset.pane||target.dataset.do;
-    const [heading,message]=guideCopy(p,job,key);
+    const [heading,message,next]=guideCopy(p,job,key);
+    gate.hidden=!next;
+    if(next&&gate.textContent!==next)gate.textContent=next;
     if(title.textContent!==heading)title.textContent=heading;
     if(copy.textContent!==message)copy.textContent=message;
     // Use the field's safe area, not the window. Reserve the moving glove's
     // full reach when a button is too close to an edge to use the other side.
-    const safe=field.getBoundingClientRect();
-    const left=(safe.left-frame.left)/scale+16,right=(safe.right-frame.left)/scale-16;
+    const safe=field.getBoundingClientRect(),feedback=view.querySelector('#feedback')?.getBoundingClientRect();
+    const left=(safe.left-frame.left)/scale+16;
+    // The floating feedback control stays clickable over the tutorial.
+    const right=feedback?.width?(feedback.left-frame.left)/scale-12:(safe.right-frame.left)/scale-16;
+    speech.style.maxWidth=right-left+'px';
     const top=(safe.top-frame.top)/scale+15,bottom=(safe.bottom-frame.top)/scale-15;
     const width=speech.offsetWidth,height=speech.offsetHeight;
     const center=x+w/2,bx=Math.max(left,Math.min(right-width,center-width/2));
@@ -739,10 +764,12 @@ export function createOnboarding(view,p,state,stopInput){
   function update(){
     pending=false;
     const {active,modal,summoning}=state();
-    if(!active||!p.showHints){requested=0;hint.hidden=true;stop();return}
+    const canExplain=active&&!modal&&!cap.hidden&&!document.hidden;
+    if(!canExplain)capRequested=false;
+    if(!active||(!p.showHints&&!capRequested)){requested=0;hint.hidden=true;stop();return}
     const job=mainJob(p),dialog=view.querySelector('.itemVeil');
     if(!modal||requested!==job.n||job.count>=job.goal)requested=0;
-    const waiting=job.event==='level'&&job.count<job.goal&&p.xp<levelXP(p)&&route.hidden;
+    const waiting=p.showHints&&job.event==='level'&&job.count<job.goal&&p.xp<levelXP(p)&&route.hidden;
     hint.hidden=!waiting;
     if(waiting)hint.textContent=levelHint(p,firstMission(p,job));
     const selector=firstStep(p,job,modal,dialog?.dataset.detail,panel.dataset.branch,
@@ -765,6 +792,9 @@ export function createOnboarding(view,p,state,stopInput){
       el=job.count>=job.goal&&activeDeck(p).includes(null)&&dialog.querySelector('.newEquip');
       if(!el){stop();return}
     }
+    // Wait for an active tutorial step to finish. Reopening the badge works
+    // even if automatic mission guidance has been turned off.
+    if(canExplain&&!dialog&&(capRequested||(!p.huntCapTaught&&(!target||!el))))el=cap;
     const button=el&&el.closest('button');
     if(!button||button.disabled||button.closest('[hidden],[inert]')){stop();return}
     // Use the actual scaled target, even inside the scrollable sheets and
@@ -777,7 +807,7 @@ export function createOnboarding(view,p,state,stopInput){
     const above=y+h/2>frame.height/scale*.56;
     const right=x+w/2>frame.width/scale*.5;
     const pay=el.id==='taskPay',point=button.dataset.menu?.startsWith('point:');
-    const px=point ? .11 : w<90 ? .5 : right ? .73 : .27;
+    const px=button===cap ? .82 : point ? .11 : w<90 ? .5 : right ? .73 : .27;
     const py=point ? .5 : pay ? .9 : above ? .19 : .81;
     const hit=document.elementsFromPoint(rect.left+rect.width*px,rect.top+rect.height*py).find(node=>!hand.contains(node));
     if(!button.contains(hit)){stop();return}
@@ -788,17 +818,25 @@ export function createOnboarding(view,p,state,stopInput){
     hand.style.setProperty('--touch-y',py*100+'%');
     hand.style.setProperty('--tilt',(point?81:(above?149:28)*(right?1:-1))+'deg');
     hand.classList.toggle('onClaim',pay);
-    const optional=!!requested||button.classList.contains('newEquip');
+    const teachingCap=button===cap;
+    const optional=teachingCap||!!requested||button.classList.contains('newEquip');
     hand.classList.toggle('onRequest',optional);
+    hand.classList.toggle('onHunt',teachingCap);
     dismiss.hidden=!optional;
+    dismiss.setAttribute('aria-label',teachingCap?'사냥 한도 안내 닫기':'지령 안내 닫기');
     if(target!==button){
-      if(!target)stopInput();
+      if(!target&&!teachingCap)stopInput();
       target?.removeAttribute('aria-describedby');
+      cap.setAttribute('aria-expanded',String(teachingCap));
       target=button;
       target.setAttribute('aria-describedby','guideSpeech');
     }
     hand.hidden=false;
     explain(job,frame,scale,x,y,w,h,above,point);
+    if(teachingCap){
+      capRequested=true;
+      if(!p.huntCapTaught){p.huntCapTaught=true;save(p)}
+    }
   }
   function schedule(){
     if(!pending){pending=true;requestAnimationFrame(update)}
@@ -818,8 +856,8 @@ export function createOnboarding(view,p,state,stopInput){
     const blocked=job.event==='draw'?summoning||!!p.summon.pending||p.stones<drawCost:
       job.event==='forge'?p.ore<forgeFee(p,forgeTarget(p,job)):
       job.route==='char'&&job.slot!=null&&p.coins<fee(p,job.slot)&&!canCollect(p.huntLoot);
-    const key=[active,summoning,blocked,job.n,job.count>=job.goal,p.auto,canCollect(p.huntLoot),p.xp>=levelXP(p),p.showHints,
-      route.hidden,hint.hidden?0:p.xp,hint.hidden||!p.huntLoot.xp?0:p.huntLoot.kills].join('/');
+    const key=[active,summoning,blocked,job.n,job.count>=job.goal,p.auto,canCollect(p.huntLoot),p.xp>=levelXP(p),p.showHints,p.showMap,
+      cap.hidden,p.step,route.hidden,hint.hidden?0:p.xp,hint.hidden||!p.huntLoot.xp?0:p.huntLoot.kills].join('/');
     if(key!==last){
       last=key;
       order.classList.toggle('withHint',p.showHints&&!!section[job.event]&&job.count<job.goal&&!blocked&&
@@ -827,5 +865,5 @@ export function createOnboarding(view,p,state,stopInput){
       schedule();
     }
   }
-  return {schedule,sync,request};
+  return {schedule,sync,request,get busy(){return !!target&&target!==cap}};
 }

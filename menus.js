@@ -29,7 +29,7 @@ import {loadDuel} from './duel-art.js';
 import {prepareSpirits} from './render.js';
 import {save,stats,tier,deck,activeDeck,openSlots,slotLevels,assigned,put,learn,levelXP,levelUp,huntLevel,nextHuntGate,huntRoom,xpBonus,xpPerArt,studyOrder,syllabus,bookGroups,artGrade,rankedArts,requirements,nextLesson,
  parts,equipment as gear,inventoryOrder,craftRelic,variantOffset,gearLine,gearGrade,gearBonus,mythicFusionLevel,gearNames,gearPercent,setName,setSkill,sets,grades,equip,equipSet,best,recommended,combine,fusionPlan,salvage,salvageValue,
- forgeFee,forgeOdds,enhance,optionFee,optionTables,optionLevel,optionGrade,paths,ranks,titles,friends,friendAvailable,cleared,fee,spare,train,roll,selectOptions,
+ forgeFee,forgeOdds,enhance,optionFee,optionTargets,optionPlan,startOptionRoll,optionTables,optionLevel,optionGrade,paths,ranks,titles,friends,friendAvailable,cleared,fee,spare,train,roll,selectOptions,
  forgeIndex,forgeStep,forgeNames,forgeState,forgeDisplay,forgeValue,advanceForge,forgeAlerts,gearAlert,
  powerNames,trainingRate,trainingMax,canDraw,drawProgress,drawLevel,summonLevels,maxDrawLevel,drawCost,drawOdds,gradeOpensAt,
  drawBatches,batchUnlock,createAutoSummon,compareDraw,setDrawPreference,saleValue} from './progress.js';
@@ -129,7 +129,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   let fused=null,attribute=-1,beforeAscent=null;
   let branch=0,bookView=0,portraitAt=-1,mount=p.ride,skin=p.skin,ally=p.friend||1,duetMode=0,viewing=false;
   const dialogs=new Set(['gear','autoWear','setStats','sets','art','source','rates','drawOptions','compare','forge','forgeHelp','merge',
-    'guideInfo','ascended','exam','examEnd','examHelp','optionRates','fused','salvage','salvaged','collection','legacy','place','choose','learnable','links','pairPick']);
+    'guideInfo','ascended','exam','examEnd','examHelp','optionRates','autoOptions','fused','salvage','salvaged','collection','legacy','place','choose','learnable','links','pairPick']);
   const isDialog=key=>dialogs.has(key.split(':')[0]);
   const view=document.getElementById('view');
   // The drill buttons are replaced every time a level is paid for. Capture a
@@ -188,6 +188,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   const active=()=>dialog||body;
   function hideDialog(){
     if(!dialog)return;
+    optionRun?.stop();optionRun=null;
     dialog.remove();dialog=null;
     for(const node of view.querySelectorAll(':scope > [data-obscured]')){
       node.inert=false;delete node.dataset.obscured;
@@ -252,6 +253,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   }
   function sync(time){
     if(!viewing)return;
+    if(route==='autoOptions'&&time)tickOptions(time);
     if(animated&&time-portraitAt>=1/30){
       if(animated.offsetWidth)paintAvatar(animated,time);
       portraitAt=time;
@@ -259,8 +261,13 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const key=[p.level,p.coins,p.xp,p.huntLoot.xp,p.kills,p.ore,p.stones,route==='friend'?p.bonds[ally]:0].join('/');
     if(stamp===key)return;
     stamp=key;
+    if(route==='autoOptions'&&!optionRun)paintOptions();
     const xp=levelXP(p),bindings={coins:fmt(p.coins)+'냥',xp:fmt(p.xp)+' / '+fmt(xp),
       levelHint:p.xp>=xp?'성장 포인트 +1':!huntRoom(p)?(p.level<huntLevel(p)?'전리품 확인':'사냥 한도 도달'):fmt(xp-p.xp)+' 부족',spare:spare(p)+'점',ore:fmt(p.ore)+'개'};
+    if(route==='char:2'){
+      const fee=optionFee(p);
+      bindings.rollCount=p.coins>=fee?fmt(Math.floor(p.coins/fee))+'회 가능':fmt(fee-p.coins)+'냥 부족';
+    }
     if(route==='friend'){
       const meter=body.querySelector('.bondDetails');
       if(meter&&meter.dataset.value!==String(p.bonds[ally]))meter.outerHTML=bondDetails();
@@ -360,6 +367,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     switch(page){
       case 'char':character(i);break;
       case 'optionRates':optionRates(i);break;
+      case 'autoOptions':autoOptions();break;
       case 'ascended':showAscent();break;
       case 'exam':examIntro();break;
       case 'examEnd':examEnd();break;
@@ -437,7 +445,9 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       realm:['경지 돌파',head(titles[p.rank],next?oneBased(next)+' 돌파 → '+titles[p.rank+1]:'최고 경지'),
         '필요한 관문을 깨면 경지 돌파를 누르세요. 비용 없이 단계마다 공격력과 체력에 각각 4%가 더해져요.',
         '삼류 무사부터 추가 능력치 5줄이 열려요. 이류 무사가 되면 옵션 수치와 S등급 확률이 올라요.',
-        '옵션 변경은 40냥부터 시작해요. 남길 줄을 눌러 잠그면 한 줄마다 20냥이 추가돼요. 열려 있는 줄만 바뀌어요.'],
+        '옵션은 금화로 변경해요. 한 번에 40냥이고 잠근 줄마다 20냥이 추가돼요. 잠근 줄은 그대로 남아요.',
+        '자동 변경을 시작하면 목표 등급 이상인 줄이 즉시 잠겨요. 변경 중에도 목표에 도달한 줄부터 잠가요. 직접 잠근 줄도 유지돼요.',
+        '금화는 전리품이나 지령 보상으로 받을 수 있어요. 강호에서 황금전을 깨면 한꺼번에 많이 얻어요.'],
       friend:['동료',head('현재 동행',friends[p.friend][0]),
         '관문 돌파나 기연으로 동료가 합류해요. 얼굴을 고르고 동행하기를 누르세요. 함께 다니는 한 명의 효과만 적용돼요.',
         block(friends.slice(1).map(([name,effect,gate])=>line((gate===null?'기연':oneBased(gate))+' · '+name,effect)).join('')),
@@ -536,20 +546,107 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   const gradeSeal=letter=>`<b class="gradeSeal grade-${letter}" aria-label="${letter}등급">${letter}</b>`;
   function elevation(){
     const after=ranks[p.rank+1],ready=cleared(p)>=after,level=optionLevel(p),kept=p.locks.filter(Boolean).length;
+    const unlocked=p.locks.length-kept,cost=optionFee(p);
+    const change=unlocked?
+      '<div class="rollWallet"><span>보유 '+purse()+'</span><strong data-bind="rollCount"></strong></div>'+
+      paid('roll',unlocked+'줄 변경'+cash(cost),cost,'go')+go('autoOptions','자동 변경'):
+      go('roll','모두 잠김 · 한 줄 이상 풀어 주세요',false);
     return head(titles[p.rank]+' '+helpLink('realm','경지 돌파')+' · 공격력과 체력 +'+p.rank*4+'%',go('ascend',!after?'최고 경지':ready?'경지 돌파':oneBased(after)+' 돌파 필요',ready,ready?'green notify':'green'))+
       (p.rank?head('돌파 옵션 Lv.'+level+btn('optionRates:'+level,'등급 확률','rateLink'),tabRow('option',presetNames,p.optionPage,'presets')):'')+
       `<div class="optList">${p.options.map((v,i)=>btn('lock:'+i,
         (p.rank?gradeSeal(optionGrade(p,i)):'')+jewel(6+i)+powerNames[i]+'<strong>'+powerText(i,v)+'</strong>'+
         (p.rank?'<span class="lockChip"><i></i>'+(p.locks[i]?'잠김':'잠그기')+'</span>':''),p.locks[i]?'keep':'',!!p.rank)).join('')}</div>`+
-      (p.rank?row(kept===5?go('roll','모두 잠김 · 한 줄 이상 풀어 주세요',false):paid('roll',chip(16,(5-kept)+'줄 변경')+cash(optionFee(p)),optionFee(p),'go'))+
-        note('잠금 '+kept+' / 5 · 잠긴 줄은 유지돼요. 잠금당 +20냥'):note('관문을 깨고 무료 돌파 · 공격력과 체력 +4%, 추가 능력치 5줄 개방'));
+      (p.rank?row(change)+
+        note('잠금 '+kept+' / 5 · 기본 40냥 + 잠근 줄마다 20냥'):note('관문을 깨고 무료 돌파 · 공격력과 체력 +4%, 추가 능력치 5줄 개방'));
   }
+  let optionRun=null,nextRollAt=0;
+  function autoOptions(){
+    const choose=optionTargets.map(grade=>
+      `<button class="pickTab" data-menu="rollGoal:${grade}" aria-pressed="${p.optionTarget===grade}">${gradeSeal(grade)}${grade==='S'?'등급':'이상'}</button>`).join('');
+    const rows=p.options.map((value,i)=>`<div class="rollLine">
+      ${gradeSeal(optionGrade(p,i))}${jewel(6+i)}${powerNames[i]}<strong></strong><span class="lockChip"></span></div>`).join('');
+    screen('character','돌파 옵션 자동 변경',
+      head('돌파 옵션 '+(p.optionPage+1)+'번 · 목표 등급',purse())+
+      '<div class="rollTargets" role="group" aria-label="자동 잠금 목표 등급">'+choose+'</div>',
+      '<div class="rollTip">목표 등급 이상은 자동으로 잠그고, 잠긴 줄은 유지해요.</div>'+
+      '<div class="rollLines">'+rows+'</div>',
+      '<div class="rollTotals"><span></span><strong></strong></div>'+
+      '<div class="rollMessage" role="status"></div>'+row(go('startRoll','자동 변경 시작')),'rollSetup');
+  }
+  function paintOptions(){
+    const plan=optionPlan(p);
+    const running=!!optionRun&&!optionRun.reason;
+    const preset=dialog.querySelector('.rollSetup');
+    preset.classList.toggle('rolling',running);
+    for(const button of preset.querySelectorAll('.rollTargets button')){
+      button.disabled=!!optionRun;
+      button.setAttribute('aria-pressed',String(button.dataset.menu==='rollGoal:'+p.optionTarget));
+    }
+    let pending=0;
+    preset.querySelectorAll('.rollLine').forEach((el,i)=>{
+      const grade=optionGrade(p,i),seal=el.firstElementChild;
+      if(seal.textContent!==grade){
+        seal.textContent=grade;seal.className='gradeSeal grade-'+grade;
+        seal.setAttribute('aria-label',grade+'등급');
+      }
+      const text=powerText(i,p.options[i]),value=el.querySelector('strong');
+      if(value.textContent!==text)value.textContent=text;
+      const lock=el.lastElementChild,held=p.locks[i],keep=plan.locks[i];
+      if(keep&&!held)pending++;
+      const label=held?'잠김':keep?'잠금 예정':running?'변경 중':'변경 대상';
+      if(lock.textContent!==label)lock.innerHTML=(keep?'<i></i>':'')+label;
+      el.classList.toggle('keep',keep);
+      el.classList.toggle('held',held);
+    });
+    const missing=plan.fee-p.coins;
+    const totals=preset.querySelector('.rollTotals'),button=preset.querySelector('.barActions button');
+    const status=preset.querySelector('.rollMessage');
+    const set=(el,text)=>{if(el.textContent!==text)el.textContent=text};
+    set(totals.firstElementChild,optionRun?fmt(optionRun.count)+'회 변경 · '+fmt(optionRun.spent)+'냥 사용':
+      '잠금 '+(p.locks.length-plan.open)+'줄 · 변경 '+plan.open+'줄');
+    set(totals.lastElementChild,plan.open?'다음 '+fmt(plan.fee)+'냥':'모두 잠김');
+    const reasons={locked:'모든 줄이 잠겨 자동 변경을 마쳤어요.',gold:'금화가 부족해 자동 변경을 멈췄어요.',
+      stopped:'자동 변경을 멈췄어요. 현재 옵션을 유지해요.',save:'저장 실패로 중지했어요. 마지막 변경 비용은 쓰지 않았어요.'};
+    const message=optionRun?.reason?reasons[optionRun.reason]:
+      !plan.open?'현재 옵션을 모두 잠가요. 금화는 쓰지 않아요.':
+      missing>0?'금화 '+fmt(missing)+'냥 부족'+(pending?' · 목표에 도달한 줄만 잠글 수 있어요.':''):
+      '잠금 한 줄당 +20냥 · 금화가 부족하면 멈춰요.';
+    set(status,message);
+    button.disabled=!optionRun&&!pending&&missing>0;
+    button.dataset.menu=running?'stopRoll':optionRun?'back':'startRoll';
+    button.classList.toggle('releaseArt',running);
+    const lockOnly=!plan.open||(pending&&missing>0);
+    set(button,running?'자동 변경 중지':optionRun?'확인':lockOnly?pending+'줄 잠그기':'자동 변경 시작');
+  }
+  function tickOptions(time){
+    if(!optionRun||optionRun.reason||time<nextRollAt)return;
+    const locks=p.locks;
+    // Accelerate long searches, pausing at each new lock without replaying missed ticks.
+    optionRun.step(optionRun.count<4 ? 1 : optionRun.count<20 ? 3 : 8);
+    const secured=p.locks.some((on,i)=>on&&!locks[i]);
+    nextRollAt=time+(secured ? .6 : optionRun.count<4 ? .3 : .16);
+    if(secured)sound('up');
+    refresh();
+    paintOptions();
+  }
+  function stopOptions(){
+    if(!optionRun||optionRun.reason)return;
+    optionRun.stop();
+    paintOptions();
+  }
+  window.addEventListener('blur',stopOptions);
+  window.addEventListener('pagehide',stopOptions);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopOptions()});
   function optionRates(level){
     const levels=[1,2].map(n=>pick('optionRates:'+n,'Lv.'+n+(n===optionLevel(p)?' · 현재':''),level===n)).join('');
+    const unlocked=p.locks.filter(locked=>!locked).length;
+    const rate=optionTables[level].find(([grade])=>grade==='S')[1]/100;
+    const chance=100*(1-(1-rate)**unlocked);
     const rows=optionTables[level].map(([letter,chance,low,high])=>
       `<tr><td>${gradeSeal(letter)}</td><td>+${low}${low===high?'':'~'+high}%</td><td>${chance}%</td></tr>`).join('');
     screen('character','돌파 옵션 등급',head('돌파 옵션 등급','')+'<div class="switches">'+levels+'</div>',
-      block(`<table class="rollChart"><thead><tr><th>등급</th><th>옵션 수치</th><th>변경 확률</th></tr></thead><tbody>${rows}</tbody></table>`)+
+      block(`<table class="rollChart"><thead><tr><th>등급</th><th>옵션 수치</th><th>한 줄당 확률</th></tr></thead><tbody>${rows}</tbody></table>`+
+        (unlocked?line(unlocked+'줄 변경 시 S등급 1개 이상',Number(chance.toFixed(3))+'%'):note('모든 줄이 잠겨 있어요.')))+
       note('삼류 무사부터 Lv.1, 이류 무사부터 Lv.2가 적용돼요. 기존 옵션은 변경하기 전까지 등급과 수치가 유지돼요.')+
       note('치명타 확률과 피해 감소는 %p 단위로 적용돼요.'),row(go('back','확인')));
   }
@@ -1473,6 +1570,19 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
           if(p.rank===1)p.options.fill(2);
           commit('',false);navigate('ascended');
         }return;
+      case 'autoOptions':
+        if(route==='char:2'&&p.rank&&!p.locks.every(Boolean))navigate('autoOptions');
+        return;
+      case 'rollGoal':
+        if(route!=='autoOptions'||optionRun||!optionTargets.includes(a))return;
+        if(!save({...p,optionTarget:a}))return info('목표 등급을 저장할 수 없어요.');
+        p.optionTarget=a;paintOptions();return;
+      case 'startRoll':
+        if(route!=='autoOptions'||optionRun)return;
+        optionRun=startOptionRoll(p);
+        nextRollAt=performance.now()/1000+.35;
+        paintOptions();refresh();return;
+      case 'stopRoll':stopOptions();return;
       case 'optionRates':navigate(key,route.startsWith('optionRates:'));return;
       case 'option':if(selectOptions(p,i)){save(p);refresh();render()}return;
       case 'lock':{

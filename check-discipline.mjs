@@ -37,6 +37,22 @@ test('Daoist echoes the real art once without restarting the cooldown or looping
   assert.equal(g.cds[13],ready);assert.equal(g.style.count,0);
   assert.deepEqual(fx('pathRune').map(f=>f.element),['ice','fire','violet','ice','fire','violet']);
 });
+test('Each thousand equally spaced draws yields one S at option Lv.1 and two at Lv.2',t=>{
+  let ticket=0;
+  t.mock.method(Math,'random',()=>(ticket+.5)/1000);
+  for(const rank of [1,2]){
+    ticket=0;
+    const p=fresh();
+    p.rank=rank;p.coins=120000;p.locks=[false,true,true,true,true];
+    let hits=0;
+    for(ticket=0;ticket<1000;ticket++){
+      assert.ok(roll(p));
+      if(optionGrade(p,0)==='S')hits++;
+    }
+    assert.equal(hits,rank===1?1:2);
+    assert.equal(p.coins,0);
+  }
+});
 test('Locked options retain value, table and grade through rolls, presets and reload',()=>{
   const db=new Map();globalThis.localStorage={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
   let p=fresh();p.rank=3;p.options=[8,2,10,2,2];p.locks=[true,false,true,false,false];

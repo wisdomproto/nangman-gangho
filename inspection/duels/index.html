@@ -85,6 +85,7 @@ p{font:14px/1.5 system-ui;color:#d3bcd1;margin-top:12px;word-break:keep-all}
 </main>
 <script type="module">
 import {loadArt} from '../../actors.js';
+import {encounterHD} from '../../hd-effects.js';
 import {impactArt} from '../../impact-art.js';
 import {paint,prepareSpirits} from '../../render.js';
 import {fresh,prepareExam} from '../../progress.js';
@@ -120,6 +121,7 @@ function launch(mute=false){
   const g=game;
   g.sound=mute?()=>{}:sound;
   g.time=0;g.begin(true,true,g.trial,.01);g.lane.entry=0;g.cooldown=Infinity;
+  encounterHD(g.trial,g);
   if(boss){
     g.mobs=[];g.lane.group=g.lane.groups.length-2;
     laneClear(g);g.second=phase===2;

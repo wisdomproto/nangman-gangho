@@ -1,4 +1,4 @@
-import {hd} from './hd-effects.js';
+import {hd,hdRow,hdStream} from './hd-effects.js';
 import {rivalPose,rivalSprite} from './rival-art.js';
 import {atlas,loadArt} from './actors.js';
 import {duelPosition} from './duel.js';
@@ -212,7 +212,11 @@ function gateBeast(c,z,k,u,fade,sheet,decal,reduced){
   const y=wolf?-arc(leap)*79:dragon?-23+32*leap:bear?13:0;
   const alpha=unit((k-.045)*6)*(1-ease((u-.4)/.48));
   glow(c,x,y-span*.28,span*.54,aura[map],alpha*.42);
-  cel(c,'gate-beasts',row,f,x,y,span,dir,0,alpha,.5,ground[row][f]);
+  if(dragon&&atlas['hd-omen']){
+    c.save();c.translate(x,y);c.scale(dir,1);
+    hdRow(c,'omen',1,f,0,span*(.5-ground[row][f]),span,span,alpha);
+    c.restore();
+  }else cel(c,'gate-beasts',row,f,x,y,span,dir,0,alpha,.5,ground[row][f]);
   if(k<1)return;
   if(!reduced){
     if(bear)for(let i=0;i<3;i++){
@@ -253,7 +257,8 @@ function emblem(c,z,k,u,fade,sheet,decal,reduced){
   }else if(map===1){
     // Run the crest up and over, with the foam landing behind the leading lip.
     const crest=2.76*k+2.24*u;
-    frames(c,'qi-currents',3,crest,x,6-width*.36,width*1.15,width,a);
+    if(!hdRow(c,'duet',1,crest,x,6-width*.36,width*1.15,width,a))
+      frames(c,'qi-currents',3,crest,x,6-width*.36,width*1.15,width,a);
     if(!reduced){
       frames(c,'qi-currents',3,crest-.81,x-width*.34,4-width*.21,width*.73,width*.62,a*.79);
       burstArt(c,'ice',x+width*.29,-17,width*.83,u,a*(k===1?1:0));
@@ -283,7 +288,8 @@ function emblem(c,z,k,u,fade,sheet,decal,reduced){
   }else if(map===8){
     // The corona closes first. The internal cut and breakup start on impact.
     const y=-width*.36;
-    frames(c,'relic-break',3,poseAt(k<1?2.24*k:3+2*u),0,y,width,width,a);
+    const f=poseAt(k<1?2.24*k:3+2*u);
+    if(!hdRow(c,'omen',0,f,0,y,width,width,a))frames(c,'relic-break',3,f,0,y,width,width,a);
     if(!reduced&&k<1)for(let i=0;i<4;i++){
       const v=(time*2.1+i*.25)%1,b=i*Math.PI*.5+time*1.7;
       const r=width*(.42-.18*v);
@@ -358,6 +364,7 @@ export function windMaster(c,e,t,reduced,decal){
   c.restore();
 }
 function trail(c,path,x,y,len,u,alpha,decal){
+  if(hdStream(c,'jets',path!==2,.24+.76*u,x,y,len,74,.94*alpha))return;
   const name=path===1?'forces':path===2?'fissure':'thunder';
   decal(c,x,y,len,62,name,4,path===1?2:path===2?3:0,.73+2.27*u,.94*alpha);
 }
@@ -434,7 +441,9 @@ export function duelStrike(c,z,t,reduced,decal,sheet){
     trail(c,path,mid,-38,len+68,u,fade,decal);
     if(!reduced)burstArt(c,mentorFragments[path],mid+len*(ease(u)-.5),-32,size*.75,u,fade);
     if(effect==='beam'){
-      decal(c,mid,-37,len+56,105,'forces',4,2,phase,fade);
+      // The stronger pass follows the same element as the base streak.
+      if(!hdStream(c,'jets',path!==2,phase/3,mid,-37,len+56,127,.89*fade))
+        decal(c,mid,-37,len+56,105,'forces',4,2,phase,fade);
       c.scale(-1,1);
       // The jaw starts on the marked target, not at the far end of the beam.
       // Let the mane trail back to the caster as the bite carries through.
@@ -451,7 +460,8 @@ export function duelStrike(c,z,t,reduced,decal,sheet){
   }else if(['cut','echo','cross','shade'].includes(effect)){
     for(let i=0;i<(effect==='cross'?2:1);i++){
       c.save();c.translate(0,-33);c.rotate((i?1:-1)*(.62+.72*ease(u)));
-      decal(c,0,0,size*1.3,size*1.1,path===1?'forces':'ultimates',path===1?4:5,0,path===1?phase:2+u*2,fade);
+      if(path===1||!hdRow(c,'duet',0,1+4*ease(u),0,0,size*1.3,size*1.1,fade))
+        decal(c,0,0,size*1.3,size*1.1,path===1?'forces':'ultimates',path===1?4:5,0,path===1?phase:2+u*2,fade);
       c.restore();
     }
   }else if(path===1){

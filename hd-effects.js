@@ -15,6 +15,7 @@ const packs={
   53:['bolt','nova','dash'],54:['dance','cross']
 };
 const encounters={
+  endless:['curve','sunflare','sunwheel'],
   journey:['glint','bolt','icebreak','crater'],
   bounty:['glint','bolt','icebreak','crater'],
   xp:['sleet','icebreak','plum','petals','curve','pinion'],

@@ -1,3 +1,4 @@
+import {confine} from './endless.js';
 import {clamp} from './terrain.js';
 import {duelistHeight} from './codex.js';
 import {openArena,boundArena,arenaEntrance} from './arena.js';
@@ -64,7 +65,7 @@ function makeLane(g,intro=entry){
   g.startCount=g.total;g.name=g.elite?(stage===5?g.info.act.mid:g.info.act.boss):'';
   if(g.trial)g.name=g.trial.name;
   g.cds.fill(0);g.nextEnemy=lane.entry+.25;
-  if(g.trial?.kind==='training')return g.trial.enter(g);
+  if(g.trial?.enter)return g.trial.enter(g);
   if(g.trial&&!g.travel&&!g.bounty&&g.trial.kind!=='career'&&g.trial.kind!=='rival')return openArena(g);
   const h=g.hero;
   Object.assign(h,{x:110,y:midY,angle:0,hp:g.status.max,stride:0,guard:lane.entry+.5});
@@ -121,12 +122,14 @@ function release(g){
   }
 }
 function constrain(g,p){
+  if(g.endless)return confine(g,p);
   if(g.arena)return boundArena(g,p);
   const l=g.lane;
   p.x=clamp(p.x,l.left,l.end);
   p.y=clamp(p.y,midY-l.halfDepth,midY+l.halfDepth);
 }
 function entrance(g,dt){
+  if(g.endless)return;
   if(g.arena)return arenaEntrance(g,dt);
   const h=g.hero,l=g.lane,k=clamp((g.time-l.opened)/(l.entry-l.opened),0,1);
   h.x=110+185*k;h.moving=true;h.stride+=dt*2.7;

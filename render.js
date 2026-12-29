@@ -1,3 +1,4 @@
+import {endlessView,moonCourt,drawTempest,drawMarcher} from './endless-art.js';
 import {drawSetShot,drawSetBurst,setAura} from './set-art.js';
 import {duelPosition} from './duel.js';
 import {rivalSprite,rivalPose} from './rival-art.js';
@@ -40,7 +41,7 @@ const tau=Math.PI*2;
 const gateScale=4/3;
 const unit=t=>clamp(t,0,1);
 const ease=t=>1-(1-unit(t))**3;
-const lit={};
+const lit={},noLights=[];
 function prepareSheet(img,n){
   const count=n,rows=img==='dragon-hunt'?3:img==='qi'||sheets.includes(img)?6:['ultimates','meridians','impacts','resonance'].includes(img)?5:4;
 
@@ -1040,6 +1041,7 @@ function drawFx(c,f,t,g){
   const stamp=(row,w,h,frame,x=0,y=0,alpha=fade)=>decal(c,x,y,w,h,'forces',4,row,frame,alpha);
   c.save();c.translate(f.x,f.y);
   switch(f.type){
+    case 'tempest':drawTempest(c,a,g.reducedMotion,decal);break;
     case 'setBurst':drawSetBurst(c,f,a,u,decal,g.reducedMotion);break;
     case 'setShot':drawSetShot(c,f,a,u,decal,g.reducedMotion,lit['gold-dragon'],lit['dragon-hunt'].sheet);break;
     case 'itinerant':drawJourney(c,f,a,u,decal,g.reducedMotion);break;
@@ -1626,6 +1628,7 @@ function signature(c,z,t,reduced){
 }
 export function viewRect(g,w,h){
   const t=g.time,shake=g.reducedMotion||g.p.screenShake===false?0:g.shake;
+  if(g.endless)return endlessView(g,w,h,shake);
   if(g.arena)return arenaView(g,w,h,shake);
   if(g.lane){
     const portrait=h>w,run=ease((t-g.lane.opened)/(g.lane.entry-g.lane.opened));
@@ -1705,7 +1708,8 @@ export function paint(canvas,map,g,w,h,view=null){
   c.imageSmoothingQuality='low';
   const {x,y,vw,vh}=view||viewRect(g,w,h);
   c.setTransform(canvas.width/vw,0,0,canvas.height/vh,0,0);
-  if(g.arena)court(c,g,x,y,vw,vh);
+  if(g.endless)moonCourt(c,x,y,vw,vh);
+  else if(g.arena)court(c,g,x,y,vw,vh);
   else if(g.lane)laneScenery(c,g,x,y,vw,vh);
   else terrain(c,g.info.map,x,y,vw,vh);
   c.translate(-x,-y);
@@ -1769,20 +1773,23 @@ export function paint(canvas,map,g,w,h,view=null){
   // Keep the wind-up and its timing bar visible through multi-dragon attacks.
   const winding=g.bounty?.window&&g.boss?.hp>0?g.boss:null;
   const jumping=g.hero.state?.id===44;
-  if(!dragons.length&&!jumping)queue.push(g.hero);
+  if(!dragons.length&&!jumping&&!g.endless)queue.push(g.hero);
   const vault=g.arena?.vault;
   if(vault)queue.push(vault);
   queue.sort((a,b)=>a.y-b.y);
   for(const e of queue){
     if(e===g.hero)hero(c,g,lights);
     else if(e===vault)treasure(c,g);
-    else if(e!==winding)foe(c,e,t,lights);
+    else if(e!==winding){
+      if(g.endless&&drawMarcher(c,e,t))continue;
+      foe(c,e,t,g.endless&&e.footSoldier?noLights:lights);
+    }
   }
   if(dragons.length){
     c.imageSmoothingQuality='low';
     for(const dragon of dragons)drawFx(c,dragon,t,g);
     c.imageSmoothingQuality='medium';
-    if(!jumping)hero(c,g,lights);
+    if(!jumping&&!g.endless)hero(c,g,lights);
   }
   c.imageSmoothingQuality='low';
   if(outfit)setAura(c,outfit.art,g.hero.x,g.hero.y,t,true,outfit.pulse,g.reducedMotion,quiet);
@@ -1829,8 +1836,8 @@ export function paint(canvas,map,g,w,h,view=null){
       regionalBody(c,boss,pose,img,t);c.restore();
     }
   }
-  if(jumping)hero(c,g,lights);
-  const visibility=jumping?0:heroVisibility(g);
+  if(jumping||g.endless)hero(c,g,lights);
+  const visibility=jumping||g.endless?0:heroVisibility(g);
   if(visibility>.01)hero(c,g,lights,visibility);
   if(g.bounty)vulnerabilityFx(c,g);
   if(g.arena)arenaFlare(c,g,decal,line,lettering);

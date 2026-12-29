@@ -127,3 +127,39 @@
 #timingRail[data-state=good]{color:#83ffd2}
 #timingRail[data-state=miss]{color:#ff9779;border-color:#fd7a5e}
 #view.inArena #arenaSkill{touch-action:manipulation}
+
+/* Moonlit survival court */
+.townBar .toEndless{padding:0 16px;color:#fff9d2;border-color:#ffdc81;background:linear-gradient(#535395,#272052);box-shadow:inset 0 2px #aea7f68a,0 3px #2a1847}
+.townBar .toEndless:before{content:'∞';font:900 28px/1 system-ui;vertical-align:-2px;margin-right:5px;color:#ffc858}
+#panel:is([data-pane="endless"],[data-pane="endlessScore"]){width:min(493px,100%)}
+.endlessBoard{color:#66331c;font-size:18px}
+.moonStand{position:relative;overflow:hidden;border:3px solid #482033;border-radius:17px;background:#1b1952}
+.moonStand canvas{display:block;width:100%}
+.moonStand>div{position:absolute;inset:55% 0 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+  background:linear-gradient(transparent,#17103dcf 38%,#1e123efa);color:#fff3bb;line-height:1.18;padding:9px}
+.moonStand b{color:#ffdf94;font-size:17px;font-weight:400}
+.moonStand strong{font-size:36px;color:#fff7da;text-shadow:0 3px #a84816}
+.moonStand strong small{font-size:22px;margin-left:5px}
+.standStats{display:grid;grid-template-columns:1fr 1fr 1fr;border-radius:13px;margin-top:12px;padding:10px 0;
+  font-size:16px;color:#925030;background:#fff7db;border:2px solid #dda061;box-shadow:0 2px #cb8544}
+.standStats div+div{border-left:2px solid #ebc190}
+.standStats b{display:block;font-size:24px;color:#60301b;margin-top:3px}
+.endlessBoard p{font-size:16px;margin:14px 0 10px}
+.standRules{display:flex;align-items:center;justify-content:center;gap:13px;margin:19px 0 0;font-size:17px;text-align:left}
+.standRules .glyph{width:51px;height:51px}
+.standRules b{display:block;color:#ba421d;font-size:21px;margin-bottom:3px}
+.endlessBoard~.foot{display:grid;grid-template-columns:1fr 1.55fr;gap:12px;margin-top:12px}
+.endlessBoard~.foot .go{min-height:56px;font-size:23px}
+#view.inEndless #chapter .wave i{background:linear-gradient(#fff6ac,#ffbc20 45%,#ff6914);transition:none}
+#view.inEndless #location{color:#fff4cd;font-size:30px}
+#view.inEndless #roadControls{inset:88px var(--right) auto auto}
+#view.inEndless #leaveLane{font-size:17px;padding:8px 13px}
+#view.inEndless.portrait #combo{top:210px;font-size:18px}
+#view.inEndless.portrait #combo b{font-size:30px}
+#view.inEndless.portrait #combo span{font-size:19px}
+#view.inEndless #battle:before{background:linear-gradient(#150e3d75,transparent 29%,transparent 65%,#150b39b3)}
+@media(prefers-reduced-motion:no-preference){
+  [data-pane="endlessScore"] .moonStand strong{animation:sweepIn .28s ease-out}
+}
+.moonStand button{position:absolute;right:8px;top:8px;padding:8px 14px;background:#24133edf;
+  border:2px solid #ffde94;color:#ffebba;font-size:17px;border-radius:20px;box-shadow:0 2px #140d32;min-height:46px}

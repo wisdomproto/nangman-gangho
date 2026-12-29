@@ -1,5 +1,8 @@
 import {setDemo} from './set-demo.js';
 import {fitViewport,appMode,installed,touchScreen} from './viewport.js';
+import {endlessTrial,finishEndless,chargeCost,invadingRegion} from './endless.js';
+import {drawStand} from './endless-art.js';
+import {endlessHud,scoreCard} from './endless-ui.js';
 import {bountyMenu} from './bounty-ui.js';
 import {targets as remnants} from './bounty.js';
 import {bountyControls} from './bounty-hud.js';
@@ -68,6 +71,7 @@ const menus=createMenus({p,show,refresh,sound,say,exit:close,openBounty:()=>boun
   }});
 const tactics=tacticsMenu({view,p,battle:()=>battle,save,refresh,sound,onPlans(){
   if(modal==='book'||modal==='gear')menus.redraw();
+  if(modal==='endless')endlessBoard();
 }});
 const hall=trainingHall({p,show,content,sound,field:()=>battle.loadout,silence:silenceArts,say,back:()=>menus.home('book')});
 $('openHall').onclick=()=>{
@@ -425,6 +429,7 @@ function roadHud(g){
   const l=g.lane;
   view.classList.toggle('onRoad',!!l);
   view.classList.toggle('inArena',!!g.arena);
+  view.classList.toggle('inEndless',!!g.endless);
   view.classList.toggle('inArchive',!!g.arena?.archive);
   $('arenaSkill').hidden=!g.arena||!!g.arena.archive;
   meterHud(g);
@@ -436,17 +441,19 @@ function roadHud(g){
   if(!l)return;
   const seconds=remaining(g),intro=g.time<l.entry,warning=g.time<l.bannerUntil&&g.boss?.hp>0&&!(g.boss.seal>g.time);
   $('countdown').classList.toggle('critical',seconds<=5);
-  $('secondsBar').style.width=(100*seconds/l.span)+'%';
-  write($('seconds'),(Math.ceil(seconds*10)/10).toFixed(1)+'초');
+  if(!g.endless){
+    $('secondsBar').style.width=(100*seconds/l.span)+'%';
+    write($('seconds'),(Math.ceil(seconds*10)/10).toFixed(1)+'초');
+  }
   $('chain').hidden=!!g.trial;
-  write($('leaveLane'),g.bounty?'‹  추적전':g.travel?'‹  여정 중단':'‹  기본 전장');
+  write($('leaveLane'),g.endless?'기록 종료':g.bounty?'‹  추적전':g.travel?'‹  여정 중단':'‹  기본 전장');
   $('chain').setAttribute('aria-pressed',String(p.continuous));
   $('mission').hidden=!intro;
   if(intro){
     const exam=['career','rival'].includes(g.trial?.kind)?g.trial:null;
-    const title=g.bounty?'잔당 추적 · '+g.trial.name:g.travel?'강호행 · '+g.trial.level+'번째 길':exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관';
+    const title=g.endless?g.name:g.bounty?'잔당 추적 · '+g.trial.name:g.travel?'강호행 · '+g.trial.level+'번째 길':exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관';
     write($('missionTitle'),title+(p.routes[g.route]!=null?' · 편성 '+(g.loadout.preset+1):''));
-    write($('missionGoal'),g.bounty?'45초 · '+remnants[g.bounty.id].cue:g.travel?g.trial.name+' · '+(g.elite?'일대일 대결':'적 '+g.total+'명 처치'):g.arena?(g.arena.archive?'떠다니는 비급을 1번부터 순서대로 누르세요':g.arena.chase?'도적 셋 추격 · 질주할 때 포박':g.arena.mine?'광맥 4개 채굴 · 낙석 쳐내기':
+    write($('missionGoal'),g.endless?'사방에서 몰려오는 적을 쓸어버리세요!':g.bounty?'45초 · '+remnants[g.bounty.id].cue:g.travel?g.trial.name+' · '+(g.elite?'일대일 대결':'적 '+g.total+'명 처치'):g.arena?(g.arena.archive?'떠다니는 비급을 1번부터 순서대로 누르세요':g.arena.chase?'도적 셋 추격 · 질주할 때 포박':g.arena.mine?'광맥 4개 채굴 · 낙석 쳐내기':
       g.arena.vault?'중앙에 맞춰 금종 울리기':'중앙에 맞춰 받아치기'):
       l.span+'초 안에 '+(exam?exam.target+' 격파':g.elite?'부하 '+(g.total-1)+'명과 '+g.name+' 격파':
         (l.stats?.guard?'정예 포함 ':'')+'적 '+g.total+'명 처치'));
@@ -574,25 +581,28 @@ function hud(){
   roadHud(g);
   const entry=campaignGate(p);
   write($('targetStage'),entry.locked?(entry.tower<entry.goal?'연무탑 '+entry.goal+'층':'강호패 '+entry.seals+'/'+entry.need):stageNum+'  ·  '+timeLimit+'초');
-  const tag=lane?(danger?'두목전':(lane.group+1)+'/'+lane.groups.length+' 무리'):stage===5?'중간 보스':stage===10?'두목':hasGuard(p.step)?'정예':'';
-  const exam=['career','rival'].includes(g.trial?.kind)?g.trial:null;
-  const arena=g.arena,vault=arena?.vault;
-  const task=arena?.archive?(arena.open?'수호령 처치':arena.wrong>g.time?'순서가 틀렸어요':(arena.step+1)+'번 비급을 누르세요'):arena?.mine?'광맥 수호령':arena?.chase?arena.target.raider.name:'';
-  const score=arena?.mine?'격파':arena?.chase?'포박':'반격';
-  write($('stage'),g.bounty?'잔당 추적 · 파훼 '+g.bounty.breaks+'회':g.travel?'강호행 · '+g.trial.level+' / 7'+(g.elite?'':' · '+(lane.group+1)+'무리'):exam?'대련 · '+exam.target:
-    arena?g.trial.name+' '+g.trial.level+'층 · '+(vault||arena.archive?'공세 '+arena.wave+'/'+lane.groups.length:score+' '+arena.counters+'회'):
-    p.round+'회차  ·  '+stageNum+(tag?'  ·  '+tag:'')+(!lane&&p.routes.hunt!=null?' · 편성 '+(g.loadout.preset+1):''));
-  write($('location'),arena?(vault?'금고 방어':task||g.name):g.trial?g.trial.name:danger?g.name:act.name);
   $('chapter').classList.toggle('danger',danger);
-  const left=g.total-g.kills;
   if(!lane){updateChest();presents.tick()}
   onboarding.sync(job);
-  const held=p.huntLoot.kills,target=huntTarget(p);
-  const done=task?g.kills+g.mobs.reduce((n,e)=>n+1-Math.max(0,e.hp/e.max),0):0;
-  $('progress').style.width=(task?done/g.total:vault?vault.hp/vault.max:danger?boss.hp/boss.max:lane?left/g.total:Math.min(1,held/target))*100+'%';
-  write($('objective'),task?(arena.mine?'채굴 ':'소탕 ')+g.kills+' / '+g.total:vault?'금고 '+Math.ceil(100*vault.hp/vault.max)+'% · 처치 '+g.kills+'/'+g.total:
-    arena?'고수 체력 '+Math.max(0,Math.ceil(100*boss.hp/boss.max))+'%':danger?Math.ceil(100*boss.hp/boss.max)+'%':lane?'남은 적  '+left+' / '+g.total:
-    canCollect(p.huntLoot)?'전리품 수령 가능':'전리품까지 '+(target-held).toLocaleString('ko-KR')+'명');
+  if(g.endless)endlessHud(g,$,write);
+  else{
+    const tag=lane?(danger?'두목전':(lane.group+1)+'/'+lane.groups.length+' 무리'):stage===5?'중간 보스':stage===10?'두목':hasGuard(p.step)?'정예':'';
+    const exam=['career','rival'].includes(g.trial?.kind)?g.trial:null;
+    const arena=g.arena,vault=arena?.vault;
+    const task=arena?.archive?(arena.open?'수호령 처치':arena.wrong>g.time?'순서가 틀렸어요':(arena.step+1)+'번 비급을 누르세요'):arena?.mine?'광맥 수호령':arena?.chase?arena.target.raider.name:'';
+    const score=arena?.mine?'격파':arena?.chase?'포박':'반격';
+    write($('stage'),g.bounty?'잔당 추적 · 파훼 '+g.bounty.breaks+'회':g.travel?'강호행 · '+g.trial.level+' / 7'+(g.elite?'':' · '+(lane.group+1)+'무리'):exam?'대련 · '+exam.target:
+      arena?g.trial.name+' '+g.trial.level+'층 · '+(vault||arena.archive?'공세 '+arena.wave+'/'+lane.groups.length:score+' '+arena.counters+'회'):
+      p.round+'회차  ·  '+stageNum+(tag?'  ·  '+tag:'')+(!lane&&p.routes.hunt!=null?' · 편성 '+(g.loadout.preset+1):''));
+    write($('location'),arena?(vault?'금고 방어':task||g.name):g.trial?g.trial.name:danger?g.name:act.name);
+    const left=g.total-g.kills;
+    const held=p.huntLoot.kills,target=huntTarget(p);
+    const done=task?g.kills+g.mobs.reduce((n,e)=>n+1-Math.max(0,e.hp/e.max),0):0;
+    $('progress').style.width=(task?done/g.total:vault?vault.hp/vault.max:danger?boss.hp/boss.max:lane?left/g.total:Math.min(1,held/target))*100+'%';
+    write($('objective'),task?(arena.mine?'채굴 ':'소탕 ')+g.kills+' / '+g.total:vault?'금고 '+Math.ceil(100*vault.hp/vault.max)+'% · 처치 '+g.kills+'/'+g.total:
+      arena?'고수 체력 '+Math.max(0,Math.ceil(100*boss.hp/boss.max))+'%':danger?Math.ceil(100*boss.hp/boss.max)+'%':lane?'남은 적  '+left+' / '+g.total:
+      canCollect(p.huntLoot)?'전리품 수령 가능':'전리품까지 '+(target-held).toLocaleString('ko-KR')+'명');
+  }
   const combo=g.combo>1&&g.time-g.chain<=2.15?g.combo:0;
   const sweep=g.sweep?.count>=10&&g.time-g.sweep.at<.96?g.sweep.count:0;
   const counter=$('combo'),burst=counter.lastElementChild;
@@ -810,13 +820,13 @@ function dismiss(){
   else close();
 }
 function pause(){
-  const location=battle.bounty?'마교 잔당 추적전 · '+battle.trial.name:battle.travel?'강호행 · '+battle.trial.level+' / 7 · '+battle.trial.name:
+  const location=battle.endless?'무한 연무대 · '+battle.endless.wave+'차 공세 · '+battle.kills+'명 처치':battle.bounty?'마교 잔당 추적전 · '+battle.trial.name:battle.travel?'강호행 · '+battle.trial.level+' / 7 · '+battle.trial.name:
     p.round+'회차 · '+(battle.info.map+1)+'-'+battle.info.stage+' '+battle.info.act.name+' · 누적 '+p.kills+'명';
   show('pause','잠시 쉬어가기','<div class="info">'+location+'</div>'+
     foot(action('audio:music','배경음악 '+(p.sound&&p.music?'켬':'끔'),p.sound&&p.music?'green':'secondary')+
       action('audio:effects','효과음 '+(p.sound&&p.effects?'켬':'끔'),p.sound&&p.effects?'green':'secondary'))+
     hint('전장을 드래그해 이동해요. 자동 모드에선 손을 떼면 다시 적을 찾아가요.<br>수동 모드에서는 기본 공격만 자동으로 나가요.')+
-    (battle.bounty?hint(remnants[battle.bounty.id].tip+'<br>약점을 공략하면 3.2초간 2.4배 피해를 줘요.'):battle.travel?hint('이번 여정에만 적용되는 효과예요.<br>'+battle.trial.picks.map(i=>scrolls[i].name+' · '+scrolls[i].text).join('<br>')):
+    (battle.endless?hint('무공이나 기본 공격 등으로 '+chargeCost+'명을 처치하면 폭풍진이 자동으로 발동해요.<br>폭풍진으로 쓰러뜨린 적은 다음 폭풍진을 충전하지 않아요.'):battle.bounty?hint(remnants[battle.bounty.id].tip+'<br>약점을 공략하면 3.2초간 2.4배 피해를 줘요.'):battle.travel?hint('이번 여정에만 적용되는 효과예요.<br>'+battle.trial.picks.map(i=>scrolls[i].name+' · '+scrolls[i].text).join('<br>')):
     hint('현재 사냥 한도는 Lv.'+huntLevel(p)+'예요. 모아 둔 경험치와 전리품 경험치도 포함해요. '+nextHuntGate(p)+' 돌파 시 한도가 올라요.<br>임무와 연무탑에서는 한도를 넘어 경험치를 얻을 수 있어요.')+
     hint('적을 잡으면 경험치가 바로 쌓여요. 캐릭터에서 직접 레벨업을 눌러요.<br>기본 전장 전리품은 적 '+huntTarget(p).toLocaleString('ko-KR')+'명을 처치하면 열려요.')+
     hint('도전하기를 눌러 30초 안에 모든 적을 잡으면 다음 관이 열려요.'))+
@@ -874,7 +884,7 @@ const note=setupFeedback(()=>{
   if(!battle||passage||modal&&!growthModes.includes(modal))return;
   stopInput();
   const {map,stage,act}=battle.info;
-  const place=battle.bounty?'잔당 추적 · '+battle.trial.name:battle.travel?'강호행 '+battle.trial.level+'길 · '+battle.trial.name:battle.trial?battle.trial.name+' '+battle.trial.level+'층':
+  const place=battle.endless?'무한 연무대 '+battle.endless.wave+'차':battle.bounty?'잔당 추적 · '+battle.trial.name:battle.travel?'강호행 '+battle.trial.level+'길 · '+battle.trial.name:battle.trial?battle.trial.name+' '+battle.trial.level+'층':
     (map+1)+'-'+stage+' '+act.name+(battle.lane?' 도전':' 사냥');
   return p.round+'회차 · '+place+' · Lv.'+p.level+(modal?' · '+$('heading').textContent:'');
 });
@@ -944,6 +954,35 @@ function returnField(message){
 function settleDuel(run,reason,elapsed){
   if(run.fortune==='hermit')fortunesUI.result(reason,elapsed);
   else album.result(run,reason,elapsed);
+}
+function endlessBoard(run=null){
+  const mode=run?'endlessScore':'endless';
+  show(mode,run?'연무 기록':'무한 연무대',scoreCard(p,run)+
+    foot(action('dungeons','‹ 강호','secondary')+action('endlessStart',run?'다시 도전':'도전','green')));
+  const stand=content.querySelector('canvas'),map=stageOf(p).map;
+  const extra=invadingRegion(map);
+  loadArt([foeSheet(extra),foeArt(extra)]).catch(()=>{}); // Built-in foes cover a cold or unavailable atlas.
+  let animation=0,frame=-1;
+  demoTick=dt=>{
+    animation+=dt;
+    if(frame===Math.floor(animation*20))return;
+    frame=Math.floor(animation*20);
+    drawStand(stand,p,map,animation);
+  };
+  demoTick(0);
+  if(battle.reducedMotion)demoTick=null;
+  if(run)tactics.attach();
+}
+function recordSurvival(){
+  if(!battle.reason)battle.reason='기록 종료';
+  rememberBattle(battle,false);
+  return finishEndless(battle);
+}
+function endSurvival(){
+  const score=recordSurvival();
+  save(p);returnField();
+  if(score.record)sound('up');
+  endlessBoard(score);
 }
 function bountyResult(won){
   const run=battle.trial,s=battle.bounty,b=battle.boss;
@@ -1022,6 +1061,7 @@ function next(){
   }
 }
 function lost(){
+  if(battle.endless)return endSurvival();
   rememberBattle(battle,false);
   if(battle.bounty)return bountyResult(false);
   if(battle.travel)return journeyResult(false);
@@ -1063,6 +1103,7 @@ function start(){
 }
 function goHome(){
   menus.stopSummon();
+  if(battle?.endless)recordSurvival();
   save(p);switchAudio({...p,sound:false});battle=null;close();cover.hidden=false;$('battle').hidden=true;$('pause').hidden=true;updateExpand();
 }
 function command(key){
@@ -1166,6 +1207,15 @@ function command(key){
       if(value==='friend'&&hasFortune(p,'spirit'))menus.home('gear','spirit');
       else if(value==='form'&&hasFortune(p,'hermit')&&p.rivalWins)album.encounter(p.signature??0,'pursuit');
       else fortunesUI.command(value);
+      break;
+    case 'endless':if(modal==='dungeons')endlessBoard();break;
+    case 'endlessStart':
+      if(modal==='endless'||modal==='endlessScore'){
+        announcement=0;battle.begin(true,true,endlessTrial,1.1);close();
+      }
+      break;
+    case 'endlessStop':
+      if(modal==='endlessQuit'&&battle.endless)endSurvival();
       break;
     case 'bounty':if(modal==='bounty'||modal==='dungeons')bounties.command(key);break;
     case 'journey':if(modal==='journey'||modal==='dungeons')journey.command(value);break;
@@ -1315,6 +1365,11 @@ $('arenaSkill').onpointerdown=e=>{if(e.isPrimary&&e.button===0)tapArena()};
 $('arenaSkill').onclick=e=>{if(!e.detail)tapArena()};
 $('leaveLane').onclick=()=>{
   if(modal)return;
+  if(battle.endless){
+    show('endlessQuit','여기서 기록을 남길까요?',hint('현재 '+battle.endless.wave+'차 공세 · '+battle.kills.toLocaleString('ko-KR')+'명 처치')+
+      foot(action('endlessStop','기록 종료','secondary')+action('resume','계속 싸우기','green')));
+    return;
+  }
   if(battle.bounty)return bountyResult(null);
   if(battle.travel){
     show('travelQuit','여정을 포기할까요?',hint('이번 여정의 비급과 엽전이 사라져요.')+
@@ -1414,7 +1469,7 @@ function loop(now){
   if(passage){advancePassage(now);requestAnimationFrame(loop);return}
   // Allow a slow field frame to catch up without changing the fixed tick or
   // advancing the game through a suspended tab. Trials keep their real deadline.
-  const dt=Math.min(battle?.lane?battle.lane.span+5:.2,Math.max(0,(now-lastTime)/1000));lastTime=now;
+  const dt=Math.min(battle?.lane&&!battle.endless?battle.lane.span+5:.2,Math.max(0,(now-lastTime)/1000));lastTime=now;
   if(!document.hidden)paintFlames(now,battle?.reducedMotion);
   if(demoTick&&!document.hidden)demoTick(dt);
   if(modal==='sparring'&&!document.hidden)hall.tick(dt);

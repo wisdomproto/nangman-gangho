@@ -9,6 +9,7 @@ import {resetStyle,followArt,fistContact,replayArt} from './discipline.js';
 import {activePairs,openingLink} from './links.js';
 import {makeLane,constrain,entrance,laneClear,bossStep,resolve,remaining} from './challenge.js';
 import {createBounty,bountyDodge,vulnerability,stepBounty} from './bounty-combat.js';
+import {advanceEndless,refillEndless,endlessKill,crowdBins,neighbors} from './endless.js';
 import {arenaFoe,updateArena} from './arena.js';
 import {sunBursts} from './nine-suns.js';
 import {artForm,paths} from './awakening.js';
@@ -73,7 +74,7 @@ export class Battle{
     this.outfit=null;this.setReady=this.time;this.setSeed=739;
     this.moonCount=0;this.moonReady=0;this.nextPulse=0;this.pet=null;
     this.signatureCast=null;this.signatureReady=this.time;this.nextSignatureScan=0;
-    this.hunt=null;this.lane=null;this.arena=null;this.reason='';this.refresh();
+    this.hunt=null;this.lane=null;this.arena=null;this.endless=null;this.reason='';this.refresh();
     const {act,map,stage}=stageOf(this.p);
     this.info={act,map,stage,crowd:trial?0:this.p.round>1?9:map};
     resetStyle(this);this.state='fight';this.ticks=0;this.pursuit=null;this.pending=-1;
@@ -103,6 +104,7 @@ export class Battle{
     }
   }
   elapsed(){
+    if(this.endless)return Math.max(0,(this.lane.stop??this.time)-this.lane.entry+this.lane.frozen);
     return this.lane?this.lane.span-remaining(this):this.time;
   }
   enterPack(){
@@ -254,7 +256,7 @@ export class Battle{
       }
       return;
     }
-    const scale=this.trial?.attack??this.lane?.stats?.attack??
+    const scale=this.endless?.attack??this.trial?.attack??this.lane?.stats?.attack??
       (.59+.069*Math.min(6,this.p.step)+.045*this.p.step)*Math.pow(1.29,this.p.round-1);
     const damage=Math.ceil(power*scale*this.status.resist);
     if(this.phase)this.phase.taken+=Math.min(h.hp,damage);
@@ -366,12 +368,13 @@ export class Battle{
     }
     if(e.home)e.camp.live--;
     this.kills++;this.combo=this.time-this.chain<2.2?this.combo+1:1;this.chain=this.time;
+    // Count a short burst separately from the long-running combo.
+    if(!this.preview&&(!this.trial||this.endless)&&this.info.crowd&&!e.boss){
+      if(!this.sweep||this.time-this.sweep.at>.36)this.sweep={at:this.time,count:0};
+      this.sweep.count++;
+    }
+    if(this.endless)endlessKill(this,impact);
     if(!this.preview&&!this.trial){
-      // Count a short burst separately from the long-running combo.
-      if(this.info.crowd&&!e.boss){
-        if(!this.sweep||this.time-this.sweep.at>.36)this.sweep={at:this.time,count:0};
-        this.sweep.count++;
-      }
       // Pay every kill immediately. Group nearby hits only for the HUD.
       const xp=gain(this.p,e.boss,!this.lane);
       if(!xp)this.xpBurst=null;
@@ -721,10 +724,13 @@ export class Battle{
     if(this.arena?.mine)return; // Each guardian is anchored to its vein.
     // Distant patrols cannot collide with a charging pack.
     const bodies=this.hunt?.extra?this.mobs.filter(e=>!e.home||e.camp.awake):this.mobs;
+    const grid=this.endless&&crowdBins(this),near=grid&&[];
     for(let i=0;i<bodies.length;i++){
       const a=bodies[i];
       if(a.home&&!a.camp.awake)continue;
-      for(let j=-1;j<i;j++){
+      if(grid)neighbors(grid,a,i,near);
+      for(let n=-1;n<(grid?near.length:i);n++){
+        const j=grid&&n>=0?near[n]:n;
         if(j<0&&this.hero.state?.leap&&!this.hero.state.landedAt)continue;
         const b=j<0?this.hero:bodies[j];
         const dx=a.x-b.x,dy=a.y-b.y,r=a.r+b.r;
@@ -792,6 +798,7 @@ export class Battle{
       if(t<this.lane.entry){entrance(this,dt);return}
       if(!remaining(this)){this.state='lost';this.reason='시간 초과';return}
     }
+    if(this.endless)advanceEndless(this);
     if(this.bounty)stepBounty(this,dt);
     if(this.hunt&&!this.preview)replenish(this);
     this.moveHero(dt);
@@ -833,7 +840,8 @@ export class Battle{
         if((this.ticks+e.patrolTick)%8===0)this.updateFoe(e,dt*8);
       }else this.updateFoe(e,dt);
     }
-    if(this.lane)resolve(this);
+    if(this.endless)refillEndless(this);
+    else if(this.lane)resolve(this);
     this.trial?.refill?.(this);
     if(this.ticks%2===0)this.separate();
     if(this.arena){
@@ -848,7 +856,8 @@ export class Battle{
       const lead=c?clamp((c.x-this.hero.x)*.38,-3*f.extra,3*f.extra):0;
       f.look+=(lead-f.look)*(1-Math.exp(-dt*3.5));
       aim+=f.look;
-    }else if(this.arena)aim=this.arena.x;
+    }else if(this.endless)aim=W/2;
+    else if(this.arena)aim=this.arena.x;
     else if(this.lane){
       const boss=this.boss?.hp>0&&this.boss,lead=(boss||this.pursuit)?.x??this.hero.x+230;
       // Keep the front rank in view. A rushing boss can cross behind the hero.
@@ -864,7 +873,7 @@ export class Battle{
     if(this.hero.hp<=0){
       if(!this.lane){recover(this);return}
       this.lane.stop=t;this.state='lost';this.reason='체력 소진';
-    }else if(!this.mobs.length){
+    }else if(!this.mobs.length&&!this.endless){
       if(!this.lane)return;
       if(this.arena||laneClear(this))this.finishLane();
     }

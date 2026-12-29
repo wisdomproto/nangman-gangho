@@ -1,3 +1,4 @@
+import {showSpark} from './endless.js';
 import {clamp} from './terrain.js';
 import {blinkId,techniques} from './codex.js';
 
@@ -147,6 +148,7 @@ function react(g,e,id,crit,impact,lift){
   const end=finish&&(id===1||id===6||id===blinkId);
   if(impact?.glance)stop(g,0,1.3);
   else stop(g,e.boss&&finish?Math.min(.018,end?.033:b.freeze):0,end?2.2:b.shake);
+  if(g.endless&&!impact?.tap&&!showSpark(g,e))return;
   const flash=contact(g,e,id,dir,lift+(impact?.raise??0),(crit?1.17:1)*(e.boss?1.27:1),impact?.index);
   if(id===24&&finish)flash.cross=true;
   if(impact?.tap){

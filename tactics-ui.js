@@ -13,7 +13,7 @@ const seconds=n=>n.toFixed(1)+'초';
 const safe=text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const label=(key,report)=>sourceName(key,report,discipline(report.path,1))||'기타';
 const phasesOf=r=>r.phases.map((s,i)=>s.boss?'보스':(i+1)+'무리');
-const grade=(r)=>r.route==='hunt'?'사냥 중':r.won?'승리':'패배';
+const grade=(r)=>r.route==='endless'?r.kills+'명':r.route==='hunt'?'사냥 중':r.won?'승리':'패배';
 const icon='<i class="statBars" aria-hidden="true"></i>';
 const duration=n=>n<60?seconds(n):Math.floor(n/60)+'분 '+Math.floor(n%60)+'초';
 
@@ -52,7 +52,7 @@ function setup(p,draft,plans){
       <button data-plan="${i}" class="planEdit${fixed?' fixed':''}" aria-label="편성 ${i+1} 장비 변경 · ${wearName(wear)} ${fixed?'고정':'연동'}">
         ${gearTag(wear)}<small>${fixed?'고정':'연동'} ›</small></button></div>`;
   }).join('');
-  const sections=[['전장',['hunt','gate','boss','journey',...(bountyOpen(p)?['bounty']:[])]],['던전',['gold','xp','chase','mine','archive']],['대련',['career','rival','hermit']]];
+  const sections=[['전장',['hunt','gate','boss','endless','journey',...(bountyOpen(p)?['bounty']:[])]],['던전',['gold','xp','chase','mine','archive']],['대련',['career','rival','hermit']]];
   const rows=sections.map(([title,keys])=>`<h4>${title}</h4>`+keys.map(k=>{
     const buttons=[-1,0,1,2].map(i=>{
       const name=i===-1?k==='boss'?'소탕과 동일':'기본':i+1;
@@ -79,6 +79,7 @@ const hints={
   archive:'봉인 중에는 피해가 줄어요. 순서대로 해제한 뒤 공격하세요.'
 };
 function diagnosis(r,s){
+  if(r.route==='endless')return '<b>'+s.kills.toLocaleString('ko-KR')+'명 처치 · 폭풍진 '+r.counters+'회</b><span>버틴 시간 '+duration(r.time)+' · '+safe(r.reason)+'</span>';
   if(r.route==='hunt'){
     const pace=s.time<10?'': ' · 분당 '+Math.floor(s.kills*60/s.time).toLocaleString('ko-KR')+'명';
     return '<b>이번 사냥 '+s.kills.toLocaleString('ko-KR')+'명 처치'+pace+'</b><span>편성이나 각성, 전장이 바뀌면 새로 측정해요.</span>';

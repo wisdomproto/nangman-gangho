@@ -1419,6 +1419,7 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 #view.portrait{--control:clamp(56px,var(--tap),73px)}
 #view.menuOpen #feedback{display:none}
 #view.portrait.onRoad #feedback{top:calc(var(--edge-top,0px) + 140px)}
+#view.portrait.inEndless #feedback{top:calc(var(--edge-top,0px) + 225px)}
 #view.portrait #system{gap:8px;top:8px;right:11px}
 #view.portrait #system .round{width:var(--control);height:var(--control);border-width:2px}
 #view.portrait #openMap{top:calc(var(--control) + 21px)}
@@ -1912,11 +1913,7 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
   height:100%;max-height:100%;padding:0;background:#dac592;box-shadow:none;border:0;border-radius:0;overflow:hidden}
 #view:not(.portrait).menuOpen #panel[data-pane=dungeons]{width:435px;height:100%;border-radius:22px}
 #view.menuOpen #panel[data-pane=dungeons] #content{padding:0;overflow:hidden}
-#view.menuOpen #panel[data-pane=dungeons] #heading{
-  position:absolute;z-index:1;inset:8px 0 auto;pointer-events:none;font-size:33px;line-height:52px;
-  margin:0;color:#fff4c8;text-shadow:0 3px 3px #492f24;paint-order:stroke;-webkit-text-stroke:5px #502e23}
-#view #panel[data-pane=dungeons] #heading:before,#view #panel[data-pane=dungeons] #heading:after{
-  content:"◆";margin:0 8px;vertical-align:middle;color:#ffde91;font-size:13px}
+#view.menuOpen #panel[data-pane=dungeons] #heading{position:absolute;clip-path:inset(50%);pointer-events:none}
 #view.menuOpen #panel[data-pane=dungeons] #close{z-index:1;right:12px;top:10px;width:48px;height:48px}
 #view.menuOpen #panel[data-pane=dungeons]:has(.townShade) :is(#heading,#close){visibility:hidden}
 #view #content>.village{flex:1;position:relative;isolation:isolate;min-height:0}

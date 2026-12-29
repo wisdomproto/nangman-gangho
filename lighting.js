@@ -26,6 +26,7 @@ function lamps(g){
     const a=g.time-f.at,k=unit(a/f.duration),pulse=Math.sin(Math.PI*k);
     const dir=f.dir||0,projection=(dist,tint,r,s)=>add(f.x+Math.cos(dir)*dist,f.y+Math.sin(dir)*dist,tint,r,s);
     switch(f.type){
+      case 'tempest':add(f.x,f.y,'#ffb734',335,.84*pulse);break;
       case 'blink':
         projection(f.len*unit(a/techniques[blinkId].wind),colors[blinkId],156,.73*(1-k));break;
       case 'seeker':

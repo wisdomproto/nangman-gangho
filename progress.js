@@ -1,4 +1,5 @@
 import {accessible} from './chapter-unlocks.js';
+import {worldAlert} from './village.js';
 import {readBounty} from './bounty.js';
 import {readJourney} from './journey.js';
 import {readRoutes,readHistory} from './tactics.js';
@@ -560,7 +561,7 @@ export function rollGrade(level,roll=Math.random()){
 export const canDraw=(p,n=1)=>!p.summon.pending&&(n===1||n===10)&&p.stones>=drawCost*n;
 export function menuAlerts(p){
   return {character:characterAlerts(p).any,book:pairs.some(q=>newPair(p,q))||books.some((_,i)=>requirements(p,i).ready),
-    gear:gearAlert(p),shop:!!p.summon.pending||canDraw(p)};
+    gear:gearAlert(p),world:worldAlert(p),shop:!!p.summon.pending||canDraw(p)};
 }
 export function compareDraw(p,{slot,id}){
   const worn=p.wear[slot],wear=p.wear.slice();

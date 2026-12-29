@@ -528,10 +528,14 @@ function hud(){
   setHidden(bonuses,!boosts.length);
   view.classList.toggle('boosted',!!boosts.length);
   write(bonuses,boosts.map(([key,name])=>name+' '+Math.ceil((p.activities[key]-now)/60000)+'분').join('\n'));
-  if(p.kills!==lastHunt||day!==lastDay||p.level!==lastLevel){
-    lastHunt=p.kills;lastDay=day;lastLevel=p.level;
+  const discoveries=p.encounters.found.length;
+  if(day!==lastDay||discoveries!==lastDiscoveries){
+    lastDay=day;lastDiscoveries=discoveries;
+    markGrowth();
+  }else if(p.kills!==lastHunt||p.level!==lastLevel){
     markQuests();
   }
+  lastHunt=p.kills;lastLevel=p.level;
   const job=mainJob(p),ready=job.count>=job.goal;
   const waiting=job.event==='level'&&!ready&&!canLevel;
   const source=waiting?levelSource(p,hasQuestXP):'';
@@ -1231,7 +1235,7 @@ $('pause').onclick=pause;
 $('openMap').onclick=openMap;
 $('huntChest').onclick=openChest;
 $('gifts').onclick=()=>{if(battle&&!modal&&!battle.lane)presents.home()};
-let shownJob=0,shownCount=-1,guideLock=0,lastHunt=-1,lastDay=-1,lastLevel=-1;
+let shownJob=0,shownCount=-1,guideLock=0,lastHunt=-1,lastDay=-1,lastLevel=-1,lastDiscoveries=-1;
 $('guide').onclick=()=>{
   if(!battle||modal||battle.lane||performance.now()<guideLock)return;
   if(events.claimMain()){

@@ -818,7 +818,7 @@ console.log('New loadout, six blink contacts, manual override, live tracking, re
 // Use the same thresholds as the operation, including separate weapon tracks.
 {
   const x=Object.assign(fresh(),{coins:0,stones:0,ore:0});
-  assert.deepEqual(menuAlerts(x),{character:false,book:false,gear:false,shop:false});
+  assert.deepEqual(menuAlerts(x),{character:false,book:false,gear:false,world:true,shop:false});
   for(const n of [1,10]){
     x.stones=drawCost*n-1;
     assert.equal(canDraw(x,n),false);

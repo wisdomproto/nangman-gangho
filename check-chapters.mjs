@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fresh,save,restore,stats} from './progress.js';
+import {fresh,save,restore,stats,menuAlerts} from './progress.js';
 import {activeDeck,artGrade} from './codex.js';
 import {changeJourney,journeyModeOpen} from './journey.js';
 import {learnedSignature,rivalsOpen,settleRival} from './rivals.js';
@@ -10,6 +10,7 @@ import {compareForms} from './training.js';
 import {chapterOrder,queueUnlock,readTour,unlockMessage,nextUnlock,accessible} from './chapter-unlocks.js';
 import {mainJob,claim,record,resetPeriods,complete,rewardTicket} from './economy.js';
 import {village,dungeonNotice,enterDungeon} from './village.js';
+import {bountyRun,finishBounty,wanted} from './bounty.js';
 
 const yes=()=>true;
 function stage(n){
@@ -153,4 +154,35 @@ test('Village badges follow the first visit, sweep keys, ads, archive eligibilit
   assert.ok(dungeonNotice(p,'gold'));
   assert.ok(!p.showMap);
   withStorage(()=>{p.showMap=true;save(p);assert.ok(restore().showMap)});
+});
+
+test('The Gangho tab follows the last visible badge, including resets and chapter unlocks',()=>{
+  const p=fresh();
+  const check=expected=>{
+    assert.equal(menuAlerts(p).world,expected);
+    assert.equal(/class="(?:placeName|toHunt) notify"/.test(village(p)),expected);
+  };
+  check(true);
+  for(const kind of ['gold','xp','chase','mine'])enterDungeon(p,{kind,level:1});
+  check(true); // Only the archive remains.
+  enterDungeon(p,{kind:'archive',level:1});
+  check(false);
+  assert.ok(complete(p,'gold',1));
+  check(true);
+  assert.ok(complete(p,'gold',1,true));
+  check(true);
+  assert.ok(complete(p,'gold',1,true));
+  check(false);
+  p.step=49;check(false);
+  p.step=50;check(true);
+  p.journey.claimed=true;check(false);
+  p.step=60;check(true);
+  p.rivalWins=1;check(false);
+  p.step=70;p.encounters.found.push('doctor');check(true);
+  assert.ok(receiveFortune(p,'doctor',yes));check(false);
+  p.step=99;p.won=true;check(true);
+  for(const id of wanted(p.bounty.week))assert.ok(finishBounty(p,bountyRun(p,id),22,yes));
+  check(false);
+  resetPeriods(p,Date.now()+86400000);
+  check(true);
 });

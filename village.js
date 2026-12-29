@@ -24,6 +24,19 @@ export function dungeonNotice(p,kind){
   return !daily?.entered?.[kind]&&!daily?.counts[kind]?'오늘 첫 도전':'';
 }
 
+const dungeonKeys=[...Object.keys(trials),'archive'];
+// The navigation badge is the union of the notices visible inside Gangho.
+function villageNotices(p){
+  const notices={};
+  for(const key of dungeonKeys)notices[key]=dungeonNotice(p,key);
+  if(rivalsOpen(p)&&p.rivalWins===0)notices.rivals='첫 비무';
+  if(nextFortune(p))notices.fortunes='기연 도착';
+  if(accessible(p,'stroll'))notices.stroll=p.journey.run?'진행 중':!p.journey.claimed?'주간 도전':'';
+  if(bountyOpen(p))notices.hunt=Object.keys(readBounty(p.bounty).best).length<3;
+  return notices;
+}
+export const worldAlert=p=>Object.values(villageNotices(p)).some(Boolean);
+
 const lock='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10V7a6 6 0 1 1 12 0v3h1q2 0 2 2v8q0 2-2 2H5q-2 0-2-2v-8q0-2 2-2zm3 0h6V7a3 3 0 1 0-6 0zm2 5v3h2v-3a2 2 0 1 0-2 0"/></svg>';
 function landmark(key,name,cmd,badge='',locked=''){
   const desc=locked?requirement(locked)+' 후 개방':badge;
@@ -33,17 +46,16 @@ function landmark(key,name,cmd,badge='',locked=''){
 
 export function village(p,detail){
   const gate=p.round===1&&p.step>=9&&!p.won?campaignGate(p):null;
-  const hunt=bountyOpen(p)?readBounty(p.bounty):null;
-  const {journey}=p;
-  const places=['gold','xp','chase','mine','archive'].map(key=>
-    landmark(key,trials[key]?.name??'장경각','dungeons:'+key,dungeonNotice(p,key))).join('')+
-    landmark('rivals','비무첩','rivals',p.rivalWins===0?'첫 비무':'',rivalsOpen(p)?'':'rivals')+
-    landmark('fortunes','기연록','fortune:book',nextFortune(p)?'기연 도착':'',fortuneBookOpen(p)?'':'fortunes')+
-    landmark('stroll','강호행','journey:home',journey.run?'진행 중':!journey.claimed?'주간 도전':'',accessible(p,'stroll')?'':'stroll');
+  const notices=villageNotices(p);
+  const places=dungeonKeys.map(key=>
+    landmark(key,trials[key]?.name??'장경각','dungeons:'+key,notices[key])).join('')+
+    landmark('rivals','비무첩','rivals',notices.rivals,rivalsOpen(p)?'':'rivals')+
+    landmark('fortunes','기연록','fortune:book',notices.fortunes,fortuneBookOpen(p)?'':'fortunes')+
+    landmark('stroll','강호행','journey:home',notices.stroll,accessible(p,'stroll')?'':'stroll');
   return `<div class="village">
     <div class="villageMap" ${detail?'inert':''}>
       <div class="townBar"><button data-do="world">전장 지도</button>
-        ${hunt?`<button class="toHunt${Object.keys(hunt.best).length<3?' notify':''}" data-do="bounty:next">잔당 추적전</button>`:gate?`<button data-do="entry">강호패 ${gate.seals}/7</button>`:''}</div>
+        ${bountyOpen(p)?`<button class="toHunt${notices.hunt?' notify':''}" data-do="bounty:next">잔당 추적전</button>`:gate?`<button data-do="entry">강호패 ${gate.seals}/7</button>`:''}</div>
       <div class="places">${places}</div>
       <canvas class="wayfarer" width="200" height="200" aria-hidden="true"></canvas>
       <div class="townHint" role="status" hidden></div>

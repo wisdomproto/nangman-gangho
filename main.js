@@ -1,3 +1,4 @@
+import {fitViewport,appMode,installed,touchScreen} from './viewport.js';
 import {bountyMenu} from './bounty-ui.js';
 import {targets as remnants} from './bounty.js';
 import {bountyControls} from './bounty-hud.js';
@@ -51,9 +52,9 @@ import {fortuneMenu} from './fortune-ui.js';
 import {nextFortune,hasFortune} from './fortunes.js';
 import {rivalMenu} from './rival-ui.js';
 const $=id=>document.getElementById(id);
-const p=restore(),screenEl=$('screen'),view=$('view'),cover=$('cover'),canvas=$('field');
+const p=restore(),view=$('view'),cover=$('cover'),canvas=$('field');
 const overlay=$('overlay'),content=$('content'),panel=$('panel');
-let battle=null,modal='',lastTime=0,accum=0,w,h,scale,portrait,ready=false,announcement=0;
+let battle=null,modal='',lastTime=0,accum=0,w,h,scale,ready=false,announcement=0;
 let draft,preview,pointer=null,afterScene=null,demoTick=null,repeatDemo=null;
 const menus=createMenus({p,show,refresh,sound,say,exit:close,
   launchExam(run){
@@ -136,26 +137,17 @@ function syncScreenWake(){
 }
 const keys=new Set();
 const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
-const touchScreen=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
-const installed=matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches||navigator.standalone;
-const appMode=installed||new URLSearchParams(location.search).get('app')==='1';
 function lockPortrait(){
   if(appMode||touchScreen)screen.orientation?.lock?.('portrait').catch(()=>{});
 }
-if(appMode||touchScreen){
-  document.body.classList.add('appMode');
-  const turn=document.createElement('div');
-  turn.id='turnDevice';turn.textContent='기기를 세로로 돌려 주세요';
-  document.body.append(turn);
-  lockPortrait();
-}
+lockPortrait();
 const root=document.documentElement;
 const canExpand=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
 const expanded=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
-let triedImmersive=false,edgeBottom=0,edgeRight=0,lastLayout='';
+let triedImmersive=false,edgeBottom=0,lastLayout;
 function updateExpand(){
   const on=expanded(),button=$('expand');
-  button.hidden=!canExpand||!!(battle&&portrait);
+  button.hidden=!canExpand||!!battle;
   button.setAttribute('aria-label',on?'전체 화면 종료':'전체 화면');
   button.setAttribute('aria-pressed',String(on));
   button.querySelector('path').setAttribute('d',on?'M4 10h6V4m6 0v6h6m0 6h-6v6m-6 0v-6H4':'M4 10V4h6m6 0h6v6m0 6v6h-6m-6 0H4v-6');
@@ -188,8 +180,8 @@ function sizeField(){
   layoutDirty=true;
 }
 function fieldLayout(browsing){
-  battle.peek=portrait&&browsing?h-panel.offsetHeight-98-edgeBottom:0;
-  battle.dock=!portrait&&browsing?panel.offsetWidth+25+edgeRight:0;
+  battle.peek=browsing?h-panel.offsetHeight-98-edgeBottom:0;
+  battle.dock=0;
   const fraction=battle.peek?Math.min(1,(battle.peek+28)/h):1;
   const pixels=Math.round(fieldHeight*fraction);
   if(canvas.width!==fieldWidth)canvas.width=fieldWidth;
@@ -198,42 +190,13 @@ function fieldLayout(browsing){
   layoutDirty=false;
 }
 function resize(){
-  // Only desktop previews need the fixed 390:844 phone frame.
-  const vp=window.visualViewport;
-  const useVisual=vp&&Math.abs(vp.scale-1)<.01;
-  const width=useVisual?vp.width:innerWidth,vh=useVisual?vp.height:innerHeight;
-  if(!width||!vh)return;
-  const frame=width>=vh;
-  const vw=frame?Math.min(width,Math.round(vh*390/844)):width;
-  const css=getComputedStyle(root);
-  const edges=['top','right','bottom','left'];
-  const inset=edges.map(side=>parseFloat(css.getPropertyValue('--inset-'+side))||0);
-  const [top,right,bottom,left]=inset;
-  const usableW=vw-left-right,usableH=vh-top-bottom;
-  if(usableW<=0||usableH<=0)return;
-  const layout=[width,vw,vh,devicePixelRatio,...inset].join('/');
-  if(lastLayout===layout)return;
+  const layout=fitViewport();
+  if(!layout||layout===lastLayout)return;
   lastLayout=layout;
-  document.body.classList.toggle('framed',vw<width);
-  portrait=vh>vw;
-  scale=portrait?Math.min(usableW/526,usableH/821):Math.min(usableW/1050,usableH/501);
-  w=vw/scale;h=vh/scale;
-  const uiHeight=usableH/scale;
-  edgeBottom=bottom/scale;edgeRight=right/scale;
-  edges.forEach((side,i)=>view.style.setProperty('--edge-'+side,inset[i]/scale+'px'));
-  view.classList.toggle('portrait',portrait);
-  view.classList.toggle('compact',portrait&&uiHeight<1000);
-  view.classList.toggle('short',portrait&&uiHeight<900);
+  ({w,h,scale,cssW,cssH,edgeBottom}=layout);
   updateExpand();
-  Object.assign(screenEl.style,{width:vw+'px',height:vh+'px',left:Math.floor((width-vw)/2)+'px'});
-  Object.assign(view.style,{width:w+'px',height:h+'px',transform:'scale('+scale+')'});
   onboarding.schedule();
-  cssW=vw;cssH=vh;sizeField();
-  view.style.setProperty('--tap',Math.ceil(44/scale)+'px');
-  view.style.setProperty('--logo',uiHeight*(portrait?.26:.58)+'px');
-  view.style.setProperty('--fall',h*1.3+'px');
-  $('map').width=portrait?170:212;$('map').height=portrait?202:128;
-  view.style.setProperty('--mapSize',Math.max(190,(uiHeight*.88-206)*5/6)+'px');
+  sizeField();
   if(battle&&ready){
     fieldLayout(growthModes.includes(modal));
     paint(canvas,p.showMap?$('map'):null,battle,w,h);

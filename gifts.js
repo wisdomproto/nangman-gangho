@@ -7,6 +7,7 @@ export const calendar={
   weekly:[{coins:500},{stones:500},{ore:15},{coins:1000},{stones:800},{insight:1},{stones:1500}]
 };
 const goals=[[30,3,1],[150,10,3],[350,25,5],[700,50,8],[1200,80,10]];
+export const taskDays=goals.length;
 const letters=[
   ['사저의 첫 편지','먼 길을 떠나는 막내에게. 검을 손질하고 꼭 무사히 돌아와.',{coins:500,ore:10}],
   ['산문을 지켜 낸 그대에게','첫 관문을 돌파한 소식을 들었네. 다음 여정에 보태게.',{stones:500}],
@@ -39,7 +40,8 @@ export function giftPage(p,key,now=Date.now()){
   const g=giftState(p,now),day=dayAt(now),w=g.wanted;
   const rows=[];
   function row(id,label,loot,ready,done=g.paid.includes(id),detail=''){
-    rows.push({id,label,loot,ready:ready&&!done,done,detail});
+    const item={id,label,loot,ready:ready&&!done,done,detail};
+    rows.push(item);return item;
   }
   if(Object.hasOwn(calendar,key)){
     const index=key==='weekly'?g.weekly%7:g.rookie;
@@ -56,12 +58,16 @@ export function giftPage(p,key,now=Date.now()){
   }else if(key==='tasks'){
     const progress=[p.kills,p.draws,cleared(p)];
     goals.forEach((targets,i)=>targets.forEach((goal,j)=>{
-      const id='task'+i+j;
-      row(id,['적 처치','장비 소환','관문 돌파'][j],j===0?{coins:500*(i+1)}:j===1?{ore:5*(i+1)}:{stones:500+200*i},
-        day>=g.first+i&&progress[j]>=goal,undefined,Math.min(progress[j],goal)+' / '+goal);
+      const id='task'+i+j,unlocked=day>=g.first+i;
+      const item=row(id,['적 처치','장비 소환','관문 돌파'][j],j===0?{coins:500*(i+1)}:j===1?{ore:5*(i+1)}:{stones:500+200*i},
+        unlocked&&progress[j]>=goal);
+      Object.assign(item,{day:i+1,goal,count:Math.min(progress[j],goal),locked:!unlocked});
     }));
     const n=rows.filter(r=>r.done||r.ready).length;
-    for(const goal of [5,10,15])row('bonus'+goal,goal+'개 완료',goal===15?{stones:2000,insight:3}:{stones:goal*100},n>=goal,undefined,n+' / '+goal);
+    for(const goal of [5,10,15]){
+      const item=row('bonus'+goal,'과제 '+goal+'개',goal===15?{stones:2000,insight:3}:{stones:goal*100},n>=goal);
+      Object.assign(item,{goal,count:n});
+    }
   }else if(key==='wanted'){
     for(const goal of [100,400,700])row('hunt'+goal,goal+'명 처치',{stones:goal===100?100:goal===400?300:500},w.kills>=goal,w.paid.includes('hunt'+goal),Math.min(w.kills,goal)+' / '+goal);
   }
@@ -77,8 +83,8 @@ export function startBounty(p,now=Date.now()){
   if(!save({...p,gifts:{...g,wanted}}))return false;
   g.wanted=wanted;return true;
 }
-export function takeGifts(p,key,now=Date.now(),double=false){
-  const rows=giftPage(p,key,now).filter(r=>r.ready);
+export function takeGifts(p,key,now=Date.now(),double=false,onlyId=null){
+  const rows=giftPage(p,key,now).filter(r=>r.ready&&(onlyId===null||r.id===onlyId));
   if(!rows.length)return null;
   const g=structuredClone(p.gifts),loot={};
   for(const r of rows){

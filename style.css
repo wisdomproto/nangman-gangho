@@ -25,9 +25,6 @@ body.framed #screen{position:fixed;top:0;box-shadow:0 0 44px #2408138f,0 0 0 2px
 #overlay{box-shadow:0 0 0 160px #2d162881}
 #view .itemVeil{box-shadow:0 0 0 160px #160f16bd}
 #cover{background:url("/murim/art/scene.webp") center/cover}
-@media (orientation:landscape){
-  #view:not(.portrait) #cover{background:linear-gradient(112deg,#fff1ab22,transparent 54%),url('/murim/art/wide.webp') center 45%/cover}
-}
 #cover:after{content:'';position:absolute;pointer-events:none;inset:0;background:linear-gradient(to top,#5a251128,transparent 12%)}
 #loading{position:absolute;inset:0;z-index:2;pointer-events:auto;
   background:linear-gradient(0deg,#220e21f5,#391721d9 16%,transparent 46%)}

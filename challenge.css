@@ -24,7 +24,7 @@
 #view.portrait:not(.onRoad) #auto{left:17px;bottom:72px}
 #view.portrait:not(.onRoad) #dash{position:absolute;left:91px;bottom:76px}
 #view.portrait:not(.onRoad) #skills{gap:6px}
-#view:is(.menuOpen,.onRoad) :is(#shop,#challenge,#drawBurst),#view.onRoad :is(#openMap,#nav),
+#view:is(.menuOpen,.onRoad) :is(#summonTools,#challenge,#drawBurst),#view.onRoad :is(#openMap,#nav),
 #view:not(.onRoad) :is(#roadControls,#mission,#bossWarning,#countdown){display:none}
 #challenge{
   position:absolute;right:var(--right);bottom:203px;display:flex;align-items:center;justify-content:center;

@@ -1,4 +1,4 @@
-import {giftState,giftPage,readyGifts,calendar,gifts,startBounty,takeGifts} from './gifts.js';
+import {giftState,giftPage,readyGifts,calendar,gifts,taskDays,startBounty,takeGifts} from './gifts.js';
 import {dayAt,available} from './economy.js';
 import {rewardCards} from './menus.js';
 import {adSource} from './rewarded.js';
@@ -7,7 +7,7 @@ const fmt=n=>n.toLocaleString('ko-KR');
 const names={stones:'소환석',ore:'강화석',coins:'금화',xp:'경험치',insight:'공용 비급'};
 const items=loot=>Object.entries(loot).map(([kind,qty])=>({kind,qty}));
 const icons={stones:'crystal',coins:'glyph g13',ore:'drop ore',xp:'drop experience',insight:'lotusPoint'};
-const labels={rookie:'신입 협객 7일 선물',weekly:'하루 한 번 · 7일마다 반복',away:'떠나 있던 시간의 몫',mail:'강호에서 온 편지',tasks:'과제를 완수하고 추가 선물을 받으세요',wanted:'제한 시간 안에 적을 처치하세요'};
+const labels={rookie:'신입 협객 7일 선물',weekly:'하루 한 번 · 7일마다 반복',away:'떠나 있던 시간의 몫',mail:'강호에서 온 편지',wanted:'제한 시간 안에 적을 처치하세요'};
 const clock=ms=>[Math.floor(ms/60000),Math.floor(ms/1000)%60].map(n=>String(n).padStart(2,'0')).join(':');
 const button=(op,text,cls='green')=>`<button class="go ${cls}" data-do="gift:${op}">${text}</button>`;
 const mini=loot=>items(loot).map(({kind,qty})=>`<span class="miniLoot" aria-label="${names[kind]} ${fmt(qty)}"><i class="${icons[kind]}"></i>${fmt(qty)}</span>`).join('');
@@ -19,9 +19,49 @@ function line(r){
   return `<div class="giftLine ${r.done?'paid':''}"><div>${r.label}<small>${r.detail}</small></div>
     <div>${r.done?'✓ 수령 완료':mini(r.loot)}${r.ready?'<small>받기 가능</small>':''}</div></div>`;
 }
+function taskReward(row,claimed){
+  const daily=!!row.day,tag=row.ready?'button':'div';
+  const status=row.ready?'받기':row.done?'✓ 수령 완료':daily?(row.locked?'잠김':'진행 중'):(row.goal-row.count)+'개 남음';
+  const state=row.ready?'available':row.done?'paid':'';
+  const action=row.ready?` data-do="gift:take:${row.id}"`:'';
+  const meter=daily?`<span class="taskBar"><span style="width:${row.count/row.goal*100}%"></span><b>${fmt(row.count)} / ${fmt(row.goal)}</b></span>`:'';
+  return `<${tag}${action} class="taskPrize ${state}${claimed.includes(row.id)?' claimed':''}">
+    <span class="taskGoal">${row.label}${meter}</span>
+    <span class="taskItems">${mini(row.loot)}</span>
+    <span class="taskState${row.ready?' notify':''}">${status}</span>
+  </${tag}>`;
+}
+function taskBoard(rows,tab,claimed,loot,controls){
+  const daily=rows.filter(r=>r.day),milestones=rows.filter(r=>!r.day);
+  const count=milestones[0].count,ready=daily.filter(r=>r.ready),bonuses=milestones.filter(r=>r.ready);
+  const dates=Array.from({length:taskDays},(_,i)=>daily.filter(r=>r.day===i+1));
+  const tabs=dates.map((day,i)=>{
+    const n=day.filter(r=>r.ready).length;
+    const mark=n?`<b aria-label="받을 과제 ${n}개">${n}</b>`:day.every(r=>r.done)?'<i aria-label="수령 완료">✓</i>':'';
+    return `<button data-do="gift:tab:${i}" aria-pressed="${i===tab}" class="${day[0].locked?'locked':''}">${i+1}일차${mark}</button>`;
+  }).join('');
+  const sameDay=ready.length&&ready.every(r=>r.day===ready[0].day);
+  const summary=[
+    ready.length&&(sameDay?ready[0].day+'일차 ':'')+'과제 '+ready.length+'개',
+    bonuses.length&&'누적 보상 '+bonuses.length+'개'
+  ].filter(Boolean).join(' · ');
+  const status=summary||(Object.keys(loot).length?'총 획득 '+mini(loot):
+    count===daily.length?'모든 보상을 받았어요.':'과제를 완료하면 보상을 받을 수 있어요.');
+  return `<div class="entryTasks">
+    <div class="taskTreasury">
+      <div class="taskTotal"><span>누적 보상</span><span>과제 <strong>${count}</strong> / ${daily.length} 완료</span></div>
+      <div class="taskGauge"><i style="width:${count/daily.length*100}%"></i></div>
+      <div class="giftMilestones">${milestones.map(r=>taskReward(r,claimed)).join('')}</div>
+    </div>
+    <div class="giftTabs">${tabs}</div>
+    <div class="taskRows">${dates[tab].map(r=>taskReward(r,claimed)).join('')}</div>
+    <div class="taskSummary" role="status">${status}</div>
+    <div class="giftControls">${controls}</div>
+  </div>`;
+}
 export function createGifts({p,show,close,refresh,sound,say,events,view}){
   const badge=view.querySelector('#gifts'),system=view.querySelector('#system'),battle=view.querySelector('#battle');
-  let queue=[],after=null,page='',tab=0,last='',receipt=false;
+  let queue=[],after=null,page='',tab=0,last='',receipt=false,taskLoot={};
   function open(title,body){
     system.inert=battle.inert=true;
     show('gifts',title,body);
@@ -49,7 +89,7 @@ export function createGifts({p,show,close,refresh,sound,say,events,view}){
         return `<button data-do="gift:open:${id}" class="${ready.includes(id)?'available notify':''}">${name}<b>${status}</b></button>`;
       }).join('')+'</div><p class="giftNote">매일 한국 시간 자정에 새 하루가 시작돼요.</p>');
   }
-  function detail(key,dayIndex,loot=null){
+  function detail(key,dayIndex,loot=null,claimed=[]){
     const now=Date.now(),g=giftState(p,now),rows=giftPage(p,key,now),w=g.wanted;
     const ready=rows.filter(r=>r.ready);
     let body='',note='',extra='';
@@ -65,15 +105,16 @@ export function createGifts({p,show,close,refresh,sound,say,events,view}){
         <div class="giftControls">${controls}</div>`);
     }
     if(key==='tasks'){
-      const unlocked=Math.min(4,dayAt(now)-g.first);
-      const first=rows.slice(0,15).findIndex(r=>r.ready);
-      tab=dayIndex??(first<0?unlocked:Math.floor(first/3));
-      body='<div class="giftTabs">'+Array.from({length:5},(_,i)=>`<button ${loot?'disabled':''} data-do="gift:tab:${i}" aria-pressed="${tab===i}" class="${rows.slice(i*3,i*3+3).some(r=>r.ready)?'notify':''}">${i+1}일</button>`).join('')+'</div>'+
-        (tab>unlocked?'<p class="giftNote">아직 열리지 않은 과제예요.</p>':'')+
-        rows.slice(tab*3,tab*3+3).map(line).join('')+
-        '<div class="giftMilestones">'+rows.slice(15).map(r=>`<div>${r.label}${r.done?'<b>✓ 완료</b>':mini(r.loot)}</div>`).join('')+'</div>';
-      note='하루에 한 장씩 열려요. 완료한 과제와 누적 보상을 함께 받아요.';
-    }else if(key==='wanted'){
+      const day=ready.find(r=>r.day)?.day;
+      const unlocked=Math.max(0,Math.min(taskDays-1,dayAt(now)-g.first));
+      tab=dayIndex??(day?day-1:unlocked);
+      if(dayIndex===undefined)taskLoot={};
+      if(loot)for(const [kind,qty] of Object.entries(loot))taskLoot[kind]=(taskLoot[kind]||0)+qty;
+      const label=ready.length===1?ready[0].label+' 보상 받기':'모두 받기 · '+ready.length+'개';
+      const controls=ready.length?button('back',after?'나중에':'선물 목록','giftLater')+button('claim',label):next;
+      return open(gifts[key],taskBoard(rows,tab,claimed,taskLoot,controls));
+    }
+    if(key==='wanted'){
       body=rows.map(line).join('');
       if(!w.end)extra=button('start','현상수배 시작');
       if(ready.length&&available(p,'bounty')&&adSource('bounty')!=='off')extra=button('ad','▶ 광고 2배','');
@@ -111,16 +152,20 @@ export function createGifts({p,show,close,refresh,sound,say,events,view}){
     receipt=false;
     if(after)advance();else home();
   }
-  function celebrate(loot){
-    receipt=true;last='';refresh();sound('gift');
-    detail(page,tab,loot);
+  function celebrate(loot,claimed){
+    receipt=page!=='tasks';last='';refresh();sound('gift');
+    detail(page,tab,loot,claimed);
   }
   function command(key){
     const [,op,arg]=key.split(':');
     if(op==='back')return dismiss();
     if(receipt)return;
     if(op==='open')return detail(arg);
-    if(op==='tab')return detail('tasks',Number(arg));
+    if(op==='tab'&&page==='tasks'){
+      const index=Number(arg);
+      if(Number.isInteger(index)&&index>=0&&index<taskDays)detail(page,index);
+      return;
+    }
     if(op==='start'){
       last='';
       if(!startBounty(p))return say('시작할 수 없어요. 저장 공간을 확인해 주세요.');
@@ -133,11 +178,12 @@ export function createGifts({p,show,close,refresh,sound,say,events,view}){
         back:message=>{detail('wanted');say(message)},success:()=>celebrate(loot)
       });
     }
-    if(op!=='claim')return;
-    const loot=takeGifts(p,page);
+    if(op!=='claim'&&!(op==='take'&&page==='tasks'&&arg))return;
+    const paid=page==='tasks'?p.gifts.paid.length:0;
+    const loot=takeGifts(p,page,Date.now(),false,op==='take'?arg:null);
     if(loot===false)return say('저장하지 못했어요. 선물은 그대로 남아 있어요.');
-    if(!loot)return detail(page);
-    celebrate(loot);
+    if(!loot)return detail(page,tab);
+    celebrate(loot,page==='tasks'?p.gifts.paid.slice(paid):[]);
   }
   let kills=-1,draws=-1,step=-1;
   function tick(){

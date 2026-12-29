@@ -615,7 +615,7 @@ export function createOnboarding(view,p,state,stopInput){
     // A first draw must still let the player inspect odds and change filters
     // before committing any stones.
     if((target.id==='shop'||target.dataset.menu==='autoDraw')&&
-       e.target.closest('#summonTools button,.shopTools [data-menu]'))return;
+       e.target.closest('#summonLevel,#summonSettings,.shopTools [data-menu]'))return;
     if(requested){
       if(e.type!=='click'||target.contains(e.target))return;
       if(e.target.closest('.touchPoint')){

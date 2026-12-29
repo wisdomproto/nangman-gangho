@@ -101,3 +101,54 @@ test('tasks stay gated by day and mail by stage, save errors do not consume a cl
   assert.deepEqual(takeGifts(p,'tasks',t+4*day),{coins:7500,ore:75,stones:8000,insight:3});
   assert.equal(takeGifts(p,'tasks',t+4*day),null);
 });
+
+test('day 4 shows the kill and milestone rewards separately, without leaving the page on claim',ctx=>{
+  ctx.mock.method(Date,'now',()=>t);
+  const p=fresh(),g=giftState(p,t-3*day);
+  Object.assign(p,{kills:765,draws:0,step:1});
+  g.paid=['task00','task02','task10','task20'];
+  let html='',cues=0;
+  const ui=createGifts({p,view:{querySelector:k=>['#battle','#system'].includes(k)?{}:null},
+    show:(_,title,body)=>{html=body},refresh(){},sound(){cues++}});
+  ui.command('gift:open:tasks');
+  const {coins,stones}=p;
+  assert.match(html,/4일차 과제 1개 · 누적 보상 1개/);
+  assert.match(html,/모두 받기 · 2개/);
+  assert.match(html,/gift:take:task30/);
+  assert.match(html,/gift:take:bonus5/);
+  assert.doesNotMatch(html,/gift:take:bonus10|gift:take:task31/);
+  ui.command('gift:take:task30');
+  assert.equal(p.coins,coins+2000);
+  assert.equal(p.stones,stones);
+  assert.match(html,/gift:tab:3" aria-pressed="true"/);
+  assert.doesNotMatch(html,/gift:take:task30|모두 받기|giftReveal/);
+  assert.match(html,/gift:take:bonus5/);
+  ui.command('gift:take:task30');
+  assert.equal(p.coins,coins+2000);
+  ui.command('gift:take:bonus5');
+  assert.equal(p.stones,stones+500);
+  assert.equal(cues,2);
+  assert.doesNotMatch(html,/gift:take:|gift:claim/);
+  assert.match(html,/총 획득.*금화 2,000.*소환석 500/);
+  assert.equal(takeGifts(restore(),'tasks',t),null);
+});
+test('a milestone can be taken first and claim-all pays only the remaining days and milestones',()=>{
+  const p=fresh();giftState(p,t-4*day);
+  Object.assign(p,{kills:1500,step:12,draws:100});
+  assert.deepEqual(takeGifts(p,'tasks',t,false,'bonus15'),{stones:2000,insight:3});
+  assert.deepEqual(takeGifts(p,'tasks',t,false,'task11'),{ore:10});
+  assert.equal(giftPage(p,'tasks',t).filter(r=>r.ready).length,16);
+  assert.deepEqual(takeGifts(p,'tasks',t),{coins:7500,ore:65,stones:6000});
+  assert.equal(takeGifts(p,'tasks',t),null);
+});
+test('an unavailable task, unknown ID or failed save cannot pay or consume other ready rewards',ctx=>{
+  const p=fresh();giftState(p,t);
+  Object.assign(p,{kills:1500,step:1});
+  const before=structuredClone(p);
+  for(const id of ['task40','task01','bonus5','missing','']){
+    assert.equal(takeGifts(p,'tasks',t,false,id),null);
+  }
+  ctx.mock.method(localStorage,'setItem',()=>{throw Error()});
+  assert.equal(takeGifts(p,'tasks',t,false,'task00'),false);
+  assert.deepEqual(p,before);
+});

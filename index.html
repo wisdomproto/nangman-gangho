@@ -12,17 +12,20 @@
   <link rel="icon" href="/murim/art/title.webp?v=nangman">
   <link rel="apple-touch-icon" href="/murim/art/title.webp?v=nangman">
   <link rel="manifest" href="/murim/game.webmanifest">
+  <link rel="preload" as="image" href="/murim/art/scene.webp" fetchpriority="high">
   <link rel="stylesheet" href="/murim/style.css">
   <link rel="stylesheet" href="/murim/menus.css">
   <link rel="stylesheet" href="/murim/challenge.css">
   <link rel="stylesheet" href="/murim/activity.css">
   <link rel="stylesheet" href="/murim/journey.css">
   <link rel="preload" href="/murim/Jua-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <script type="module" src="/murim/viewport.js"></script>
   <script type="module" src="/murim/main.js"></script>
 </head>
 <body>
-  <main id="screen">
-    <div id="view">
+  <div id="turnDevice">기기를 세로로 돌려 주세요</div>
+  <main id="screen" hidden>
+    <div id="view" class="portrait">
       <canvas id="field" aria-label="전장. 드래그로 이동하고 손을 떼면 자동 전투로 돌아갑니다."></canvas>
       <div id="cover">
         <div class="petals" id="petals" aria-hidden="true"></div>
@@ -93,7 +96,7 @@
           <span id="countdown" class="track"><i id="secondsBar"></i><b id="seconds"></b></span>
           <span class="track wave"><i id="progress"></i><b id="objective"></b></span>
         </div>
-        <button id="openMap" aria-label="전장 지도 열기" title="전장 지도"><canvas id="map" width="228" height="136"></canvas></button>
+        <button id="openMap" aria-label="전장 지도 열기" title="전장 지도"><canvas id="map" width="170" height="202"></canvas></button>
         <button id="gifts" aria-haspopup="dialog"><i></i><span>선물</span></button>
         <button id="huntChest" aria-label="전리품 보상 열기" aria-haspopup="dialog" aria-controls="overlay" hidden>
           <i aria-hidden="true"></i><strong>전리품</strong><small id="huntCount">0명</small>
@@ -145,16 +148,16 @@
           <button id="summonLevel" aria-label="소환 레벨과 확률" aria-haspopup="dialog">
             <span>Lv.1</span><i aria-hidden="true"></i>
           </button>
+          <button id="shop" aria-label="장비 소환">
+            <span class="summonOrb" aria-hidden="true"><i class="crystal"></i></span>
+            <span class="summonText">장비 소환<small></small></span>
+          </button>
           <button id="summonSettings" aria-label="자동 소환 설정" aria-haspopup="dialog">
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round">
               <g id="drawCogIcon"><path d="M10 2h4l.7 3 2 .9 2.7-1.3 2.1 3.6-2.2 2v3.6l2.2 2-2.1 3.6-2.7-1.3-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.3-2.1-3.6 2.2-2v-3.6l-2.2-2 2.1-3.6 2.7 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.5"/></g>
             </svg>
           </button>
         </div>
-        <button id="shop" aria-label="장비 소환">
-          <span class="summonOrb" aria-hidden="true"><i class="crystal"></i></span>
-          <span class="summonText">장비 소환<small></small></span>
-        </button>
         <div id="drawBurst" aria-hidden="true"></div>
         <div id="roadControls">
           <button id="leaveLane" aria-label="도전을 중단하고 기본 전장으로 복귀">‹  기본 전장</button>

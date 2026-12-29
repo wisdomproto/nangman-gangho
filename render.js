@@ -1,4 +1,5 @@
-import {endlessView,moonCourt,drawTempest,drawMarcher} from './endless-art.js';
+import {honors} from './endless-season.js';
+import {endlessView,moonCourt,drawTempest,drawMarcher,drawIntruder,drawPower,powerAura,drawAfterglow} from './endless-art.js';
 import {drawSetShot,drawSetBurst,setAura} from './set-art.js';
 import {duelPosition} from './duel.js';
 import {rivalSprite,rivalPose} from './rival-art.js';
@@ -330,8 +331,10 @@ function hero(c,g,lights,visibility=0,solo=false){
   if(solo)return;
   const lift=Math.max(0,-(m?.y||0)-4)+(m?.air||0);
   line(c,h.x,h.y-(g.p.ride===4?84:115)-lift,53,5,h.hp/g.status.max,'#5bea7a');
-  if(!g.lane&&!g.preview&&!visibility&&g.p.bounty?.title!=null)
-    lettering(c,remnants[g.p.bounty.title].title,h.x,h.y-(g.p.ride===4?93:124)-lift,19,'#fff2a5','#54213d');
+  if((!g.lane||g.endless)&&!g.preview&&!visibility){
+    const title=honors[g.p.endlessSeason?.title],name=title?.name??remnants[g.p.bounty?.title]?.title;
+    if(name)lettering(c,name,h.x,h.y-(g.p.ride===4?93:124)-lift,21,title?.color??'#fff2a5','#40213d');
+  }
   if(g.ally&&!visibility){
     const e=g.boss;
     const dx=g.lane?e.x+94:clamp(e.x+94,70,W-70),dy=e.y-56;
@@ -1030,6 +1033,7 @@ function status(c,e,t){
 
 function drawFx(c,f,t,g){
   const a=f.tap?strikeAge(t-f.at):t-f.at,u=unit(a/f.duration),fade=1-unit((u-.58)/.42);
+  if(f.type==='intruderEnd')return drawAfterglow(c,f,t,g.reducedMotion,decal);
   if(f.type==='charge'&&f.action){
     const v=f.action.target;
     if(v)swordArc(c,g.hero,g.p.ride,f.action.a,v.x,v.y-strikeHeight(v),a-f.duration);
@@ -1041,6 +1045,7 @@ function drawFx(c,f,t,g){
   const stamp=(row,w,h,frame,x=0,y=0,alpha=fade)=>decal(c,x,y,w,h,'forces',4,row,frame,alpha);
   c.save();c.translate(f.x,f.y);
   switch(f.type){
+    case 'rage':case 'ascend':case 'starCut':drawPower(c,f,u,g.reducedMotion,decal);break;
     case 'tempest':drawTempest(c,a,g.reducedMotion,decal);break;
     case 'setBurst':drawSetBurst(c,f,a,u,decal,g.reducedMotion);break;
     case 'setShot':drawSetShot(c,f,a,u,decal,g.reducedMotion,lit['gold-dragon'],lit['dragon-hunt'].sheet);break;
@@ -1781,7 +1786,7 @@ export function paint(canvas,map,g,w,h,view=null){
     if(e===g.hero)hero(c,g,lights);
     else if(e===vault)treasure(c,g);
     else if(e!==winding){
-      if(g.endless&&drawMarcher(c,e,t))continue;
+      if(e.intruder||(g.endless&&drawMarcher(c,e,t)))continue;
       foe(c,e,t,g.endless&&e.footSoldier?noLights:lights);
     }
   }
@@ -1835,6 +1840,10 @@ export function paint(canvas,map,g,w,h,view=null){
       c.save();c.translate(boss.x,boss.y-pose.up-dive.air);c.globalAlpha*=alpha;
       regionalBody(c,boss,pose,img,t);c.restore();
     }
+  }
+  if(g.endless){
+    for(const e of queue)if(e.intruder)drawIntruder(c,e,t,g.reducedMotion,warning,lettering,line,decal);
+    powerAura(c,g,decal);
   }
   if(jumping||g.endless)hero(c,g,lights);
   const visibility=jumping||g.endless?0:heroVisibility(g);

@@ -9,6 +9,7 @@ import {resetStyle,followArt,fistContact,replayArt} from './discipline.js';
 import {activePairs,openingLink} from './links.js';
 import {makeLane,constrain,entrance,laneClear,bossStep,resolve,remaining} from './challenge.js';
 import {createBounty,bountyDodge,vulnerability,stepBounty} from './bounty-combat.js';
+import {ascendedCast,stepIntruder} from './endless-powers.js';
 import {advanceEndless,refillEndless,endlessKill,crowdBins,neighbors} from './endless.js';
 import {arenaFoe,updateArena} from './arena.js';
 import {sunBursts} from './nine-suns.js';
@@ -151,6 +152,9 @@ export class Battle{
   }
   // Charge, emission and recovery share one pose clock. During a release
   // neither steering nor a new automatic cast can steal the stance.
+  artDelay(id){
+    return techniques[id].cd*this.status.cooldown*(this.time<this.endless?.raging ? .3 : 1);
+  }
   stance(id,target,dir,wind,delay){
     const h=this.hero,at=this.time,art=techniques[id],hold=art?.hold||0;
     const link=this.links.find(pair=>pair.id===id);
@@ -167,7 +171,8 @@ export class Battle{
       this.sound('windup',id,wind);
     }
     if(art){
-      this.cds[id]=at+art.cd*this.status.cooldown;
+      this.cds[id]=at+this.artDelay(id);
+      if(this.endless)ascendedCast(this,action);
       const blessing=this.travel&&this.trial.picks.find(k=>scrolls[k].id===id);
       const title=blessing!=null?'강호행 · '+scrolls[blessing].name:paths[id]?.[action.form]?.[0]??books[id].name;
       const star=awakened(this.p,id,tier(this.p,id))&&this.trial?.unawakened!==id?'✦ ':'';
@@ -373,7 +378,7 @@ export class Battle{
       if(!this.sweep||this.time-this.sweep.at>.36)this.sweep={at:this.time,count:0};
       this.sweep.count++;
     }
-    if(this.endless)endlessKill(this,impact);
+    if(this.endless)endlessKill(this,impact,e);
     if(!this.preview&&!this.trial){
       // Pay every kill immediately. Group nearby hits only for the HUD.
       const xp=gain(this.p,e.boss,!this.lane);
@@ -686,6 +691,7 @@ export class Battle{
     }
   }
   updateFoe(e,dt){
+    if(e.intruder)return stepIntruder(this,e,dt);
     if(e.ore||e.bound>this.time){e.slide=null;return}
     const h=this.hero,d=dist(e,h),kind=enemies[e.kind],t=this.time;
     if(e.frozen>t||displace(this,e))return;

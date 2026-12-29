@@ -69,6 +69,7 @@ export function gateXP(step){
 // Each Korean game day has its own sweep allowance, even after several days away.
 export const dailyKeys=2;
 export const dayAt=t=>Math.floor((t+9*3600000)/86400000);
+export const weekAt=(time=Date.now())=>Math.floor((dayAt(time)+3)/7);
 const period=id=>({id,counts:{},claimed:{}});
 const dailyKillBonuses=10;
 const regular=['daily','weekly','repeat'];
@@ -387,7 +388,7 @@ export function migrateOrders(p){
 }
 export const freshTravelWeek=week=>({week,claimed:false,best:0,times:[0,0,0],attempts:0,run:null});
 function resetPeriods(p,time=Date.now()){
-  const a=p.activities,day=dayAt(time),week=Math.floor((day+3)/7);
+  const a=p.activities,day=dayAt(time),week=weekAt(time);
   // Older saves may already be inside a chapter.
   a.seals??=requiredSeals(p);
   // Add newly opened dungeons without refilling a spent allowance on older saves.
@@ -405,6 +406,7 @@ function resetPeriods(p,time=Date.now()){
   if(p.journey&&week>p.journey.week)Object.assign(p.journey,freshTravelWeek(week));
   // Keep a running game and a reloaded save on the same weekly boss roster.
   if(p.bounty&&week>p.bounty.week)Object.assign(p.bounty,{week,best:{}});
+  if(p.endlessSeason&&week>p.endlessSeason.week)Object.assign(p.endlessSeason,{week,best:null,claimed:[]});
   return a;
 }
 // A failed gate keeps its original payout. Offer short, affordable steps

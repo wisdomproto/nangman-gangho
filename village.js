@@ -1,3 +1,4 @@
+import {weeklyNotice} from './endless-season.js';
 import {accessible,requirement} from './chapter-unlocks.js';
 import {artGrade} from './codex.js';
 import {trials,campaignGate} from './economy.js';
@@ -32,6 +33,7 @@ function villageNotices(p){
   if(rivalsOpen(p)&&p.rivalWins===0)notices.rivals='첫 비무';
   if(nextFortune(p))notices.fortunes='기연 도착';
   if(accessible(p,'stroll'))notices.stroll=p.journey.run?'진행 중':!p.journey.claimed?'주간 도전':'';
+  notices.endless=weeklyNotice(p);
   if(bountyOpen(p))notices.hunt=Object.keys(readBounty(p.bounty).best).length<3;
   return notices;
 }
@@ -55,7 +57,7 @@ export function village(p,detail){
   return `<div class="village">
     <div class="villageMap" ${detail?'inert':''}>
       <div class="townBar"><button data-do="world">전장 지도</button>
-        <button class="toEndless" data-do="endless">무한 연무대</button>
+        <button class="toEndless${notices.endless?' notify':''}" data-do="endless">무한 연무대</button>
         ${bountyOpen(p)?`<button class="toHunt${notices.hunt?' notify':''}" data-do="bounty:next">잔당 추적전</button>`:gate?`<button data-do="entry">강호패 ${gate.seals}/7</button>`:''}</div>
       <div class="places">${places}</div>
       <canvas class="wayfarer" width="200" height="200" aria-hidden="true"></canvas>

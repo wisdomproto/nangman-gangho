@@ -1,8 +1,10 @@
 import {setDemo} from './set-demo.js';
 import {fitViewport,appMode,installed,touchScreen} from './viewport.js';
-import {endlessTrial,finishEndless,chargeCost,invadingRegion} from './endless.js';
+import {endlessTrial,weeklyTrial,finishEndless,invadingRegion} from './endless.js';
+import {seasonFor,claimPrize,wearHonor,weekAt} from './endless-season.js';
+import {rageCost,rageSpan,ascendSpan} from './endless-powers.js';
 import {drawStand} from './endless-art.js';
-import {endlessHud,scoreCard} from './endless-ui.js';
+import {endlessHud,scoreCard,validTab} from './endless-ui.js';
 import {bountyMenu} from './bounty-ui.js';
 import {targets as remnants} from './bounty.js';
 import {bountyControls} from './bounty-hud.js';
@@ -430,6 +432,8 @@ function roadHud(g){
   view.classList.toggle('onRoad',!!l);
   view.classList.toggle('inArena',!!g.arena);
   view.classList.toggle('inEndless',!!g.endless);
+  view.classList.toggle('raging',g.time<g.endless?.raging);
+  view.classList.toggle('ascended',g.time<g.endless?.ascended);
   view.classList.toggle('inArchive',!!g.arena?.archive);
   $('arenaSkill').hidden=!g.arena||!!g.arena.archive;
   meterHud(g);
@@ -451,9 +455,9 @@ function roadHud(g){
   $('mission').hidden=!intro;
   if(intro){
     const exam=['career','rival'].includes(g.trial?.kind)?g.trial:null;
-    const title=g.endless?g.name:g.bounty?'잔당 추적 · '+g.trial.name:g.travel?'강호행 · '+g.trial.level+'번째 길':exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관';
+    const title=g.endless?g.trial.name:g.bounty?'잔당 추적 · '+g.trial.name:g.travel?'강호행 · '+g.trial.level+'번째 길':exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관';
     write($('missionTitle'),title+(p.routes[g.route]!=null?' · 편성 '+(g.loadout.preset+1):''));
-    write($('missionGoal'),g.endless?'사방에서 몰려오는 적을 쓸어버리세요!':g.bounty?'45초 · '+remnants[g.bounty.id].cue:g.travel?g.trial.name+' · '+(g.elite?'일대일 대결':'적 '+g.total+'명 처치'):g.arena?(g.arena.archive?'떠다니는 비급을 1번부터 순서대로 누르세요':g.arena.chase?'도적 셋 추격 · 질주할 때 포박':g.arena.mine?'광맥 4개 채굴 · 낙석 쳐내기':
+    write($('missionGoal'),g.endless?(g.endless.rule.name||'사방에서 몰려오는 적을 쓸어버리세요!'):g.bounty?'45초 · '+remnants[g.bounty.id].cue:g.travel?g.trial.name+' · '+(g.elite?'일대일 대결':'적 '+g.total+'명 처치'):g.arena?(g.arena.archive?'떠다니는 비급을 1번부터 순서대로 누르세요':g.arena.chase?'도적 셋 추격 · 질주할 때 포박':g.arena.mine?'광맥 4개 채굴 · 낙석 쳐내기':
       g.arena.vault?'중앙에 맞춰 금종 울리기':'중앙에 맞춰 받아치기'):
       l.span+'초 안에 '+(exam?exam.target+' 격파':g.elite?'부하 '+(g.total-1)+'명과 '+g.name+' 격파':
         (l.stats?.guard?'정예 포함 ':'')+'적 '+g.total+'명 처치'));
@@ -623,7 +627,7 @@ function hud(){
     el.classList.toggle('linkFire',pair===pulse);
     if(i===-2)return;
     const left=i<0?0:g.cds[i]-g.time,cool=left>0;
-    const duration=i===dashId?s.dash:i<0?1:techniques[i].cd*s.cooldown;
+    const duration=i===dashId?s.dash:i<0?1:g.artDelay(i);
     el.classList.toggle('cool',cool);
     shade.style.setProperty('--s',clamp(1-left/duration,0,1)*360+'deg');
     write(number,i<0?'+':cool?(left<1?(Math.ceil(left*10)/10).toFixed(1):Math.ceil(left).toString()):'');
@@ -820,13 +824,13 @@ function dismiss(){
   else close();
 }
 function pause(){
-  const location=battle.endless?'무한 연무대 · '+battle.endless.wave+'차 공세 · '+battle.kills+'명 처치':battle.bounty?'마교 잔당 추적전 · '+battle.trial.name:battle.travel?'강호행 · '+battle.trial.level+' / 7 · '+battle.trial.name:
+  const location=battle.endless?battle.trial.name+' · '+battle.endless.wave+'차 공세 · '+battle.kills+'명 처치':battle.bounty?'마교 잔당 추적전 · '+battle.trial.name:battle.travel?'강호행 · '+battle.trial.level+' / 7 · '+battle.trial.name:
     p.round+'회차 · '+(battle.info.map+1)+'-'+battle.info.stage+' '+battle.info.act.name+' · 누적 '+p.kills+'명';
   show('pause','잠시 쉬어가기','<div class="info">'+location+'</div>'+
     foot(action('audio:music','배경음악 '+(p.sound&&p.music?'켬':'끔'),p.sound&&p.music?'green':'secondary')+
       action('audio:effects','효과음 '+(p.sound&&p.effects?'켬':'끔'),p.sound&&p.effects?'green':'secondary'))+
     hint('전장을 드래그해 이동해요. 자동 모드에선 손을 떼면 다시 적을 찾아가요.<br>수동 모드에서는 기본 공격만 자동으로 나가요.')+
-    (battle.endless?hint('무공이나 기본 공격 등으로 '+chargeCost+'명을 처치하면 폭풍진이 자동으로 발동해요.<br>폭풍진으로 쓰러뜨린 적은 다음 폭풍진을 충전하지 않아요.'):battle.bounty?hint(remnants[battle.bounty.id].tip+'<br>약점을 공략하면 3.2초간 2.4배 피해를 줘요.'):battle.travel?hint('이번 여정에만 적용되는 효과예요.<br>'+battle.trial.picks.map(i=>scrolls[i].name+' · '+scrolls[i].text).join('<br>')):
+    (battle.endless?arenaHint(battle.endless):battle.bounty?hint(remnants[battle.bounty.id].tip+'<br>약점을 공략하면 3.2초간 2.4배 피해를 줘요.'):battle.travel?hint('이번 여정에만 적용되는 효과예요.<br>'+battle.trial.picks.map(i=>scrolls[i].name+' · '+scrolls[i].text).join('<br>')):
     hint('현재 사냥 한도는 Lv.'+huntLevel(p)+'예요. 모아 둔 경험치와 전리품 경험치도 포함해요. '+nextHuntGate(p)+' 돌파 시 한도가 올라요.<br>임무와 연무탑에서는 한도를 넘어 경험치를 얻을 수 있어요.')+
     hint('적을 잡으면 경험치가 바로 쌓여요. 캐릭터에서 직접 레벨업을 눌러요.<br>기본 전장 전리품은 적 '+huntTarget(p).toLocaleString('ko-KR')+'명을 처치하면 열려요.')+
     hint('도전하기를 눌러 30초 안에 모든 적을 잡으면 다음 관이 열려요.'))+
@@ -955,10 +959,19 @@ function settleDuel(run,reason,elapsed){
   if(run.fortune==='hermit')fortunesUI.result(reason,elapsed);
   else album.result(run,reason,elapsed);
 }
-function endlessBoard(run=null){
-  const mode=run?'endlessScore':'endless';
-  show(mode,run?'연무 기록':'무한 연무대',scoreCard(p,run)+
-    foot(action('dungeons','‹ 강호','secondary')+action('endlessStart',run?'다시 도전':'도전','green')));
+function arenaHint({rule,cost}){
+  return hint((rule.name?rule.name+' · '+rule.rule+'<br>':'')+
+    `폭풍진을 제외한 공격으로 ${cost}명 처치 시 폭풍진 발동<br>폭주 · ${rule.chain||rageCost}연참 시 ${rule.rage||rageSpan}초간 재사용 시간 −70%<br>초월 · 정예 제압 시 ${rule.ascend||ascendSpan}초간 무공에 검기 추가`);
+}
+let endlessTab='normal',boardWeek;
+function endlessBoard(run=null,tab=endlessTab,message=''){
+  const mode=run?'endlessScore':'endless',season=seasonFor(p);
+  endlessTab=run?(run.weekly?'weekly':'normal'):tab;
+  boardWeek=run?.week??season.week;
+  const weekly=endlessTab==='weekly';
+  const play=action('endlessStart',run?'다시 도전':weekly?'주간 도전':'도전','green');
+  show(mode,run?(weekly?'주간 연무 기록':'연무 기록'):'무한 연무대',scoreCard(p,run,endlessTab,season,message)+
+    foot(action('dungeons','‹ 강호','secondary')+(endlessTab==='titles'?action('arenaTab:normal','일반전으로','green'):play)));
   const stand=content.querySelector('canvas'),map=stageOf(p).map;
   const extra=invadingRegion(map);
   loadArt([foeSheet(extra),foeArt(extra)]).catch(()=>{}); // Built-in foes cover a cold or unavailable atlas.
@@ -1208,10 +1221,29 @@ function command(key){
       else if(value==='form'&&hasFortune(p,'hermit')&&p.rivalWins)album.encounter(p.signature??0,'pursuit');
       else fortunesUI.command(value);
       break;
-    case 'endless':if(modal==='dungeons')endlessBoard();break;
+    case 'endless':if(modal==='dungeons')endlessBoard(null,'normal');break;
+    case 'arenaTab':
+      if((modal==='endless'||modal==='endlessScore')&&validTab(value))endlessBoard(null,value);
+      break;
+    case 'arenaGift':{
+      if(modal!=='endless'||endlessTab!=='weekly')return;
+      const amount=claimPrize(p,boardWeek,i,save);
+      const msg=amount?'소환석 +'+amount.toLocaleString('ko-KR')+' 획득':
+        boardWeek!==weekAt()?'새로운 주간 도전이 시작됐어요.':'받을 수 없어요. 잠시 후 다시 시도해 주세요.';
+      if(amount){sound('up');refresh()}
+      endlessBoard(null,'weekly',msg);
+      break;
+    }
+    case 'honor':
+      if(modal==='endless'&&endlessTab==='titles'&&wearHonor(p,i,save)){
+        refresh();endlessBoard();
+      }
+      break;
     case 'endlessStart':
-      if(modal==='endless'||modal==='endlessScore'){
-        announcement=0;battle.begin(true,true,endlessTrial,1.1);close();
+      if((modal==='endless'||modal==='endlessScore')&&endlessTab!=='titles'){
+        const trial=endlessTab==='weekly'?weeklyTrial():endlessTrial;
+        if(trial.week!=null&&trial.week!==boardWeek)return endlessBoard(null,'weekly','새로운 주간 도전이 시작됐어요.');
+        announcement=0;battle.begin(true,true,trial,1.1);close();
       }
       break;
     case 'endlessStop':

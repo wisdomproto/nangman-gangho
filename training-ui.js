@@ -16,7 +16,7 @@ import {equipHD} from './hd-effects.js';
 const modesKo={boss:'보스전',pack:'다수전'};
 const art=id=>id==null?'<i class="testEmpty">+</i>':
   `<i class="glyph g${books[id].icon} grade${artGrade(id)}" title="${books[id].name}"></i>`;
-const imgMap={counter:8,tempest:17,career:14,moon:17,signature:3};
+const imgMap={counter:8,tempest:17,ascend:30,career:14,moon:17,signature:3};
 const button=(op,text,cls='',attrs='')=>`<button data-hall="${op}" class="${cls}" ${attrs}>${text}</button>`;
 export const pct=n=>n>0&&n<.1?'0.1% 미만':Number(n.toFixed(1))+'%';
 const exact=n=>Math.round(n*damageScale).toLocaleString('ko-KR');

@@ -1,6 +1,9 @@
 // A survival run has a single continuous combat phase. Crossing a wave never
 // invalidates a bolt, a persistent skill or a previously selected target.
 import {W,H,clamp} from './terrain.js';
+import {seasonFor,weekAt,conditionFor,honors} from './endless-season.js';
+import {onSlain,invade,eliteInterval} from './endless-powers.js';
+export {readBest} from './endless-season.js';
 
 const x=W/2,y=H/2;
 export const waveSize=200,chargeCost=50,crowdLimit=224;
@@ -8,24 +11,30 @@ export const startingPacks=8,packSize=8;
 export const foeSizes=[42,44,62];
 export const invadingRegion=map=>map===9?7:9;
 export const endlessTrial={kind:'endless',name:'무한 연무대',span:Infinity,groups:[0],enter:open};
+export const weeklyTrial=(now)=>({...endlessTrial,name:'주간 연무대',week:weekAt(now)});
 export const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 export const waveOf=kills=>1+Math.floor(kills/waveSize);
-export function readBest(raw){
-  const {kills,peak,time}=raw||{};
-  return Number.isSafeInteger(kills)&&kills>0&&Number.isSafeInteger(peak)&&peak>0&&peak<=kills&&
-    Number.isFinite(time)&&time>=0?{kills,peak,time}:null;
-}
-export function finishEndless(g){
-  const {kills,endless:s,p}=g,previous=p.endlessBest;
+export function finishEndless(g,now){
+  const {kills,endless:s,p}=g,season=seasonFor(p,now);
+  const weekly=s.week!=null,expired=weekly&&s.week!==season.week;
+  const previous=weekly?season.best:p.endlessBest;
   const run={kills,peak:s.peak,time:g.elapsed()};
-  const record=kills>(previous?.kills??0);
-  if(record)p.endlessBest=run;
-  return {...run,previous,record,bursts:s.bursts,preset:g.loadout.preset};
+  const record=!expired&&kills>(previous?.kills??0);
+  const unlocked=honors.filter(t=>season.high<t.goal&&kills>=t.goal);
+  if(record){
+    if(weekly)season.best=run;
+    else p.endlessBest=run;
+  }
+  season.high=Math.max(kills,season.high);
+  p.endlessSeason=season;
+  return {...run,previous,record,weekly,week:s.week,expired,unlocked,bursts:s.bursts,rages:s.rages,defeated:s.defeated,preset:g.loadout.preset};
 }
 
 function open(g){
   const l=g.lane;
-  g.endless={wave:1,peak:0,charge:0,bursts:0,ready:l.entry,pack:0,next:l.entry,
+  const week=g.trial.week,rule=week==null?{}:conditionFor(week);
+  g.endless={week,rule,raging:0,ascended:0,chain:0,rages:0,arrivals:0,defeated:0,
+    cost:rule.charge||chargeCost,wave:1,peak:0,charge:0,bursts:0,ready:l.entry,pack:0,next:l.entry,
     attack:.44,grid:[],sparks:new Float64Array(32*32)};
   l.midY=y;
   g.info.crowd=9;
@@ -52,7 +61,7 @@ function reinforce(g,count,opening=false){
   const dx=Math.cos(angle),dy=Math.sin(angle);
   const distance=opening?230:Math.max(373,210+(g.hero.x-x)*dx+(g.hero.y-y)*dy);
   const pressure=wave-1;
-  const life=20*1.145**pressure;
+  const life=20*1.145**pressure*(s.rule.health||1);
   const width=opening?4:5;
   for(let i=0;i<count;i++){
     const lateral=(i%width-(width-1)/2)*34+(Math.random()-.5)*12;
@@ -65,7 +74,7 @@ function reinforce(g,count,opening=false){
     e.footSoldier=kind!==2;
     e.r=[13,14,19][kind];e.size=foeSizes[kind];
     e.hp=e.max=Math.ceil(life*[1,.94,2.8][kind]);
-    e.speed*=(1.54+Math.min(1.18,pressure*.1))*(kind===2?1.26:1);
+    e.speed*=(1.54+Math.min(1.18,pressure*.1))*(kind===2?1.26:1)*(s.rule.speed||1);
     e.arrived=g.time;
   }
   g.total+=count;
@@ -80,16 +89,17 @@ export function showSpark(g,e){
   return true;
 }
 
-export function endlessKill(g,impact){
+export function endlessKill(g,impact,e){
   const s=g.endless;
   s.peak=Math.max(s.peak,g.sweep?.count??1);
+  onSlain(g,e);
   // Kills from the shock wave count toward the score, never its own charge.
-  if(impact?.credit!=='tempest')s.charge=Math.min(chargeCost,s.charge+1);
+  if(impact?.credit!=='tempest')s.charge=Math.min(s.cost,s.charge+1);
   if(g.kills%waveSize===0){
     s.wave++;
     const gained=Math.min(g.status.max-g.hero.hp,Math.round(g.status.max*.12));
     g.hero.hp+=gained;
-    if(gained>0||s.wave%5===0)g.notify(s.wave+'차 공세'+(gained?'  ·  체력 +'+gained:''),.86);
+    if(g.kills%eliteInterval!==0&&gained>0&&!(g.time<s.notice))g.notify(s.wave+'차 공세  ·  체력 +'+gained,.86);
   }
 }
 
@@ -97,9 +107,9 @@ export const waveRadius=age=>400*clamp(age/.39,0,1);
 export function advanceEndless(g){
   const s=g.endless,t=g.time;
   // Attack pressure keeps rising even if a heavily defensive build stalls.
-  s.attack=.44*1.11**(s.wave-1+g.elapsed()/16);
-  if(s.charge>=chargeCost&&t>=s.ready){
-    s.charge-=chargeCost;s.bursts++;s.ready=t+1;
+  s.attack=.44*1.11**(s.wave-1+g.elapsed()/16)*(s.rule.attack||1);
+  if(s.charge>=s.cost&&t>=s.ready){
+    s.charge-=s.cost;s.bursts++;s.ready=t+1;
     s.pulse=g.visual('tempest',g.hero,.68,{under:true});
     g.sound('cast',17);
     if(!g.reducedMotion)g.shake=Math.max(g.shake,4.5);
@@ -120,6 +130,7 @@ export function advanceEndless(g){
 // brings in fresh ranks from multiple sides instead of one lonely target.
 export function refillEndless(g){
   const s=g.endless,target=Math.min(crowdLimit,124+16*(s.wave-1));
+  if(g.kills>=(s.arrivals+1)*eliteInterval&&g.mobs.length<crowdLimit)invade(g);
   const missing=target-g.mobs.length;
   if(missing<=0||(g.time<s.next&&g.mobs.length>=36))return;
   const batch=14+Math.min(s.wave,6);

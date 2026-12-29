@@ -21,5 +21,5 @@ export function sourceName(key,p,style){
   if(kind==='journey')return scrolls[id].name;
   if(kind==='art')return books[id].name;
   if(kind==='pair')return pairs.find(q=>q.id===Number(id)).name;
-  return {basic:'기본 공격',counter:'던전 특기',tempest:'폭풍진',signature:rivals[p.signature]?.signature,career:style?.name,moon:'잔월비검'}[kind];
+  return {basic:'기본 공격',counter:'던전 특기',tempest:'폭풍진',ascend:'초월검기',signature:rivals[p.signature]?.signature,career:style?.name,moon:'잔월비검'}[kind];
 }

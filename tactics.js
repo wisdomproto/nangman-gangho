@@ -38,7 +38,7 @@ export function applyPlans(p,routes,gear,save){
 }
 
 const maxLogs=8;
-const validKey=new Set([...gearArts.map(a=>'set:'+a.id),...scrolls.flatMap((s,i)=>s.id==null?['journey:'+i]:[]),'basic','counter','tempest','moon','signature','career',
+const validKey=new Set([...gearArts.map(a=>'set:'+a.id),...scrolls.flatMap((s,i)=>s.id==null?['journey:'+i]:[]),'basic','counter','tempest','ascend','moon','signature','career',
   ...books.map((_,id)=>'art:'+id),...pairs.map(q=>'pair:'+q.id)]);
 const positive=v=>Number.isFinite(v)&&v>=0;
 function validPhase(s){
@@ -85,7 +85,7 @@ export function finishPhase(g,time){
 function title(g){
   const d=g.trial;
   if(!d)return (g.info.map+1)+'-'+g.info.stage+' '+(g.elite?g.name:g.info.act.name);
-  if(d.kind==='endless')return d.name;
+  if(d.kind==='endless')return d.week==null?d.name:d.name+' · '+g.endless.rule.name;
   if(d.kind==='journey')return '강호행 · '+journeyModes[d.mode]+' '+d.level+'길 · '+d.name;
   if(d.kind==='career')return d.name+' · '+d.target;
   if(d.target)return routes[g.route]+' · '+d.target;

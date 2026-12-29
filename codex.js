@@ -1,3 +1,4 @@
+import {spareCount} from './gear-plans.js';
 import {isRelic,relicSeries} from './gear-arts.js';
 import {advanced,artRate,studyPaths,pathRanks,tier,bookProgress} from './masters.js';
 import {accessible} from './chapter-unlocks.js';
@@ -204,9 +205,9 @@ export function requirements(p,i){
   const [,lv,slot,grade,stage,prior]=syllabus[i],progress=bookProgress(p,i);
   const {level,have,left}=progress;
   const base=lessonGear[i],advanced=base!==undefined;
-  const spare=id=>p.bag[slot][id]>Number(p.wear[slot]===id);
+  const spare=id=>spareCount(p,slot,id)>0;
   const item=advanced&&!spare(base)&&spare(base+variantOffset)?base+variantOffset:base;
-  const copies=advanced?p.bag[slot][item]-Number(p.wear[slot]===item):0;
+  const copies=advanced?spareCount(p,slot,item):0;
   const equipment=advanced?copies>0:p.bag[slot].some((n,id)=>n>0&&gearGrade(id)>=grade);
   const reached=cleared(p)>=stage,trained=prior===undefined||!!p.owned[prior];
   const checks=prior===undefined?[reached]:[equipment,p.level>=lv,reached,trained];

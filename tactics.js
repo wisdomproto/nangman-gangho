@@ -1,3 +1,4 @@
+import {validGear,sameGear,readGearPlans} from './gear-plans.js';
 import {gearArts} from './gear-arts.js';
 import {scrolls,paths as journeyModes} from './journey.js';
 import {artForm} from './awakening.js';
@@ -25,12 +26,23 @@ export function presetFor(p,route){
   return route==='boss'?presetFor(p,'gate'):p.preset;
 }
 
+// Routes and their equipment are applied together or not at all.
+export function applyPlans(p,routes,gear,save){
+  if(!Array.isArray(gear)||gear.length!==3)return false;
+  const next=readGearPlans(p,gear);
+  if(next.some((row,i)=>!row&&gear[i]!=null))return false;
+  const patch={routes:readRoutes(routes),presetGear:next};
+  if(!save({...p,...patch}))return false;
+  Object.assign(p,patch);
+  return true;
+}
+
 const maxLogs=8;
 const validKey=new Set([...gearArts.map(a=>'set:'+a.id),...scrolls.flatMap((s,i)=>s.id==null?['journey:'+i]:[]),'basic','counter','moon','signature','career',
   ...books.map((_,id)=>'art:'+id),...pairs.map(q=>'pair:'+q.id)]);
 const positive=v=>Number.isFinite(v)&&v>=0;
 function validPhase(s){
-  return s&&presetId(s.preset)&&typeof s.boss==='boolean'&&positive(s.time)&&positive(s.kills)&&positive(s.taken)&&
+  return s&&presetId(s.preset)&&(s.wear==null||validGear(s.wear))&&typeof s.boss==='boolean'&&positive(s.time)&&positive(s.kills)&&positive(s.taken)&&
     Array.isArray(s.arts)&&s.arts.length<=8&&s.arts.every(id=>Number.isInteger(id)&&books[id])&&
     Array.isArray(s.rows)&&s.rows.length<=validKey.size&&s.rows.every(row=>Array.isArray(row)&&
       row.length===4&&validKey.has(row[0])&&row.slice(1).every(positive));
@@ -48,7 +60,7 @@ export function readHistory(input){
 // Changing a form or link while hunting starts a new sample even with identical slots.
 export function sameFormation(g){
   const old=g.phase;
-  return old.preset===g.loadout.preset&&old.signature===g.p.signature&&old.path===g.p.path&&
+  return sameGear(old.wear,g.loadout.wear)&&old.preset===g.loadout.preset&&old.signature===g.p.signature&&old.path===g.p.path&&
     old.links===g.links.map(q=>q.id).join()&&
     old.arts.join()===activeDeck(g.loadout).filter(id=>id!=null).join()&&
     old.arts.every(id=>artForm(g.loadout,id)===(old.forms[id]??'base'));
@@ -56,7 +68,7 @@ export function sameFormation(g){
 export function newPhase(g,at){
   const arts=activeDeck(g.loadout).filter(id=>id!=null);
   const forms=Object.fromEntries(arts.map(id=>[id,artForm(g.loadout,id)]).filter(([,v])=>v!=='base'));
-  return {at,kills:g.kills,taken:0,rows:new Map(),boss:!!g.boss,preset:g.loadout.preset,arts,forms,
+  return {at,kills:g.kills,taken:0,rows:new Map(),boss:!!g.boss,preset:g.loadout.preset,wear:g.loadout.wear.slice(),arts,forms,
     links:g.links.map(q=>q.id).join(),signature:g.p.signature,path:g.p.path};
 }
 export function trackDamage(phase,id,removed,impact,crit){
@@ -67,8 +79,8 @@ export function trackDamage(phase,id,removed,impact,crit){
   row[1]+=removed;row[2]++;if(crit)row[3]++;
 }
 export function finishPhase(g,time){
-  const {at,kills,taken,rows,boss,preset,arts,forms}=g.phase;
-  return {time:Math.max(0,time-at),kills:g.kills-kills,taken,boss,preset,arts,forms,rows:[...rows.values()].map(r=>r.slice())};
+  const {at,kills,taken,rows,boss,preset,wear,arts,forms}=g.phase;
+  return {time:Math.max(0,time-at),kills:g.kills-kills,taken,boss,preset,wear:wear.slice(),arts,forms,rows:[...rows.values()].map(r=>r.slice())};
 }
 function title(g){
   const d=g.trial;

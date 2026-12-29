@@ -1,3 +1,4 @@
+import {gearFor,sameGear} from './gear-plans.js';
 import {syncSet,setCast,setContact,stepSpirit} from './set-combat.js';
 import {travelLoadout,scrolls} from './journey.js';
 import {createTravel,travelCast,travelContact,travelRetort} from './journey-combat.js';
@@ -43,12 +44,13 @@ export class Battle{
     const before=this.status?.max||0;
     if(this.style?.path!==this.p.path||this.style?.rank!==this.p.career.levels[this.p.path-1])resetStyle(this);
     const preset=this.live?presetFor(this.p,this.route):this.p.preset;
-    this.loadout=preset===this.p.preset?this.p:{...this.p,preset};
-    if(this.travel)this.loadout=travelLoadout(this.loadout,this.trial);
+    // Virtual equipment never overwrites the inventory's manual selection.
+    const wear=this.live?gearFor(this.p,preset):this.p.wear;
+    const profile=preset===this.p.preset&&wear===this.p.wear?this.p:{...this.p,preset,wear};
+    this.loadout=examProfile(this.travel?travelLoadout(profile,this.trial):profile,this.trial);
     this.links=activePairs(this.loadout);
-    const equipped=examProfile(this.loadout,this.trial);
-    this.status=stats(equipped);
-    syncSet(this,equipped.wear);
+    this.status=stats(this.loadout);
+    syncSet(this,this.loadout.wear);
     if(this.travel?.picks.has(8))this.status.resist*=.8;
     if(this.phase&&this.route==='hunt'&&!sameFormation(this)){
       this.phase=newPhase(this,this.time);
@@ -109,12 +111,15 @@ export class Battle{
     this.phases.push(finishPhase(this,time));
     if(this.boss){
       this.route='boss';
-      const previous=this.loadout.preset;
+      const previous=this.phase;
       this.refresh();
-      if(this.loadout.preset!==previous){
+      if(this.loadout.preset!==previous.preset){
         this.linkPulse=null;
         if(this.style)this.style.echo=null;
-        this.notify('보스전 · 편성 '+(this.loadout.preset+1)+' 전환',1.25);
+        const switched=!sameGear(previous.wear,this.loadout.wear);
+        if(switched&&this.outfit)this.outfit.pulse=this.time;
+        const name=switched?(this.outfit?this.outfit.art.set+' 세트':'혼합 장비'):'전환';
+        this.notify('보스전 · 편성 '+(this.loadout.preset+1)+' '+name,1.45);
       }
     }
     this.phase=newPhase(this,time);

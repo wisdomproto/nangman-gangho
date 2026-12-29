@@ -1,3 +1,5 @@
+import {fullSet} from './gear-arts.js';
+import {gearFor,unlockedGear,setPieces} from './gear-plans.js';
 import {source} from './damage-source.js';
 export {sourceName} from './damage-source.js';
 import {Battle} from './combat.js';
@@ -11,18 +13,43 @@ import {hasFortune} from './fortunes.js';
 
 export const duration=30,targets=15,hz=120;
 export const modes=['boss','pack'];
+// All three columns use identical arts, forms and links. Only this
+// detached match can project a full set that is missing from the bag.
+function copyFormation(profile,preset){
+  const p=structuredClone(profile);
+  p.decks=profile.decks.map(()=>profile.decks[preset].slice());
+  p.linkedArts=profile.decks.map(()=>profile.linkedArts[preset].slice());
+  p.artForms=profile.decks.map(()=>({...profile.artForms?.[preset]}));
+  p.wear=gearFor(profile,preset).slice();
+  p.presetGear=[null,null,null];
+  p.preset=0;
+  return p;
+}
+export function compareSets(profile,preset,choices=[],wounded=false){
+  if(!profile.decks[preset]||!activeDeck({...profile,preset}).some(id=>id!=null))return null;
+  const p=copyFormation(profile,preset),base=fullSet(p.wear)?.id;
+  const ids=[];
+  for(const id of [...choices,41,38,8,28,11]){
+    if(unlockedGear(p,id)&&id!==base&&!ids.includes(id))ids.push(id);
+    if(ids.length===2)break;
+  }
+  p.gearStudy={preset,ids,wounded};
+  return p;
+}
+export function trainingWear(profile,i){
+  const id=profile.gearStudy?.ids[i-1];
+  return id!=null&&unlockedGear(profile,id)?setPieces(id):gearFor(profile,i);
+}
+
 // Compare the same loadout with the bonus off and with each path enabled.
 // Only the detached preview is raised to the minimum unlock level.
 export function compareForms(profile,preset,id){
   if(!paths[id]||!canAwaken(profile,id)||!profile.owned[id]||!activeDeck({...profile,preset}).includes(id))return null;
-  const p=structuredClone(profile);
+  const p=copyFormation(profile,preset);
   p.autoArts[id]=true;
   const owned=tier(p,id);
   p.owned[id]=Math.max(p.owned[id],awakeningLevel*(awakeningLevel+1)/2);
   p.study={preset,id,level:tier(p,id),preview:owned<awakeningLevel};
-  p.decks=forms.map(()=>profile.decks[preset].slice());
-  p.linkedArts=forms.map(()=>profile.linkedArts[preset].slice());
-  p.artForms=forms.map(()=>({...profile.artForms?.[preset]}));
   for(const [i,key] of forms.entries()){
     p.preset=i;chooseForm(p,id,key);
   }
@@ -38,7 +65,7 @@ export function targetHealth(p){
 // local storage access or wall-clock timers. The renderer and the worker use the same steps.
 export function trainingMatch(profile,preset,mode,sound){
   const p=structuredClone(profile);
-  p.auto=true;p.preset=preset;
+  p.auto=true;p.preset=preset;p.wear=trainingWear(p,preset);
   const boss=mode==='boss',count=boss?1:targets;
   const hp=boss?1e14:targetHealth(p);
   const report={preset,mode,total:0,kills:0,hits:0,rows:{}};
@@ -56,7 +83,16 @@ export function trainingMatch(profile,preset,mode,sound){
       const e=g.spawn({x,y:boss?y:y+(rank-1)*71},boss?3:col===4?1:0,boss);
       Object.assign(e,{camp,hp,max:hp,next:Infinity,speed:boss?0:98+slot%4*6,
         stride:slot*.31,wake:g.time,sheet:'foes',type:e.kind});
-      if(boss){e.size=108;e.r=35;g.boss=e;g.haveBoss=true}
+      if(boss){
+        // Keep a very large health pool so an execute bonus can be tested for all 30 s.
+        if(p.gearStudy?.wounded){
+          e.hp=hp*.3;
+          // Already below the phase threshold. An enrage transition would
+          // re-enable the passive training target's attack timer.
+          g.second=true;
+        }
+        e.size=108;e.r=35;g.boss=e;g.haveBoss=true;
+      }
     }
   }
   const unawakened=p.study&&preset===0?p.study.id:null;
@@ -106,7 +142,7 @@ export function planMatches(p){
     const player={...p,preset};
     const deck=activeDeck(player);
     if(deck.every(id=>id==null))continue;
-    const key=JSON.stringify([deck,activePairs(player).map(q=>q.id),deck.map(id=>artForm(player,id)),!!p.study&&preset===0]);
+    const key=JSON.stringify([deck,trainingWear(p,preset),activePairs(player).map(q=>q.id),deck.map(id=>artForm(player,id)),!!p.study&&preset===0]);
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push(preset);
   }

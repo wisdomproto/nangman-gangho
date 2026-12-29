@@ -57,7 +57,7 @@ const p=restore(),view=$('view'),cover=$('cover'),canvas=$('field');
 const overlay=$('overlay'),content=$('content'),panel=$('panel');
 let battle=null,modal='',lastTime=0,accum=0,w,h,scale,ready=false,announcement=0;
 let draft,preview,pointer=null,afterScene=null,demoTick=null,repeatDemo=null;
-const menus=createMenus({p,show,refresh,sound,say,exit:close,openBounty:()=>bounties.home(null),
+const menus=createMenus({p,show,refresh,sound,say,exit:close,openBounty:()=>bounties.home(null),openStudy:(id,back)=>hall.open(id,back),
   launchExam(run){
     announcement=0;battle.begin(true,true,run);close();
   },
@@ -66,7 +66,9 @@ const menus=createMenus({p,show,refresh,sound,say,exit:close,openBounty:()=>boun
     repeatDemo=()=>{silenceArts();demoTick=practice(i,variant,mode);demoTick(0)};
     repeatDemo();
   }});
-const tactics=tacticsMenu({view,p,battle:()=>battle,save,refresh,sound});
+const tactics=tacticsMenu({view,p,battle:()=>battle,save,refresh,sound,onPlans(){
+  if(modal==='book'||modal==='gear')menus.redraw();
+}});
 const hall=trainingHall({p,show,content,sound,field:()=>battle.loadout,silence:silenceArts,say,back:()=>menus.home('book')});
 $('openHall').onclick=()=>{
   if(modal!=='book'||panel.dataset.page!=='library')return;

@@ -1,8 +1,9 @@
 import {scrolls} from './journey.js';
 import {formBadge,formPicker} from './awakening-ui.js';
 import {forms,formLabels,chooseForm,artForm,paths} from './awakening.js';
-import {crest} from './gear-arts.js';
-import {compareForms,duration,hz,targets,modes,planMatches,trainingMatch,targetHealth,sourceName} from './training.js';
+import {crest,fullSet,setOwned} from './gear-arts.js';
+import {gearTag,wearName,setShelf} from './gear-plans-ui.js';
+import {compareForms,compareSets,trainingWear,duration,hz,targets,modes,planMatches,trainingMatch,targetHealth,sourceName} from './training.js';
 import {activeDeck,canAwaken,artGrade,books,deck,studyOrder} from './codex.js';
 import {put,tier} from './progress.js';
 import {activePairs,pairs,changePair,unlocked,maintainPairs} from './links.js';
@@ -46,8 +47,9 @@ const labels={set:'세트',basic:'',career:'전직',signature:'절기',moon:'기
 
 export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}){
   let host,profile,results,worker,revision=0,mode,selected,sortBy,match,rate,paused,carry,untilUpdate,frame;
-  let draft,slot,baseline,details='';
-  const column=i=>profile.study?['각성 전','집중','광역'][i]:'편성 '+(i+1);
+  let draft,slot,baseline,returnToSet,details='';
+  const column=i=>profile.gearStudy?(i?wearName(trainingWear(profile,i)):'기준'):
+    profile.study?['각성 전','집중','광역'][i]:'편성 '+(i+1);
   const player=i=>withPreset(profile,i);
   const tabs=()=>`<div class="hallModes">${modes.map(k=>button(k,modesKo[k],'',`aria-pressed="${k===mode}"`)).join('')}</div>`;
   const presets=(op,edit=false)=>`<div class="hallPresets">${profile.decks.map((_,i)=>button(op+'-'+i,column(i),'tone'+i,
@@ -55,20 +57,22 @@ export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}
   const foot=(...items)=>`<div class="foot">${items.join('')}</div>`;
   const compareBtn=()=>button('compare','‹ 비교표','go secondary');
   const helpBtn=()=>button('help','?','hallHelp','aria-label="측정 기준"');
-  function open(){
+  function open(setId,returnTo){
     profile=structuredClone(p);
     selected=filled(profile,p.preset)?p.preset:Math.max(0,profile.decks.findIndex((_,i)=>filled(profile,i)));
-    mode='boss';sortBy=null;details='';
+    mode='boss';sortBy=null;details='';returnToSet=returnTo;
     show('sparring','무공 수련장','<div class="trainingHall"></div>');
     host=content.querySelector('.trainingHall');
     host.onchange=e=>{
       if(e.target.matches('.studySelect'))study(e.target.value);
+      if(e.target.matches('.gearSource'))testSets(+e.target.value,profile.gearStudy.ids);
     };
     host.onclick=e=>{
       const key=e.target.closest('[data-hall]')?.dataset.hall;
       if(key){sound('ui');command(key)}
     };
-    measure();
+    if(setId!=null&&filled(profile,selected))testSets(selected,[setId]);
+    else measure();
   }
   function stopWatch(){
     if(!match)return;
@@ -79,7 +83,7 @@ export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}
     worker?.terminate();worker=null;
     stopWatch();
     if(host)host.onclick=host.onchange=null;
-    host=profile=results=draft=frame=baseline=null;
+    host=profile=results=draft=frame=baseline=returnToSet=null;
   }
   function measure(){
     stopWatch();
@@ -88,7 +92,7 @@ export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}
     if(!jobs.length){compare();return}
     let complete=0;
     host.innerHTML=`<div class="hallBusy"><div>${activeDeck(player(selected)).map(art).join('')}</div>
-      <b>편성별 피해 측정 중</b><progress value="0" max="${jobs.length}"></progress>
+      <b>${profile.gearStudy?'세트별':'편성별'} 피해 측정 중</b><progress value="0" max="${jobs.length}"></progress>
       <small>보스전 · 다수전 각 ${duration}초</small></div>`;
     function accept({presets,report}){
       if(token!==revision)return;
@@ -122,6 +126,37 @@ export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}
     }catch{fallback()}
   }
 
+  function testSets(preset,ids=[],wounded=profile.gearStudy?.wounded??false){
+    const origin=baseline?.profile??profile;
+    if(!filled(origin,preset))preset=origin.decks.findIndex((_,i)=>filled(origin,i));
+    if(preset<0)return;
+    const next=compareSets(origin,preset,ids,wounded);
+    if(!next)return;
+    baseline??={profile,selected,results};
+    profile=next;
+    selected=ids[0]===fullSet(next.wear)?.id?0:1;
+    sortBy=null;
+    measure();
+  }
+  function setHeader(){
+    const {preset}=profile.gearStudy;
+    const source=baseline.profile;
+    const options=source.decks.map((_,i)=>`<option value="${i}" ${i===preset?'selected':''} ${filled(source,i)?'':'disabled'}>편성 ${i+1}</option>`).join('');
+    return `<div class="gearSourceRow">
+      <select class="gearSource" aria-label="세트 비교 기준 무공 편성">${options}</select>
+      <div><b>세트 비교</b><small>같은 무공 · 4부위 가상 장착</small></div>
+      ${helpBtn()}</div>`;
+  }
+  function pickSet(i){
+    const {ids}=profile.gearStudy;
+    const exclude=[fullSet(profile.wear)?.id,ids[2-i]];
+    host.innerHTML=`<div class="hallLine"><strong>비교할 세트 선택</strong>${gearTag(trainingWear(profile,i))}</div>
+      <p class="hallTip">보유하지 않은 세트도 시험할 수 있어요. 재료는 쓰지 않아요.</p>
+      <div class="hallScroll">${setShelf(profile,{current:ids[i-1],trial:true,exclude})}</div>
+      ${foot(compareBtn())}`;
+    host.querySelector('.planTile[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+  }
+  const returnBtn=()=>button('normal',returnToSet?'‹ 장비로':'‹ 편성 비교','go secondary');
   function studies(){
     const source=baseline?.profile??profile;
     return source.decks.flatMap((_,i)=>activeDeck(withPreset(source,i))
@@ -143,6 +178,13 @@ export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}
   }
   function summary(){
     const decks=profile.decks.map((_,i)=>{
+      if(profile.gearStudy){
+        const wear=trainingWear(profile,i),set=fullSet(wear);
+        const owned=i&&setOwned(profile,set.id)===4;
+        return button((i?'pick-':'preview-')+i,
+          `<b>${i?'비교 '+i+' ›':'기준'}</b>${gearTag(wear)}<small>${i?(owned?'보유':'체험'):'편성 '+(profile.gearStudy.preset+1)}</small>`,
+          'hallTeam setTeam tone'+i,`aria-label="${i?'비교 '+i+' 세트 변경':'기준 전투 보기'} · ${wearName(wear)}"`);
+      }
       if(profile.study){
         const path=paths[profile.study.id][forms[i]];
         return button('preview-'+i,`<b>${column(i)}</b><small>${path?.[0]??'보너스 없음'}</small>`,
@@ -152,7 +194,7 @@ export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}
       const edited=difference(profile,p,i);
       const icons=activeDeck(player(i)).map(art).join('');
       return button('edit-'+i,`<b>편성 ${i+1}${edited?'<em>시험</em>':p.preset===i?'<em>현재</em>':''}</b>
-        <span>${icons}</span>`,'hallTeam tone'+i,attrs);
+        <span>${icons}</span>${gearTag(trainingWear(profile,i))}`,'hallTeam tone'+i,attrs);
     }).join('');
     const rows=modes.map(k=>{
       const reports=results[k],best=Math.max(0,...reports.filter(Boolean).map(r=>r.total));
@@ -160,11 +202,16 @@ export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}
         const r=reports[i];
         if(!r)return '<span class="hallMissing">빈 편성</span>';
         const win=r.total===best&&best>0&&reports.filter(x=>x?.total===best).length===1&&reports.filter(Boolean).length>1;
+        let delta='';
+        if(profile.gearStudy&&reports[0].total>0){
+          const n=100*(r.total/reports[0].total-1);
+          delta=`<em class="hallChange ${n<0?'loss':''}">${i?(n===0?'동일':(n>0?'▲ ':'▼ ')+pct(Math.abs(n))):'기준 대비'}</em>`;
+        }
         return `<span class="tone${i}${win?' hallBest':''}" title="${exact(r.total)}">
           <b>${win?trophy:''}${amount(r.total)}</b>
-          <small>${k==='boss'?'초당 '+amount(r.total/duration):r.kills.toLocaleString('ko-KR')+'명 처치'}</small></span>`;
+          <small>${k==='boss'?'초당 '+amount(r.total/duration):r.kills.toLocaleString('ko-KR')+'명 처치'}</small>${delta}</span>`;
       }).join('');
-      return button(k,`<strong>${modesKo[k]}<small>총피해</small></strong>${cells}`,'hallTotals',`aria-pressed="${k===mode}"`);
+      return button(k,`<strong>${modesKo[k]}<small>${k==='boss'&&profile.gearStudy?.wounded?'체력 30%':'총피해'}</small></strong>${cells}`,'hallTotals',`aria-pressed="${k===mode}"`);
     }).join('');
     return `<div class="hallScore"><div class="hallDecks"><div><b>${duration}초</b>자동 전투</div>${decks}</div>${rows}</div>`;
   }
@@ -172,7 +219,8 @@ export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}
     const reports=results[mode],keys=new Set(reports.flatMap(r=>Object.keys(r.rows)));
     const score=key=>sortBy===null?reports.reduce((s,r)=>s+(r.rows[key]?.damage??0),0):reports[sortBy]?.rows[key]?.damage??0;
     const pinned=profile.study&&'art:'+profile.study.id;
-    const sorted=[...keys].sort((a,b)=>Number(b===pinned)-Number(a===pinned)||score(b)-score(a));
+    const first=key=>profile.gearStudy?key.startsWith('set:'):key===pinned;
+    const sorted=[...keys].sort((a,b)=>Number(first(b))-Number(first(a))||score(b)-score(a));
     const style=discipline(profile.path,1);
     const rows=sorted.map(key=>{
       const tag=key.split(':')[0],label=sourceName(key,profile,style);
@@ -218,24 +266,27 @@ export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}
     stopWatch();draft=null;
     const names=profile.decks.map((_,i)=>button('sort-'+i,column(i)+(sortBy===i?' ▾':''),'tone'+i,
         `aria-label="${column(i)} 피해순 정렬" aria-pressed="${sortBy===i}" ${results[mode][i]?'':'disabled'}`)).join('');
-    const comparing=!!profile.study;
-    const extra=!comparing&&studies().length?button('study','각성 비교','hallMinor hallPath'):'';
-    host.innerHTML=`${comparing?studyTitle():''}${summary()}
-      <div class="hallLine"><strong>무공별 기여도</strong>${helpBtn()}${extra}${tabs()}</div>
+    const comparing=!!profile.study||!!profile.gearStudy;
+    const wounded=profile.gearStudy?.wounded;
+    const extra=profile.gearStudy&&mode==='boss'?button('wounded','보스 체력 '+(wounded?'30%':'100%')+' ⇄','hallMinor hpOption',`aria-pressed="${wounded}"`):
+      comparing?'':button('sets','세트 비교','hallMinor hallSets',results[mode].some(Boolean)?'':'disabled')+
+      (studies().length?button('study','각성 비교','hallMinor hallPath'):'');
+    host.innerHTML=`${profile.gearStudy?setHeader():profile.study?studyTitle():''}${summary()}
+      <div class="hallLine hallTools"><strong>기여도</strong>${profile.gearStudy?'':helpBtn()}${extra}${tabs()}</div>
       <div class="hallColumns">${button('sort-all','무공'+(sortBy===null?' ▾':''),'',`aria-pressed="${sortBy===null}"`)}${names}</div>
       <div class="hallScroll">${contribution()}</div>
       <div class="hallTip">${comparisonTip()}</div>
-      ${foot(comparing?button('normal','‹ 편성 비교','go secondary'):button('back','‹ 무공','go secondary')+button('edit-'+selected,'시험 편성','go'),
+      ${foot(comparing?returnBtn():button('back',returnToSet?'‹ 장비로':'‹ 무공','go secondary')+button('edit-'+selected,'시험 편성','go'),
         button('watch','▶ 전투 보기','go green',results[mode].some(Boolean)?'':'disabled'))}`;
   }
 
   function help(){
     host.innerHTML=`<div class="hallRules hallScroll">
       <h3>측정 기준</h3>
-      ${profile.study?`<b>각성 전과 두 공격 방식</b><p>선택한 편성에서 ${books[profile.study.id].name}만 Lv.${profile.study.level}로 맞춰 자동 사용해요. 각성 전은 추가 단계 없이, 집중과 광역은 각성 보너스 1단계를 포함해요. 첫 줄의 막대는 기여도, 화살표는 각성 전과 비교한 이 무공의 피해 변화예요.</p>
+      ${profile.gearStudy?'<b>세트 비교</b><p>기준은 선택한 무공 편성의 장비예요. 비교 칸을 눌러 세트를 바꿔 보세요. 강화 단계와 전직 보너스는 무기 계열에 맞춰 계산해요. 보스 체력을 30%로 바꾸면 흑월 등 체력이 낮은 적에게 강한 효과도 확인할 수 있어요. 체험한 장비는 가방에 들어오지 않아요.</p>':profile.study?`<b>각성 전과 두 공격 방식</b><p>선택한 편성에서 ${books[profile.study.id].name}만 Lv.${profile.study.level}로 맞춰 자동 사용해요. 각성 전은 추가 단계 없이, 집중과 광역은 각성 보너스 1단계를 포함해요. 첫 줄의 막대는 기여도, 화살표는 각성 전과 비교한 이 무공의 피해 변화예요.</p>
       ${Object.values(paths[profile.study.id]).map(([name,text])=>'<b>'+name+'</b><p>'+text+'</p>').join('')}`:
       '<b>편성을 비교하는 법</b><p>위쪽 무공 아이콘을 누르면 시험 편성을 바꿀 수 있어요. 편성 번호를 누르면 피해순으로 정렬되고, 무공을 누르면 타격 수와 정확한 피해가 보여요.</p>'}
-      <b>${duration}초 자동 전투</b><p>현재 장비, 동료, 전직, 절기와 기연을 그대로 써요. 치명타 판정에 쓰는 난수 순서는 편성마다 같아요. 자동 사용을 꺼 둔 무공은 시전하지 않아요.</p>
+      <b>${duration}초 자동 전투</b><p>편성별 장비와 현재 동료, 전직, 절기, 기연을 적용해요. 치명타 판정에 쓰는 난수 순서는 편성마다 같아요. 자동 사용을 꺼 둔 무공은 시전하지 않아요.</p>
       <b>보스전 · 한 명에게 집중</b><p>쓰러지지 않는 보스를 상대해요. 총피해를 ${duration}으로 나누면 초당 피해예요.</p>
       <b>다수전 · ${targets}명 유지</b><p>현재 관문 일반 적 기준으로 한 명당 체력은 ${amount(targetHealth(profile))}이에요. 적이 쓰러지면 새 적이 합류해요. 남은 체력보다 큰 피해는 남은 만큼만 세요.</p>
       <b>무공별 기여도</b><p>각 무공의 피해를 그 편성의 총피해로 나눈 값이에요. 화상은 원래 무공에, 조합 추가타는 조합에 포함해요. 절기와 전직의 추가 피해는 따로 세요.</p>
@@ -284,9 +335,9 @@ export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}
       <div class="hallStage"><canvas width="960" height="540" aria-label="${modesKo[mode]} ${column(selected)} 자동 전투"></canvas>
         <b class="hallTimer"></b><span hidden>수련 종료</span><i></i></div>
       <div class="hallResult"><span>총피해<b></b></span><span>초당 피해<b></b></span><span>${mode==='pack'?'처치 수':'타격 수'}<b></b></span></div>
-      <div class="hallLine"><strong>${profile.study?books[profile.study.id].name:'피해 순위'}</strong>${button('pause','일시 정지','hallMinor')+button('rate',rate+'×','hallMinor')+button('retry','다시 시작','hallMinor')}</div>
+      <div class="hallLine"><strong>${profile.gearStudy&&mode==='boss'&&profile.gearStudy.wounded?'보스 체력 30%':profile.study?books[profile.study.id].name:'피해 순위'}</strong>${button('pause','일시 정지','hallMinor')+button('rate',rate+'×','hallMinor')+button('retry','다시 시작','hallMinor')}</div>
       <div class="hallScroll hallLive"></div>
-      ${foot(compareBtn(),profile.study?button('normal','편성 비교','go'):button('edit-'+selected,'시험 편성','go'))}`;
+      ${foot(compareBtn(),profile.study||profile.gearStudy?returnBtn():button('edit-'+selected,'시험 편성','go'))}`;
     frame=host.querySelector('canvas');
     tick(0);
   }
@@ -329,10 +380,23 @@ export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}
       return;
     }
     switch(op){
-      case 'back':back();break;
+      case 'back':(returnToSet??back)();break;
+      case 'sets':testSets(selected);break;
+      case 'wounded':{
+        const {preset,ids,wounded}=profile.gearStudy,target=selected;
+        testSets(preset,ids,!wounded);selected=target;break;
+      }
+      case 'pick':selected=i;pickSet(i);break;
+      case 'candidate':{
+        const ids=profile.gearStudy.ids.slice(),target=selected;
+        ids[target-1]=i;
+        testSets(profile.gearStudy.preset,ids);
+        selected=target;break;
+      }
       case 'study':study();break;
       case 'preview':selected=i;rate=1;watch();break;
       case 'normal':
+        if(returnToSet){returnToSet();break}
         ({profile,selected,results}=baseline);
         baseline=null;sortBy=null;details='';compare();break;
       case 'form':

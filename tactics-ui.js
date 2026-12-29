@@ -1,10 +1,13 @@
+import {fullSet} from './gear-arts.js';
+import {gearTag,gearStrip,wearName,setShelf} from './gear-plans-ui.js';
+import {setPieces,sameGear,readGearPlans} from './gear-plans.js';
 import {activeDeck,books,isSupport} from './codex.js';
 import {artForm} from './awakening.js';
 import {discipline} from './discipline.js';
 import {amount,pct,sourceIcon} from './training-ui.js';
 import {sourceName} from './damage-source.js';
 import {bountyOpen} from './bounty.js';
-import {routes,presetFor,usable,battleReport,totals} from './tactics.js';
+import {applyPlans,routes,presetFor,usable,battleReport,totals} from './tactics.js';
 
 const seconds=n=>n.toFixed(1)+'초';
 const safe=text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -19,7 +22,22 @@ export function tacticsNav(p){
   return `<div class="tacticsNav"><button data-strategy="setup"><i aria-hidden="true">⇄</i> 자동 편성${hunt}</button>
     <button data-strategy="reports">${icon} 전투 분석</button></div>`;
 }
-function setup(p,draft){
+function pickEquipment(p,i,plan){
+  const pinned=!!plan,wear=plan??p.wear;
+  return `<div class="tacticScroll">
+    <div class="planHeading"><button data-cancel-plan aria-label="편성 목록으로">‹</button>
+      <b>편성 ${i+1} · 장비 선택</b></div>
+    <div class="planHero">${gearStrip(wear)}<div>${gearTag(wear)}<small>${pinned?'고정 장비':'장비창 연동'}</small></div></div>
+    <div class="bindOptions">
+      <button data-bind-set="follow" aria-pressed="${!pinned}"><b>장비창 연동</b><small>장착할 때마다 변경</small></button>
+      <button data-bind-set="worn" aria-pressed="${sameGear(plan,p.wear)}"><b>현재 장비 고정</b><small>${wearName(p.wear)} · 지금 착용한 4부위</small></button>
+    </div>
+    <h4>완성 세트 고정<span>4부위 보유</span></h4>
+    ${setShelf(p,{current:pinned?fullSet(plan)?.id:null})}
+    <p>고정한 장비는 다른 편성과 공유해요. 합성이나 무공 습득에 쓸 때도 마지막 한 개는 남겨요.</p>
+    </div><div class="tacticFoot"><button data-cancel-plan>‹ 편성 목록</button></div>`;
+}
+function setup(p,draft,plans){
   const enabled=p.decks.map((_,i)=>usable(p,i));
   const presets=p.decks.map((_,i)=>{
     const profile={...p,preset:i};
@@ -28,7 +46,11 @@ function setup(p,draft){
       const form=artForm(profile,id);
       return `<span class="${form}">${sourceIcon('art:'+id)}${form==='base'?'':'<small>'+(form==='focus'?'집중':'광역')+'</small>'}</span>`;
     }).join('');
-    return `<div><b>편성 ${i+1}</b><div class="formationStrip">${cells}</div>${enabled[i]?i===p.preset?'<em>기본</em>':'':'<em>비어 있음</em>'}</div>`;
+    const fixed=plans[i],wear=fixed??p.wear;
+    return `<div><b>편성 ${i+1}${enabled[i]?i===p.preset?'<em>기본</em>':'':'<em>비어 있음</em>'}</b>
+      <div class="formationStrip">${cells}</div>
+      <button data-plan="${i}" class="planEdit${fixed?' fixed':''}" aria-label="편성 ${i+1} 장비 변경 · ${wearName(wear)} ${fixed?'고정':'연동'}">
+        ${gearTag(wear)}<small>${fixed?'고정':'연동'} ›</small></button></div>`;
   }).join('');
   const sections=[['전장',['hunt','gate','boss','journey',...(bountyOpen(p)?['bounty']:[])]],['던전',['gold','xp','chase','mine','archive']],['대련',['career','rival','hermit']]];
   const rows=sections.map(([title,keys])=>`<h4>${title}</h4>`+keys.map(k=>{
@@ -40,9 +62,10 @@ function setup(p,draft){
     return `<div class="tacticRoute"><b>${routes[k]}</b>${buttons}</div>`;
   }).join('')).join('');
   return `<div class="tacticScroll">
+    <div class="planHint">무공 편성<span>장비를 눌러 변경 ›</span></div>
     <div class="deckPreview">${presets}</div>
-    <p>기본은 무공 메뉴에서 선택한 편성이에요. 5·10관은 마지막 무리에서 보스용 편성으로 바뀌어요.</p>
-    ${rows}<p>비어 있는 편성은 건너뛰어요. 보스는 소탕 편성을, 나머지는 기본 편성을 사용해요.</p>
+    <p>연동하면 장비창을 따라가요. 5·10관은 보스 등장 시 무공과 장비가 함께 바뀌어요.</p>
+    ${rows}<p>기본은 무공 화면에서 선택한 편성이에요. 빈 편성은 건너뛰어요. 전직 시험에서는 시험 무기가 우선이에요.</p>
     </div><div class="tacticFoot"><button data-reset>모두 기본</button><button data-apply>적용하기</button></div>`;
 }
 
@@ -93,6 +116,8 @@ function compare(r,prior){
 function breakdown(r,index,prior){
   const list=index<0?r.phases:[r.phases[index]],s=totals(list);
   const used=[...new Set(list.map(a=>a.preset+1))].join(' → ');
+  const outfits=list.filter((s,i)=>s.wear&&!sameGear(s.wear,list[i-1]?.wear));
+  const gear=outfits.map(s=>gearTag(s.wear)).join(' → ');
   const diff=compare(r,prior);
   const arts=new Set(list.flatMap(a=>a.arts));
   const rows=s.rows.map(({key,damage,hits,crits})=>{
@@ -112,6 +137,7 @@ function breakdown(r,index,prior){
   const empty=[...arts].filter(id=>!isSupport(id)).map(id=>books[id].name);
   return `<div class="fightHead">
       <div><b>${index===-1?'전체 전투':phasesOf(r)[index]}</b><span>편성 ${used}</span><strong>${duration(s.time)}</strong></div>
+      ${gear?'<div class="fightWear">'+gear+(outfits.length===1?gearStrip(outfits[0].wear):'')+'</div>':''}
       <section><div>가한 피해<b>${amount(s.damage)}</b></div>
         <div>초당 피해<b>${amount(s.time?s.damage/s.time:0)}</b></div>
         <div>받은 피해<b>${s.taken.toLocaleString('ko-KR')}</b></div></section>
@@ -134,8 +160,8 @@ function history(records,pos,phase){
     <div class="tacticScroll">${breakdown(r,phase,prior)}<p>이 기기에 최근 8전까지 저장해요.</p></div>`;
 }
 
-export function tacticsMenu({view,p,battle,save,refresh,sound}){
-  let layer,records,pos,phase,draft,dimmed,opener;
+export function tacticsMenu({view,p,battle,save,refresh,sound,onPlans}){
+  let layer,records,pos,phase,draft,plans,editing,dimmed,opener;
   function dismiss(){
     layer.remove();layer=null;
     for(const node of dimmed)node.inert=false;
@@ -145,20 +171,21 @@ export function tacticsMenu({view,p,battle,save,refresh,sound}){
   function render(options){
     const tab=options?'setup':'reports';
     for(const b of layer.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',b.dataset.tab===tab);
-    layer.querySelector('.tacticPage').innerHTML=options?setup(p,draft):history(records,pos,phase);
+    editing=null;
+    layer.querySelector('.tacticPage').innerHTML=options?setup(p,draft,plans):history(records,pos,phase);
   }
   function open(button){
     if(layer)return;
     const g=battle();
     if(!g)return;
-    opener=button;draft={...p.routes};phase=-1;pos=0;
+    opener=button;draft={...p.routes};plans=readGearPlans(p,p.presetGear);phase=-1;pos=0;
     records=p.battleLog.slice();
     if(g.phase&&!g.lane)records.push(battleReport(g));
     dimmed=[...view.children].filter(node=>!node.inert);
     for(const n of dimmed)n.inert=true;
     layer=document.createElement('div');
     layer.className='itemVeil strategy';layer.role='dialog';
-    layer.setAttribute('aria-modal','true');layer.setAttribute('aria-label','무공 편성과 실전 분석');
+    layer.setAttribute('aria-modal','true');layer.setAttribute('aria-label','무공·장비 편성과 실전 분석');
     layer.innerHTML=`<div class="popupBody">
       <div class="tacticTop"><button data-tab="setup">자동 편성</button>
       <button data-tab="reports">전투 분석</button><button data-close aria-label="닫기">×</button></div>
@@ -175,6 +202,18 @@ export function tacticsMenu({view,p,battle,save,refresh,sound}){
       sound('ui');
       if(!b||b.hasAttribute('data-close'))return dismiss();
       if(b.dataset.tab)return render(b.dataset.tab==='setup');
+      if(b.dataset.plan!=null){
+        editing=+b.dataset.plan;
+        layer.querySelector('.tacticPage').innerHTML=pickEquipment(p,editing,plans[editing]);
+        layer.querySelector('[data-cancel-plan]').focus({preventScroll:true});return;
+      }
+      if(editing!=null&&(b.hasAttribute('data-cancel-plan')||b.dataset.bindSet!=null)){
+        const i=editing,key=b.dataset.bindSet;
+        if(key!=null)plans[i]=key==='follow'?null:key==='worn'?p.wear.slice():setPieces(+key);
+        render(true);
+        layer.querySelector('[data-plan="'+i+'"]').focus({preventScroll:true});
+        return;
+      }
       if(b.dataset.phase){
         phase=+b.dataset.phase;render(false);
         layer.querySelector('[data-phase="'+phase+'"]').focus({preventScroll:true});return;
@@ -184,14 +223,13 @@ export function tacticsMenu({view,p,battle,save,refresh,sound}){
         if(choice==='-1')delete draft[route];else draft[route]=+choice;
         for(const opt of b.parentElement.querySelectorAll('button'))opt.setAttribute('aria-pressed',opt===b);
       }else if(b.hasAttribute('data-reset')){
-        draft={};render(true);
+        draft={};plans=[null,null,null];render(true);
       }else if(b.hasAttribute('data-apply')){
-        if(!save({...p,routes:draft})){
+        if(!applyPlans(p,draft,plans,save)){
           b.textContent='저장 실패 · 재시도';return;
         }
-        p.routes=draft;
         dismiss();
-        for(const n of view.querySelectorAll('.tacticsNav'))n.outerHTML=tacticsNav(p);
+        onPlans?.();
         // On a defeat screen a revival still belongs to the original fight.
         if(!g.lane)refresh();
         sound('equip');

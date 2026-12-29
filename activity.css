@@ -1629,8 +1629,8 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 }
 
 /* Training hall: outcome rows stay above the scrollable damage breakdown. */
-#openHall{display:none}
-#view #panel[data-page=library] #openHall{
+#openHall,#gearStrategy{display:none}
+#view #panel[data-page=armory] #gearStrategy,#view #panel[data-page=library] #openHall{
   position:absolute;display:block;z-index:2;top:6px;left:13px;min-height:40px;padding:2px 14px 3px;
   border-radius:13px;border:2px solid #5b281b;background:linear-gradient(#fff6b9,#ffb740);color:#552312;
   box-shadow:inset 0 2px #fffad5,0 3px #532115;font-size:19px
@@ -1846,8 +1846,8 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 .deckPreview>div{display:flex;align-items:center;gap:10px;font-size:18px}
 .deckPreview>div+div{margin-top:5px}
 .deckPreview .formationStrip{display:flex;gap:4px}
-.deckPreview i{display:block;width:30px;height:30px;border-radius:7px;border:1px solid #e7b779}
-.deckPreview i:empty:not(.glyph){background:#38201c;border-color:#87563c}
+.deckPreview .formationStrip i{display:block;width:30px;height:30px;border-radius:7px;border:1px solid #e7b779}
+.deckPreview .formationStrip i:empty:not(.glyph){background:#38201c;border-color:#87563c}
 .deckPreview em{margin-left:auto;color:#ffdd8a;font-size:16px}
 .tacticRoute,.phaseNav{
   border:2px solid #d99959;box-shadow:0 2px #eab977;padding:5px;
@@ -1870,7 +1870,7 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 .phaseNav{grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
 .phaseNav button{line-height:1.2;font-size:17px;min-height:55px}
 .fightHead>div{display:flex;gap:12px;align-items:center;margin-bottom:10px;font-size:21px}
-.fightHead span{border-radius:7px;padding:3px 8px;background:#381b19;color:#ffdc8c;font-size:17px}
+.fightHead>div:first-child span{border-radius:7px;padding:3px 8px;background:#381b19;color:#ffdc8c;font-size:17px}
 .fightHead strong{margin-left:auto;color:#ffda7f}
 .fightHead section{display:flex;color:#efc69f;font-size:16px;text-align:center}
 .fightHead section div{flex:1}
@@ -1899,7 +1899,7 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 #view:not(.portrait) .phaseNav button{min-height:43px}
 
 .formationStrip span{position:relative}
-.deckPreview small{position:absolute;bottom:-1px;right:-1px;font-size:13px;line-height:17px;
+.deckPreview .formationStrip small{position:absolute;bottom:-1px;right:-1px;font-size:13px;line-height:17px;
   width:27px;text-align:center;border-radius:5px;color:white;background:#9b3041;box-shadow:0 0 0 1px #fddbad}
 .deckPreview .sweep small{background:#135b8b}
 .fightTip .comparison{color:#116759}
@@ -2096,3 +2096,81 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
  background:linear-gradient(#ffeca2,#ffae35);color:#5c241c;box-shadow:0 0 0 2px #562719}
 #view .setPart.craftable:disabled i{display:none}
 #view .setPart.craftable:disabled .glyph{outline-color:#90352b}
+
+/* Equipment attached to combat presets. */
+.setActions{display:grid;gap:6px;margin-left:auto}
+.setShowcase .setActions .setMode{margin:0;min-height:42px;padding:5px 11px}
+.setShowcase .setActions .setTest{background:linear-gradient(#ffefad,#ffb13c);color:#572418;border-color:#9d5428;box-shadow:0 2px #411929}
+.gearTag,.planItems{display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1.05;white-space:nowrap}
+.gearTag .gearCrest{width:30px;box-shadow:0 0 0 1px #e5b16d}
+.mixSeal{font-style:normal;text-align:center;font-size:20px;line-height:26px;color:#ffd989;width:26px;border-radius:50%;background:#653023;box-shadow:0 0 0 1px #e8af52}
+.planItems .glyph{display:block;width:44px;height:44px;box-shadow:0 0 0 2px #dd9b55;border-radius:10px}
+.planHint,.planHeading,.gearSourceRow,.planHero,.planEdit,.bindOptions{display:flex;align-items:center;gap:9px}
+.planHint{justify-content:space-between;margin:1px 4px 8px;font-size:21px}
+.planHint span,.planHero small{font-size:17px}
+.strategy .deckPreview{padding:10px 12px}
+.strategy .deckPreview>div{gap:6px;min-height:56px}
+.strategy .deckPreview>div+div{border-top:1px solid #ffd29435;margin-top:3px;padding-top:4px}
+.strategy .deckPreview>div>b{width:51px;flex:none;text-align:center;white-space:nowrap}
+.strategy .deckPreview em{display:block;font-size:14px;margin:0}
+.strategy .deckPreview .formationStrip{gap:3px;flex:1;justify-content:start}
+.strategy .formationStrip i{width:25px;height:25px}
+.strategy .formationStrip span small{font-size:11px}
+.planEdit{padding:5px 7px;gap:7px;min-width:120px;min-height:48px;border:2px solid #f8bc63;border-radius:11px;justify-content:space-between;
+  background:linear-gradient(#fff5c4,#ffca68);color:#582716;box-shadow:0 3px #3e1b18;font-size:18px}
+.planEdit.fixed{color:#fff8d8;background:linear-gradient(#177f75,#095855);border-color:#6fdbbc}
+.planEdit small{font-size:15px}
+.planEdit .gearCrest{width:29px;box-shadow:0 0 0 1px #7c4920}
+.planHeading{font-size:23px;margin-bottom:10px}
+.planHeading button{font:700 30px/1 sans-serif;width:46px;height:42px;color:#6d3620;border:2px solid #b57538;border-radius:12px;background:#ffedbb}
+.planHero{padding:13px 17px;justify-content:space-between;border-radius:16px;color:#ffeacd;background:linear-gradient(115deg,#452232,#723538);border:3px solid #562817}
+.planHero>div{display:grid;place-items:center;gap:6px;font-size:23px}
+.planHero small{color:#ffd887}
+.bindOptions{margin-top:12px}
+.bindOptions button{flex:1;padding:10px 4px;color:#622f19;font-size:20px;border:2px solid #b27a3c;background:#fff7dd;border-radius:14px;box-shadow:0 2px #97542e}
+.bindOptions button[aria-pressed=true]{background:#126957;color:#eaffec;border-color:#0d5547}
+.bindOptions small{display:block;padding-top:4px;font-size:16px}
+.planShelf{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:3px 2px 8px;align-content:start}
+#view .planTile{position:relative;display:flex;align-items:center;gap:12px;min-height:77px;padding:9px 10px 10px 12px;
+  background:linear-gradient(114deg,color-mix(in srgb,var(--qi) 18%,#281625),#371c27 85%);border:2px solid #864120;
+  box-shadow:inset 0 0 0 1px #edb57275,0 3px #b2703a;color:var(--qi);border-radius:14px;text-align:left}
+.planTile .gearCrest{width:47px;box-shadow:0 0 0 2px #482028,0 0 0 3px var(--rim,#eab369)}
+.planTile>span{display:grid;gap:4px;flex:1}
+.planTile b{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:21px;line-height:1;font-weight:400}
+.planTile em{font-size:17px;line-height:1.1;font-style:normal;color:#ffefd9}
+.planTile small{color:#ffe7b9;font-size:14px;border-radius:6px;padding:4px 6px;background:#140f1c88}
+#view .planTile[aria-pressed=true]{border-color:#0b725f;box-shadow:0 0 0 2px #26ac80,0 3px #b2703a}
+.planTile[aria-pressed=true] small{background:#7cecc3;color:#064d3c}
+.planTile:disabled{opacity:.58;filter:saturate(.4)}
+.strategy .fightHead .fightWear{justify-content:center;gap:12px;margin:8px 0 2px;color:#ffdc95;font-size:19px}
+.fightWear .planItems .glyph{width:32px;height:32px;border-radius:7px;box-shadow:0 0 0 1px #dd9b55}
+
+/* Equal-conditions set comparisons in the training hall. */
+.hallDecks .hallTeam{gap:5px}
+.hallTeam .gearTag{width:auto;align-items:center;flex-wrap:nowrap;font-size:16px;gap:5px;color:#fff1cf}
+.hallTeam .gearTag :is(.gearCrest,.mixSeal){width:23px;line-height:23px;font-size:15px}
+.hallTeam.setTeam{padding:7px 2px 9px;gap:4px}
+.hallTeam.setTeam .gearTag{font-size:22px}
+.hallTeam.setTeam .gearCrest{width:35px}
+.hallTeam.setTeam small{font-size:15px;color:#ffe0a0}
+.trainingHall .hallTools{gap:6px}
+.trainingHall .hallTools :is(.hallMinor,.hallPath){margin:0;white-space:nowrap;padding-inline:11px}
+.trainingHall .hallLine .hallSets{background:linear-gradient(#247c74,#105250);border-color:#0c4c44;box-shadow:0 2px #052a29;color:#fff7c9}
+.hallTools .hallModes{margin-left:auto}
+.hallTools .hallHelp{margin-right:0}
+.gearSourceRow{margin:0 1px 11px;gap:13px}
+.gearSourceRow .gearSource{font:inherit;font-size:20px;padding:6px 13px;border-radius:13px;border:2px solid #a05426;min-height:48px;background:#fff6d0;color:#572119}
+.gearSourceRow b{font-size:21px;display:block}
+.gearSourceRow small{font-size:16px}
+.gearSourceRow .hallHelp{margin-left:auto;width:42px;height:42px;border:2px solid #944925;background:linear-gradient(#fff3b7,#ffb03d);border-radius:50%;font-size:23px}
+.hallTotals .hallChange{display:block;font-style:normal;color:#0b6b55;font-size:15px;line-height:1.2}
+.hallTotals .hallChange.loss{color:#ab351e}
+.hallTotals:has(.hallChange){min-height:77px}
+.trainingHall .hallScroll:has(.planShelf){margin-top:10px;padding:4px 5px;background:none;border:none}
+#view.compact .hallTeam{gap:3px;padding-block:6px}
+#view.compact .hallTotals:has(.hallChange){min-height:67px}
+#view.compact .gearSourceRow{margin-bottom:7px}
+
+.trainingHall .hpOption[aria-pressed=true]{background:#923a30;border-color:#682316;color:#fff1c7}
+#view #panel[data-page=armory] #back:not([hidden]) ~ #gearStrategy{display:none}
+#view.portrait.compact.menuOpen:has(#panel[data-school]) #stage{width:max-content;white-space:nowrap}

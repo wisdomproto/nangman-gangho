@@ -3,7 +3,8 @@ import {accessible} from './chapter-unlocks.js';
 import {worldAlert} from './village.js';
 import {readBounty} from './bounty.js';
 import {readJourney} from './journey.js';
-import {readRoutes,readHistory} from './tactics.js';
+import {readGearPlans,reserved,spareCount,gearFor} from './gear-plans.js';
+import {readRoutes,readHistory,presetFor} from './tactics.js';
 import {restoreForms} from './awakening.js';
 import {readEncounters,fieldFortune,hasFortune,spiritFriend} from './fortunes.js';
 import {learnedSignature,rivals,canUseForm} from './rivals.js';
@@ -73,7 +74,7 @@ export function fresh(){
     autoArts:techniques.map(()=>true),fieldKills:0,continuous:false,owned:books.map((_,i)=>Number(i===12||i===13)),pages:empty(books.length),bag:parts.map(bagRow),wear:empty(4),
     draws:0,summon:defaultSummon(),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
     optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
-    journey:readJourney(),bounty:readBounty(),routes:{},battleLog:[],huntLoot:emptyHunt(),seenPairs:{},legacyAwakened:[],artForms:[{},{},{}],linkedArts:[[],[],[]],preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,
+    journey:readJourney(),bounty:readBounty(),routes:{},presetGear:[null,null,null],battleLog:[],huntLoot:emptyHunt(),seenPairs:{},legacyAwakened:[],artForms:[{},{},{}],linkedArts:[[],[],[]],preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,
     showHints:true,showMap:false,haptics:false,keepAwake:true,challengeTaught:false,xpCurve:2};
   resetPeriods(player);return player;
 }
@@ -179,6 +180,7 @@ export function restore(){
     p.journey=readJourney(prior.journey);
     p.bounty=readBounty(prior.bounty);
     p.routes=readRoutes(prior.routes);
+    p.presetGear=readGearPlans(p,prior.presetGear);
     p.battleLog=readHistory(prior.battleLog);
     // Only saves predating chapter gates can inherit an early awakening.
     p.legacyAwakened=accessible(p,'awakening')?[]:books.flatMap((_,i)=>
@@ -245,7 +247,8 @@ export const ranks=[0,2,5,10,30,60,100];
 // inventory intact, including on defeat, retreat or an interrupted session.
 export function trialWeapon(p,path){
   const s=examState(p,path).school,match=g=>gearLine(g)===s.family;
-  if(match(p.wear[0]))return {id:p.wear[0],label:'착용 중'};
+  const weapon=gearFor(p,presetFor(p,'career'))[0];
+  if(match(weapon))return {id:weapon,label:weapon===p.wear[0]?'착용 중':'편성 무기'};
   const owned=inventoryOrder(p).findLast(g=>match(g)&&p.bag[0][g]>0);
   return {id:owned??s.family*grades.length,label:owned===undefined?'시험용 대여':'시험 중 장착'};
 }
@@ -433,7 +436,7 @@ function highest(row,current){
   return best;
 }
 export const recommended=p=>p.bag.map((row,i)=>highest(row,p.wear[i]));
-export const gearAlert=p=>forgeAlerts(p).any||p.bag.some(a=>a.some((n,i)=>canFuse(i,n,p.level)))||
+export const gearAlert=p=>forgeAlerts(p).any||p.bag.some((a,s)=>a.some((n,i)=>n>=3&&canFuse(i,n-Number(reserved(p,s,i)),p.level)))||
   recommended(p).some((id,s)=>id!==p.wear[s]);
 export function best(p){
   const next=recommended(p),changed=next.filter((id,i)=>p.wear[i]!==id).length;
@@ -467,8 +470,10 @@ export function fusionPlan(p){
   let count=0;
   for(const [slot,arr] of bag.entries()){
     for(let i=0;i<arr.length-1;i++){
-      if(!canFuse(i,arr[i],p.level))continue;
-      const n=Math.floor(arr[i]/3);
+      if(arr[i]<3)continue;
+      const available=arr[i]-Number(reserved(p,slot,i));
+      if(!canFuse(i,available,p.level))continue;
+      const n=Math.floor(available/3);
       // A batch may use output of a previous step together with existing copies.
       steps.push({slot,id:i,n,fromPrevious:arr[i]-p.bag[slot][i]});
       arr[i]-=3*n;arr[i+1]+=n;count+=n;
@@ -620,8 +625,8 @@ function autoChoice(p,r){
   const {slot,id,first}=r,s=p.summon;
   if(shouldCompare(p,r))return 'compare';
   // Bag counts include the equipped copy and earlier drops in this batch.
-  if(first||!s.sell||(s.fusion&&p.bag[slot][id]<3))return 'keep';
-  const spare=p.bag[slot][id]-Number(p.wear[slot]===id);
+  if(first||!s.sell||(s.fusion&&p.bag[slot][id]<3+Number(reserved(p,slot,id))))return 'keep';
+  const spare=spareCount(p,slot,id);
   if(!spare&&lessonGear.some((item,i)=>item===id%variantOffset&&!p.owned[i]&&syllabus[i][2]===slot))return 'keep';
   return 'sell';
 }

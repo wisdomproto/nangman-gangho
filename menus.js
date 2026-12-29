@@ -1,3 +1,6 @@
+import {sameGear,gearFor} from './gear-plans.js';
+import {presetFor} from './tactics.js';
+import {jewel,gearIcon,wearName} from './gear-plans-ui.js';
 import {bountyOpen} from './bounty.js';
 import {gearArts,fullSet,crest,setOwned,isRelic,firstRelic} from './gear-arts.js';
 import {setAura} from './set-art.js';
@@ -22,7 +25,7 @@ import {loadForms,avatar,cell,spiritSprite,loadArt,atlas} from './actors.js';
 import {loadDuel} from './duel-art.js';
 import {prepareSpirits} from './render.js';
 import {save,stats,tier,deck,activeDeck,openSlots,slotLevels,assigned,put,learn,levelXP,levelUp,huntLevel,nextHuntGate,huntRoom,xpBonus,xpPerArt,studyOrder,syllabus,bookGroups,artGrade,rankedArts,requirements,nextLesson,
- parts,equipment as gear,inventoryOrder,craftRelic,gearSeries,variantOffset,gearLine,gearGrade,gearBonus,mythicFusionLevel,gearNames,gearPercent,setName,setSkill,sets,grades,equip,equipSet,best,recommended,combine,fusionPlan,salvage,salvageValue,
+ parts,equipment as gear,inventoryOrder,craftRelic,variantOffset,gearLine,gearGrade,gearBonus,mythicFusionLevel,gearNames,gearPercent,setName,setSkill,sets,grades,equip,equipSet,best,recommended,combine,fusionPlan,salvage,salvageValue,
  forgeFee,forgeOdds,enhance,optionFee,optionTables,optionLevel,optionGrade,paths,ranks,titles,friends,friendAvailable,cleared,fee,spare,train,roll,selectOptions,
  forgeIndex,forgeStep,forgeNames,forgeState,forgeDisplay,forgeValue,advanceForge,forgeAlerts,gearAlert,
  powerNames,trainingRate,trainingMax,canDraw,drawProgress,drawLevel,summonLevels,maxDrawLevel,drawCost,drawOdds,gradeOpensAt,
@@ -37,14 +40,7 @@ function artIcon(id,slotTag=null){
   return `<span class="rankIcon grade${artGrade(id)}${slotTag===null?'':' cover'}" role="img" aria-label="${rankLabel(id)} 등급">
     ${glyph(books[id].icon)}${slotTag||''}</span>`;
 }
-const jewel=i=>`<span class="glyph jewel${i===12?' ore':''}" style="--x:${i%6*20}%;--y:${[55.4,75.6,97.9][Math.floor(i/6)]}%"></span>`;
 const soulCount=p=>`<span class="soulCount"><i class="soulOre"></i>마혼석 ${p.bounty.souls}개</span>`;
-const gearIcon=(s,id)=>{
-  if(isRelic(id))return `<span class="glyph relicArt" style="--cx:${(id-firstRelic)*20}%;--cy:${(s+1)*20}%"></span>`;
-  const line=gearSeries(id),grade=gearGrade(id);
-  if(line)return `<span class="glyph gearArt ${['','blade','fist','crane','tiger','lotus'][line]}" style="background-position:${grade*20}% ${s*100/3}%"></span>`;
-  return s===3?jewel(grade):`<span class="glyph arsenal" style="background-position:${grade*20}% ${s*50}%"></span>`;
-};
 
 function discovery(p,q){
   if(!q||!unlocked(p,q))return '';
@@ -119,11 +115,11 @@ const oneBased=n=>(Math.floor((n-1)/10)+1)+'-'+((n-1)%10+1);
 const presetNames=['1','2','3'];
 const pursuitScenes=['분산 추적','표적 전환','집중 공격'];
 
-export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openBounty}){
+export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openBounty,openStudy}){
   const body=document.getElementById('content'),panel=document.getElementById('panel');
   const back=document.getElementById('back'),pop=document.getElementById('flash');
   let route='',stack=[],timer,slot=0,dir=0,scene=0,animated=null,stamp='';
-  let setView=true,workshop=false,attunedAt=-Infinity;
+  let setView=false,workshop=false,attunedAt=-Infinity;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let newLessons=[],replacing=[];
   let jobPath=1,jobTier=1,report=null;
@@ -309,7 +305,10 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     reset();dir=0;scene=0;
     if(section==='character')attribute=-1;
     if(section==='book'&&mainJob(p).event==='arts')bookView=0;
-    if(section==='gear'){setView=true;workshop=shortcut==='craft'&&bountyOpen(p);slot=0;ally=p.friend;mount=p.ride}
+    if(section==='gear'){
+      workshop=shortcut==='craft'&&bountyOpen(p);
+      setView=workshop||shortcut==='sets';slot=0;ally=p.friend;mount=p.ride;
+    }
     navigate(({character:'char:0',gear:'armory',book:'library',shop:'market',profile:'profile'})[section]);
     // Field shortcuts return directly to the field without resolving a pending drop.
     if(section==='gear'&&shortcut==='spirit'){ally=spiritFriend;navigate('friend',true)}
@@ -734,14 +733,19 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const rack=`<div class="rack${art?' attuned':''}" style="--qi:${art?.color||'transparent'}">${equipped.join('')}${art?face('set',art.id,'animated'):face('full','','animated')}
       <div class="seals" aria-label="세트 효과">${art?'':'<span>세트</span>'}${badges}</div>
       ${btn('best','자동 장착','wearAuto'+(better.some(Boolean)?' notify':''),better.some(Boolean))}</div>`;
-    const tabs=`<div class="partTabs"><button data-menu="setView" aria-pressed="${setView}">${crest(art?.id??g)}세트</button>
+    const tabs=`<div class="partTabs">
       ${parts.map((name,s)=>`<button data-menu="part:${s}" aria-pressed="${!setView&&slot===s}" aria-label="${name}">
-      ${gearIcon(s,p.wear[s])}${name}${better[s]?'<i>⬆</i>':''}</button>`).join('')}</div>`;
+      ${gearIcon(s,p.wear[s])}${name}${better[s]?'<i>⬆</i>':''}</button>`).join('')}
+      <button data-menu="setView" aria-pressed="${setView}">${crest(art?.id??g)}세트</button></div>`;
     const inventory=setView?outfitBook(workshop):stock(g,p.bag[slot]);
     const actionBar=`<div class="armoryActions">${btn('forge:'+forgeIndex(slot,g),jewel(12)+'강화','smallAction'+(forgeAlerts(p).any?' notify':''))}
       ${go('merge','합성',!!plan.count,plan.count?'notify':'')}
       ${btn('collection',jewel(14)+'도감','smallAction')}</div>`;
-    screen('gear','장비',rack+tabs,inventory,actionBar+gearTabs(0),'equipment');
+    const hunt=gearFor(p,presetFor(p,'hunt')),different=!sameGear(hunt,p.wear);
+    const shortcut=document.getElementById('gearStrategy');
+    shortcut.textContent=different?'사냥 · '+wearName(hunt)+' ›':'자동 편성';
+    shortcut.setAttribute('aria-label',different?'사냥 중인 장비 · '+wearName(hunt)+' · 자동 편성 열기':'무공과 장비 자동 편성');
+    screen('gear',different?'기본 장비':'장비',rack+tabs,inventory,actionBar+gearTabs(0),'equipment');
   }
   function setContents(id,selected=-1,reel=false){
     const a=setSkill(id,p.wear);
@@ -797,7 +801,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const before=stats(p).strength,after=stats({...p,wear:next}).strength;
     const hero=`<div class="setShowcase" style="--qi:${gearArts[id].color}">${face('set',id,'animated')}
       <div><b>${setName(id)} 세트</b><small>${grades[gearGrade(id)]} · ${n} / 4부위 보유</small></div>
-      ${btn('setMode:'+id,reel?'능력치 보기':'▶ 발동 보기','setMode')}</div>`;
+      <div class="setActions">${btn('setMode:'+id,reel?'능력치 보기':'▶ 발동 보기','setMode')}
+      ${btn('testSet:'+id,'세트 비교','setMode setTest')}</div></div>`;
     const action=worn?row(go('back','확인')):n===4?
       `<div class="gearDiff">전투력　${fmt(before)} <b class="${after<before?'negative':''}">→ ${fmt(after)}</b></div>`+
         changeNotice(next)+row(go('wearSet:'+id,'세트 장착')):
@@ -860,7 +865,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const help=warning?'착용 중인 장비도 합성돼요. 위의 착용 변경을 확인하세요.':
       single?'같은 장비 3개를 한 단계 높은 장비 1개로 합쳐요.':'모든 부위에 적용돼요. 만든 장비도 3개가 모이면 다시 합쳐요.';
     screen('gear','일괄 합성',summary,changes?changes+detail:note(p.level<mythicFusionLevel?'합성할 장비가 없어요. 신화 합성은 Lv.'+mythicFusionLevel+'부터 가능해요.':'합성할 수 있는 장비가 없어요.'),
-      (changes?changeNotice(plan.wear)+note(help+(p.level<mythicFusionLevel?' 신화 합성은 Lv.'+mythicFusionLevel+'부터 열려요.':'')):'')+row(go('back','취소',true,'secondary')+go('combine',fmt(plan.count)+'회 합성하기',!!plan.count,plan.count?'green notify':'green')),
+      (changes?changeNotice(plan.wear)+note(help+(p.presetGear.some(Boolean)?' 편성에 고정한 장비는 1개씩 남겨요.':'')+(p.level<mythicFusionLevel?' 신화 합성은 Lv.'+mythicFusionLevel+'부터 열려요.':'')):'')+row(go('back','취소',true,'secondary')+go('combine',fmt(plan.count)+'회 합성하기',!!plan.count,plan.count?'green notify':'green')),
       'fusionPreview'+(single?' oneBatch':''));
   }
   function prizes(list){
@@ -1153,7 +1158,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       path('inventory:'+s,gearIcon(s,p.wear[s]),'보유 장비',parts[s]+' 목록 확인')+
       (grade?path('merge',gearIcon(s,id-1),'장비 합성',gear[s][id-1]+' 3개로 '+gear[s][id]+' 1개'+(grade===grades.length-1?' · Lv.'+mythicFusionLevel+'부터':'')):'');
     screen('book',name+' 획득처',intro,guide,
-      note(advanced?gear[s][item%variantOffset]+' 또는 '+gear[s][item%variantOffset+variantOffset]+' 여분 1개를 사용해요. 착용 중인 장비는 제외돼요.':'조건에 맞는 장비를 보유하면 돼요. 배우고 나서도 남아요.'));
+      note(advanced?gear[s][item%variantOffset]+' 또는 '+gear[s][item%variantOffset+variantOffset]+' 여분 1개를 사용해요. 착용 중이거나 편성에 고정한 장비는 제외돼요.':'조건에 맞는 장비를 보유하면 돼요. 배우고 나서도 남아요.'));
   }
   const auto=createAutoSummon(p);
   const shopButton=view.querySelector('#shop'),burst=view.querySelector('#drawBurst');
@@ -1280,7 +1285,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         toggle('sets','착용 세트의 새 부위')+toggle('sell','조건 미달 장비 자동 판매')+
         toggle('fusion','합성 우선 · 같은 장비 3개 보관'))+
       note((!s.sell?'자동 판매를 끄면 비교 대상 외의 장비는 모두 보관해요.':
-        s.fusion?'착용 중인 1개를 포함해 같은 장비는 4개째부터 자동 판매해요.':'첫 장비와 필요한 무공 재료만 남기고 중복 장비를 자동 판매해요.')+
+        s.fusion?'같은 장비는 4개째부터 자동 판매해요. 편성에 고정한 장비는 1개 더 남겨요.':'첫 장비와 필요한 무공 재료만 남기고 중복 장비를 자동 판매해요.')+
         '<br>등급이나 전투력이 오르거나 관심 조건에 맞으면 먼저 비교해요. 착용 중인 장비와 같으면 비교를 건너뛰어요.'),
       row(go('back','설정 완료',true,'secondary')+(s.pending?go('compare','장비 비교',true,'green notify'):
         auto.run?.active?go('stopDraw','자동 소환 중지'):go('autoDraw','자동 소환 시작',canDraw(p)))),'drawOptions');
@@ -1512,6 +1517,11 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         if(equip(p,i,j))wornNotice(before,gear[i][j]+' 장착');
         return;
       }
+      case 'testSet':{
+        const from=workshop&&setView?'craft':setView?'sets':'';
+        openStudy(i,()=>{home('gear',from);navigate('sets:'+i)});
+        return;
+      }
       case 'setMode':navigate((route==='sets:'+i?'setStats:':'sets:')+i,true);return;
       case 'wearSet':{
         const before=fullSet(p.wear);
@@ -1653,7 +1663,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     command('detail:'+i);
   }
   back.onclick=previous;
-  return {home,direct,sync,reset,command,previous,examResult,summonBadge,tickSummon,stopSummon,
+  return {home,direct,sync,reset,redraw:()=>render(),command,previous,examResult,summonBadge,tickSummon,stopSummon,
     get summoning(){return !!auto.run?.active}
   };
 }

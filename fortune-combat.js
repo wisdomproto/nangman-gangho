@@ -1,4 +1,4 @@
-import {hasFortune,spiritFriend} from './fortunes.js';
+import {hasFortune} from './fortunes.js';
 import {isSupport} from './codex.js';
 
 export const moonPower=90,moonCadence=6,moonDelay=8;
@@ -57,17 +57,4 @@ export function doctorPulse(g){
   g.nextPulse=g.hunt?g.time+healingDelay:Infinity;
   g.visual('jadePulse',h,.72);
   g.text(h,'청명지체 +'+amount,'heal');
-}
-
-export function followSpirit(g,dt){
-  if(g.p.friend!==spiritFriend||g.preview||!hasFortune(g.p,'spirit')){g.pet=null;return}
-  const h=g.hero,dir=Math.cos(h.angle)<0?-1:1;
-  const x=h.x-48*dir,y=h.y-14;
-  let pet=g.pet;
-  if(!pet||Math.hypot(x-pet.x,y-pet.y)>230){
-    g.pet={x,y,dir};return;
-  }
-  const mix=1-Math.exp(-dt*6);
-  pet.x+=(x-pet.x)*mix;pet.y+=(y-pet.y)*mix;
-  if(Math.abs(h.x-pet.x)>8)pet.dir=h.x>pet.x?1:-1;
 }

@@ -13,6 +13,8 @@ import {paint,prepareSpirits} from './render.js';
 import {loadRival} from './rival-art.js';
 import {equipHD} from './hd-effects.js';
 
+import {partners} from './companions.js';
+
 const modesKo={boss:'보스전',pack:'다수전'};
 const art=id=>id==null?'<i class="testEmpty">+</i>':
   `<i class="glyph g${books[id].icon} grade${artGrade(id)}" title="${books[id].name}"></i>`;
@@ -29,6 +31,7 @@ export function amount(n){
 const trophy='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5H2v2q0 5 6 5M18 5h4v2q0 5-6 5M12 13v6m-4 1h8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path fill="currentColor" d="M5 2h14v5q0 7-7 9-7-2-7-9Z"/></svg>';
 export function sourceIcon(key){
   const [kind,id]=key.split(':');
+  if(kind==='friend'||kind==='duet')return `<i class="glyph g${partners[id].icon}"></i>`;
   if(kind==='set')return crest(+id);
   if(kind==='journey')return art(scrolls[id].icon);
   if(kind==='art')return art(+id);
@@ -43,7 +46,7 @@ const withPreset=(p,i)=>({...p,preset:i});
 const filled=(p,i)=>activeDeck(withPreset(p,i)).some(id=>id!==null);
 const difference=(p,ref,i)=>p.decks[i].join()!==ref.decks[i].join()||p.linkedArts[i].join()!==ref.linkedArts[i].join()||
   Object.keys(paths).some(id=>artForm(withPreset(p,i),id)!==artForm(withPreset(ref,i),id));
-const labels={set:'세트',basic:'',career:'전직',signature:'절기',moon:'기연',pair:'조합'};
+const labels={friend:'동료',duet:'합격기',set:'세트',basic:'',career:'전직',signature:'절기',moon:'기연',pair:'조합'};
 
 export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}){
   let host,profile,results,worker,revision=0,mode,selected,sortBy,match,rate,paused,carry,untilUpdate,frame;

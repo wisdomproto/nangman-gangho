@@ -211,7 +211,10 @@
 .slotArt i,.cover i,.deckCell:not(.empty) i{font-style:normal;background:#007b63;color:white;bottom:auto;top:-5px;left:-5px;right:auto;font-size:15px;box-shadow:0 1px 2px #48312264}
 .dojo .filter{margin-top:10px}
 .dojo .filter .pickTab{font-size:19px;min-height:43px}
-#view.portrait.menuOpen #panel[data-page=friend],#view.portrait.menuOpen #panel[data-page=mount]{--height:756px}
+#view.portrait.menuOpen #panel[data-page=friend]{--height:830px;max-height:calc(100% - 148px)}
+#view.portrait.compact.menuOpen #panel[data-page=friend]{max-height:calc(100% - 115px)}
+#view.portrait.compact.menuOpen:has(#panel[data-page=friend]) :is(#chapter,#combo){display:none}
+#view.portrait.menuOpen #panel[data-page=mount]{--height:756px}
 #view.portrait.menuOpen #panel[data-page=rates]{--height:735px}
 #view.portrait.menuOpen #panel[data-page=dress]{--height:552px}
 #view.portrait.menuOpen #panel[data-page=forge]{--height:760px}
@@ -458,3 +461,50 @@
  border:2px solid #704428;border-radius:12px;font-size:19px;color:#fff7d8;
  background:linear-gradient(#1c9b79,#086958);box-shadow:0 2px #754026}
 #view .dojo #levelSource[hidden]{display:none}
+
+/* Companion roster, shared by equipment and the post-gate introduction. */
+.companionPage .buddyStrip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.companionPage .buddyIcon{min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;padding:1px 0 4px;border-radius:15px;background:linear-gradient(#fff8e0,#ffd98c);border:2px solid #ab6535;box-shadow:0 3px #a6663e;font-size:18px;color:#71351b;line-height:1}
+.companionPage .buddyIcon.locked{background:#f0d7ad;border-color:#af805a}
+.buddyIcon.locked canvas{filter:grayscale(.64);opacity:.8}
+.companionPage .buddyIcon[aria-pressed=true]{background:linear-gradient(#399779,#10574d);color:#fff8cb;border-color:#633118;box-shadow:inset 0 0 0 2px #fff8ab,0 3px #7c462c}
+.buddyIcon b,.buddyLock{position:absolute;right:-2px;top:-3px;height:24px;width:24px;border:2px solid #fff7ce;border-radius:50%;background:#007559;color:#fff;line-height:21px;box-shadow:0 1px 3px #542312ae}
+.buddyLock{width:15px;height:12px;top:6px;right:2px;border-radius:4px;background:#6b412f;border:1.5px solid #ffe2a8}
+.buddyLock:after{content:"";position:absolute;bottom:8px;left:1px;width:7px;height:5px;border:2px solid #6b412f;border-bottom:none;border-radius:7px 7px 0 0}
+.buddyTitle{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:12px 5px 0;font-size:18px;color:#834423}
+.buddyTitle h3{display:flex;align-items:center;gap:9px;font-size:25px;line-height:1.24;color:#542612;margin:0}
+.buddyTitle .forgeHelp{height:32px;width:32px;font-size:22px}
+.companionPage .shelf .guide{margin:8px 0 0}
+.compact .companionPage .buddyTitle{padding-top:6px}
+.compact .companionPage .buddyIcon canvas{height:54px}
+.compact .companionPage .buddyArt{padding-top:4px}
+.compact .companionPage .buddyTip{padding-bottom:6px}
+.compact .companionPage #partnerReel{height:185px;object-fit:cover;object-position:center 45%}
+.compact .companionPage .shelf{padding-block:5px;container-type:size}
+@container (max-height:338px){
+  .companionPage .shelf .guide{display:none}
+  .companionPage .shelf #partnerReel{height:177px}
+}
+.short .companionPage #partnerReel{height:163px}
+.short .companionPage .buddyIcon canvas{height:44px}
+.buddyTitle .meetAt{text-align:right;line-height:1.22}
+.bondDetails{min-width:42%;color:#803822;font-size:20px}
+.bondDetails>div{display:flex;align-items:baseline;gap:8px;justify-content:space-between}
+.bondDetails small{color:#096449}
+.bondBar{height:14px;border-radius:8px;margin-top:4px;background:#70402d;overflow:hidden;border:2px solid #5c301f}
+.bondBar i{height:100%;background:linear-gradient(#93f9b7,#1eb78b)}
+.buddyCard{background:#fff4d5;border:3px solid #814124;border-radius:20px;box-shadow:0 3px #ca874c;overflow:hidden;text-align:left}
+.buddyTabs{display:flex;background:#793c25;border-bottom:2px solid #76361c}
+.buddyTabs .pickTab{flex:1;border:none;border-radius:0;padding:9px 0;font-size:21px;background:transparent;color:#ffe7ba;box-shadow:none}
+.buddyTabs .pickTab[aria-pressed=true]{color:#602610;background:linear-gradient(#fff2ac,#ffb545);box-shadow:inset 0 2px #fffbc6}
+#partnerReel{display:block;width:100%;height:auto;background:#f2b06e;border-bottom:2px solid #b66e36}
+.buddyArt{display:flex;align-items:center;justify-content:space-between;color:#63331b;padding:10px 15px 0;font-size:25px}
+.buddyArt small{color:#13715c}
+.buddyTip{padding:2px 15px 11px;font-size:19px;color:#82421e;line-height:1.25;word-break:keep-all}
+.partnerJoin{display:grid;grid-template-columns:70px minmax(0,1fr) auto;align-items:center;gap:7px;background:linear-gradient(#fff8da,#ffe9ac);border:2px solid #ce8241;box-shadow:0 2px #c48044;border-radius:18px;margin:12px 0;padding:8px 10px 10px 1px;text-align:left;color:#622e19}
+.partnerJoin canvas{width:76px;height:76px}
+.partnerJoin b,.partnerJoin span,.partnerJoin small{display:block;font-weight:normal;line-height:1.25}
+.partnerJoin b{font-size:23px;color:#773014}
+.partnerJoin span{color:#09604e;font-size:17px}
+.partnerJoin small{font-size:16px}
+.partnerJoin .go{padding:7px 11px;font-size:20px;min-height:46px}

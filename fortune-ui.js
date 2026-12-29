@@ -1,5 +1,5 @@
 import {requirement} from './chapter-unlocks.js';
-import {fortuneBookOpen,receiveFortune,fortunes,nextFortune,hasFortune,openFortunes,spiritFriend,huntInterval,discoveryChance,guaranteedRoll} from './fortunes.js';
+import {fortuneBookOpen,receiveFortune,fortunes,nextFortune,hasFortune,openFortunes,huntInterval,discoveryChance,guaranteedRoll} from './fortunes.js';
 import {moonPower,moonCadence,moonDelay,healingThreshold,healingRate,healingDelay} from './fortune-combat.js';
 import {hermitLesson} from './rivals.js';
 import {loadRival,portraitRival} from './rival-art.js';
@@ -21,7 +21,7 @@ const stories={
     rule:'절기마다 선택 가능 · 총 위력과 재사용 시간 유지'},
   spirit:{title:'신비한 영물',short:'달밤의 영물',role:'희귀 동료',name:'비취룡 소옥',act:'인연 맺기',
     text:'연잎 아래서 작은 뿔이 쏙 올라왔다. 눈이 마주치자 녀석은 달빛을 한 움큼 물고 연우의 어깨에 머리를 부볐다.',
-    effect:'함께 다니면 공격력 +2%, 체력 +5%. 전투 중에도 어깨 뒤를 따라 날아요.',
+    effect:'공격력 +2%, 체력 +5%. 비취빛 숨결로 앞쪽의 적을 휩쓸어요.',
     rule:'장비 → 동료에서 한 명만 동행 가능'}
 };
 const button=(key,title,style='green')=>`<button class="go ${style}" data-do="${key}">${title}</button>`;
@@ -29,12 +29,8 @@ const picture=id=>`<div class="fateArt ${id}" aria-hidden="true"></div>`;
 
 export function fortuneMenu({p,invitation,content,show,save,sound,say,refresh,launch}){
   const label=invitation.querySelector('small'),icon=invitation.querySelector('canvas');
-  let shown='',retryPetAt=0;
+  let shown='';
   function hud(g){
-    if(p.friend===spiritFriend&&!atlas.sook&&performance.now()>=retryPetAt){
-      retryPetAt=Infinity;
-      loadArt(['sook']).catch(()=>{retryPetAt=performance.now()+30000});
-    }
     const id=nextFortune(p);
     const invited=openFortunes(p)&&p.rivalWins&&!Object.hasOwn(p.signatureForms,0);
     const pending=p.encounters.found.length-p.encounters.done.length;

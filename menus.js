@@ -21,7 +21,10 @@ import {prepareExam,trialWeapon,commitCareer} from './progress.js';
 import {examState,currentRank,lastRank,schoolRank,licensed,pathTitle,careerWin,careerBonus} from './career.js';
 import {playMenuEffect,playAscension,playUpgrade,playReveal} from './menu-effects.js';
 import {hasFortune,spiritFriend} from './fortunes.js';
-import {loadForms,avatar,cell,spiritSprite,loadArt,atlas} from './actors.js';
+import {loadForms,avatar,cell} from './actors.js';
+import {partnerPortrait} from './companion-sprites.js';
+import {partners,bondGoals,bondLevel,maxBond,choosePartner,partnerNotice} from './companions.js';
+import {duetDelay} from './companion-combat.js';
 import {loadDuel} from './duel-art.js';
 import {prepareSpirits} from './render.js';
 import {save,stats,tier,deck,activeDeck,openSlots,slotLevels,assigned,put,learn,levelXP,levelUp,huntLevel,nextHuntGate,huntRoom,xpBonus,xpPerArt,studyOrder,syllabus,bookGroups,artGrade,rankedArts,requirements,nextLesson,
@@ -124,7 +127,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   let newLessons=[],replacing=[];
   let jobPath=1,jobTier=1,report=null;
   let fused=null,attribute=-1,beforeAscent=null;
-  let branch=0,bookView=0,portraitAt=-1,mount=p.ride,skin=p.skin,ally=p.friend,viewing=false;
+  let branch=0,bookView=0,portraitAt=-1,mount=p.ride,skin=p.skin,ally=p.friend||1,duetMode=0,viewing=false;
   const dialogs=new Set(['gear','autoWear','setStats','sets','art','source','rates','drawOptions','compare','forge','forgeHelp','merge',
     'guideInfo','ascended','exam','examEnd','examHelp','optionRates','fused','salvage','salvaged','collection','legacy','place','choose','learnable','links','pairPick']);
   const isDialog=key=>dialogs.has(key.split(':')[0]);
@@ -223,15 +226,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       const c=canvas.getContext('2d');c.clearRect(0,0,336,320);
       cell(c,'cast',id,0,168,311,292);
     }else if(kind==='friend'){
-      const c=canvas.getContext('2d');c.clearRect(0,0,336,320);
-      if(id===0)avatar(canvas,p.skin,p.ride,t,'skin');
-      else if(id===spiritFriend){
-        if(atlas.sook)spiritSprite(c,t,168,160,285);
-        else if(!canvas.dataset.loading){
-          canvas.dataset.loading='true';
-          loadArt(['sook']).then(()=>{if(canvas.isConnected)paintAvatar(canvas,0)}).catch(()=>{});
-        }
-      }else cell(c,id===4?'cast':'foes',id===4?0:id-1,0,168,279,212);
+      partnerPortrait(canvas,id);
     }else if(kind==='skin')avatar(canvas,id,p.ride,t,'skin');
     else if(kind==='mount')avatar(canvas,p.skin,id,t,'mount');
     else if(kind==='set'){
@@ -261,11 +256,15 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       if(animated.offsetWidth)paintAvatar(animated,time);
       portraitAt=time;
     }
-    const key=[p.level,p.coins,p.xp,p.huntLoot.xp,p.kills,p.ore,p.stones].join('/');
+    const key=[p.level,p.coins,p.xp,p.huntLoot.xp,p.kills,p.ore,p.stones,route==='friend'?p.bonds[ally]:0].join('/');
     if(stamp===key)return;
     stamp=key;
     const xp=levelXP(p),bindings={coins:fmt(p.coins)+'냥',xp:fmt(p.xp)+' / '+fmt(xp),
       levelHint:p.xp>=xp?'성장 포인트 +1':!huntRoom(p)?(p.level<huntLevel(p)?'전리품 확인':'사냥 한도 도달'):fmt(xp-p.xp)+' 부족',spare:spare(p)+'점',ore:fmt(p.ore)+'개'};
+    if(route==='friend'){
+      const meter=body.querySelector('.bondDetails');
+      if(meter&&meter.dataset.value!==String(p.bonds[ally]))meter.outerHTML=bondDetails();
+    }
     const strike=route==='forge'&&active().querySelector('[data-menu="strike"]');
     if(strike){
       const available=forgeAlerts(p).available[slot];
@@ -307,7 +306,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     if(section==='book'&&mainJob(p).event==='arts')bookView=0;
     if(section==='gear'){
       workshop=shortcut==='craft'&&bountyOpen(p);
-      setView=workshop||shortcut==='sets';slot=0;ally=p.friend;mount=p.ride;
+      setView=workshop||shortcut==='sets';slot=0;ally=p.friend||1;duetMode=0;mount=p.ride;
     }
     navigate(({character:'char:0',gear:'armory',book:'library',shop:'market',profile:'profile'})[section]);
     // Field shortcuts return directly to the field without resolving a pending drop.
@@ -442,7 +441,9 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       friend:['동료',head('현재 동행',friends[p.friend][0]),
         '관문 돌파나 기연으로 동료가 합류해요. 얼굴을 고르고 동행하기를 누르세요. 함께 다니는 한 명의 효과만 적용돼요.',
         block(friends.slice(1).map(([name,effect,gate])=>line((gate===null?'기연':oneBased(gate))+' · '+name,effect)).join('')),
-        '공격이 부족하면 너굴이, 생존이 어렵다면 산돼지를 골라 보세요. 무료로 바꿀 수 있어요.'],
+        '동료 무공이 적중하면 시전당 친밀도 1을 얻어요. 친밀도 레벨마다 위력 +8%. 연우도 Lv.10부터 Lv.190까지 레벨을 올릴 때마다 동료 기본 위력 +5%.',
+        '친밀도 Lv.'+maxBond+'에 합격기가 열려요. 동료 머리 위에 금빛 별이 뜨면 연우의 공격 무공에 맞춰 함께 공격해요. 재사용 '+duetDelay+'초.',
+        '일대일 비무에는 동료가 참전하지 않아요. 수련장에서는 친밀도가 오르지 않아요.'],
       mount:['탈것',head('현재 이동 방식',steeds[p.ride]),
         '처음부터 모든 탈것을 무료로 탈 수 있어요. 원하는 모습을 고르고 탑승 적용을 누르세요.',
         '탈것은 이동할 때 보이는 모습을 바꿔요. 이동 속도나 전투력은 그대로예요.',
@@ -660,7 +661,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
 
   function gearTabs(i){
     const warn=i!==0&&gearAlert(p);
-    return '<div class="switches">'+equips.map((n,j)=>pick('eqpage:'+j,n,i===j,!j&&warn?'notify':'')).join('')+'</div>';
+    return '<div class="switches">'+equips.map((n,j)=>pick('eqpage:'+j,n,i===j,(!j&&warn||j===1&&partnerNotice(p))?'notify':'')).join('')+'</div>';
   }
   // The same two-character seal follows a set across every equipment slot.
   const seal=id=>`<span class="setMark grade${gearGrade(id)}">${setName(id)}</span>`;
@@ -927,11 +928,41 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         <p>여섯 부위 레벨을 합쳐 +${forgeStep}마다 돌파할 수 있어요. 돌파하면 부위별 상한이 4씩, 강화 효과가 10%p씩 올라요.</p>`+
         line('현재 상한','+'+cap)+line('강화 효과','+'+bonus+'%')),row(go('back','확인')));
   }
+  function bondDetails(){
+    const lv=bondLevel(p,ally),xp=p.bonds[ally],max=lv>=maxBond;
+    const progress=max?100:100*(xp-bondGoals[lv-1])/(bondGoals[lv]-bondGoals[lv-1]);
+    return `<div class="bondDetails" data-value="${xp}">
+      <div>친밀도 Lv.${lv} <small>${max?'합격기 개방':xp+' / '+bondGoals[lv]}</small></div>
+      <div class="bondBar"><i style="width:${progress}%"></i></div>
+    </div>`;
+  }
   function partner(){
-    const [name,effect,need]=friends[ally],ready=friendAvailable(p,ally);
-    const list=`<div class="showGrid">${friends.map(([n],i)=>pick('ally:'+i,face('friend',i)+n,i===ally,p.friend===i?'isOn':'')).join('')}</div>`;
-    screen('gear','동료',`<div class="landscape">${face('friend',ally,ally===spiritFriend?'animated':'')}<div><h3>${name} ${helpLink('friend','동료')}</h3>${effect}</div></div>`,
-      list+row(go('allySet',ready?(ally===p.friend?'동행 중':ally?'동행하기':'혼자 다니기'):ally===spiritFriend?requirement('fortunes')+' 후 · 신비한 영물 기연 필요':oneBased(need)+' 돌파 필요',ready&&ally!==p.friend))+note('관문 돌파나 기연으로 합류해요. 동행 중인 한 명의 효과만 적용돼요.'),gearTabs(1));
+    const [name,effect,need]=friends[ally],ready=friendAvailable(p,ally),m=partners[ally];
+    const active=p.friend===ally;
+    const list=friends.slice(1).map(([n],index)=>{
+      const i=index+1,locked=!friendAvailable(p,i);
+      const flag=locked?'<i class="buddyLock"></i>':p.friend===i?'<b>✓</b>':'';
+      return pick('ally:'+i,face('friend',i)+flag+'<span>'+n.split(' ')[i>=5?1:0]+'</span>',ally===i,
+        'buddyIcon'+(locked?' locked':'')+(p.friend===i?' joined':''));
+    }).join('');
+    if(partnerNotice(p)){
+      for(let i=1;i<friends.length;i++)if(friendAvailable(p,i))p.metFriends|=1<<i;
+      save(p);refresh();
+    }
+    const summary=`<div class="buddyStrip">${list}</div>
+      <div class="buddyTitle"><div><h3>${name} ${helpLink('friend','동료')}</h3>${effect}</div>
+      ${ready?bondDetails():'<div class="meetAt">'+(ally===spiritFriend?requirement('fortunes')+' 후<br>신비한 영물 기연':oneBased(need)+' 돌파 시 합류')+'</div>'}</div>`;
+    const tabs=pick('buddyMode:0','고유 무공',!duetMode)+pick('buddyMode:1','합격기',!!duetMode);
+    const demoArea=`<div class="buddyCard">
+      <div class="buddyTabs">${tabs}</div>
+      <canvas id="partnerReel" width="900" height="438" aria-label="${name} 무공 미리보기"></canvas>
+      <div class="buddyArt"><strong>${duetMode?m.team:m.art}</strong><small>${duetMode&&(!ready||bondLevel(p,ally)<maxBond)?'친밀도 Lv.'+maxBond+'에 개방':'재사용 '+(duetMode?duetDelay:m.delay)+'초'}</small></div>
+      <div class="buddyTip">${duetMode?m.duet:m.tip}</div></div>`;
+    const help=duetMode?'연우가 공격 무공을 쓰면 준비된 합격기가 발동해요.':'동료 무공이 적중하면 시전당 친밀도 +1';
+    const actions=active?go('allyOff','혼자 다니기',true,'secondary')+go('allySet','동행 중',false):
+      go('allySet',ready?'동행하기':'아직 만나지 못했어요',ready);
+    screen('gear','동료',summary,demoArea+note(help),row(actions)+gearTabs(1),'companionPage');
+    demo(ally,duetMode,'companion');
   }
 
   function formation(moving=-1,target=-1){
@@ -1478,7 +1509,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         if(!commitCareer(p,{...p,path:i})){info('전직을 저장할 수 없어요');return}
         refresh();render();sound('up');info(pathTitle(p)+' 전직 완료');return;
       case 'eqpage':
-        ally=p.friend;mount=p.ride;
+        ally=p.friend||1;duetMode=0;mount=p.ride;
         navigate(['armory','friend','mount'][i],true);return;
       case 'craftList':workshop=bountyOpen(p)&&i===0;render(0);return;
       case 'goBounty':if(bountyOpen(p))openBounty();return;
@@ -1559,7 +1590,9 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         playMenuEffect(active(),p.forge[slot]>level?'success':'fail',sound);return;
       }
       case 'ally':ally=i;render();return;
-      case 'allySet':if(friendAvailable(p,ally)){p.friend=ally;commit('동료 변경 완료')}return;
+      case 'buddyMode':duetMode=i;render(0);return;
+      case 'allySet':if(choosePartner(p,ally))commit(friends[ally][0]+' 동행 시작');return;
+      case 'allyOff':if(choosePartner(p,0))commit('홀로 여행을 떠나요');return;
       case 'preset':p.preset=i;save(p);refresh();render();return;
       case 'bookView':bookView=i;render(0);return;
       case 'detail':

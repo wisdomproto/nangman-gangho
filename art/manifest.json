@@ -677,6 +677,26 @@
     "bytes": 737686,
     "sha256": "c7f917650b6e816bf2a0381f472599267af7da4be6f326b38b70798c94acbe59"
   },
+  "party-effects.webp": {
+    "bytes": 738092,
+    "sha256": "68e614ea1bea82279e2f1c294739228a196f8f0254a1eb48bdc0063d3f80d324",
+    "versioned": true
+  },
+  "party-jade.webp": {
+    "bytes": 734090,
+    "sha256": "335138fd8e7b1a6cb54f923b8240ae56f986a0baae7e4db6c68778f8b7f1ef50",
+    "versioned": true
+  },
+  "party-sky.webp": {
+    "bytes": 619328,
+    "sha256": "75bbda2c4c9f40583431e708b959401996564ecae4d9702303daa5c4b6781b35",
+    "versioned": true
+  },
+  "party-wild.webp": {
+    "bytes": 550728,
+    "sha256": "d8d01dd37da848e57605f61a2d9afb6b0d1099db72bc7144b92d18c2cd4c880b",
+    "versioned": true
+  },
   "passgate.webp": {
     "bytes": 313868,
     "sha256": "356169ca2cbc34e3c04e3ed549ba16c99694cb940e3cdc9b092d0512d4429fea",

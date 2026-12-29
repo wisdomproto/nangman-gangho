@@ -128,6 +128,9 @@ function react(g,e,id,crit,impact,lift){
   if(id===25){distance=finish?48:0;up=finish?24:3;stun=finish?.2:.096}
   if(id===19){distance=95;up=19;stun=.235}
   if(id===20){distance=finish?42:0;up=finish?26:3;stun=finish?.22:.116}
+  if(impact?.partner===5){
+    distance=impact.glance?3:45;up=impact.glance?3:17;stun=impact.glance?.055:.15;
+  }
   const swirl=(id===40||id===31||id===45)&&impact?.pull;
   if(swirl&&!g.reducedMotion)up=17;
   if(impact?.lock)stun=impact.lock;
@@ -150,6 +153,7 @@ function react(g,e,id,crit,impact,lift){
   else stop(g,e.boss&&finish?Math.min(.018,end?.033:b.freeze):0,end?2.2:b.shake);
   if(g.endless&&!impact?.tap&&!showSpark(g,e))return;
   const flash=contact(g,e,id,dir,lift+(impact?.raise??0),(crit?1.17:1)*(e.boss?1.27:1),impact?.index);
+  if(impact?.partner)flash.partner=impact.partner;
   if(id===24&&finish)flash.cross=true;
   if(impact?.tap){
     flash.tap=true;

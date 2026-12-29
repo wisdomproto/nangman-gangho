@@ -1,3 +1,6 @@
+import {partnerDemo} from './companion-demo.js';
+import {partners,choosePartner} from './companions.js';
+import {partnerPortrait,loadPartner} from './companion-sprites.js';
 import {setDemo} from './set-demo.js';
 import {fitViewport,appMode,installed,touchScreen} from './viewport.js';
 import {endlessTrial,weeklyTrial,finishEndless,invadingRegion} from './endless.js';
@@ -67,6 +70,7 @@ const menus=createMenus({p,show,refresh,sound,say,exit:close,openBounty:()=>boun
     announcement=0;battle.begin(true,true,run);close();
   },
   demo(i,variant,mode){
+    if(mode==='companion'){demoTick=partnerDemo($('partnerReel'),p,i,variant);demoTick(0);return}
     if(mode==='set'){demoTick=setDemo($('setReel'),p,i);demoTick(0);return}
     repeatDemo=()=>{silenceArts();demoTick=practice(i,variant,mode);demoTick(0)};
     repeatDemo();
@@ -1036,10 +1040,9 @@ function next(){
   const {map,act,stage}=battle.info;
   const loot=reward(p),time=(battle.lane.span-remaining(battle)).toFixed(1);
   const clearedNow=map*10+stage;
-  const ally=p.round===1&&friends.find(([, ,gate])=>gate===clearedNow);
+  const ally=p.round===1?friends.findIndex(([, ,gate])=>gate===clearedNow):-1;
   const unlocks=[
     unlockMessage(p.round,clearedNow),
-    ally&&('장비 → 동료 · '+ally[0]+' 동행 가능 ('+ally[1]+')'),
     p.round===1&&ranks.includes(clearedNow)&&'캐릭터 → 돌파 · 공격력과 체력 +4%'
   ].filter(Boolean).join('<br>');
   battle.state='settled';
@@ -1069,6 +1072,14 @@ function next(){
       foot(action('field','기본 전장')+action('challenge','다음 관 도전',order?'':'green')),false);
   }
   if(modal==='victory'||modal==='story'){
+    if(ally>0){
+      const name=friends[ally][0];
+      content.querySelector('.foot').insertAdjacentHTML('beforebegin',`<div class="partnerJoin">
+        <canvas width="160" height="160"></canvas>
+        <div><b>${name} 합류!</b><span>${partners[ally].art} · ${friends[ally][1]}</span>
+        <small>장비 → 동료에서 변경</small></div>${action('joinAlly:'+ally,'동행하기','green')}</div>`);
+      partnerPortrait(content.querySelector('.partnerJoin canvas'),ally);
+    }
     if(order)content.querySelector('.foot').insertAdjacentHTML('beforebegin',orderButton(order));
     tactics.attach();
   }
@@ -1210,6 +1221,13 @@ function command(key){
           else crossGate(()=>{returnField();present()});
         });
       }
+      break;
+    }
+    case 'joinAlly':{
+      const button=content.querySelector('.partnerJoin button');
+      if(button?.dataset.do!==key||button.disabled||!choosePartner(p,i))return;
+      button.textContent='동행 중';button.disabled=true;
+      loadPartner(i);save(p);refresh();sound('up');
       break;
     }
     case 'field':if(modal==='victory')crossGate(()=>returnField());else if(modal==='defeat')close();else returnField();break;

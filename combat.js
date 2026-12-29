@@ -3,7 +3,8 @@ import {syncSet,setCast,setContact,stepSpirit} from './set-combat.js';
 import {travelLoadout,scrolls} from './journey.js';
 import {createTravel,travelCast,travelContact,travelRetort} from './journey-combat.js';
 import {sameFormation,newPhase,finishPhase,presetFor,routeOf,trackDamage} from './tactics.js';
-import {aidFromCave,doctorPulse,followSpirit} from './fortune-combat.js';
+import {summonPartner,followPartner,queueDuet} from './companion-combat.js';
+import {aidFromCave,doctorPulse} from './fortune-combat.js';
 import {stepSignature} from './signature.js';
 import {resetStyle,followArt,fistContact,replayArt} from './discipline.js';
 import {activePairs,openingLink} from './links.js';
@@ -54,6 +55,7 @@ export class Battle{
     this.status=stats(this.loadout);
     syncSet(this,this.loadout.wear);
     if(this.travel?.picks.has(8))this.status.resist*=.8;
+    if(this.hunt&&this.pet?.id!==this.p.friend)summonPartner(this);
     if(this.phase&&this.route==='hunt'&&!sameFormation(this)){
       this.phase=newPhase(this,this.time);
       this.pending=-1;
@@ -73,7 +75,7 @@ export class Battle{
     this.trial=trial;this.bounty=createBounty(trial);this.travel=createTravel(trial);this.linkPulse=null;
     this.route=routeOf(challenge,trial);this.phase=null;this.lastReport=null;
     this.outfit=null;this.setReady=this.time;this.setSeed=739;
-    this.moonCount=0;this.moonReady=0;this.nextPulse=0;this.pet=null;
+    this.moonCount=0;this.moonReady=0;this.nextPulse=0;this.pet=null;this.partnerReady=0;this.duetAt=0;
     this.signatureCast=null;this.signatureReady=this.time;this.nextSignatureScan=0;
     this.hunt=null;this.lane=null;this.arena=null;this.endless=null;this.reason='';this.refresh();
     const {act,map,stage}=stageOf(this.p);
@@ -100,6 +102,7 @@ export class Battle{
       this.name='';
       this.cds.fill(0);openField(this);
     }
+    summonPartner(this);
     if(this.live&&trial?.kind!=='training'){
       this.phases=[];this.phase=newPhase(this,this.elapsed());
     }
@@ -183,6 +186,7 @@ export class Battle{
     if(this.travel)travelCast(this,action);
     followArt(this,action);
     aidFromCave(this,action);
+    queueDuet(this,action);
     return action;
   }
   // A combo can outlive the .21s movement state. Keep its last pose on
@@ -307,7 +311,7 @@ export class Battle{
     // Only hunting packs take the sweep bonus. Basic hits, practice targets,
     // gates and dungeon enemies keep their own damage rules.
     if(this.hunt&&e.home&&type>=0&&!dot)power*=2.2;
-    if(!dot)power*=specialty(type,e.boss);
+    if(!dot&&!impact?.partner)power*=specialty(type,e.boss);
     if(this.bounty&&e.boss)power*=vulnerability(this,dot);
     if(this.arena?.vault&&this.arena.surge>this.time)power*=this.arena.boost;
     if(e.boss&&this.arena?.broken>this.time)power*=this.arena.exposed??1.65;
@@ -338,7 +342,7 @@ export class Battle{
       if(impact?.setArt==null)this.sound('impact',type,e.x-this.hero.x);
     }
     const label=this.text(e,String(raw),dot?'burn':shock?'shock':crit?'crit':'normal',undefined,impact?.sunIndex!==undefined);
-    label.mark=dot?'火':hitMark(impact?.element??type)||(shock?'雷':'');
+    label.mark=dot?'火':impact?.partner?'':hitMark(impact?.element??type)||(shock?'雷':'');
     if((type===20||type===24)&&!dot)label.y=Math.min(label.y,this.hero.y-(this.p.ride===4?89:111));
     if((type===34||type===46)&&!dot)label.y=Math.min(label.y,e.y-(type===46?106:87));
     if(type===44&&!dot&&Math.abs(e.x-this.hero.x)<90&&Math.abs(e.y-this.hero.y)<102)
@@ -362,7 +366,7 @@ export class Battle{
         this.shake=7;
       }else if(!this.arena)this.notify(this.name+' 격노!',.9);
     }
-    if(this.travel&&impact?.setArt==null)travelContact(this,e,type,power,impact);
+    if(this.travel&&impact?.setArt==null&&!impact?.partner)travelContact(this,e,type,power,impact);
     if(this.outfit)setContact(this,e,crit,impact);
     if(e.hp>0)return;
     // A phase change can rescue a boss. Celebrate only a confirmed defeat,
@@ -801,7 +805,7 @@ export class Battle{
       return;
     }
     if(this.lane){
-      if(t<this.lane.entry){entrance(this,dt);return}
+      if(t<this.lane.entry){entrance(this,dt);followPartner(this,dt);return}
       if(!remaining(this)){this.state='lost';this.reason='시간 초과';return}
     }
     if(this.endless)advanceEndless(this);
@@ -809,7 +813,7 @@ export class Battle{
     if(this.hunt&&!this.preview)replenish(this);
     this.moveHero(dt);
     stepSignature(this);
-    followSpirit(this,dt);
+    followPartner(this,dt);
     for(let i=0;i<this.tickets.length;){
       if(this.tickets[i].when>t){i++;continue}
       this.tickets.splice(i,1)[0].fn();

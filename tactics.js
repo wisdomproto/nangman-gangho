@@ -5,6 +5,7 @@ import {artForm} from './awakening.js';
 import {activeDeck,books} from './codex.js';
 import {pairs} from './links.js';
 import {source} from './damage-source.js';
+import {partnerKeys} from './companions.js';
 
 export const routes={
   hunt:'기본 사냥',gate:'관문 소탕',boss:'관문 보스',endless:'무한 연무대',
@@ -38,7 +39,7 @@ export function applyPlans(p,routes,gear,save){
 }
 
 const maxLogs=8;
-const validKey=new Set([...gearArts.map(a=>'set:'+a.id),...scrolls.flatMap((s,i)=>s.id==null?['journey:'+i]:[]),'basic','counter','tempest','ascend','moon','signature','career',
+const validKey=new Set([...partnerKeys,...gearArts.map(a=>'set:'+a.id),...scrolls.flatMap((s,i)=>s.id==null?['journey:'+i]:[]),'basic','counter','tempest','ascend','moon','signature','career',
   ...books.map((_,id)=>'art:'+id),...pairs.map(q=>'pair:'+q.id)]);
 const positive=v=>Number.isFinite(v)&&v>=0;
 function validPhase(s){
@@ -60,7 +61,7 @@ export function readHistory(input){
 // Changing a form or link while hunting starts a new sample even with identical slots.
 export function sameFormation(g){
   const old=g.phase;
-  return sameGear(old.wear,g.loadout.wear)&&old.preset===g.loadout.preset&&old.signature===g.p.signature&&old.path===g.p.path&&
+  return sameGear(old.wear,g.loadout.wear)&&old.preset===g.loadout.preset&&old.signature===g.p.signature&&old.friend===g.p.friend&&old.path===g.p.path&&
     old.links===g.links.map(q=>q.id).join()&&
     old.arts.join()===activeDeck(g.loadout).filter(id=>id!=null).join()&&
     old.arts.every(id=>artForm(g.loadout,id)===(old.forms[id]??'base'));
@@ -69,7 +70,7 @@ export function newPhase(g,at){
   const arts=activeDeck(g.loadout).filter(id=>id!=null);
   const forms=Object.fromEntries(arts.map(id=>[id,artForm(g.loadout,id)]).filter(([,v])=>v!=='base'));
   return {at,kills:g.kills,taken:0,rows:new Map(),boss:!!g.boss,preset:g.loadout.preset,wear:g.loadout.wear.slice(),arts,forms,
-    links:g.links.map(q=>q.id).join(),signature:g.p.signature,path:g.p.path};
+    links:g.links.map(q=>q.id).join(),friend:g.p.friend,signature:g.p.signature,path:g.p.path};
 }
 export function trackDamage(phase,id,removed,impact,crit){
   if(removed<=0)return;

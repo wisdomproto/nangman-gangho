@@ -4,6 +4,8 @@ import {pairs} from './links.js';
 import {books} from './codex.js';
 import {rivals} from './rivals.js';
 
+import {friends,partners} from './companions.js';
+
 const linkTags={ice:26,sun:4,wind:40,quake:44,storm:2,meteor:36};
 export function source(id,impact){
   // Secondary hits sometimes use the partner's element or another technique's hit effect.
@@ -17,6 +19,8 @@ export function source(id,impact){
 }
 export function sourceName(key,p,style){
   const [kind,id]=key.split(':');
+  if(kind==='friend')return friends[id][0]+' · '+partners[id].art;
+  if(kind==='duet')return '합격기 · '+partners[id].team;
   if(kind==='set')return gearArts[id].name;
   if(kind==='journey')return scrolls[id].name;
   if(kind==='art')return books[id].name;

@@ -7,7 +7,9 @@ import {readJourney} from './journey.js';
 import {readGearPlans,reserved,spareCount,gearFor} from './gear-plans.js';
 import {readRoutes,readHistory,presetFor} from './tactics.js';
 import {restoreForms} from './awakening.js';
-import {readEncounters,fieldFortune,hasFortune,spiritFriend} from './fortunes.js';
+import {friends,friendAvailable,partners,partnerNotice,restoreBonds} from './companions.js';
+export {friends,friendAvailable};
+import {readEncounters,fieldFortune,spiritFriend} from './fortunes.js';
 import {learnedSignature,rivals,canUseForm} from './rivals.js';
 import {pairs,newPair,activePairs,maintainPairs} from './links.js';
 import {emptyCareer,restoreCareer,paths,examState,careerRun,careerBonus,cleared} from './career.js';
@@ -75,7 +77,7 @@ export function fresh(){
     autoArts:techniques.map(()=>true),fieldKills:0,continuous:false,owned:books.map((_,i)=>Number(i===12||i===13)),pages:empty(books.length),bag:parts.map(bagRow),wear:empty(4),
     draws:0,summon:defaultSummon(),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
     optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
-    journey:readJourney(),bounty:readBounty(),endlessBest:null,endlessSeason:seasonFor({}),routes:{},presetGear:[null,null,null],battleLog:[],huntLoot:emptyHunt(),seenPairs:{},legacyAwakened:[],artForms:[{},{},{}],linkedArts:[[],[],[]],preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,
+    journey:readJourney(),bounty:readBounty(),endlessBest:null,endlessSeason:seasonFor({}),routes:{},presetGear:[null,null,null],battleLog:[],huntLoot:emptyHunt(),seenPairs:{},legacyAwakened:[],artForms:[{},{},{}],linkedArts:[[],[],[]],preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,bonds:empty(partners.length),metFriends:0,
     showHints:true,showMap:false,haptics:false,keepAwake:true,challengeTaught:false,xpCurve:2};
   resetPeriods(player);return player;
 }
@@ -84,6 +86,7 @@ export function restore(){
     const prior=JSON.parse(localStorage.getItem(saveKey)||'{}');
     const p=Object.assign(fresh(),prior);
     p.encounters=readEncounters(prior.encounters);
+    restoreBonds(p);
     if(!friendAvailable(p,p.friend))p.friend=0;
     if(!Number.isInteger(p.rivalWins)||p.rivalWins<0||p.rivalWins>rivals.length)p.rivalWins=0;
     if(!learnedSignature(p,p.signature))p.signature=null;
@@ -277,18 +280,6 @@ export function characterAlerts(p){
   const tabs=[level||training,growth,rank,newPaths.some(Boolean)];
   return {level,tabs,newPaths,any:tabs.some(Boolean)};
 }
-export const friends=[
-  ['홀로 여행','혼자서도 씩씩하게',0],
-  ['너굴이','공격력 +5%',1],
-  ['부엉이','재사용 가속 +8%',5],
-  ['산돼지','체력 +15%',10],
-  ['소하 사저','피해 감소 +8%p',60],
-  ['비취룡 소옥','공격력 +2% · 체력 +5%',null]
-];
-export function friendAvailable(p,id){
-  if(id===spiritFriend)return hasFortune(p,'spirit');
-  return Number.isInteger(id)&&!!friends[id]&&cleared(p)>=friends[id][2];
-}
 export const optionFee=p=>40+20*p.locks.filter(Boolean).length;
 // Two observed tables. Gangho applies the attack/health ranges to all five
 // fixed stat rows. A kept row remembers the table it was rolled on.
@@ -421,7 +412,7 @@ export function stats(p){
   const attack=(1+(p.level-1)*.047)*(1+atk/100)*(1+Math.max(0,p.round-1)*.23)*
     (1+(plus[0]+pair*4+p.rank*4+(p.path===1?12:0)+(p.friend===1?5:spirit?2:0))/100);
   const max=Math.round((246+p.level*6)*(1+hp/100)*(1+(plus[1]+full*8+p.rank*4+(p.friend===3?15:spirit?5:0))/100));
-  const crit=Math.min(.85,(15+plus[3]+(p.path===2?10:0))/100),critPower=(163+critBonus+plus[2])/100;
+  const crit=Math.min(.85,(15+plus[3]+(p.friend===6&&friendAvailable(p,6)?4:0)+(p.path===2?10:0))/100),critPower=(163+critBonus+plus[2])/100;
   const resist=(1-Math.min(75,plus[4]+(p.friend===4?8:0))/100)/(1+.18*points[8]);
   const speed=227*(1+.16*Math.min(6,points[7])+plus[5]/100);
   const cooldown=1/(1+.115*points[9]+(haste+(p.path===3?20:0)+(p.friend===2?8:0))/100);
@@ -586,7 +577,7 @@ export function rollGrade(level,roll=Math.random()){
 export const canDraw=(p,n=1)=>!p.summon.pending&&(n===1||n===10)&&p.stones>=drawCost*n;
 export function menuAlerts(p){
   return {character:characterAlerts(p).any,book:pairs.some(q=>newPair(p,q))||books.some((_,i)=>requirements(p,i).ready),
-    gear:gearAlert(p),world:worldAlert(p),shop:!!p.summon.pending||canDraw(p)};
+    gear:gearAlert(p)||partnerNotice(p),world:worldAlert(p),shop:!!p.summon.pending||canDraw(p)};
 }
 export function compareDraw(p,{slot,id}){
   const worn=p.wear[slot],wear=p.wear.slice();

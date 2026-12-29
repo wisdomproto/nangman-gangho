@@ -22,7 +22,9 @@ import {drawDamage,prepareDigits} from './damage-art.js';
 import {dancingCuts,craneWings,frostBreak,tidalPalm,goldenReprisal,swordWheel,hammerFist,innerArt,groundedArt,flyingArt,iceSpire,comet} from './flow-art.js';
 import {azureRig,drawPair,twinImpact} from './twin-flight.js';
 import {inkDraw,nineBlades,inkContact,thunderCage} from './finishing-arts.js';
-import {atlas,cell,shadow,rider,spiritSprite} from './actors.js';
+import {atlas,cell,shadow,rider} from './actors.js';
+import {partners} from './companions.js';
+import {drawCompanion,drawBreath} from './companion-art.js';
 import {prepareRidge,ridge} from './ice-ridge.js';
 import {cel} from './spirit-flight.js';
 import {drawFoe,drawFallen,foeSheet} from './foes.js';
@@ -335,7 +337,7 @@ function hero(c,g,lights,visibility=0,solo=false){
     const title=honors[g.p.endlessSeason?.title],name=title?.name??remnants[g.p.bounty?.title]?.title;
     if(name)lettering(c,name,h.x,h.y-(g.p.ride===4?93:124)-lift,21,title?.color??'#fff2a5','#40213d');
   }
-  if(g.ally&&!visibility){
+  if(g.ally&&g.pet?.id!==4&&!visibility){
     const e=g.boss;
     const dx=g.lane?e.x+94:clamp(e.x+94,70,W-70),dy=e.y-56;
     const k=(t-e.seal+2.05)%1;
@@ -1336,6 +1338,10 @@ function drawFx(c,f,t,g){
       break;
     }
     case 'contact':{
+      if(f.partner){
+        burstArt(c,partners[f.partner].burst,0,-f.lift,Math.min(116,f.size*1.32),u,.88);
+        break;
+      }
       if(f.kind>=12&&f.kind<=15){
         burstArt(c,['jade','gold','violet','plum'][f.kind-12],0,-f.lift,f.size*(f.kind===15?.69:1.1),u);
         break;
@@ -1758,11 +1764,6 @@ export function paint(canvas,map,g,w,h,view=null){
       hostile(c,e.kind===2?2:3,0,a.x,a.y+3,size,size*(.15+.14*k),.24+.74*k);
     }
   }
-  if(g.pet&&!g.preview){
-    const {x,y,dir}=g.pet;
-    shadow(c,x,y+12,13);
-    spiritSprite(c,t,x,y-19+Math.sin(5*t)*3,43,dir);
-  }
   if(g.signatureCast)drawSignature(c,g.signatureCast,t,g.reducedMotion,view);
   const behindHero=f=>f.id===2||f.id===3||f.id===4||f.id!==48&&Math.sin(f.action.a)<-.48;
   for(const f of g.fx)if(f.type==='blink'||f.type==='gather'&&behindHero(f))drawFx(c,f,t,g);
@@ -1778,7 +1779,8 @@ export function paint(canvas,map,g,w,h,view=null){
   // Keep the wind-up and its timing bar visible through multi-dragon attacks.
   const winding=g.bounty?.window&&g.boss?.hp>0?g.boss:null;
   const jumping=g.hero.state?.id===44;
-  if(!dragons.length&&!jumping&&!g.endless)queue.push(g.hero);
+  const breathing=g.pet?.play?.id===5&&!g.preview;
+  if(!breathing&&!dragons.length&&!jumping&&!g.endless)queue.push(g.hero);
   const vault=g.arena?.vault;
   if(vault)queue.push(vault);
   queue.sort((a,b)=>a.y-b.y);
@@ -1790,8 +1792,9 @@ export function paint(canvas,map,g,w,h,view=null){
       foe(c,e,t,g.endless&&e.footSoldier?noLights:lights);
     }
   }
-  if(dragons.length){
+  if(breathing||dragons.length){
     c.imageSmoothingQuality='low';
+    if(breathing)drawBreath(c,g);
     for(const dragon of dragons)drawFx(c,dragon,t,g);
     c.imageSmoothingQuality='medium';
     if(!jumping&&!g.endless)hero(c,g,lights);
@@ -1811,6 +1814,7 @@ export function paint(canvas,map,g,w,h,view=null){
   for(const f of g.fx)if(f.type==='gather'&&!behindHero(f))drawFx(c,f,t,g);
   for(const f of g.fx)if(f.type==='contact'&&canSee(f))drawFx(c,f,t,g);
   for(const f of g.fx)if(f.type==='finisher')finishingBlow(c,f,unit((t-f.at)/f.duration));
+  if(g.pet&&!g.preview)drawCompanion(c,g,lettering);
   if(winding){
     c.imageSmoothingQuality='medium';foe(c,winding,t,lights);c.imageSmoothingQuality='low';
   }

@@ -11,7 +11,7 @@ import {trainingMatch} from './training.js';
 
 function setup(){
   const p=fresh();
-  p.level=200;p.step=79;p.owned.fill(15);
+  p.level=200;p.step=99;p.owned.fill(15);
   p.decks=[[4,3,48,51,26,43,2,32],[44,50,40,48,53,45,49,3],[26,43,4,3,2,32,40,48]];
   p.artForms=[{4:'sweep'},{50:'sweep'},{4:'focus'}];
   p.linkedArts=[[4,26,2],[44,40],[26,4,2,40]];

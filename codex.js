@@ -1,4 +1,5 @@
 import {advanced,artRate,studyPaths,pathRanks,tier,bookProgress} from './masters.js';
+import {accessible} from './chapter-unlocks.js';
 import {cleared} from './career.js';
 // Use the same names and limits in the menus, the upgrade actions and the guide.
 export const parts=['무기','방어구','옥패','반지'];
@@ -187,8 +188,9 @@ for(const [path,nodes] of studyPaths.entries()){
 // Awakening only applies to the last three steps of each school. Keep the
 // actual level for book costs and combination requirements.
 export const awakeningLevel=5;
-export const awakened=(id,level)=>lessonGear[id]!==undefined&&level>=awakeningLevel;
-export const combatLevel=(id,level)=>level+Number(awakened(id,level));
+export const canAwaken=(p,id)=>lessonGear[id]!==undefined&&(accessible(p,'awakening')||p.legacyAwakened?.includes(id)===true);
+export const awakened=(p,id,level)=>level>=awakeningLevel&&canAwaken(p,id);
+export const combatLevel=(p,id,level)=>level+Number(awakened(p,id,level));
 export const studyOrder=syllabus.map((_,i)=>i).sort((a,b)=>syllabus[a][1]-syllabus[b][1]||teachings[a]-teachings[b]);
 // The six item grades follow each manual's base unlock level, independent
 // of the nine school steps, the equipment cost and the player's training.

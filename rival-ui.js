@@ -1,4 +1,4 @@
-import {rivals,volumes,rivalRun,prize,settleRival,rivalsOpen,equipSignature,learnedSignature,forms,signatureForm,chooseForm,canUseForm} from './rivals.js';
+import {rivals,volumes,rivalRun,prize,settleRival,rivalsOpen,signaturesOpen,equipSignature,learnedSignature,forms,signatureForm,chooseForm,canUseForm} from './rivals.js';
 import {portraitRival,loadRival} from './rival-art.js';
 import {Battle} from './combat.js';
 import {castDuel} from './duel.js';
@@ -102,7 +102,7 @@ export function rivalMenu({p,show,content,save,refresh,sound,launch,preview,say,
     portraitRival(content.querySelector('.verdict canvas'),id);
   }
   async function signatures(id=p.signature??p.rivalWins-1){
-    if(!rivalsOpen(p))return;
+    if(!signaturesOpen(p))return;
     if(!p.rivalWins){
       show('signatures','전수 절기',`<div class="album">
         <p>비무첩에서 고수를 이기면 그 고수의 절기를 전수받아요.</p>
@@ -117,10 +117,10 @@ export function rivalMenu({p,show,content,save,refresh,sound,launch,preview,say,
     const cards=rows.map(q=>button('signatures:'+q.id,
       `<canvas width="156" height="124"></canvas><span>${q.signature}</span>${p.signature===q.id?'<i>장착</i>':''}`,q.id===id?'picked':'')).join('');
     show('signatures','전수 절기 · '+p.rivalWins+' / '+rivals.length,`<div class="album secretBook">
-      <div class="secretHead">공용 1칸　${p.signature==null?'미장착':rivals[p.signature].signature+' 장착 중'}${button('rivals:'+id,'비무첩 ›')}</div>
+      <div class="secretHead">공용 1칸　${p.signature==null?'미장착':rivals[p.signature].signature+' 장착 중'}${rivalsOpen(p)?button('rivals:'+id,'비무첩 ›'):''}</div>
       <div class="albumStage"><canvas width="880" height="403"></canvas><span>${r.name} · ${r.signature}</span></div>
       <div class="secretStats"><b>위력 ${power.toLocaleString('ko-KR')}</b>
-        ${button('encounter:'+id,'기연 · '+forms[signatureForm(p,id)]+' ›','formOpen')}
+        ${button('encounter:'+id,'초식 · '+forms[signatureForm(p,id)]+' ›','formOpen')}
         <b>재사용 ${cd}초</b></div>
       <p>${signatureForm(p,id)==='base'?hints[r.arts.at(-1).pattern]:formNotes[signatureForm(p,id)]}<br>전수받을수록 모든 절기의 위력이 올라요.</p>
       <div class="secretList">${cards}</div>
@@ -154,14 +154,14 @@ export function rivalMenu({p,show,content,save,refresh,sound,launch,preview,say,
     const r=rivals[id],{power,cd}=signatureStats(p,id);
     const choices=Object.entries(forms).filter(([key])=>canUseForm(p,key)).map(([key,label])=>
       `<button data-do="tryForm:${key}">${label}</button>`).join('');
-    show('encounter','기연 · 다시 만난 '+r.name,`<div class="album formLesson">
+    show('encounter','초식 · 다시 만난 '+r.name,`<div class="album formLesson">
       <div class="formStory"><canvas width="188" height="170"></canvas>
       <div><b>${r.name}의 가르침</b><p>“${r.signature}, 이제 제법이구나.<br>이번엔 어디를 노릴지 정해 보거라.”</p></div></div>
       <div class="albumStage"><canvas width="880" height="403"></canvas>
         <span>${r.signature} · 위력 ${power.toLocaleString('ko-KR')} · ${cd}초</span></div>
       <div class="formTabs">${choices}</div>
       <p class="formNote" role="status"></p>
-      <small>초식 변경은 무료예요. 절기마다 따로 선택할 수 있어요.</small>
+      <small>절기마다 초식을 따로 선택할 수 있어요.</small>
       <div class="foot">${button('signatures:'+id,'절기 목록','go secondary')}${button('keepForm','초식 적용','go green')}</div></div>`);
     const host=content.querySelector('.formLesson');
     lesson={id,host,ready:false};
@@ -200,7 +200,7 @@ export function rivalMenu({p,show,content,save,refresh,sound,launch,preview,say,
     say(rivals[id].signature+' · '+forms[form]+' 적용');
   }
   function equip(id){
-    if(!content.querySelector('.secretBook')||!rivalsOpen(p))return;
+    if(!content.querySelector('.secretBook')||!signaturesOpen(p))return;
     if(!equipSignature(p,id,save)){say('절기를 저장할 수 없어요');return}
     refresh();backToBook();
     say(id===null?'절기 해제':rivals[id].signature+' 장착');

@@ -357,6 +357,9 @@ button.go:disabled{filter:grayscale(.84);opacity:.68}
 #panel .menuProfile .resetLink{margin-left:auto;font-size:18px;border-radius:13px;min-height:46px;border:2px solid #ffb595;color:#ffe6ce;background:#883b2b;box-shadow:inset 0 2px #ffd6ae35,0 2px #361b14;text-shadow:0 2px #642415;padding:6px 12px}
 .menuOptions{display:grid;margin:13px 0;background:#fff9e7;border:2px solid #e0b781;border-radius:17px;padding:0 15px;box-shadow:0 2px #ecc992}
 .menuOptions button{display:flex;align-items:center;text-align:left;gap:13px;min-height:64px;font-size:22px;padding:0 3px}
+#view.compact .menuOptions button{min-height:56px}
+#view.short .menuOptions{margin-block:7px}
+#view.short .menuOptions button{min-height:51px}
 .menuOptions button+button{border-top:2px solid #efdbb9}
 .menuOptions svg{flex:none;width:26px;height:26px;stroke:#a56028;stroke-linejoin:round;stroke-linecap:round;stroke-width:2.4;fill:none}
 .menuOptions svg ellipse{fill:#a56028}

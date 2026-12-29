@@ -1,14 +1,6 @@
 /* Weekly solo adventure */
-#view.portrait .activityList[data-list=dungeons]:has(>.journeyEntry:first-child){grid-template-rows:auto;grid-auto-rows:minmax(160px,auto)}
-#view.portrait .activityList[data-list=dungeons]:has(>.journeyEntry+.sealRow){grid-template-rows:auto auto}
-.journeyEntry{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:6px;padding:12px 19px;
-  background:linear-gradient(90deg,#1a182bee,transparent 70%),linear-gradient(0deg,#220e26ad,transparent),url('/murim/art/horizons.webp') var(--x) var(--y)/201% 501%;
-  color:#fff0c3;text-shadow:0 2px 3px #150823;border:3px solid #653129;border-radius:18px;box-shadow:0 4px #ba7638,inset 0 0 0 2px #ffdc90}
-.journeyEntry small{font-size:17px;color:#ffdc8d}
-.journeyEntry strong{display:block;font-size:36px;line-height:1.1;color:#ffedab}
-.journeyEntry b,.forgeLink{padding:10px 15px;background:linear-gradient(#8a5136,#642d22);color:#ffecb8;
+.forgeLink{padding:10px 15px;background:linear-gradient(#8a5136,#642d22);color:#ffecb8;
   font-size:17px;box-shadow:inset 0 0 0 2px #ffcf7f,0 2px 1px #29111b;border-radius:12px;font-weight:400}
-.journeyEntry:enabled b{background:linear-gradient(#159d83,#086558);color:white}
 #view #panel[data-pane=journey]{width:min(100%,510px);max-height:min(99%,965px);padding:16px 12px 14px;overflow:visible;
   background:linear-gradient(#ffe0a3,#fff3cd 50%,#ffdf9c)}
 #panel[data-pane=journey] h2{flex:none;margin:0 31px 9px;font-size:27px}
@@ -47,6 +39,8 @@
 .tripModes,.firstArts,.trailGrid{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
 .tripModes button,.firstArts button,.trailChoice,.trade,.boonChoice,.fork{position:relative;border-radius:14px;border:2px solid #c6874b;background:linear-gradient(#fffbea,#ffe6af);
   font-size:20px;padding:8px 2px;box-shadow:0 2px #a86232}
+.tripModes button:disabled{color:#77563c;background:#e9cf9f;box-shadow:inset 0 1px 3px #80452f42;opacity:1;filter:none;border-color:#c59b68}
+.tripModes button:disabled small{opacity:1}
 .tripModes small{display:block;font-size:15px;opacity:.88}
 .firstArts{grid-template-columns:repeat(4,minmax(0,1fr))}
 .firstArts button{font-size:16px;display:grid;justify-items:center;gap:7px}

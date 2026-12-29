@@ -1,7 +1,8 @@
 // Each entry supplies the signature's movement, additional contact sequence,
 // and the two techniques that alternate with it. Index is the save identity.
 import {cleared} from './career.js';
-import {hasFortune,openFortunes} from './fortunes.js';
+import {accessible} from './chapter-unlocks.js';
+import {hasFortune,fortuneBookOpen} from './fortunes.js';
 import {challengeStats} from './challenge.js';
 import {masterArts} from './duel.js';
 export const volumes=['꽃비 내리는 길','등불 나루','안개 협곡','연화루','천등사','청죽림','철벽관','적운봉','금월궁','천외천'];
@@ -49,8 +50,10 @@ export const rivals=roster.map(([name,signature,style,tint,pattern,path,...moves
   return {id,name,chapter,path,tint,signature,arts:[...unique,special]};
 });
 // The roster order is permanent. Older victories unlock their techniques too.
-export const rivalsOpen=p=>cleared(p)>=50;
-export const learnedSignature=(p,id)=>Number.isInteger(id)&&!!rivals[id]&&id<p.rivalWins&&rivalsOpen(p);
+export const rivalsOpen=p=>accessible(p,'rivals');
+// Before the chapter split a player could already have earned a technique in chapter 6.
+export const signaturesOpen=p=>rivalsOpen(p)||(accessible(p,'stroll')&&p.rivalWins>0);
+export const learnedSignature=(p,id)=>Number.isInteger(id)&&!!rivals[id]&&id<p.rivalWins&&signaturesOpen(p);
 export const forms=Object.freeze({base:'기본',focus:'일점집중',spread:'분산타격',pursuit:'추혼식'});
 export const canUseForm=(p,form)=>typeof form==='string'&&Object.hasOwn(forms,form)&&(form!=='pursuit'||hasFortune(p,'hermit'));
 export function signatureForm(p,id){
@@ -83,7 +86,7 @@ export function rivalRun(id){
 }
 // A private lesson has its own clear flag. It must never count as a roster victory.
 export function hermitLesson(p){
-  if(!openFortunes(p)||!p.encounters.found.includes('hermit')||hasFortune(p,'hermit'))return null;
+  if(!fortuneBookOpen(p)||!p.encounters.found.includes('hermit')||hasFortune(p,'hermit'))return null;
   const run=rivalRun(28);
   // Scale to a fraction of the last completed chapter, never to equipped gear.
   const previous=Math.min(99,Math.floor(cleared(p)/10)*10-1);

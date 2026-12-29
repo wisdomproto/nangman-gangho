@@ -3,9 +3,10 @@ import {formBadge,formPicker,formNote} from './awakening-ui.js';
 import {artForm,chooseForm,forms,paths as awakenings,directFactor,radiusFactor} from './awakening.js';
 import {discipline} from './discipline.js';
 import {mountFlames,joinAnimation} from './link-flame.js';
-import {rivals,rivalsOpen} from './rivals.js';
+import {requirement} from './chapter-unlocks.js';
+import {rivals,signaturesOpen} from './rivals.js';
 import {pairs,activePairs,pairBadge,pairLevel,newPair,unlocked,changePair,maintainPairs,neededSlots} from './links.js';
-import {awakened,awakeningLevel,combatLevel,books,techniques,skins,steeds,isSupport,seekerId,fingerRay,sixSwords,sunStats} from './codex.js';
+import {awakened,canAwaken,awakeningLevel,combatLevel,books,techniques,skins,steeds,isSupport,seekerId,fingerRay,sixSwords,sunStats} from './codex.js';
 import {artRole,specialty,studyPaths,schoolNames,artScale,artRate} from './masters.js';
 import {statusText} from './elements.js';
 import {mainJob} from './economy.js';
@@ -47,7 +48,7 @@ function discovery(p,q){
 }
 function artBanner(p,id,previous=null,notice=''){
   const upgrade=previous!==null;
-  const awaken=upgrade&&previous===awakeningLevel-1&&awakened(id,tier(p,id));
+  const awaken=upgrade&&previous===awakeningLevel-1&&awakened(p,id,tier(p,id));
   const detail=upgrade?`Lv.${previous} → <b>Lv.${tier(p,id)}</b>`:'Lv.1 · 무공 편성하기 ›';
   const star=Array.from({length:11},(_,j)=>`<i style="--a:${j*137}deg;--dist:${46+j%3*14}px;--delay:${j*32}ms"></i>`).join('');
   return `<div class="artReveal${awaken?' awakenReveal':upgrade?' artUpgrade':''}" role="status"><div class="artGlow">${artIcon(id)}${star}</div>
@@ -837,7 +838,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const [name,effect,need]=friends[ally],ready=friendAvailable(p,ally);
     const list=`<div class="showGrid">${friends.map(([n],i)=>pick('ally:'+i,face('friend',i)+n,i===ally,p.friend===i?'isOn':'')).join('')}</div>`;
     screen('gear','동료',`<div class="landscape">${face('friend',ally,ally===spiritFriend?'animated':'')}<div><h3>${name} ${helpLink('friend','동료')}</h3>${effect}</div></div>`,
-      list+row(go('allySet',ready?(ally===p.friend?'동행 중':ally?'동행하기':'혼자 다니기'):ally===spiritFriend?'5-10 이후 · 신비한 영물 기연 필요':oneBased(need)+' 돌파 필요',ready&&ally!==p.friend))+note('관문 돌파나 기연으로 합류해요. 동행 중인 한 명의 효과만 적용돼요.'),gearTabs(1));
+      list+row(go('allySet',ready?(ally===p.friend?'동행 중':ally?'동행하기':'혼자 다니기'):ally===spiritFriend?requirement('fortunes')+' 후 · 신비한 영물 기연 필요':oneBased(need)+' 돌파 필요',ready&&ally!==p.friend))+note('관문 돌파나 기연으로 합류해요. 동행 중인 한 명의 효과만 적용돼요.'),gearTabs(1));
   }
 
   function formation(moving=-1,target=-1){
@@ -967,7 +968,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const n=p.owned.filter(Boolean).length,job=mainJob(p);
     const title=job.event==='mastery'?'무공 레벨 합계 '+job.count+' / '+job.goal:'무공 · Lv.'+p.level;
     const hiddenLesson=bookView!==0&&nextLesson(p)!==undefined;
-    const secret=rivalsOpen(p)?`<button class="secretSlot${p.signature==null&&p.rivalWins?' notify':''}" data-do="signatures">절기　${rivals[p.signature]?.signature??'＋'}</button>`:'';
+    const secret=signaturesOpen(p)?`<button class="secretSlot${p.signature==null&&p.rivalWins?' notify':''}" data-do="signatures">절기　${rivals[p.signature]?.signature??'＋'}</button>`:'';
     const tools=`<div class="subhead bookTools"><strong>습득 ${n} / ${books.length}</strong>${secret}
       ${tabRow('bookView',bookTabs,bookView,'bookOrder',[hiddenLesson])}${chip(14,'공용 비급 '+p.insight)}</div>`;
     screen('book',title,formation()+tools,scrolls(),tacticsNav(p),'manuals');
@@ -996,10 +997,10 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const turns=[0,2,4,26,44,50].includes(i),height=i===2||i===4||i===26?directionalHeight(i,dir):i===3||i===50?704:i===40?468:[48,49,51,53].includes(i)?609:i===44?540:i===43?423:360;
     const hear=p.sound&&p.effects;
     const loop=`<div class="spar"><button data-do="audio:effects" class="hear" aria-pressed="${hear}">효과음 ${hear?'켬':'끔'}</button><canvas id="demonstration" width="900" height="${height}" aria-label="${b.name} 시연"></canvas>${turns?btn('turn:'+i,'방향 바꾸기 ⟳'):tracks?btn('pursuit:'+i,(scene?pursuitScenes[scene]:caption)+' ⟳','pursuit'):''}</div>`;
-    const actual=combatLevel(i,level),sun=i===3?sunStats(actual):null;
+    const actual=combatLevel(p,i,level),sun=i===3?sunStats(actual):null;
     const form=artForm(p,i);
-    const wake=awakenings[i]?formPicker(p,i):advanced?'<div class="awakenHint'+(awakened(i,level)?' lit':'')+'">'+
-      (awakened(i,level)?'✦ 각성 · 전투 효과 +1단계 적용 중':'Lv.'+awakeningLevel+' 각성 · 전투 효과 +1단계')+'</div>':'';
+    const wake=awakenings[i]?formPicker(p,i):advanced?'<div class="awakenHint'+(awakened(p,i,level)?' lit':'')+'">'+
+      (awakened(p,i,level)?'✦ 각성 · 전투 효과 +1단계 적용 중':(canAwaken(p,i)?'':requirement('awakening')+' · ')+'Lv.'+awakeningLevel+' 각성 · 전투 효과 +1단계')+'</div>':'';
     const path=awakenings[i]?.[form];
     const showPower=k=>{
       if(!path||form!=='focus')return art(i,k);
@@ -1044,7 +1045,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       (activePairs(p).includes(pairs[pairIndex])?books[pairs[pairIndex].id].name+' 사용 시 자동 발동':unlocked(p,pairs[pairIndex])?'조합하기':'조합 보기')+' ›','pairInfo'+(newPair(p,pairs[pairIndex])?' notify':''));
     const manual=loop+wake+linkInfo+block(line((isSupport(i)&&!is?'편성 시 ':'')+showPower(Math.max(1,actual)+plus),metric)+
       (artRole(i)?line(artRole(i)==='두목'?'두목 특화':'일반 적 특화','피해 +'+Math.round((specialty(i,artRole(i)==='두목')-1)*100)+'%'):'')+
-      (!isSupport(i)?line('강화당 기본 위력 +'+Math.round(100*artRate(i))+'%',level?'다음 '+showPower(combatLevel(i,level+1)):'습득 Lv.'+lv):'')+
+      (!isSupport(i)?line('강화당 기본 위력 +'+Math.round(100*artRate(i))+'%',level?'다음 '+showPower(combatLevel(p,i,level+1)):'습득 Lv.'+lv):'')+
       (i>=18||i===4?line('준비 '+a.wind+'초 · 연출 약 '+a.span+'초',i===30?'최대 '+a.hits+'발':'사거리 '+a.range):'')+
       `<p>${formNote(i,form,a)}${sun?' (최대 '+sun.heal+' 회복)':''}</p>`+
       (statusText(i)?`<div class="condition">${statusText(i)}</div>`:'')+

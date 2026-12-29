@@ -31,7 +31,7 @@ test('Thirty illustrated opponents have distinct signature attacks that connect'
 test('Rival rewards require a successful save and cannot repeat or skip opponents',()=>{
   const p=fresh(),before=p.stones;
   assert.equal(settleRival(p,0,()=>true),false);
-  p.step=50;
+  p.step=60;
   assert.equal(settleRival(p,0,()=>false),false);
   assert.equal(p.stones,before);
   for(const r of rivals){
@@ -42,5 +42,5 @@ test('Rival rewards require a successful save and cannot repeat or skip opponent
   assert.equal(p.rivalWins,30);
   assert.equal(p.insight,20);
   assert.equal(p.stones-before,22500);
-  assert.equal(p.step,50);
+  assert.equal(p.step,60);
 });

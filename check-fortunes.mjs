@@ -7,20 +7,20 @@ import {Battle} from './combat.js';
 import {rivals,hermitLesson,chooseForm,signatureForm,rivalRun} from './rivals.js';
 import {castSignature,signatureStats,stepSignature} from './signature.js';
 
-const eligible=()=>({...fresh(),step:50});
+const eligible=()=>({...fresh(),step:70});
 function profile(...done){
   const p=eligible();
   p.encounters.found=[...fortunes];p.encounters.done=done;
   return p;
 }
 const ok=()=>true;
-test('Field only after 5-10, no previous kill credit, previews, gates or trials',()=>{
+test('Field only after 7-10, no previous kill credit, previews, gates or trials',()=>{
   const p=eligible();
-  p.step=49;p.fieldKills=500000;
+  p.step=69;p.fieldKills=500000;
   const s=p.encounters;
   gain(p,false,true);
   assert.equal(s.kills,0);
-  p.step=50;
+  p.step=70;
   gain(p,false,false);
   assert.equal(s.kills,0);
   const g=new Battle(p);
@@ -177,7 +177,7 @@ test('Constitution cannot revive and triggers only once per trial. Field cooldow
   assert.equal(hit(g.status.max),0);
   assert.equal(hit(1),0);
   assert.equal(hit(50),1);
-  assert.equal(g.hero.hp,50-Math.ceil((.59+.069*6+.045*50)*g.status.resist)+Math.round(g.status.max*healingRate/100));
+  assert.equal(g.hero.hp,50-Math.ceil((.59+.069*6+.045*70)*g.status.resist)+Math.round(g.status.max*healingRate/100));
   assert.equal(hit(50),1);
   g.time+=healingDelay;assert.equal(hit(50),2);
   g.begin(true,true,rivalRun(0),0);

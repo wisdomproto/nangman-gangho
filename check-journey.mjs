@@ -47,7 +47,7 @@ test('Chapter 5 unlock and Korean Monday rollover, retaining only permanent rewa
   p.step=50;
   assert.ok(journeyOpen(p));
   const s=p.journey=readJourney({owned:[1],trail:1,iron:3},sunday);
-  assert.ok(changeJourney(p,'start',{art:3,mode:2},ok,sunday));
+  assert.ok(changeJourney(p,'start',{art:3,mode:0},ok,sunday));
   const current=p.journey;
   assert.deepEqual(mapFor(current.week),mapFor(s.week));
   assert.notDeepEqual(mapFor(current.week),mapFor(current.week+1));
@@ -105,7 +105,7 @@ test('Full health never consumes coins, a cave can be passed and a duplicate sel
 test('Complete seven nodes, craft, replay without farming, lose and restart',()=>{
   const p=player(1),ore=p.ore,before=[p.xp,p.coins,p.step];
   for(const first of [true,false]){
-    if(!first)assert.ok(act(p,'start',{art:0,mode:2}));
+    if(!first){p.round=2;assert.ok(act(p,'start',{art:0,mode:2}))}
     for(let i=0;i<6;i++){
       assert.equal(p.journey.run.step,i);
       if(i===1||i===4){

@@ -1,4 +1,5 @@
-import {receiveFortune,fortunes,nextFortune,hasFortune,openFortunes,spiritFriend,huntInterval,discoveryChance,guaranteedRoll} from './fortunes.js';
+import {requirement} from './chapter-unlocks.js';
+import {fortuneBookOpen,receiveFortune,fortunes,nextFortune,hasFortune,openFortunes,spiritFriend,huntInterval,discoveryChance,guaranteedRoll} from './fortunes.js';
 import {moonPower,moonCadence,moonDelay,healingThreshold,healingRate,healingDelay} from './fortune-combat.js';
 import {hermitLesson} from './rivals.js';
 import {loadRival,portraitRival} from './rival-art.js';
@@ -57,7 +58,7 @@ export function fortuneMenu({p,invitation,content,show,save,sound,say,refresh,la
     }else loadRival(0).then(()=>{if(shown===key)portraitRival(icon,0)}).catch(()=>{});
   }
   function book(){
-    if(!openFortunes(p))return;
+    if(!fortuneBookOpen(p))return;
     const {found,done,kills,misses}=p.encounters,all=found.length===fortunes.length;
     const list=fortunes.map(id=>{
       const s=stories[id],seen=found.includes(id),got=done.includes(id);
@@ -67,6 +68,7 @@ export function fortuneMenu({p,invitation,content,show,save,sound,say,refresh,la
         <b>${got?'완료 ›':seen?'만나기 ›':'미발견'}</b></button>`;
     }).join('');
     const progress=all?`<p>${done.length===fortunes.length?'네 인연을 모두 맺었어요. 각 이야기를 다시 볼 수 있어요.':'발견한 기연은 언제든 다시 열 수 있어요.'}</p>`:
+      !openFortunes(p)?`<p>발견한 기연은 그대로예요. ${requirement('fortunes')} 후 새 기연을 만날 수 있어요.</p>`:
       `<div class="fateProgress"><b>기본 전장 사냥</b><strong>${kills.toLocaleString('ko-KR')} / ${huntInterval.toLocaleString('ko-KR')}명</strong>
         <progress value="${kills}" max="${huntInterval}"></progress>
         <small>다음 발견 확률 ${misses+1===guaranteedRoll?100:discoveryChance*100}% · 늦어도 ${guaranteedRoll-misses}번 안에 새 기연을 만나요.</small></div>`;
@@ -74,13 +76,13 @@ export function fortuneMenu({p,invitation,content,show,save,sound,say,refresh,la
       <div class="foot">${button('dungeons','‹ 강호','secondary')}${button('resume','전장으로')}</div></div>`);
   }
   function scene(id,{reward=false,reason='',elapsed}={}){
-    if(!openFortunes(p)||!p.encounters.found.includes(id))return;
+    if(!fortuneBookOpen(p)||!p.encounters.found.includes(id))return;
     const s=stories[id],done=hasFortune(p,id),duel=id==='hermit';
     const action=done?duel?(p.rivalWins?button('fortune:form','초식 선택'):button('rivals','비무첩 열기')):
       id==='spirit'?button('fortune:friend','동료 선택'):button('resume','전장으로'):
       button('fortune:'+ (duel?'fight':'claim-'+id),reason?'다시 겨루기':s.act);
     const note=reason||reward&&(duel?'비무 승리 · '+elapsed+'초':s.role+' 획득');
-    const rule=duel&&!done?'무허에게 45초 안에 승리하세요. 재도전은 무료예요.':
+    const rule=duel&&!done?'45초 안에 무허를 이기세요.':
       duel&&!p.rivalWins?'비무첩에서 첫 절기를 전수받으면 적용할 수 있어요.':s.rule;
     show('fortune',s.title,`<div class="album fateScene ${reward?'fateWon':''}">
       <div class="fatePainting">${picture(id)}<span>${done?'인연을 맺다':'기연 발견'}</span></div>
@@ -106,7 +108,7 @@ export function fortuneMenu({p,invitation,content,show,save,sound,say,refresh,la
     }
   }
   function command(value){
-    if(!openFortunes(p))return;
+    if(!fortuneBookOpen(p))return;
     if(value==='book')book();
     else if(fortunes.includes(value))scene(value);
     else if(value==='fight')fight();

@@ -1,5 +1,5 @@
 import {acts,activeDeck,books,enemies} from './codex.js';
-import {cleared} from './career.js';
+import {accessible,journeyModes} from './chapter-unlocks.js';
 import {dayAt,freshTravelWeek} from './economy.js';
 import {rivalRun,rivals} from './rivals.js';
 import {maintainPairs} from './links.js';
@@ -19,7 +19,8 @@ export const scrolls=[
 export const trails=['금빛 유성','빙설 나비','홍련 불꽃','청죽 비취'];
 export const paths=['유람','험로','수라'];
 export const days=7;
-export const journeyOpen=p=>cleared(p)>=50;
+export const journeyModeOpen=(p,mode)=>Number.isInteger(mode)&&accessible(p,journeyModes[mode]);
+export const journeyOpen=p=>journeyModeOpen(p,0);
 export const journeyWeek=time=>Math.floor((dayAt(time??Date.now())+3)/7);
 export const orePrize=30;
 export const studyCost=step=>step<4?3:5;
@@ -132,7 +133,8 @@ export function changeJourney(p,action,value,save,now){
       state.trail=value;
     }
   }else if(action==='start'){
-    if(r||!valid(value?.mode,2)||!valid(value?.art,3))return false;
+    // A trip started under an older rule can still finish on its original difficulty.
+    if(r||!journeyModeOpen(p,value?.mode)||!valid(value?.art,3))return false;
     state.attempts++;
     state.run={step:0,mode:value.mode,ms:0,life:1,cash:0,picks:[value.art],track:[],offer:null,lock:null};
   }else if(!r)return false;

@@ -1,4 +1,4 @@
-import {awakened} from './codex.js';
+import {awakened,canAwaken,rankedArts,studyOrder} from './codex.js';
 import {tier} from './masters.js';
 
 // A form changes a learned art's attack, never its level, material cost or pairing.
@@ -27,7 +27,15 @@ export function radiusFactor(id,key){
 export function directFactor(id,key){
   return key==='focus'?(id===4?1.2:id===48?1.24:1):1;
 }
-export const hasPath=(p,id)=>!!paths[id]&&awakened(id,tier(p,id));
+export const hasPath=(p,id)=>!!paths[id]&&awakened(p,id,tier(p,id));
+// Prefer an art the player can customize now. If none qualify yet,
+// point at a learned candidate before previewing the first locked art.
+export function awakeningExample(p){
+  const eligible=id=>canAwaken(p,id);
+  const owned=rankedArts(p).filter(eligible);
+  return owned.find(id=>hasPath(p,id))??owned.find(id=>awakened(p,id,tier(p,id)))??
+    owned.find(id=>paths[id])??owned[0]??studyOrder.find(eligible);
+}
 export function artForm(p,id){
   const key=p.artForms?.[p.preset]?.[id];
   return key&&forms.includes(key)&&hasPath(p,id)?key:'base';

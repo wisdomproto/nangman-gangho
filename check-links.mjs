@@ -186,12 +186,12 @@ test('Saving and reopening remembers confirmations separately from seeing a sugg
 });
 
 test('Only 18 advanced arts awaken and the extra step is combat-only',()=>{
-  const p=fresh();p.level=200;
+  const p=fresh();p.level=200;p.step=90;
   const eligible=books.map((_,id)=>id).filter(id=>lessonGear[id]!==undefined);
   assert.equal(eligible.length,18);
   for(const id of books.keys()){
-    assert.equal(combatLevel(id,4),4);
-    assert.equal(combatLevel(id,5),eligible.includes(id)?6:5);
+    assert.equal(combatLevel(p,id,4),4);
+    assert.equal(combatLevel(p,id,5),eligible.includes(id)?6:5);
   }
   p.decks[0]=[26,43,8,null,null,null,null,null];
   p.owned[8]=15;p.owned[9]=15;p.owned[26]=1;p.owned[43]=10;p.pages[43]=5;

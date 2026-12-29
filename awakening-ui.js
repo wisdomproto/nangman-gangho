@@ -1,5 +1,6 @@
 import {artForm,forms,formLabels,hasPath,paths} from './awakening.js';
-import {awakeningLevel} from './codex.js';
+import {requirement} from './chapter-unlocks.js';
+import {awakeningLevel,canAwaken} from './codex.js';
 
 export function formNote(id,key,art){
   const title=paths[id]?.[key]?.[0]??art.style;
@@ -19,7 +20,7 @@ export function formBadge(p,id){
 }
 export function formPicker(p,id,trial=false){
   if(!paths[id])return '';
-  if(!hasPath(p,id))return trial?'':`<div class="formLock">Lv.${awakeningLevel} 각성 · 전투 효과 +1단계 및 집중·광역 선택</div>`;
+  if(!hasPath(p,id))return trial?'':`<div class="formLock">${canAwaken(p,id)?'':requirement('awakening')+' · '}Lv.${awakeningLevel} 각성 · 전투 효과 +1단계 및 집중·광역 선택</div>`;
   const current=artForm(p,id);
   const options=forms.map((key,i)=>{
     const attr=trial?`data-hall="form-${i}"`:`data-menu="artForm:${id}:${i}"`;
@@ -28,7 +29,7 @@ export function formPicker(p,id,trial=false){
   }).join('');
   const note=paths[id][current]?.[1]??'기존 공격 방식과 각성 보너스를 유지해요.';
   return `<div class="formPicker">
-    ${trial?'':`<div><strong>✦ 각성 · 전투 효과 +1단계</strong>편성 ${p.preset+1} · 무료 변경</div>`}
+    ${trial?'':`<div><strong>✦ 각성 · 전투 효과 +1단계</strong>편성 ${p.preset+1} · 초식 선택</div>`}
     <div class="formButtons">${options}</div>
     ${trial?'':`<p>${note}</p>`}
   </div>`;

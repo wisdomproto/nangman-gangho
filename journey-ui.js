@@ -1,5 +1,6 @@
+import {journeyModes,requirement,unlocks} from './chapter-unlocks.js';
 import {activeDeck,books} from './codex.js';
-import {journeyWeek,journeyOpen,changeJourney,expedition,mapFor,paths,scrolls,scrollName,trails,orePrize,travelLoadout,isBattle,studyCost,choices} from './journey.js';
+import {journeyWeek,journeyOpen,journeyModeOpen,changeJourney,expedition,mapFor,paths,scrolls,scrollName,trails,orePrize,travelLoadout,isBattle,studyCost,choices} from './journey.js';
 import {presetFor} from './tactics.js';
 import {loadRival,portraitRival} from './rival-art.js';
 import {regalia} from './journey-art.js';
@@ -17,16 +18,8 @@ const currency=n=>`<i class="drop gold"></i>엽전 ${n}`;
 const help='월요일 0시 갱신 · 한국 시간';
 const forgeIcon='<i class="drop ore"></i>';
 const prize=`별철 1개 · 강화석 ${orePrize}개`;
-const modeInfo=['5장 기준','8장 기준','10장 기준'];
-const hues=['gold','ice','plum','jade'];
-export function travelEntry(p){
-  const open=journeyOpen(p),s=p.journey,now=s?.week>=journeyWeek()?s:null;
-  const final=mapFor(journeyWeek()).at(-1)[0];
-  const badge=!open?'5-10 돌파 후':now?.run?((now.run.step+1)+' / 7 · 이어가기'):now?.claimed?'완주 · 다시 도전':'여정 시작';
-  return `<button class="journeyEntry" style="${sky(final.map)}" data-do="journey:home" ${open?'':'disabled'}>
-    <span><small>주간 모험</small><strong>강호행</strong></span><b>${badge}${open?' ›':''}</b></button>`;
-}
 
+const hues=['gold','ice','plum','jade'];
 function landscape(s){
   const r=s.run,route=mapFor(s.week),final=route.at(-1)[0],step=r?.step??0;
   const x=[8,22,36,50,64,78,92],y=[54,37,53,30,46,20,30];
@@ -64,12 +57,18 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back})
     }
     return result;
   }
-  function home(){
+  function home(select){
+    if(journeyModeOpen(p,select))mode=select;
     if(!journeyOpen(p))return;
     if(!changeJourney(p,'open',null,save)){say('여정을 저장할 공간이 부족해요.');return}
     if(run())return route();
     const s=state(),selected=scrolls[art];
-    const options=paths.map((v,i)=>click('mode-'+i,v+'<small>'+modeInfo[i]+'</small>',mode===i?'chosen':'')).join('');
+    if(!journeyModeOpen(p,mode))mode=0;
+    const options=paths.map((v,i)=>{
+      const key=journeyModes[i],open=journeyModeOpen(p,i);
+      const detail=open?unlocks[key].chapter+'장 기준':requirement(key)+' 후';
+      return click('mode-'+i,v+'<small>'+detail+'</small>',mode===i?'chosen':'',!open);
+    }).join('');
     const first=scrolls.slice(0,4).map((v,i)=>click('art-'+i,glyph(i)+'<span>'+scrollName(i)+'</span>',i===art?'chosen':'')).join('');
     page('강호행',landscape(s)+`<div class="tripPrize"><div><small>${s.claimed?'이번 주 첫 완주 보상 수령 완료':'주간 첫 완주 보상'}</small>
        ${forgeIcon} ${prize}</div>${click('forge','장식 공방 ›','forgeLink'+(s.iron&&s.owned.length<4?' notify':''))}</div>
@@ -78,7 +77,7 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back})
        <div class="firstArts">${first}</div>
        <div class="tripDescription"><strong>${selected.name}</strong>${selected.text}</div>
        <p>전투에서 이기면 체력이 12% 회복되고 비급 세 개 중 하나를 골라요. 패배하거나 포기하면 임시 강화가 사라져요.</p>`,
-       go('back','강호','secondary')+go('start','무료 출발'),'journeyStart');
+       go('back','강호','secondary')+go('start','도전'),'journeyStart');
   }
   function route(message=''){
     const r=run();
@@ -121,7 +120,7 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back})
       <p class="tripQuote">${note}</p><div class="tripResources">체력 ${pct(r.life)}<span>${currency(r.cash)}</span></div>
       <div class="roadPreview">${offer.map(i=>'<span>'+glyph(i)+scrolls[i].name+'</span>').join('')}</div>
       ${click('study','비급 셋 중 하나 선택 <b>'+(shop?'엽전 −'+cost:'체력 −18%')+'</b>','trade',shop?r.cash<cost:r.life<=.18)}
-      ${click('rest',r.life>=1?(shop?'체력 가득 참':'그냥 지나가기 <b>무료</b>'):'체력 '+(shop?60:32)+'% 회복 <b>'+(shop?'엽전 −1':'무료')+'</b>','trade',shop&&(!r.cash||r.life>=1))}
+      ${click('rest',r.life>=1?(shop?'체력 가득 참':'지나가기'):'체력 '+(shop?60:32)+'% 회복'+(shop?' <b>엽전 −1</b>':''),'trade',shop&&(!r.cash||r.life>=1))}
       <p>한 가지를 고르면 다음 길로 넘어가요.</p>`,go('home','갈림길로','secondary'));
   }
   function finish(d,won,life,reason,elapsed){
@@ -190,7 +189,7 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back})
       if(update('wear',arg==='off'?-1:i)){sound('equip');forge()}
       return;
     }
-    if(op==='mode'&&paths[i]){mode=i;return home()}
+    if(op==='mode'&&journeyModeOpen(p,i)){mode=i;return home()}
     if(op==='art'&&scrolls[i]?.id!=null){art=i;return home()}
     if(op==='start'){
       if(update('start',{mode,art})){sound('learn');route(scrolls[art].name+' 전수')}
@@ -207,7 +206,7 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back})
       return;
     }
     if(op==='abandon'){
-      page('여정을 포기할까요?',`<p>지금까지 얻은 임시 비급 ${r.picks.length}개와 엽전이 사라져요. 언제든 무료로 다시 시작할 수 있어요.</p>`,
+      page('여정을 포기할까요?',`<p>지금까지 얻은 임시 비급 ${r.picks.length}개와 엽전이 사라져요. 언제든 다시 시작할 수 있어요.</p>`,
         go('cancelRun','포기하기','secondary')+go('home','계속하기'));return;
     }
     if(op==='cancelRun'){if(update('abandon'))home();return}

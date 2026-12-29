@@ -80,7 +80,7 @@ export function defeatBody(report,skin,choices){
   ${tip?`<p class="lossHelp">${tip}</p>`:''}
   <div class="lossChoices" aria-label="다음 도전 준비">${links}</div>
   <div class="foot lossActions">
-    <button class="go secondary" data-do="${back}">${gate?'기본 전장':'던전 목록'}</button>
-    <button class="go green" data-do="${retry}">다시 도전</button>
+    <button class="go secondary" data-do="${back}">${gate?'기본 전장':'던전으로'}</button>
+    <button class="go green" data-do="${retry}">${gate?'다시 도전':'도전'}</button>
   </div>`;
 }

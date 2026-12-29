@@ -5,12 +5,13 @@ import {rivals,rivalRun,rivalsOpen,learnedSignature,equipSignature,settleRival,c
 import {castSignature,stepSignature,signatureStats} from './signature.js';
 import {Battle} from './combat.js';
 
-test('5-10 is the unlock boundary. Existing victories count once, even on later rounds',()=>{
+test('6-10 is the unlock boundary. Existing victories count once, even on later rounds',()=>{
   const p=fresh();
   p.step=49;p.rivalWins=5;
   assert.ok(!rivalsOpen(p));
   assert.ok(!equipSignature(p,0,()=>true));
   assert.ok(!settleRival(p,5,()=>true));
+  p.step=59;assert.ok(!rivalsOpen(p));
   p.step++;
   assert.ok(rivalsOpen(p));
   assert.ok(learnedSignature(p,4));
@@ -119,11 +120,11 @@ test('An aimed beam only hits inside its rotated segment. Sealed targets and ore
 });
 
 
-test('Encounter requires 5-10 and the corresponding victory, never grants resources or costs currency',()=>{
+test('Encounter requires an open album and the corresponding victory, never grants resources or costs currency',()=>{
   const p=fresh(),ok=()=>true;
   p.step=49;p.rivalWins=1;
   assert.ok(!chooseForm(p,0,'spread',ok));
-  p.step=50;p.rivalWins=0;
+  p.step=60;p.rivalWins=0;
   assert.ok(!chooseForm(p,0,'focus',ok));
   p.rivalWins=1;
   const before=structuredClone(p);

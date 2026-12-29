@@ -1,3 +1,4 @@
+import {accessible} from './chapter-unlocks.js';
 import {readJourney} from './journey.js';
 import {readRoutes,readHistory} from './tactics.js';
 import {restoreForms} from './awakening.js';
@@ -8,7 +9,7 @@ import {emptyCareer,restoreCareer,paths,examState,careerRun,careerBonus,cleared}
 export {paths,cleared};
 export {nextHuntGate} from './codex.js';
 import {trainingCost,ledger,resetPeriods,record,drawCost,forgeFee,levelXP,gateXP,convertLegacyXP,migrateOrders} from './economy.js';
-import {grades,gearGrade,gearSeries,variantOffset,gearLine,forgeIndex,openSlots,deck,assigned,syllabus,studyOrder,teachings,lessonGear,combatLevel,requirements,huntLevel,
+import {grades,gearGrade,gearSeries,variantOffset,gearLine,forgeIndex,openSlots,deck,assigned,syllabus,studyOrder,teachings,lessonGear,combatLevel,awakeningLevel,requirements,huntLevel,
   acts,books,techniques,isSupport,parts,powerNames,trainingMax,forgeMax,forgeNames,forgeState,forgeStep,forgeStages} from './codex.js';
 export {grades,gearGrade,gearSeries,variantOffset,gearLine,forgeIndex,slotLevels,openSlots,deck,activeDeck,assigned,bookProgress,bookGroups,syllabus,teachings,studyOrder,artGrade,rankedArts,requirements,nextLesson,huntLevel} from './codex.js';
 import {tier,bookProgress} from './masters.js';
@@ -69,8 +70,8 @@ export function fresh(){
     autoArts:techniques.map(()=>true),fieldKills:0,continuous:false,owned:books.map((_,i)=>Number(i===12||i===13)),pages:empty(books.length),bag:parts.map(bagRow),wear:empty(4),
     draws:0,summon:defaultSummon(),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
     optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
-    journey:readJourney(),routes:{},battleLog:[],huntLoot:emptyHunt(),seenPairs:{},artForms:[{},{},{}],linkedArts:[[],[],[]],preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,
-    showHints:true,haptics:false,keepAwake:true,challengeTaught:false,xpCurve:2};
+    journey:readJourney(),routes:{},battleLog:[],huntLoot:emptyHunt(),seenPairs:{},legacyAwakened:[],artForms:[{},{},{}],linkedArts:[[],[],[]],preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,
+    showHints:true,showMap:false,haptics:false,keepAwake:true,challengeTaught:false,xpCurve:2};
   resetPeriods(player);return player;
 }
 export function restore(){
@@ -172,6 +173,10 @@ export function restore(){
     p.journey=readJourney(prior.journey);
     p.routes=readRoutes(prior.routes);
     p.battleLog=readHistory(prior.battleLog);
+    // Only saves predating chapter gates can inherit an early awakening.
+    p.legacyAwakened=accessible(p,'awakening')?[]:books.flatMap((_,i)=>
+      lessonGear[i]!==undefined&&tier(p,i)>=awakeningLevel&&
+      (prior.legacyAwakened===undefined||Array.isArray(prior.legacyAwakened)&&prior.legacyAwakened.includes(i))?[i]:[]);
     p.artForms=restoreForms(p);
     p.linkedArts=p.decks.map((_,preset)=>activePairs({...p,preset}).map(q=>q.id));
     resetPeriods(p);
@@ -185,7 +190,7 @@ export function save(p){
 }
 export function resetProgress(p){
   const next=fresh();
-  for(const key of ['sound','music','effects','damageNumbers','screenShake','showHints','keepAwake'])next[key]=p[key];
+  for(const key of ['sound','music','effects','damageNumbers','screenShake','showHints','showMap','keepAwake'])next[key]=p[key];
   // Commit only this game's save. The pagehide handler also saves the live object.
   if(!save(next))return false;
   for(const key of Object.keys(p))delete p[key];
@@ -385,7 +390,7 @@ export function stats(p){
   // Collection XP is separate. Only an open slot in the current preset
   // enables a support art, even when its automatic cast is switched off.
   const points=books.map((_,i)=>{
-    const rank=combatLevel(i,tier(p,i));
+    const rank=combatLevel(p,i,tier(p,i));
     if(!isSupport(i))return rank;
     return rank&&assigned(p,i)?rank+1:0;
   });

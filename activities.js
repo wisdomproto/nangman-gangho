@@ -1,6 +1,5 @@
-import {nextFortune} from './fortunes.js';
-import {rivalsOpen} from './rivals.js';
-import {travelEntry} from './journey-ui.js';
+import {requirement} from './chapter-unlocks.js';
+import {village} from './village.js';
 import {archiveRun,awardManual,campaignGate,resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claim,claimAll,offers,available,rewardTicket,trials,dungeon,complete,dailyKeys} from './economy.js';
 import {canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarget,
   forgeNames,forgeOdds,forgeState,growthNames,growthRate,growthState,powerNames,rankedArts,assigned,requirements,drawProgress} from './progress.js';
@@ -80,7 +79,7 @@ function showPayout(view,reward,all,order){
 }
 function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
   let cancel=null,dungeonOrigin='';
-  let climbKind='',countdown=null;
+  let climbKind='',countdown=null,lockTimer;
   function book(mode,html,message='',{key=mode,tabs='',footer=''}={}){
     const wallet=mode==='jobs'?`<div class="wallet">${icon('gold')}${fmt(p.coins)}냥 ${icon('crystal')}${fmt(p.stones)}${btn('shop','장비 소환 ›',true,'')}</div>`:'';
     const title={jobs:'임무',dungeons:'강호',supply:'광고 보상'}[mode];
@@ -135,39 +134,34 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     stopClimb();
     const a=resetPeriods(p);
     if(!p.owned[chosen])chosen=rankedArts(p)[0]??12;
-    const html=Object.keys(trials).map(kind=>{
-      const best=a.best[kind],keys=a.keys[kind],d=dungeon(kind,best+1);
-      const ready=available(p,kind),off=adSource(kind)==='off';
-      const ad=!ready?'오늘 완료':off?'준비 중':'열쇠 +1';
-      const amount=best?dungeon(kind,best).amount:0;
-      const sweep=best?`<button class="go sweep" data-do="sweep:${kind}" ${keys?'':'disabled'}
-        aria-label="${d.name} ${best}층 소탕 · 열쇠 1개 · ${trialLoot(d,amount)}">
-        ${best}층 소탕<small>${keys?keyIcon+'1개 · +'+fmt(amount):'열쇠 부족'}</small></button>`:'';
-      const status=kind===focus&&message?`<div class="trialToast" role="status">${message}</div>`:'';
-      return `<section class="chamber chamber-${kind}" aria-label="${d.name}">
-        <div class="gate">
-          <button class="trialTitle" data-do="trialInfo:${kind}" aria-label="${d.name} 공략과 보상">
-            <strong>${d.name}<i aria-hidden="true">?</i></strong><span>${d.goal}</span>
-          </button>
-          <span class="keyCount" aria-label="소탕 열쇠 ${keys}개">${keyIcon}${keys}</span>
-          <button class="keyAd" data-do="extraKey:${kind}" aria-label="${d.name} 광고 ${ready&&!off?'보고 열쇠 1개 받기':ad}" ${ready&&!off?'':'disabled'}>
-            ${adIcon}<span>${ad}</span>
-          </button>
-        </div>
-        <div class="trialBar">
-          <span class="trialPrize">${icon(d.icon)}<span><small>${d.hard?'강적 ':''}첫 돌파 · ${d.reward}</small>${fmt(d.first)}${kind==='gold'?'냥':''}</span></span>
-          ${sweep}${btn('trial:'+kind,d.level+'층 도전<small>재도전도 무료</small>',true,'green tryFloor')}
-        </div>${status}</section>`;
-    }).join('');
-    const footer=`<div class="trialFoot"><span>소탕 1회당 열쇠 1개<br>매일 0시 각 ${dailyKeys}개로 초기화</span>
-      ${rivalsOpen(p)?`<button class="fateOpen${nextFortune(p)?' notify':''}" data-do="fortune:book">기연록 ›</button>`:''}
-      <button class="albumOpen" data-do="rivals" ${rivalsOpen(p)?'':'disabled'}>${rivalsOpen(p)?'비무첩 ›':'비무첩<br><small>5-10 돌파 후</small>'}</button><button data-do="world"><i class="navIcon"></i>전장 지도 ›</button></div>`;
-    book('dungeons',travelEntry(p)+sealRow()+html+archiveCard(focus==='archive'?message:''),'',{footer});
-    if(focus!=='archive'&&!Object.hasOwn(trials,focus))return;
-    const card=view.querySelector('.chamber-'+focus);
-    card?.scrollIntoView({behavior:'instant',block:'nearest',inline:'nearest'});
-    const toast=card?.querySelector('.trialToast');
+    const detail=focus==='archive'?archiveCard(message):Object.hasOwn(trials,focus)?chamber(a,focus,message):'';
+    show('dungeons','강호',village(p,detail));
+    const toast=view.querySelector('.trialToast');
     if(toast)setTimeout(()=>toast.remove(),2600);
+  }
+  function chamber(a,kind,message){
+    const best=a.best[kind],keys=a.keys[kind],d=dungeon(kind,best+1);
+    const ready=available(p,kind),off=adSource(kind)==='off';
+    const ad=!ready?'오늘 완료':off?'준비 중':'열쇠 +1';
+    const amount=best?dungeon(kind,best).amount:0;
+    const sweep=best?`<button class="go sweep" data-do="sweep:${kind}" ${keys?'':'disabled'}
+      aria-label="${d.name} ${best}층 소탕 · 열쇠 1개 · ${trialLoot(d,amount)}">
+      ${best}층 소탕<small>${keys?keyIcon+'1개 · +'+fmt(amount):'열쇠 부족'}</small></button>`:'';
+    const status=message?`<div class="trialToast" role="status">${message}</div>`:'';
+    return `<section class="chamber chamber-${kind}" aria-label="${d.name}">
+      <div class="gate">
+        <button class="trialTitle" data-do="trialInfo:${kind}" aria-label="${d.name} 공략과 보상">
+          <strong>${d.name} · ${d.level}층<i aria-hidden="true">?</i></strong><span>${d.goal}</span>
+        </button>
+        <span class="keyCount" aria-label="소탕 열쇠 ${keys}개">${keyIcon}${keys}</span>
+        <button class="keyAd" data-do="extraKey:${kind}" aria-label="${d.name} 광고 ${ready&&!off?'보고 열쇠 1개 받기':ad}" ${ready&&!off?'':'disabled'}>
+          ${adIcon}<span>${ad}</span>
+        </button>
+      </div>
+      <div class="trialBar">
+        <span class="trialPrize">${icon(d.icon)}<span><small>${d.hard?'강적 ':''}첫 돌파 · ${d.reward}</small>${fmt(d.first)}${kind==='gold'?'냥':''}</span></span>
+        ${sweep}${btn('trial:'+kind,'도전',true,'green tryFloor')}
+      </div>${status}</section>`;
   }
   let chosen=p.activities.manual??12;
   const bookIcon=id=>'<span class="rankIcon grade'+artGrade(id)+'"><span class="glyph g'+books[id].icon+'"></span></span>';
@@ -195,14 +189,14 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     const cards=ids.map(i=>`<button data-do="archive:${grade}:${i}" aria-pressed="${i===selected}">
       ${bookIcon(i)}<span>${books[i].name}</span><small>보유 ${requirements(p,i).have}권</small></button>`).join('');
     const rule=run&&!clear?run.groups.length+'차 공세 · 순서를 틀리면 한 칸 후퇴':'등급마다 첫 승리 2권 · 이후 소탕 1권';
-    const action=!run?'':clear?btn('archiveSweep:'+selected,keys?'소탕 · 열쇠 1개':'열쇠 부족',keys>0):btn('archiveFight:'+selected,'무료 도전');
+    const action=!run?'':clear?btn('archiveSweep:'+selected,keys?'소탕 · 열쇠 1개':'열쇠 부족',keys>0):btn('archiveFight:'+selected,'도전');
     show('trialInfo','장경각 · 비급 선택',`<div class="archivePicker chamber-archive">
       <div class="gate"><strong>${grade+1}층 · ${grades[grade]}</strong><span>${clear?'돌파 완료':'봉인 해제 · 30초'}</span><span class="keyCount">${keyIcon}${keys}</span></div>
       <div class="archiveTabs">${tabs}</div>
       <div class="archiveGrid">${cards||'<p>이 등급의 무공을 먼저 배워야 해요.</p>'}</div>
       ${run?`<div class="archivePrize">${bookIcon(selected)}<div>${books[selected].name} 비급 +${clear?1:2}권<small>${clear?'소탕할 때마다 다른 비급을 골라도 돼요.':run.help}</small></div></div>`:''}
       <p role="status">${message||rule}</p>
-      <div class="foot">${btn('dungeons:archive','던전 목록',true,'')}${action}</div></div>`);
+      <div class="foot">${btn('dungeons:archive','돌아가기',true,'')}${action}</div></div>`);
   }
   function finishArchive(run,sweep,elapsed){
     const id=run.manual,grade=run.level-1;
@@ -218,7 +212,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       <div class="honorReward"><strong>${books[id].name} 비급 +${amount}권</strong>
         <span>보유 ${requirements(p,id).have}권${seal?' · 강호패 +1':''}</span></div></div>
       <div class="trialRecord"><span>${sweep?'열쇠 −1':elapsed+'초'}</span><span>남은 열쇠 ${p.activities.keys.archive}개</span></div>
-      <div class="foot">${btn('dungeons:archive','던전 목록',true,'')}${btn('archive:'+grade+':'+id,'비급 선택')}</div>`);
+      <div class="foot">${btn('dungeons:archive','돌아가기',true,'')}${btn('archive:'+grade+':'+id,'비급 선택')}</div>`);
     const stage=view.querySelector('#content .trialWon');
     if(stage)playReveal(stage,'lesson',p.skin);
   }
@@ -233,9 +227,9 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       <p>${d.help}</p>${danger}
       <div class="focusLine"><span>${d.level}층 첫 돌파</span><span>${trialLoot(d,d.first)}</span></div>
       ${previous?`<div class="focusLine"><span>${best}층 소탕</span><span>${trialLoot(d,previous.amount)}</span></div>`:''}
-      <p>${d.level}층은 성공할 때까지 무료예요. 첫 돌파 보상은 한 번만 받아요. 열쇠 1개로 가장 높이 깬 층을 소탕하면 전투 없이 소탕 보상을 받아요.</p>
+      <p>첫 돌파 보상은 한 번만 받아요. 열쇠 1개로 이미 깬 최고 층을 즉시 소탕할 수 있어요.</p>
       <p>열쇠는 던전마다 매일 자정 ${dailyKeys}개로 초기화돼요.<br>광고 1회당 1개씩, 하루에 2개까지 더 받을 수 있어요.</p>
-      <div class="foot">${btn('dungeons:'+kind,'던전 목록',true,'')}${btn('trial:'+kind,d.level+'층 무료 도전')}</div>
+      <div class="foot">${btn('dungeons:'+kind,'돌아가기',true,'')}${btn('trial:'+kind,'도전')}</div>
     </div>`);
   }
   function supply(message=''){
@@ -357,6 +351,16 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     }
     if(op==='entry')return entry();
     if(op==='jobs')jobs(key);
+    if(op==='locked'){
+      const note=view.querySelector('.townHint');
+      if(note){
+        note.textContent=requirement(key)+' 후 열려요.';
+        note.hidden=false;
+        clearTimeout(lockTimer);
+        lockTimer=setTimeout(()=>note.hidden=true,2200);
+      }
+      return;
+    }
     if(op==='dungeons')return dungeons('',key);
     if(op==='trialInfo'&&Object.hasOwn(trials,key))return trialInfo(key);
     if((op==='claim'||op==='claimAll')&&Object.hasOwn(modes,key))return receive(key,op==='claim'?Number(index):undefined);
@@ -395,7 +399,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       (arena.mine?'낙석 격파 ':arena.chase?'포박 ':'받아치기 ')+arena.counters+'회';
     const left=p.activities.keys[d.kind];
     const auto=climbKind===d.kind&&saved;
-    const next=btn((auto?'climb:':'trial:')+d.kind,(d.level+1)+'층 '+(auto?'시작 · 3초':'무료 도전'));
+    const next=btn((auto?'climb:':'trial:')+d.kind,auto?(d.level+1)+'층 시작 · 3초':'도전');
     const continuous=!auto&&saved?btn('climb:'+d.kind,'연속 도전',true,''):'';
     const reward=(p.activities.seals>seals?'강호패 +1 · ':'')+d.reward+' +'+fmt(amount)+(v?'냥':'');
     show('trialClear',d.name+' · '+d.level+'층',
@@ -407,7 +411,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       </div>
       <div class="trialRecord"><span>${elapsed}초</span><span>${record}</span><span>소탕 열쇠 ${left}개</span></div>
       ${saved?'':'<div role="alert">기기에 저장하지 못했어요. 저장 공간을 확인해 주세요.</div>'}
-      <div class="foot">${btn('dungeons:'+d.kind,auto?'연속 중단':'던전 목록',true,'')}${continuous}${next}</div>`);
+      <div class="foot">${btn('dungeons:'+d.kind,auto?'연속 중단':'돌아가기',true,'')}${continuous}${next}</div>`);
     if(auto)countdown={left:3,kind:d.kind,level:d.level,button:view.querySelector('[data-do="climb:'+d.kind+'"]')};
     sound(v?'goldClear':'towerClear');
     const stage=view.querySelector('#content .trialWon');
@@ -442,7 +446,7 @@ export const forgeTarget=(p,job)=>!job?.lesson&&job?.slot!=null?job.slot:forgeIn
 // Only point at actions the player can take. All taps still go through the
 // regular controls, including their costs, confirmations and disabled states.
 export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,walked=false,summoning=false}={}){
-  if(!p.showHints||(!requested&&!firstMission(p,job)))return '';
+  if(job.unlock||!p.showHints||(!requested&&!firstMission(p,job)))return '';
   // Keep the stop button usable and let an unattended run keep drawing.
   if(!modal&&summoning)return '';
   const {event,goal,count,slot}=job,home=section[event];
@@ -562,7 +566,7 @@ export function guideCopy(p,job,key){
       return [books[i].name+' 강화',cost+' 소모\n무공을 한 단계 강화해요.'];
     }
     case 'world':return [trial.name+' 도전','강호에서 '+trial.name+'에 도전해요.\n'+trial.goal+' · 보상은 '+trial.reward+'예요.'];
-    case 'dungeons':return [trial.name+' 입장','새 층은 무료로 도전해요.\n소탕할 때만 열쇠를 써요.'];
+    case 'dungeons':return [trial.name+' 입장','건물을 눌러 도전할 층과 보상을 확인하세요.\n소탕할 때만 열쇠를 써요.'];
     case 'trial':{
       if(arg==='archive')return ['장경각','배운 무공을 골라 전용 비급을 얻어요.'];
       const run=dungeon(arg,p.activities.best[arg]+1);
@@ -701,6 +705,8 @@ export function createOnboarding(view,p,state,stopInput){
     }
     const root=dialog||view;
     let el=selector&&root.querySelector(selector);
+    if(modal==='dungeons'&&!el&&selector&&Object.hasOwn(trials,job.event))
+      el=root.querySelector('[data-do="dungeons:'+job.event+'"]');
     if(selector===command('strike')){
       const part=root.querySelector(command('forgeSlot:'+forgeTarget(p,job)));
       if(part?.getAttribute('aria-pressed')==='false')el=part;

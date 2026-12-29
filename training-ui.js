@@ -2,7 +2,7 @@ import {scrolls} from './journey.js';
 import {formBadge,formPicker} from './awakening-ui.js';
 import {forms,formLabels,chooseForm,artForm,paths} from './awakening.js';
 import {compareForms,duration,hz,targets,modes,planMatches,trainingMatch,targetHealth,sourceName} from './training.js';
-import {activeDeck,artGrade,books,deck,studyOrder} from './codex.js';
+import {activeDeck,canAwaken,artGrade,books,deck,studyOrder} from './codex.js';
 import {put,tier} from './progress.js';
 import {activePairs,pairs,changePair,unlocked,maintainPairs} from './links.js';
 import {discipline} from './discipline.js';
@@ -123,7 +123,7 @@ export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}
   function studies(){
     const source=baseline?.profile??profile;
     return source.decks.flatMap((_,i)=>activeDeck(withPreset(source,i))
-      .filter(id=>paths[id]&&source.owned[id]).map(id=>({id,preset:i,key:i+':'+id})));
+      .filter(id=>paths[id]&&source.owned[id]&&canAwaken(source,id)).map(id=>({id,preset:i,key:i+':'+id})));
   }
   function study(key){
     const options=studies();

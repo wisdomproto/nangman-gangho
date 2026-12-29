@@ -2,6 +2,7 @@ import {parts,forgeNames,powerNames,trainingMax,forgeState,
   artGrade,grades,activeDeck,openSlots,nextLesson,huntLevel,forgeIndex,gearGrade} from './codex.js';
 import {tier,bookProgress} from './masters.js';
 import {cleared} from './career.js';
+import {chapterOrder} from './chapter-unlocks.js';
 
 export function trainingCost(rank,i){
   const base=(35+5*i)*(1+rank*.36)**1.45;
@@ -115,6 +116,7 @@ const invested=p=>p.growth.reduce((s,n)=>s+n,0);
 // Claimed missions already live in the player's save. Repeated goals and
 // post-story assignments never restart the introductory hand.
 export function firstMission(p,job){
+  if(job.unlock)return false;
   const a=p.activities;
   if(a.journey)return !!job.tutorial&&(!job.attempted||job.count>=job.goal);
   if(!job.lesson)return a.index<2;
@@ -365,7 +367,7 @@ export function migrateOrders(p){
   const a=p.activities;
   delete a.guideAfterKills;
   if(!a.index||a.journey?.cursor!=null)return;
-  const old=mainJob(p);
+  const old=regularOrder(p);
   // Honour earned rewards and partial action counters. Do not keep an
   // unfinished dungeon requirement or a distant late-game milestone.
   if(old.count>=old.goal||a.progress)return;
@@ -428,7 +430,8 @@ export function coachGate(p){
   const task=options.find(t=>t&&!c.used.includes(t.event));
   if(task)c.task={...task,coach:true,cursor:j.cursor,stones:500,gold:500,xp:0};
 }
-function mainJob(p){
+function mainJob(p){return chapterOrder(p)??regularOrder(p)}
+function regularOrder(p){
   const a=p.activities,lesson=a.lesson||0,n=a.index+lesson+1;
   if(a.coach?.task&&a.journey?.event==='stage'&&a.coach.goal===a.journey.goal&&a.coach.goal===cleared(p)+1)
     return orderJob(p,n,a.coach.task);
@@ -462,7 +465,7 @@ function record(p,event,n=1,time=Date.now()){
   }
   // Permanent objectives read the live stat directly. Only actions need a counter.
   if(!['kill','draw','stage','dungeon'].includes(event))return;
-  const job=a.journey||mainJob(p);
+  const job=a.journey||regularOrder(p);
   if(event==='dungeon')awardSeal(a);
   if(!job.lesson&&event===job.event)a.progress=Math.min(job.goal,a.progress+n);
 }
@@ -491,6 +494,11 @@ function claim(p,key,i,time=Date.now()){
   return job;
 }
 function payJob(p,key,job,times){
+  if(key==='main'&&job.unlock){
+    p.activities.chapterOrders.shift();
+    p.stones+=job.stones;
+    return;
+  }
   if(key==='main'){
     const a=p.activities,cursor=orderCursor(p,job);
     a.index=job.n;

@@ -4,7 +4,7 @@ import {Battle} from './combat.js';
 import {challengeStats} from './challenge.js';
 import {artForm,chooseForm,forms,paths} from './awakening.js';
 import {tier} from './masters.js';
-import {activeDeck,awakeningLevel} from './codex.js';
+import {activeDeck,awakeningLevel,canAwaken} from './codex.js';
 import {activePairs} from './links.js';
 import {learnedSignature} from './rivals.js';
 import {hasFortune} from './fortunes.js';
@@ -14,7 +14,7 @@ export const modes=['boss','pack'];
 // Compare the same loadout with the bonus off and with each path enabled.
 // Only the detached preview is raised to the minimum unlock level.
 export function compareForms(profile,preset,id){
-  if(!paths[id]||!profile.owned[id]||!activeDeck({...profile,preset}).includes(id))return null;
+  if(!paths[id]||!canAwaken(profile,id)||!profile.owned[id]||!activeDeck({...profile,preset}).includes(id))return null;
   const p=structuredClone(profile);
   p.autoArts[id]=true;
   const owned=tier(p,id);

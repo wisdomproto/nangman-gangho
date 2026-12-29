@@ -20,10 +20,16 @@ test('Gangho shows one ad and one free challenge per dungeon with no global cont
   const {p,screen,ui}=board();
   ui.dungeons();
   assert.doesNotMatch(screen.html,/wallet|연속 도전|trialJumps|sweep:|payout/);
-  const cards=screen.html.match(/<section\b[^>]*>[\s\S]*?<\/section>/g);
-  assert.equal(cards.length,Object.keys(trials).length);
-  for(const [i,kind] of Object.keys(trials).entries()){
-    const card=cards[i];
+  const map=screen.html;
+  assert.doesNotMatch(map,/class="chamber|extraKey:/);
+  assert.equal(map.match(/class="landmark/g).length,8);
+  for(const kind of Object.keys(trials)){
+    assert.ok(map.includes('data-do="dungeons:'+kind+'"'));
+    ui.command('dungeons:'+kind);
+    const card=screen.html;
+    assert.equal(card.match(/class="chamber /g).length,1);
+    assert.match(card,/>도전<\/button>/);
+    assert.doesNotMatch(card,/무료/);
     for(const action of ['trial','extraKey','trialInfo'])assert.ok(card.includes('data-do="'+action+':'+kind+'"'));
     assert.match(card,/<svg class="adClip"/);
     assert.match(card,/열쇠 \+1/);
@@ -38,7 +44,7 @@ test('Gangho shows one ad and one free challenge per dungeon with no global cont
   ui.dungeons();
   assert.equal(p.activities.keys.chase,3);
   rewardTicket(p,'chase').grant();
-  ui.dungeons();
+  ui.command('dungeons:chase');
   assert.equal(p.activities.keys.chase,4);
   assert.equal((screen.html.match(/오늘 완료<\/span>/g)||[]).length,1);
   assert.match(screen.html,/흑풍채 광고 오늘 완료" disabled/);
@@ -48,7 +54,7 @@ test('Sweep shows its own reward before spending and leaves no receipt on other 
   const {p,screen,ui}=board();
   complete(p,'chase',1);
   const before=p.stones;
-  ui.dungeons();
+  ui.command('dungeons:chase');
   assert.match(screen.html,/흑풍채 1층 소탕 · 열쇠 1개 · 소환석 1,000개/);
   ui.command('sweep:chase');
   assert.equal(p.stones-before,dungeon('chase',1).amount);

@@ -35,7 +35,10 @@ import {Battle} from './combat.js';
 import {switchAudio,sound,silenceArts,scoreFor} from './sound.js';
 import {clamp} from './terrain.js';
 
-import {rivals,rivalsOpen} from './rivals.js';
+import {awakeningExample} from './awakening.js';
+import {enterDungeon} from './village.js';
+import {nextUnlock,unlockMessage,queueUnlock,readTour,unlocks as chapterFeatures,tourFor,journeyModes} from './chapter-unlocks.js';
+import {rivals,signaturesOpen} from './rivals.js';
 import {loadRival,portraitRival} from './rival-art.js';
 import {castSignature} from './signature.js';
 import {mountFlames,paintFlames} from './link-flame.js';
@@ -82,6 +85,8 @@ const events=activities({p,show,save,refresh,sound,say,view,adAudio:active=>swit
     if(request!==raidRequest)return;
     for(const kind of Object.keys(raiders))if(kind!==d.kind)for(const file of raidFiles(kind))delete atlas[file];
   }
+  resetPeriods(p);
+  enterDungeon(p,d);
   announcement=0;battle.begin(true,true,d);close();
 }});
 const journey=journeyMenu({p,show,content,save,say,sound,refresh,back:()=>events.dungeons(),launch:async d=>{
@@ -214,7 +219,7 @@ function resize(){
   view.style.setProperty('--mapSize',Math.max(190,(uiHeight*.88-206)*5/6)+'px');
   if(battle&&ready){
     fieldLayout(growthModes.includes(modal));
-    paint(canvas,$('map'),battle,w,h);
+    paint(canvas,p.showMap?$('map'):null,battle,w,h);
   }
   if(modal==='atlas')paintMap($('atlasView'),battle,w,h);
   if(modal==='world')paintMap($('regionMap'),battle,w,h);
@@ -327,7 +332,7 @@ const secret=$('signature'),secretTime=secret.querySelector('b'),secretFace=secr
 let shownSecret;
 function signatureHud(g){
   fortunesUI.hud(g);
-  secret.hidden=!rivalsOpen(p)||!p.rivalWins||p.signature==null&&!!g.lane;
+  secret.hidden=!signaturesOpen(p)||!p.rivalWins||p.signature==null&&!!g.lane;
   if(secret.hidden)return;
   const id=p.signature;
   if(shownSecret!==id){
@@ -512,6 +517,7 @@ function showChest(){
   updateChest();$('close').focus({preventScroll:true});
 }
 function hud(){
+  setHidden($('openMap'),!p.showMap);
   const g=battle,{stage,map,act}=g.info,s=g.status,boss=g.boss;
   write($('nickname'),skins[p.skin].face);
   write($('lvl'),'Lv.'+p.level);write($('power'),'전투력 '+s.strength);
@@ -546,9 +552,9 @@ function hud(){
   setHidden($('xpRoute'),job.event!=='level'||ready||canLevel||!hasQuestXP);
   if(job.n!==shownJob||job.count!==shownCount||$('taskName').textContent!==job.name){
     shownJob=job.n;shownCount=job.count;
-    write($('orderNumber'),job.coach?'돌파 준비':'지령 '+job.n);
+    write($('orderNumber'),job.unlock?'개방 지령':job.coach?'돌파 준비':'지령 '+job.n);
     write($('taskName'),job.name);
-    write($('taskCount'),ready?'완료':job.count+'/'+job.goal);
+    write($('taskCount'),ready?'완료':job.unlock?'안내 ›':job.count+'/'+job.goal);
     $('taskPay').hidden=!ready;
     $('taskFill').style.width=Math.min(100,job.count/job.goal*100)+'%';
     $('taskGold').hidden=!job.gold;
@@ -557,7 +563,7 @@ function hud(){
     write($('taskXP').lastElementChild,(job.xp||0).toLocaleString('ko-KR'));
     write($('taskStones'),job.stones.toLocaleString('ko-KR'));
     $('guide').classList.toggle('pay',ready);
-    $('guide').setAttribute('aria-label','지령 '+job.n+' · '+job.name+' '+job.count+'/'+job.goal+
+    $('guide').setAttribute('aria-label',(job.unlock?'개방 지령':'지령 '+job.n)+' · '+job.name+' '+job.count+'/'+job.goal+
       (job.gold?' 금화 '+job.gold:'')+(job.xp?' 경험치 '+job.xp:'')+' 소환석 '+job.stones+(ready?' 보상 받기':''));
   }
   const lane=g.lane,stageNum=(map+1)+'-'+stage;
@@ -624,6 +630,7 @@ function show(mode,title,body,canClose=true){
   stopInput();modal=mode;preview=null;demoTick=null;repeatDemo=null;overlay.hidden=false;panel.dataset.pane=mode;
   setSection(mode);
   $('heading').textContent=title;$('close').hidden=!canClose;content.innerHTML=body;content.scrollTop=0;
+  if(mode==='dungeons')avatar(content.querySelector('.wayfarer'),p.skin,p.ride,0,'full',Math.PI*.5);
   if(scroll){
     const next=content.querySelector('.activityList');
     if(next?.dataset.list===list.dataset.list)next.scrollTop=scroll;
@@ -674,13 +681,15 @@ function world(){
     const cls=i+1===stage?'now':i+1<stage?'passed':'';
     return `<span class="${cls}">${i+1}</span>`;
   }).join('');
+  const upcoming=nextUnlock(p);
   show('world','전장 지도',`<div class="growthColumns"><div>
     <button data-do="map" class="region" aria-label="전장 지도 확대"><canvas id="regionMap" width="480" height="576"></canvas></button>
     </div><div><div class="detailCard">
     <h3>${map+1}장 · ${act.name}</h3>${focusLine(p.round+'회차',stage+'관 진행 중')}
     <div class="milestones">${stages}</div>
     ${focusLine('5관 · 중간 보스',act.mid)}${focusLine('10관 · 보스',act.boss)}
-    </div>${foot(action('dungeons','‹ 던전 목록')+action('journal','강호록')+action('map','전체 지도','green'))}</div></div>`);
+    ${upcoming?focusLine(upcoming.chapter+'-10 돌파 시 개방',upcoming.name):''}
+    </div>${foot(action('dungeons','‹ 강호')+action('journal','강호록')+action('map','전체 지도','green'))}</div></div>`);
   paintMap($('regionMap'),battle,w,h,true);
 }
 function practice(id,variant,mode){
@@ -728,7 +737,7 @@ function menuProfile(showReset=false){
 }
 function syncMenu(saved=true){
   const reduced=battle?.reducedMotion??motionPreference.matches;
-  const values={haptics:!!p.haptics,music:p.sound&&p.music,effects:p.sound&&p.effects,damageNumbers:p.damageNumbers,screenShake:!reduced&&p.screenShake,showHints:p.showHints,keepAwake:screenWake.supported&&p.keepAwake};
+  const values={haptics:!!p.haptics,music:p.sound&&p.music,effects:p.sound&&p.effects,damageNumbers:p.damageNumbers,screenShake:!reduced&&p.screenShake,showHints:p.showHints,showMap:p.showMap,keepAwake:screenWake.supported&&p.keepAwake};
   for(const button of content.querySelectorAll('[role="switch"]:not([data-do="fullscreen"])')){
     const key=button.dataset.do.split(':')[1],enabled=values[key];
     button.disabled=(key==='screenShake'&&reduced)||(key==='keepAwake'&&!screenWake.supported);
@@ -755,6 +764,7 @@ function gameMenu(){
     option('audio:effects','효과음','<path d="M3 9h4l5-5v16l-5-5H3ZM16 9q3 3 0 6m3-9q6 6 0 12"/>')+
     option('display:damageNumbers','피해량 표시','<path d="M2 14l5-5-2-6 7 4 6-5-1 7 5 3-6 2-1 7-4-6-6 5 2-6Z"/>','적에게 준 피해 약 '+damageScale.toLocaleString('ko-KR')+'배')+
     option('display:screenShake','흔들림·굴절','<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 8l-1 4 1 4m18-8 1 4-1 4m-10 1h2"/>')+
+    option('display:showMap','전장 미니맵','<path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16m6-14v16"/>')+
     option('display:showHints','지령 안내','<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01"/>')+
     (canExpand?option('fullscreen','전체 화면','<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>'):'')+
     (navigator.vibrate?option('display:haptics','버튼 진동','<rect x="7" y="4" width="10" height="16" rx="2"/><path d="M4 7v10m16-10v10M1 9v6m22-6v6"/>'):'')+
@@ -788,6 +798,7 @@ function confirmReset(){
   location.reload();
 }
 function dismiss(){
+  if(modal==='dungeons'&&content.querySelector('.townShade'))return events.dungeons();
   if(modal==='gifts')return presents.dismiss();
   if(modal==='reset')gameMenu();
   else if(modal==='trialInfo'||modal==='offer')events.backToList();
@@ -887,7 +898,7 @@ function advancePassage(now,skip=false){
   if(u>=.85&&trip.arrive){
     const arrive=trip.arrive;trip.arrive=null;
     arrive();
-    fieldLayout(false);paint(canvas,$('map'),battle,w,h);
+    fieldLayout(false);paint(canvas,p.showMap?$('map'):null,battle,w,h);
   }
   if(u>=1){
     gateButton.hidden=true;passage=null;
@@ -958,12 +969,13 @@ function next(){
   const clearedNow=map*10+stage;
   const ally=p.round===1&&friends.find(([, ,gate])=>gate===clearedNow);
   const unlocks=[
-    p.round===1&&clearedNow===50&&'강호 → 강호행 · 비무첩 · 기연록 개방<br>기본 전장에서 사냥하면 기연을 발견할 수 있어요.',
+    unlockMessage(p.round,clearedNow),
     ally&&('장비 → 동료 · '+ally[0]+' 동행 가능 ('+ally[1]+')'),
     p.round===1&&ranks.includes(clearedNow)&&'캐릭터 → 돌파 · 공격력과 체력 +4%'
   ].filter(Boolean).join('<br>');
   battle.state='settled';
   if(p.step===99)p.won=true;else p.step++;
+  queueUnlock(p,clearedNow);
   save(p);
   const proceed=()=>{
     if(p.won){ending();return}
@@ -1069,7 +1081,7 @@ function command(key){
         (loot.ore?' · 강화석 +'+loot.ore:'')+(loot.stones?' · 소환석 +'+loot.stones:''),2);
       break;
     }
-    case 'display':p[value]=!p[value];syncMenu(save(p));break;
+    case 'display':p[value]=!p[value];syncMenu(save(p));if(value==='showMap'&&battle)hud();break;
     case 'fullscreen':void toggleFullscreen();break;
     case 'reset':askReset();break;
     case 'cancelReset':gameMenu();break;
@@ -1116,6 +1128,8 @@ function command(key){
     case 'fightRival':album.fight(i);break;
     case 'world':world();break;
     case 'shop':menus.home('shop');break;
+    case 'locked':if(modal==='dungeons')events.command(key);break;
+    case 'tour':visitUnlock(value==='go');break;
     case 'dungeons':
       if(modal==='defeat')close();
       events.command(key);break;
@@ -1177,9 +1191,31 @@ $('guide').onclick=()=>{
     guideLock=performance.now()+450;
     return;
   }
-  onboarding.request(mainJob(p));
+  const job=mainJob(p);
+  if(job.unlock)return explainUnlock(job.unlock);
+  onboarding.request(job);
   followGuide();
 };
+function explainUnlock(key){
+  const feature=chapterFeatures[key], [,label,path,copy]=tourFor(key);
+  const ongoing=journeyModes.includes(key)&&p.journey.run;
+  show('chapterOrder','개방 지령',`<div class="newRoute route-${key}">
+    <small>${feature.chapter}장 돌파</small><strong>${feature.name}</strong></div>
+    <div class="routeGuide"><b>${path}</b><p>${copy}</p>
+    ${ongoing?'<p>진행 중인 여정을 마치면 난이도를 고를 수 있어요.</p>':''}</div>`+
+    foot(action('tour:read','확인')+action('tour:go',ongoing?'여정 이어가기':label,'green')));
+}
+function visitUnlock(go){
+  const {unlock:key}=mainJob(p);
+  if(modal!=='chapterOrder'||!key)return;
+  if(!readTour(p,key,save))return say('저장 공간을 확인해 주세요.');
+  refresh();
+  if(!go)return close();
+  if(key==='rivals')return album.open();
+  if(key==='fortunes')return fortunesUI.command('book');
+  if(key==='awakening')return menus.direct(awakeningExample(p));
+  journey.home(journeyModes.indexOf(key));
+}
 function followGuide(route){
   const job=mainJob(p),mission=!route;
   if(route==='questXP'||(mission&&job.event==='level'&&p.xp<levelXP(p))){
@@ -1352,7 +1388,7 @@ function loop(now){
     if(advanced||layoutDirty||battle!==drawn||battle.info!==lastStage){
       const refreshMap=layoutDirty||now-mapAt>=1000/15||lastStage!==battle.info;
       if(layoutDirty)fieldLayout(browsing);
-      paint(canvas,refreshMap?$('map'):null,battle,w,h);
+      paint(canvas,p.showMap&&refreshMap?$('map'):null,battle,w,h);
       if(refreshMap)mapAt=now;
       drawn=battle;lastStage=battle.info;
       if(battle.arena)meterHud(battle);

@@ -158,7 +158,7 @@ export class Battle{
       this.cds[id]=at+art.cd*this.status.cooldown;
       const blessing=this.travel&&this.trial.picks.find(k=>scrolls[k].id===id);
       const title=blessing!=null?'강호행 · '+scrolls[blessing].name:paths[id]?.[action.form]?.[0]??books[id].name;
-      const star=awakened(id,tier(this.p,id))&&this.trial?.unawakened!==id?'✦ ':'';
+      const star=awakened(this.p,id,tier(this.p,id))&&this.trial?.unawakened!==id?'✦ ':'';
       this.visual('name',h,Math.max(.74,wind+.34),{txt:(this.style?.repeating?'환술 · ':'')+star+(link?.name??title),action});
     }
     this.cooldown=at+wind+Math.max(hold,delay);

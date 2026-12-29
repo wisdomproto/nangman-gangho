@@ -1,0 +1,57 @@
+import {accessible,requirement} from './chapter-unlocks.js';
+import {artGrade} from './codex.js';
+import {trials,campaignGate} from './economy.js';
+import {fortuneBookOpen,nextFortune} from './fortunes.js';
+import {rivalsOpen} from './rivals.js';
+
+// A next-floor attempt is unlimited, so a dot for that alone would never clear.
+// Track entries only once the arena has loaded. A failed download doesn't count.
+export function enterDungeon(p,{kind,level}){
+  const today=p.activities.daily;
+  const id=kind==='archive'?'archive'+level:kind;
+  (today.entered??={})[id]=true;
+}
+export function dungeonNotice(p,kind){
+  const {keys,best,archives,daily}=p.activities;
+  if(kind==='archive'){
+    const known=p.owned.flatMap((qty,i)=>qty?[artGrade(i)]:[]);
+    if(known.some(g=>!archives[g]&&!daily?.entered?.['archive'+(g+1)]))return '새 비급 도전 가능';
+    return keys.archive>0&&known.some(g=>archives[g])?'소탕 가능':'';
+  }
+  if(!Object.hasOwn(trials,kind))return '';
+  if(best[kind]&&keys[kind]>0)return '소탕 가능';
+  return !daily?.entered?.[kind]&&!daily?.counts[kind]?'오늘 첫 도전':'';
+}
+
+const lock='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10V7a6 6 0 1 1 12 0v3h1q2 0 2 2v8q0 2-2 2H5q-2 0-2-2v-8q0-2 2-2zm3 0h6V7a3 3 0 1 0-6 0zm2 5v3h2v-3a2 2 0 1 0-2 0"/></svg>';
+function landmark(key,name,cmd,badge='',locked=''){
+  const desc=locked?requirement(locked)+' 후 개방':badge;
+  return `<button class="landmark${locked?' sealed':''}" data-place="${key}" data-do="${locked?'locked:'+locked:cmd}"
+    aria-label="${name}${desc?' · '+desc:''}"><span class="placeName${badge&&!locked?' notify':''}">${locked?lock:''}${name}</span></button>`;
+}
+
+export function village(p,detail){
+  const gate=p.round===1&&p.step>=9&&!p.won?campaignGate(p):null;
+  const {journey}=p;
+  const places=['gold','xp','chase','mine','archive'].map(key=>
+    landmark(key,trials[key]?.name??'장경각','dungeons:'+key,dungeonNotice(p,key))).join('')+
+    landmark('rivals','비무첩','rivals',p.rivalWins===0?'첫 비무':'',rivalsOpen(p)?'':'rivals')+
+    landmark('fortunes','기연록','fortune:book',nextFortune(p)?'기연 도착':'',fortuneBookOpen(p)?'':'fortunes')+
+    landmark('stroll','강호행','journey:home',journey.run?'진행 중':!journey.claimed?'주간 도전':'',accessible(p,'stroll')?'':'stroll');
+  return `<div class="village">
+    <div class="villageMap" ${detail?'inert':''}>
+      <div class="townBar"><button data-do="world">전장 지도</button>
+        ${gate?`<button data-do="entry">강호패 ${gate.seals}/7</button>`:''}</div>
+      <div class="places">${places}</div>
+      <canvas class="wayfarer" width="200" height="200" aria-hidden="true"></canvas>
+      <div class="townHint" role="status" hidden></div>
+    </div>
+    ${detail?`<div class="townShade">
+      <button class="leavePlace" data-do="dungeons" aria-label="강호로 돌아가기"></button>
+      <div class="townSheet" role="dialog" aria-label="던전 입장">
+        ${detail}
+        <button class="townBack round" data-do="dungeons" aria-label="입장 창 닫기">×</button>
+      </div>
+    </div>`:''}
+  </div>`;
+}

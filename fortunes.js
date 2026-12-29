@@ -1,11 +1,13 @@
-import {cleared} from './career.js';
+import {accessible} from './chapter-unlocks.js';
 
 export const fortunes=['cave','doctor','hermit','spirit'];
 export const huntInterval=1500, discoveryChance=.15, guaranteedRoll=10;
 export const spiritFriend=5;
-export const openFortunes=p=>cleared(p)>=50;
-export const hasFortune=(p,id)=>openFortunes(p)&&!!p.encounters?.done.includes(id);
-export const nextFortune=p=>openFortunes(p)&&p.encounters?.found.findLast(id=>!p.encounters.done.includes(id));
+export const openFortunes=p=>accessible(p,'fortunes');
+// A discovery that was saved before the change can still be claimed.
+export const fortuneBookOpen=p=>openFortunes(p)||(accessible(p,'stroll')&&!!p.encounters?.found.length);
+export const hasFortune=(p,id)=>fortuneBookOpen(p)&&!!p.encounters?.done.includes(id);
+export const nextFortune=p=>fortuneBookOpen(p)&&p.encounters?.found.findLast(id=>!p.encounters.done.includes(id));
 export function readEncounters(data){
   const found=[...new Set(Array.isArray(data?.found)?data.found:[])].filter(id=>fortunes.includes(id));
   const count=(n,max)=>Number.isInteger(n)&&n>=0&&n<max?n:0;
@@ -27,7 +29,7 @@ export function fieldFortune(p,random=Math.random){
 
 export function receiveFortune(p,id,save,duelWon=false){
   const s=p.encounters;
-  if(!openFortunes(p)||!s?.found.includes(id)||s.done.includes(id)||id==='hermit'&&!duelWon)return false;
+  if(!fortuneBookOpen(p)||!s?.found.includes(id)||s.done.includes(id)||id==='hermit'&&!duelWon)return false;
   const encounters={...s,done:[...s.done,id]};
   if(!save({...p,encounters}))return false;
   p.encounters=encounters;

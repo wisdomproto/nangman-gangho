@@ -428,6 +428,11 @@
     "sha256": "a05cec171b7600fd48f9e579fd7eeaef9441aadaa25d436773e379e0079786f3",
     "versioned": true
   },
+  "hd-inferno.webp": {
+    "bytes": 540624,
+    "sha256": "b42671ee40d2c262e6a008926615d57b1135a025f5f5b96d4724369f54614412",
+    "versioned": true
+  },
   "hd-ink0.webp": {
     "bytes": 267640,
     "sha256": "36ff556b0859b4d8cee0bc9b58303f7c2cf66f15f0ec66d4329fbf023b1619f4",
@@ -476,6 +481,16 @@
   "hd-palm.webp": {
     "bytes": 922580,
     "sha256": "bd8969c0dbd1ab63d02080bf10de3ac570c173f4e65ac8418a8740d66565bbd4",
+    "versioned": true
+  },
+  "hd-party-lance.webp": {
+    "bytes": 500946,
+    "sha256": "bcaa8c039aff0d8329d484d38dc20796b4985865bcf72b62dc6febd1c58946b4",
+    "versioned": true
+  },
+  "hd-party-stream.webp": {
+    "bytes": 615036,
+    "sha256": "52fe0d98c067ece7f1246e0936b0e62a42eb5f3e30b54f7b066fca07ff0139ab",
     "versioned": true
   },
   "hd-petals.webp": {

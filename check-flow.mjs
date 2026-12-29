@@ -143,3 +143,47 @@ test('HD scenes share common art with a preview and release unused spirits',asyn
     else delete globalThis.Image;
   }
 });
+
+test('wide effects keep eight independent frames and correct strip boundaries',()=>{
+  const cells=[],c={globalAlpha:1,drawImage(...args){cells.push(args.slice(1,5))}};
+  for(const name of ['party-lance','party-stream','inferno']){
+    const key='hd-'+name;
+    atlas[key]={width:1536,height:1024};
+    try{
+      cells.length=0;
+      for(let n=0;n<8;n++)hd(c,name,n/8,0,0,350,115);
+      assert.deepEqual(cells,Array.from({length:8},(_,i)=>[1+i%2*768,1+(i>>1)*256,766,254]));
+      cells.length=0;
+      hd(c,name,1.9375,0,0,350,115,1,true);
+      assert.deepEqual(cells,[[769,769,766,254],[1,1,766,254]]);
+    }finally{delete atlas[key]}
+  }
+});
+
+test('closing previews releases only sheets no longer used in battle',async()=>{
+  const image=globalThis.Image;
+  globalThis.Image=class {async decode(){}};
+  try{
+    const g={p:{signature:22},pet:{id:6},outfit:{art:{id:7}},lane:null};
+    await encounterHD(null,g);
+    const lance=atlas['hd-party-lance'],dragon=atlas['hd-inferno'];
+    assert.ok(lance&&dragon&&atlas['hd-tide']);
+    await previewHD('ally4');
+    assert.ok(atlas['hd-party-stream']&&atlas['hd-petals']);
+    await previewHD(null);
+    assert.equal(atlas['hd-party-stream'],undefined);
+    assert.equal(atlas['hd-party-lance'],lance);
+    g.outfit=g.pet=g.p.signature=null;
+    await encounterHD({kind:'rival',rival:19},g);
+    assert.equal(atlas['hd-inferno'],dragon);
+    assert.equal(atlas['hd-tide'],undefined);
+    assert.equal(atlas['hd-party-lance'],undefined);
+    await encounterHD(null,{...g,lane:{},info:{map:8,stage:5}});
+    assert.ok(atlas['hd-bolt']);
+    assert.equal(atlas['hd-inferno'],undefined);
+  }finally{
+    await encounterHD(null);
+    if(image)globalThis.Image=image;
+    else delete globalThis.Image;
+  }
+});

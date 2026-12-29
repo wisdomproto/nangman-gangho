@@ -1218,17 +1218,18 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     if(r){
       const delta=compareDraw(p,r).difference;
       shopButton.innerHTML=`<span class="drawDrop grade${gearGrade(r.id)}">${gearIcon(r.slot,r.id)}</span>
-        <span class="summonText">장비 비교<small>${delta>0?'▲ '+fmt(delta):gear[r.slot][r.id]}</small></span>`;
+        <span class="summonText">비교<small>${delta>0?'▲'+fmt(delta):'새 장비'}</small></span>`;
       shopButton.setAttribute('aria-label','장비 비교 · '+gear[r.slot][r.id]);
     }else if(run?.active){
       if(!shopButton.querySelector('.runCount'))shopButton.innerHTML=`<span class="summonOrb"><i class="crystal"></i></span>
-        <span class="summonText">소환 중지<small class="runCount"></small></span>`;
-      shopButton.querySelector('.runCount').textContent=fmt(run.count)+'회 소환';
+        <span class="summonText">중지<small class="runCount"></small></span>`;
+      shopButton.querySelector('.runCount').textContent=fmt(run.count)+'회';
       shopButton.setAttribute('aria-label','자동 소환 중지');
     }else{
       shopButton.innerHTML=normalButton;
-      shopButton.querySelector('small').textContent=p.stones<drawCost?'소환석 부족':fmt(Math.floor(p.stones/drawCost))+'회 가능';
-      shopButton.setAttribute('aria-label','장비 소환');
+      const count=Math.floor(p.stones/drawCost);
+      shopButton.querySelector('small').textContent=count?fmt(count)+'회':'부족';
+      shopButton.setAttribute('aria-label','장비 소환 · '+(count?fmt(count)+'회 가능':'소환석 부족'));
     }
   }
   function stopSummon(){
@@ -1664,7 +1665,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         auto.stop();summonBadge();render();info('자동 소환 중지');return;
       case 'autoDraw':{
         if(!auto.start())return;
-        elapsed=0;exit();summonBadge();say('자동 소환 시작 · 소환 중지를 누르면 멈춰요');
+        elapsed=0;exit();summonBadge();say('자동 소환 시작 · 구슬을 누르면 멈춰요');
         return;
       }
       case 'compare':if(p.summon.pending)navigate('compare',route==='drawOptions');return;

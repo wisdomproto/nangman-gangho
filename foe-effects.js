@@ -1,3 +1,4 @@
+import {hd} from './hd-effects.js';
 import {atlas} from './actors.js';
 import {enemyColors,foeArt} from './keepers.js';
 import {release} from './foes.js';
@@ -125,11 +126,17 @@ export function keeperStrike(c,z,t,reduced){
       stamp(c,img,row,.23+2.35*f,px+dir*(18+f*22),py-40,w,w,.2+.77*k,0,dir);
       return;
     }
-    // A single continuous wake covers the capsule, with one moving crest.
+    // Overlap short, staggered echoes along the full damage line. A single
+    // stretched cell turns the leading edge into a blur on a long dash.
     const travel=ease(u*1.55),f=3+2*unit(u*1.2);
     const at=unit((a.x-x)/(ex-x||1)),front=at+(1-at)*travel;
     const dash=style==='dash',lean=dash?dir*(a.move ? .16 : -.16):0;
-    stamp(c,img,row,f,(x+ex)*.5,y-32,length+2*r+46,102+28*u,fade*(.73-.32*travel),lean,dir);
+    const span=length+2*r+46,n=Math.max(1,Math.ceil(span/180));
+    const w=span/(1+.68*(n-1));
+    for(let j=0;j<n;j++){
+      const dx=(j-(n-1)*.5)*w*.68;
+      stamp(c,img,row,f+.18*(n-1-j),(x+ex)*.5+dx*dir,y-32,w,102+28*u,fade*(.73-.32*travel),lean,dir);
+    }
     stamp(c,img,row,f,x+(ex-x)*front,y-37-18*Math.sin(pi*travel),150,126,fade,.8*lean,dir);
     return;
   }
@@ -156,9 +163,11 @@ export function keeperStrike(c,z,t,reduced){
       }
       stamp(c,img,row,jump?2.82*k:1.9*k,cx,cy,w,w,unit(k*4)*(jump?.62:1),dir*v*.23,dir);
     }else if(style==='bolt'){
-      if(k>.44&&!reduced)storm(c,1,x,y-31-(1-k)*130,235,153,(k-.44)*1.11,k*.86);
       const h=side*(1.2+1.04*k);
-      stamp(c,img,row,2*k*k,x,y-h*.43-104*(1-k),side*(.48+.24*k),h,k*k,0,dir);
+      if(!hd(c,'bolt',.29*k,x,y-h*.46-104*(1-k),side*.85,h,k*k)){
+        if(k>.44&&!reduced)storm(c,1,x,y-31-(1-k)*130,235,153,(k-.44)*1.11,k*.86);
+        stamp(c,img,row,2*k*k,x,y-h*.43-104*(1-k),side*(.48+.24*k),h,k*k,0,dir);
+      }
     }else{
       const v=unit((k-.24)/.76),w=side*(.62+.33*ease(v)),h=w*(rise?.45+.55*v:1);
       if(!reduced&&v>0){
@@ -188,6 +197,10 @@ export function keeperStrike(c,z,t,reduced){
     return;
   }
   const w=side*(1+.09*ease(u)),h=style==='bolt'?side*(2.13-.54*u):w*scale;
+  if(style==='bolt'&&hd(c,'bolt',.29+.71*u,x,y-h*.44,w,h,fade)){
+    stamp(c,img,row,frame,x,y-w*.29,w,w*.74,fade,0,dir);
+    return;
+  }
   const anchor=style==='bolt'?.395:row===2?.355:.265;
   stamp(c,img,row,frame,x,y-h*anchor,w,h,fade,0,dir);
   if(!reduced&&row===3&&style!=='bolt'){

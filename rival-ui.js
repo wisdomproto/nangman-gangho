@@ -3,9 +3,11 @@ import {portraitRival,loadRival} from './rival-art.js';
 import {Battle} from './combat.js';
 import {castDuel} from './duel.js';
 import {castSignature,signatureStats} from './signature.js';
+import {previewHD} from './hd-effects.js';
 import {paint,prepareSpirits} from './render.js';
 
 export function sparring(canvas,p,id,move,ally=false,group=false){
+  previewHD('rival'+id);
   const run=rivalRun(id),art=run.arts[move];
   const g=new Battle({...p,signature:ally?id:null,auto:false,damageNumbers:false,screenShake:false});
   let until;

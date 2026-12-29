@@ -1,3 +1,4 @@
+import {hd} from './hd-effects.js';
 import {shadow} from './actors.js';
 import {partnerCell,loadPartner} from './companion-sprites.js';
 import {partners} from './companions.js';
@@ -81,11 +82,21 @@ function slash(c,p,angle,size,color,u,straight=false){
   else slashArt(c,size,u,color);
   c.restore();
 }
+// Two parallel four-frame strips. Interpolate down one column, never across
+// the seam between the jade current and the petal trail.
+function stream(c,pink,u,x,w,h,alpha){
+  const phase=unit(u)*3,row=Math.floor(phase),mix=phase-row;
+  const t=(row*2+Number(pink))/8;
+  if(!hd(c,'party-stream',t,x,0,w,h,alpha*(1-mix)))return false;
+  if(mix>0)hd(c,'party-stream',t+.25,x,0,w,h,alpha*mix);
+  return true;
+}
 function ribbon(c,z,u,pink=false,opacity=.85){
   if(u<0||u>=1)return;
   const l=Math.hypot(z.end.x-z.start.x,z.end.y-z.start.y);
   c.save();c.translate(z.start.x,z.start.y-26);c.rotate(z.dir);
-  frames(c,'edge-flow',pink?2:3,5*u,l*.48,0,l*1.25,134,opacity*unit(5-5*u));
+  const alpha=opacity*unit(5-5*u);
+  if(!stream(c,pink,u,l*.5,l*1.08,100,alpha))frames(c,'edge-flow',pink?2:3,5*u,l*.48,0,l*1.25,134,alpha);
   c.restore();
 }
 function afterimage(c,id,pos,face,frame,alpha,elevation=0){
@@ -112,7 +123,10 @@ function strikeFX(c,a,z,t,quiet){
   }else if(z.type==='sickle'){
     const u=(s+.1)/.56,size=duet?296:187;
     if(duet)ribbon(c,z,(s+.18)/.48);
-    frames(c,'party-effects',0,u*5,x,y-27,size,size,unit((1-u)*4));
+    // Keep the painted vortex tight. The larger outer cut sweeps in from behind.
+    const core=duet?185:size;
+    frames(c,'party-effects',0,u*5,x,y-27,core,core,unit((1-u)*4));
+    if(duet&&!quiet)slash(c,z.end,z.dir+pi-.4,size*.85,color,(s-.04)/.36);
     slash(c,z.end,z.dir-.4,size*.92,color,(s+.065)/.33);
     burstArt(c,'jade',x,y-26,size*.68,s/.46);
   }else if(z.type==='feather'){
@@ -149,7 +163,7 @@ function strikeFX(c,a,z,t,quiet){
     }
     ribbon(c,z,(s+.13)/.42,true);
     slash(c,a.aim,z.dir+(z.reverse?.86:-.68),twin?237:174,twin?'#ffdd74':color,(s+.076)/.35);
-    burstArt(c,'plum',a.aim.x,a.aim.y-27,163,s/.39);
+    burstArt(c,'plum',a.aim.x,a.aim.y-27,127,s/.29,.73);
   }else if(z.type==='bloom'){
     const u=(s+.12)/.68;
     frames(c,'bloom-fall',0,5*u,x,y-41,265,238,unit((1-u)*6));
@@ -161,28 +175,36 @@ function strikeFX(c,a,z,t,quiet){
     const l=Math.hypot(z.start.x-x,z.start.y-y);
     c.save();c.translate(z.start.x,z.start.y);c.rotate(z.dir);
     const w=l*(.64+.36*ease(u/.26));
-    frames(c,'edge-flow',3,u*5,w*.5,0,w*1.16,duet?188:143,unit(4-4*u));
-    if(duet||!quiet)storm(c,3,w*.5,0,w,102,u,.65);
+    if(z.i%2)c.scale(1,-1);
+    if(!stream(c,false,u,w*.5,w*1.07,duet?139:122,unit(3-3*u))){
+      frames(c,'edge-flow',3,u*5,w*.5,0,w*1.16,duet?188:143,unit(4-4*u));
+      if(duet||!quiet)storm(c,3,w*.5,0,w,102,u,.65);
+    }
     c.restore();
-    burstArt(c,'jade',a.aim.x,a.aim.y-31,153,s/.39,.76);
+    if(z===a.strikes.at(-1))burstArt(c,'jade',a.aim.x,a.aim.y-31,153,s/.39,.76);
   }else if(z.type==='lance'){
-    const l=Math.hypot(z.start.x-x,z.start.y-y),u=(s+.13)/.465;
+    const l=Math.hypot(z.start.x-x,z.start.y-y),u=(s+.13)/.31;
     if(u<0||u>=1)return;
     c.save();c.translate(z.start.x,z.start.y-26);c.rotate(z.dir);
-    const w=l*(.24+.76*ease(u/.37));
-    frames(c,'party-effects',3,u*5,w*.45,0,w*1.19,147,unit(5-5*u));
+    // The point passes through the enemy on the damage beat. Only the
+    // scattered crystals linger as the next tine crosses its path.
+    const aim=l-132,tip=s<0?aim*ease(u*.31/.13):aim+132*ease(s/.08);
+    const w=Math.min(375,tip*1.08),alpha=unit(9*u)*unit(4-4*u);
+    if(!hd(c,'party-lance',u,tip-.413*w,0,w,98,alpha))
+      frames(c,'party-effects',3,u*5,tip-.4*w,0,w,74,alpha);
     c.restore();
-    burstArt(c,'ice',a.aim.x,a.aim.y-27,124,s/.384);
   }else if(z.type==='glacier'){
     const u=(s+.077)/.62;
     const fall=ease((s+.22)/.21);
     if(s<.15&&s>=-.22){
-      c.save();c.translate(x,y-95-158*(1-fall));c.rotate(pi/2);
-      frames(c,'party-effects',3,1+4*unit((s+.22)/.37),0,0,273,203,unit(1-s/.15));
+      const phase=unit((s+.22)/.37);
+      c.save();c.translate(x,y-134-165*(1-fall));c.rotate(pi/2);
+      if(!hd(c,'party-lance',.22+.78*phase,0,0,290,244,unit(1-s/.15)))
+        frames(c,'party-effects',3,1+4*phase,0,0,217,165,unit(1-s/.15));
       c.restore();
     }
     frames(c,'bloom-fall',1,5*u,x,y-57,305,242,unit(5-5*u));
-    burstArt(c,'ice',x,y-30,232,s/.46);
+    burstArt(c,'ice',x,y-30,226,s/.46,.76);
   }
 }
 

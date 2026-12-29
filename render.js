@@ -194,7 +194,12 @@ export function decal(c,x,y,w,h,img,n,row,f,alpha=1,anchor=.5){
       img==='fissure'?['crater','vent','slag'][row]:null;
     if(detail&&hd(c,detail,clamp(f,0,3)*7/24,x+w*(.5-anchor),y,w,h,alpha))return;
   }
-  const {sheet:src,count,rows,rate}=lit[img]||prepareSheet(img,n);
+  let texture=lit[img]||prepareSheet(img,n);
+  if(texture.rays){
+    if(row<texture.rays.rows)texture=texture.rays;
+    else row-=texture.rays.rows;
+  }
+  const {sheet:src,count,rows,rate}=texture;
   const fr=rate?Math.round(clamp(f,0,15)*rate):img==='wind-core'||img==='sword-dance'||img==='silk-bell'||img==='frost-wing'?f:clamp(f,0,count-1);
   const ix=Math.floor(fr),blend=fr-ix;
   const cw=src.width/n,ch=src.height/rows;
@@ -1339,7 +1344,9 @@ function drawFx(c,f,t,g){
     }
     case 'contact':{
       if(f.partner){
-        burstArt(c,partners[f.partner].burst,0,-f.lift,Math.min(116,f.size*1.32),u,.88);
+        if(f.partner===6)burstArt(c,'ice',0,-f.lift,Math.min(69,f.size),u*1.4,.7);
+        else if(f.partner===5)burstArt(c,'jade',0,-f.lift,Math.min(81,f.size),u*1.3,.69);
+        else burstArt(c,partners[f.partner].burst,0,-f.lift,Math.min(116,f.size*1.32),u,.88);
         break;
       }
       if(f.kind>=12&&f.kind<=15){

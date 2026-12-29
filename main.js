@@ -25,7 +25,7 @@ import {setupFeedback} from './feedback.js';
 import {fieldResolution,fieldPixels} from './field-resolution.js';
 import {returnToField} from './gifts.js';
 import {adSource} from './rewarded.js';
-import {coachGate,campaignGate,mainJob,available,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
+import {coachGate,campaignGate,mainJob,offers,available,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
 import {adIcon,activities,createOnboarding,forgeTarget,resultOrder,orderButton,levelSource} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards} from './menus.js';
@@ -70,8 +70,8 @@ const menus=createMenus({p,show,refresh,sound,say,exit:close,openBounty:()=>boun
     announcement=0;battle.begin(true,true,run);close();
   },
   demo(i,variant,mode){
-    if(mode==='companion'){demoTick=partnerDemo($('partnerReel'),p,i,variant);demoTick(0);return}
-    if(mode==='set'){demoTick=setDemo($('setReel'),p,i);demoTick(0);return}
+    if(mode==='companion'){previewHD('ally'+i);demoTick=partnerDemo($('partnerReel'),p,i,variant);demoTick(0);return}
+    if(mode==='set'){previewHD('set'+i);demoTick=setDemo($('setReel'),p,i);demoTick(0);return}
     repeatDemo=()=>{silenceArts();demoTick=practice(i,variant,mode);demoTick(0)};
     repeatDemo();
   }});
@@ -430,7 +430,7 @@ function arenaHud(g,intro){
   if(!bar.hidden)write(bar,gold?'금고가 위험해요!':exposed?'빈틈을 노리세요!':casting&&g.boss.cast.attempted?'반격 실패':g.lane.spell+' 준비 중');
 }
 function roadHud(g){
-  encounterHD(g.trial);
+  encounterHD(g.trial,g);
   scoreFor(g);
   const l=g.lane;
   view.classList.toggle('onRoad',!!l);
@@ -543,10 +543,23 @@ function hud(){
   write($('stones'),p.stones.toLocaleString('ko-KR'));
   const day=resetPeriods(p).daily.id;
   const now=Date.now(),bonuses=$('bonuses');
-  const boosts=[['fortune','금화 ×2'],['training','경험치 ×5']].filter(([key])=>p.activities[key]>now);
-  setHidden(bonuses,!boosts.length);
-  view.classList.toggle('boosted',!!boosts.length);
-  write(bonuses,boosts.map(([key,name])=>name+' '+Math.ceil((p.activities[key]-now)/60000)+'분').join('\n'));
+  const active=[];
+  for(const {key,button,status,label} of boostButtons){
+    const minutes=Math.ceil(((p.activities[key]||0)-now)/60000);
+    const exhausted=(p.activities.views[key]||0)>=offers[key].limit;
+    const state=minutes>0?minutes+'분':exhausted?'오늘 완료':adSource(key)==='off'?'준비 중':'';
+    if(minutes>0)active.push(label+' '+state);
+    if(status.textContent!==state){
+      write(status,state);
+      button.classList.toggle('boostLive',minutes>0);
+      button.classList.toggle('spent',minutes<=0&&!!state);
+    }
+  }
+  // Off the field the reward buttons are hidden. Keep the active timers visible.
+  const showTimers=!!battle.lane&&active.length>0;
+  setHidden(bonuses,!showTimers);
+  view.classList.toggle('boosted',showTimers);
+  if(showTimers)write(bonuses,active.join('\n'));
   const discoveries=p.encounters.found.length;
   if(day!==lastDay||discoveries!==lastDiscoveries){
     lastDay=day;lastDiscoveries=discoveries;
@@ -1311,8 +1324,19 @@ for(const [id,page] of [['summonLevel','rates'],['summonSettings','drawOptions']
     sound('ui');menus.home('shop',page);
   };
 }
-$('adRewards').insertAdjacentHTML('afterbegin',adIcon);
-$('adRewards').onclick=()=>{if(battle&&!modal&&!battle.lane)command('supply')};
+const boostButtons=Array.from($('adRewards').querySelectorAll('[data-boost]'),button=>{
+  const key=button.dataset.boost,label=button.textContent;
+  button.title='광고 보상 · '+offers[key].label;
+  button.insertAdjacentHTML('beforeend',adIcon);
+  button.onclick=()=>{
+    if(!battle||modal||battle.lane)return;
+    command(available(p,key)&&adSource(key)!=='off'?'offer:'+key:'supply');
+  };
+  return {key,button,label,status:button.querySelector('small')};
+});
+$('adRewards').querySelector('[data-supply]').onclick=()=>{
+  if(battle&&!modal&&!battle.lane)command('supply');
+};
 $('shop').onclick=()=>{
   if(!battle||modal||battle.lane)return;
   if(menus.stopSummon()){sound('ui');say('자동 소환 중지');return}

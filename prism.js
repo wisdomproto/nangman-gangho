@@ -7,24 +7,29 @@ const head=6,hit=12,lotus=18;
 // Bake the four painted frames of the shaft, blade and impact into six
 // palettes once. The final row holds the full-colour blossom at the hand.
 export function preparePrism(src){
-  const tile=144,count=4,rows=lotus+1,w=tile*count;
+  return {...bakePrism(src,false),rays:bakePrism(src,true)};
+}
+// Preserve native width for the shafts. Keep heads, hits and the blossom compact.
+function bakePrism(src,rays){
+  const tile=144,count=4,rows=rays?head:lotus+1-head;
+  const cellWidth=rays?Math.floor(src.width/count):tile,w=cellWidth*count;
   const sheet=document.createElement('canvas');
   sheet.width=w;sheet.height=tile*rows;
   const c=sheet.getContext('2d');
   c.imageSmoothingQuality='high';
-  c.drawImage(src,0,0,w,w);
-  const raw=c.getImageData(0,0,w,w).data;
+  c.drawImage(src,0,0,w,4*tile);
+  const raw=c.getImageData(0,0,w,4*tile).data;
   const pixels=c.createImageData(w,sheet.height),out=pixels.data;
   const band=tile*w*4;
   const rgb=swordColors.map(hex=>hex.slice(1).match(/../g).map(x=>parseInt(x,16)));
   for(let x=0;x<w;x++){
-    const u=(x%tile+.5)/tile;
+    const u=(x%cellWidth+.5)/cellWidth;
     // Keep the six colours separate as they leave the same fingertip.
     const waist=.14+.86*smooth(u/.49);
     for(let y=0;y<tile;y++){
       const v=(y+.5)/tile,p=(y*w+x)*4;
       const edge=unit(19*Math.min(u,1-u,v,1-v));
-      for(let layer=0;layer<3;layer++){
+      for(let layer=rays?0:1;layer<(rays?1:3);layer++){
         const z=layer?v-.5:(v-.5)/waist;
         if(Math.abs(z)>=.48)continue;
         const sy=layer?y:Math.floor((.51+z)*tile);
@@ -35,12 +40,13 @@ export function preparePrism(src){
         const value=.68+.32*unit(q*2+halo*.8);
         const alpha=255*unit(Math.max(1.28*halo,(q-.036)*1.78))*(layer?edge:1);
         for(let j=0;j<6;j++){
-          const dst=(6*layer+j)*band+p;
+          const dst=(6*layer+j-(rays?0:head))*band+p;
           for(let k=0;k<3;k++)out[dst+k]=value*rgb[j][k]*(1-shine)+255*shine;
           out[dst+3]=alpha;
         }
       }
-      const from=3*band+p,to=lotus*band+p;
+      if(rays)continue;
+      const from=3*band+p,to=(lotus-head)*band+p;
       const light=Math.max(raw[from],raw[from+1],raw[from+2]);
       if(light>10){
         for(let k=0;k<3;k++)out[to+k]=raw[from+k]*255/light;

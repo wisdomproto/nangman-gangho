@@ -1,5 +1,6 @@
 import {isRelic} from './gear-arts.js';
 import {atlas} from './actors.js';
+import {hd} from './hd-effects.js';
 import {burstArt,frames,scatter,storm} from './impact-art.js';
 import {trail} from './opening-arts.js';
 import {comet,hammerFist,iceSpire,petals} from './flow-art.js';
@@ -270,13 +271,27 @@ export function drawSetBurst(c,f,age,u,decal,reduced){
       frames(c,'edge-flow',1,5*u,0,0,270,136,fade);
       burstArt(c,'fire',-94*(1-ease(u)),0,147,u);
       c.restore();break;
-    case 'icicle':
-      c.save();c.rotate((seq%2?1:-1)*(.16+.36*Math.cos(seq*1.5)));
-      decal(c,0,-68,w*.58,220,'sword-aura',4,0,3*u,fade);
-      c.restore();
-      if(seq===4)for(let i=-1;i<=1;i++)iceSpire(c,i*47,28,w*(i?.43:.62),u,fade);
-      else burstArt(c,'ice',0,0,w,u);
-      break;
+    case 'icicle':{
+      // Four narrow hits, then a fan of pillars. Avoid stacking five full
+      // burst and debris pairs over the same target in half a second.
+      const last=seq===4,v=unit(u*(last?1.9:2.55)),len=last?259:192;
+      if(v<1){
+        c.save();c.rotate((seq%2?1:-1)*(.16+.36*Math.cos(seq*1.5)));
+        c.translate(0,len*(-.42+.14*ease(v)));c.rotate(pi/2);
+        if(!hd(c,'party-lance',.26+.74*v,0,0,len,last?145:82,unit(3-3*v))){
+          c.rotate(-pi/2);decal(c,0,0,105,len,'sword-aura',4,0,3*v,1-v);
+        }
+        c.restore();
+      }
+      if(last){
+        for(let i=-1;i<=1;i++){
+          const phase=u-.075*Math.abs(i);
+          if(phase>=0)iceSpire(c,i*53,28,w*(i?.43:.62),phase,fade);
+        }
+        if(!reduced)scatter(c,'ice',w,u,.54);
+      }else burstArt(c,'ice',0,0,w*.67,u*1.72,.78);
+      c.restore();return;
+    }
     case 'cut':case 'claw':{
       const rake=motif==='claw';
       c.rotate((seq%2?1:-1)*(.32+(id%4)*.21)+(seq===2?1.4:0));
@@ -337,10 +352,11 @@ export function drawSetBurst(c,f,age,u,decal,reduced){
       c.restore();
       break;
   }
-  burstArt(c,tone,0,0,w*(motif==='ice'?.57:.81),u,reduced?.58:.95);
+  const layered=motif==='sun'||motif==='lotus'||motif==='snow'||motif==='ice';
+  burstArt(c,tone,0,0,w*(layered?.57:.81),u,layered?.51:reduced?.58:.95);
   if(!reduced){
     gleam(c,0,0,w*.6,color,unit(1-u*3)*.82);
-    if(u>.04)scatter(c,tone,w*1.13,u,.84);
+    if(u>.04)scatter(c,tone,w*1.13,u,layered?.42:.84);
   }
   c.restore();
 }

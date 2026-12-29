@@ -1,4 +1,4 @@
-import {hd} from './hd-effects.js';
+import {hd,sheetCount} from './hd-effects.js';
 import {atlas} from './actors.js';
 
 // The six columns keep the contact point fixed. Only the painted silhouette
@@ -18,13 +18,13 @@ const detail={
 };
 const fragments={gold:'glint',shock:'blitz',fire:'wildfire',frost:'sleet'};
 export function frames(c,key,row,frame,x,y,w,h,opacity,loop=false){
-  if(typeof key==='string'&&Math.min(w,h)>155&&frame>=0){
+  if(typeof key==='string'&&(Math.min(w,h)>155||Math.max(w,h)>205)&&frame>=0){
     const base=detail[key]?.[row],alt=fragments[base];
     const name=alt&&atlas['hd-'+alt]?alt:base;
     if(name){
-      const count=name==='lotus'?12:name==='petals'?18:name==='curve'?6:8;
+      const count=sheetCount(name);
       const phase=loop?frame/12:frame*(count-1)/(count*5);
-      if(hd(c,name,phase,x,y,w,h,opacity))return;
+      if(hd(c,name,phase,x,y,w,h,opacity,loop))return;
     }
   }
   const image=typeof key==='string'?atlas[key]:key;

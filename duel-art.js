@@ -1,3 +1,4 @@
+import {hd} from './hd-effects.js';
 import {rivalPose,rivalSprite} from './rival-art.js';
 import {atlas,loadArt} from './actors.js';
 import {duelPosition} from './duel.js';
@@ -434,7 +435,12 @@ export function duelStrike(c,z,t,reduced,decal,sheet){
     if(!reduced)burstArt(c,mentorFragments[path],mid+len*(ease(u)-.5),-32,size*.75,u,fade);
     if(effect==='beam'){
       decal(c,mid,-37,len+56,105,'forces',4,2,phase,fade);
-      c.scale(-1,1);decal(c,-mid,-52,len+110,192,'ultimates',5,4,2+2*u,fade);
+      c.scale(-1,1);
+      // The jaw starts on the marked target, not at the far end of the beam.
+      // Let the mane trail back to the caster as the bite carries through.
+      const span=Math.min(386,len*.72+100);
+      if(!hd(c,'inferno',u,span*(.41-.26*ease(u)),-52,span,span*.41,fade))
+        decal(c,-mid,-52,len+110,192,'ultimates',5,4,2+2*u,fade);
     }else{
       c.rotate(path===2?-.38:.27);
       decal(c,0,-37,210,150,path===1?'forces':'ultimates',path===1?4:5,0,path===1?phase:2+2*u,fade);

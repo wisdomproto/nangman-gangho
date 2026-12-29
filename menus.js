@@ -1,3 +1,6 @@
+import {tacticsNav} from './tactics-ui.js';
+import {formBadge,formPicker,formNote} from './awakening-ui.js';
+import {artForm,chooseForm,forms,paths as awakenings,directFactor,radiusFactor} from './awakening.js';
 import {discipline} from './discipline.js';
 import {mountFlames,joinAnimation} from './link-flame.js';
 import {rivals,rivalsOpen} from './rivals.js';
@@ -853,7 +856,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       const key=moving>=0?'put:'+moving+':'+k:target>=0||!book?'choose:'+k:'detail:'+id;
       const pair=linked.find(q=>q.id===id||q.partner===id);
       const leader=pair&&pair.id===id;
-      const text=book?artIcon(id)+(leader?'<span class="firstArt" aria-hidden="true">▶</span>':''):'<i>+</i>';
+      const text=book?artIcon(id)+formBadge(p,id)+(leader?'<span class="firstArt" aria-hidden="true">▶</span>':''):'<i>+</i>';
       const chain=leader&&!editing?`<button class="bondKey" data-menu="links:${pairs.indexOf(pair)}"
         aria-label="${pair.name} 조합 정보와 해제">${pairBadge(linked.indexOf(pair),false)}</button>`:'';
       const fire=leader?'<canvas class="pairFlame" aria-hidden="true"></canvas>':'';
@@ -967,7 +970,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const secret=rivalsOpen(p)?`<button class="secretSlot${p.signature==null&&p.rivalWins?' notify':''}" data-do="signatures">절기　${rivals[p.signature]?.signature??'＋'}</button>`:'';
     const tools=`<div class="subhead bookTools"><strong>습득 ${n} / ${books.length}</strong>${secret}
       ${tabRow('bookView',bookTabs,bookView,'bookOrder',[hiddenLesson])}${chip(14,'공용 비급 '+p.insight)}</div>`;
-    screen('book',title,formation()+tools,scrolls(),'','manuals');
+    screen('book',title,formation()+tools,scrolls(),tacticsNav(p),'manuals');
   }
   function place(i){
     const active=assigned(p,i),b=books[i];
@@ -994,9 +997,18 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const hear=p.sound&&p.effects;
     const loop=`<div class="spar"><button data-do="audio:effects" class="hear" aria-pressed="${hear}">효과음 ${hear?'켬':'끔'}</button><canvas id="demonstration" width="900" height="${height}" aria-label="${b.name} 시연"></canvas>${turns?btn('turn:'+i,'방향 바꾸기 ⟳'):tracks?btn('pursuit:'+i,(scene?pursuitScenes[scene]:caption)+' ⟳','pursuit'):''}</div>`;
     const actual=combatLevel(i,level),sun=i===3?sunStats(actual):null;
-    const wake=advanced?'<div class="awakenHint'+(awakened(i,level)?' lit':'')+'">'+
+    const form=artForm(p,i);
+    const wake=awakenings[i]?formPicker(p,i):advanced?'<div class="awakenHint'+(awakened(i,level)?' lit':'')+'">'+
       (awakened(i,level)?'✦ 각성 · 전투 효과 +1단계 적용 중':'Lv.'+awakeningLevel+' 각성 · 전투 효과 +1단계')+'</div>':'';
-    const metric=i===4?'첫 반경 '+a.radius:sun?'열기 반경 '+sun.radius+' · 폭발 반경 '+sun.blastRadius:i===26?'관통 '+fingerRay.reach:i>=18?(i===32?'연쇄 거리 ':i===18||i===19||i===33?'폭 ':i===30?'추적 거리 ':'반경 ')+
+    const path=awakenings[i]?.[form];
+    const showPower=k=>{
+      if(!path||form!=='focus')return art(i,k);
+      const force=a.power*artScale(i,k)*directFactor(i,form);
+      if(i===4)return '직격 '+Math.round(force)+' + '+Math.round(force/4)+' × 8';
+      if(i===48)return '직격 '+Math.round(force)+' × 최대 48타';
+      return '위력 '+Math.round(force)+' · 끝타 '+Math.round(force*2);
+    };
+    const metric=path?(i===4?'첫 반경 ':i===50&&form==='focus'?'연타 반경 ':'반경 ')+Math.round(a.radius*radiusFactor(i,form)):i===4?'첫 반경 '+a.radius:sun?'열기 반경 '+sun.radius+' · 폭발 반경 '+sun.blastRadius:i===26?'관통 '+fingerRay.reach:i>=18?(i===32?'연쇄 거리 ':i===18||i===19||i===33?'폭 ':i===30?'추적 거리 ':'반경 ')+
       (i===30?a.range:[18,19,33].includes(i)?Math.round((i===33?1.68:2)*a.radius):a.radius):a.radius?'반경 '+a.radius:i===2?'관통 '+sixSwords.reach:'사거리 '+a.range;
     const plus=Number(isSupport(i));
     let actions,lesson,cost='';
@@ -1030,11 +1042,11 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const pairIndex=pairs.findIndex(q=>q.id===i||q.partner===i);
     const linkInfo=pairIndex<0?'':btn('links:'+pairIndex,'✦ '+pairs[pairIndex].name+' · '+
       (activePairs(p).includes(pairs[pairIndex])?books[pairs[pairIndex].id].name+' 사용 시 자동 발동':unlocked(p,pairs[pairIndex])?'조합하기':'조합 보기')+' ›','pairInfo'+(newPair(p,pairs[pairIndex])?' notify':''));
-    const manual=loop+linkInfo+wake+block(line((isSupport(i)&&!is?'편성 시 ':'')+art(i,Math.max(1,actual)+plus),metric)+
+    const manual=loop+wake+linkInfo+block(line((isSupport(i)&&!is?'편성 시 ':'')+showPower(Math.max(1,actual)+plus),metric)+
       (artRole(i)?line(artRole(i)==='두목'?'두목 특화':'일반 적 특화','피해 +'+Math.round((specialty(i,artRole(i)==='두목')-1)*100)+'%'):'')+
-      (!isSupport(i)?line('강화당 기본 위력 +'+Math.round(100*artRate(i))+'%',level?'다음 '+art(i,combatLevel(i,level+1)):'습득 Lv.'+lv):'')+
+      (!isSupport(i)?line('강화당 기본 위력 +'+Math.round(100*artRate(i))+'%',level?'다음 '+showPower(combatLevel(i,level+1)):'습득 Lv.'+lv):'')+
       (i>=18||i===4?line('준비 '+a.wind+'초 · 연출 약 '+a.span+'초',i===30?'최대 '+a.hits+'발':'사거리 '+a.range):'')+
-      `<p>${a.style?`<b class="artStyle">${a.style}</b> · `:''}${a.note}${sun?' (최대 '+sun.heal+' 회복)':''}</p>`+
+      `<p>${formNote(i,form,a)}${sun?' (최대 '+sun.heal+' 회복)':''}</p>`+
       (statusText(i)?`<div class="condition">${statusText(i)}</div>`:'')+
       (isSupport(i)?note((is?'지속 효과 적용 중':'편성 시 지속 효과')+' · '+passives[i-5]+' 자동 사용을 꺼도 편성 중에는 유지돼요.'):'')+lesson);
     const payment=cost?`<div class="artCost${ready?'':' lack'}">${cost}</div>`:'';
@@ -1449,6 +1461,16 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         scene=(scene+1)%pursuitScenes.length;
         active().querySelector('.pursuit').textContent=(scene||i===seekerId||i===30||i===39||i===48?pursuitScenes[scene]:'이동 표적')+' ⟳';
         demo(i,scene);return;
+      case 'artForm':{
+        if(route!=='art:'+i||artForm(p,i)===forms[j])return;
+        const previous=p.artForms[p.preset];
+        p.artForms[p.preset]={...previous};
+        if(!chooseForm(p,i,forms[j])||!save(p)){
+          p.artForms[p.preset]=previous;
+          info('각성 선택을 저장하지 못했어요.');return;
+        }
+        sound('up');render();return;
+      }
       case 'auto':p.autoArts[i]=!p.autoArts[i];save(p);render();return;
       case 'branch':branch=i;render(0);return;
       case 'exitBook':exit();return;

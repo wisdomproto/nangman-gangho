@@ -1,3 +1,4 @@
+import {radiusFactor,directFactor} from './awakening.js';
 import {solarBite} from './links.js';
 import {arts} from './codex.js';
 import {dragonPose,trackDragon,releaseTime} from './dragon-rig.js';
@@ -20,8 +21,14 @@ function quarry(g,f){
     // back into the same boss when it is the only opponent left.
     const side=(e.y-f.origin.y)*Math.cos(f.heading)-(e.x-f.origin.x)*Math.sin(f.heading);
     const reserved=f.team.some(o=>o!==f&&!o.done&&!o.impactAt&&o.target===e);
-    const score=(e.boss&&!f.wing?6000:0)-(reserved?2400:0)-(f.visited.has(e)?1300:0)
-      -(e===f.target?500:0)+f.wing*side*.48-Math.abs(gap(f,e)-287);
+    if(f.form==='focus'){
+      if(e.boss)return e;
+      if(!chosen||e.hp>chosen.hp)chosen=e;
+      continue;
+    }
+    const spread=f.form==='sweep';
+    const score=(e.boss&&!f.wing&&!spread?6000:0)-(reserved?2400:0)-(f.visited.has(e)?1300:0)
+      -(e===f.target?500:0)+f.wing*side*(spread?1.2:.48)-Math.abs(gap(f,e)-287);
     if(score>best){chosen=e;best=score}
   }
   return chosen;
@@ -38,7 +45,7 @@ function dive(f,to,time,reroute=false){
   const from={x:f.x,y:f.y};
   let c1,c2;
   if(opening){
-    const bow=f.wing*(145+Math.min(87,d*.22));
+    const bow=f.wing*(145+Math.min(87,d*.22))*(f.form==='focus'?.59:f.form==='sweep'?1.22:1);
     c1=ahead(ahead(from,a,d*.28),a+Math.PI/2,bow);
     c2=ahead(ahead(from,a,d*.72),a+Math.PI/2,bow);
     f.face=Math.atan2(c1.y-f.y,c1.x-f.x);
@@ -46,7 +53,7 @@ function dive(f,to,time,reroute=false){
   }else{
     // Exit on the incoming tangent. With just one foe, make a teardrop
     // turn beyond it so that the next hit really comes from another side.
-    const reach=d<130?361-44*Math.abs(f.wing):219+Math.min(99,d*.26);
+    const reach=(d<130?361-44*Math.abs(f.wing):219+Math.min(99,d*.26))*(f.form==='focus'?.69:1);
     c1=ahead(from,f.dir,reach);
     const across=Math.sin(a-f.dir);
     const side=Math.abs(across)<.25?sign:Math.sign(across);
@@ -63,8 +70,8 @@ export function launchDragon(g,origin,action,hit){
   for(const wing of [0,-1,1]){
     const start={x:origin.x+palm.x,y:origin.y+palm.y,s:0};
     const f=g.visual('dragon',origin,4.05,{dir,heading:dir,origin,wing,team,pass:0,visited:new Set(),
-      hit,solar:!!action.link,group:g.lane?.group,camp:action.target.camp,start,path:[start],palm,travel:0});
-    const enemy=!wing&&viable(g,f,action.target)?action.target:quarry(g,f);
+      hit,form:action.form,solar:!!action.link,group:g.lane?.group,camp:action.target.camp,start,path:[start],palm,travel:0});
+    const enemy=action.form!=='focus'&&!wing&&viable(g,f,action.target)?action.target:quarry(g,f);
     if(!enemy){f.done=true;continue}
     team.push(f);dive(f,enemy,g.time);
   }
@@ -95,16 +102,35 @@ export function stepDragon(g,f,dt,strikeHeight){
   f.visited.add(e);f.biteAt=g.time;
   if(final){f.impactAt=g.time;f.duration=g.time-f.at+.51}
   trackDragon(f,g.time,g.reducedMotion);
-  const radius=first?art.radius:final?237:160,power=first?art.power:art.power/4;
+  const tight=f.form==='focus',wide=f.form==='sweep';
+  const radius=(first?art.radius:final?237:160)*radiusFactor(4,f.form);
+  const power=first?art.power:art.power/4,splash=wide?.83:.61;
   const center={x,y};
+  const opening=first&&wide?new Set():null;
   for(const other of g.mobs){
     if(other.hp<=0||other.seal>g.time||other.camp!==f.camp||gap(other,f)>radius+other.r)continue;
     const direct=other===e;
-    f.hit(other,direct?power:power*.61,{origin:center,dir:direct?f.dir:undefined,
+    if(opening&&!direct&&gap(other,f)>radius*.52+other.r)continue;
+    opening?.add(other);
+    f.hit(other,power*(direct?directFactor(4,f.form):splash),{origin:center,dir:direct?f.dir:undefined,
       glance:!first&&!final,wing:f.wing,pass:f.pass});
   }
+  if(opening){
+    // The outer wave reaches the back line later. No double credit when
+    // the inner wave pushes an enemy across the edge of the same strike.
+    g.event(.26,()=>{
+      if(g.state!=='fight'||g.lane?.group!==f.group)return;
+      g.visual('dragonWave',center,.49,{radius,lift:f.lift,under:true});
+      for(const other of g.mobs){
+        if(opening.has(other)||other.hp<=0||other.seal>g.time||other.camp!==f.camp||
+            gap(other,center)>radius+other.r)continue;
+        f.hit(other,power*splash,{origin:center,wing:0,pass:0,outer:true});
+      }
+    });
+  }
+  if(final&&tight)g.visual('dragonBurst',center,.43,{lift:f.lift,size:275});
   if(final&&f.solar)solarBite(g,center,f);
-  g.visual('dragonWave',center,first?.56:.39,{radius,lift:f.lift,under:true});
+  g.visual('dragonWave',center,opening?.34:first?.56:.39,{radius:opening?radius*.52:radius,lift:f.lift,under:true});
   if(!final){
     g.visual('dragonBurst',center,first?.47:.34,{lift:f.lift,size:first?342:204});
     f.pass++;

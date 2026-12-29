@@ -1,4 +1,6 @@
-import {duration,hz,targets,modes,planMatches,trainingMatch,targetHealth,sourceName} from './training.js';
+import {formBadge,formPicker} from './awakening-ui.js';
+import {forms,formLabels,chooseForm,artForm,paths} from './awakening.js';
+import {compareForms,duration,hz,targets,modes,planMatches,trainingMatch,targetHealth,sourceName} from './training.js';
 import {activeDeck,artGrade,books,deck,studyOrder} from './codex.js';
 import {put,tier} from './progress.js';
 import {activePairs,pairs,changePair,unlocked,maintainPairs} from './links.js';
@@ -11,18 +13,18 @@ import {equipHD} from './hd-effects.js';
 const modesKo={boss:'보스전',pack:'다수전'};
 const art=id=>id==null?'<i class="testEmpty">+</i>':
   `<i class="glyph g${books[id].icon} grade${artGrade(id)}" title="${books[id].name}"></i>`;
-const imgMap={career:14,moon:17,signature:3};
+const imgMap={counter:8,career:14,moon:17,signature:3};
 const button=(op,text,cls='',attrs='')=>`<button data-hall="${op}" class="${cls}" ${attrs}>${text}</button>`;
-const pct=n=>n>0&&n<.1?'0.1% 미만':Number(n.toFixed(1))+'%';
+export const pct=n=>n>0&&n<.1?'0.1% 미만':Number(n.toFixed(1))+'%';
 const exact=n=>Math.round(n*damageScale).toLocaleString('ko-KR');
 const units=['','만','억','조','경','해'];
-function amount(n){
+export function amount(n){
   let v=n*damageScale,i=0;
   while(v>=10000&&i<units.length-1){v/=10000;i++}
   return i?Number(v.toFixed(v>=100?0:v>=10?1:2))+units[i]:Math.round(v).toLocaleString('ko-KR');
 }
 const trophy='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5H2v2q0 5 6 5M18 5h4v2q0 5-6 5M12 13v6m-4 1h8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path fill="currentColor" d="M5 2h14v5q0 7-7 9-7-2-7-9Z"/></svg>';
-function sourceIcon(key){
+export function sourceIcon(key){
   const [kind,id]=key.split(':');
   if(kind==='art')return art(+id);
   if(kind==='pair'){
@@ -34,15 +36,17 @@ function sourceIcon(key){
 }
 const withPreset=(p,i)=>({...p,preset:i});
 const filled=(p,i)=>activeDeck(withPreset(p,i)).some(id=>id!==null);
-const difference=(p,ref,i)=>p.decks[i].join()!==ref.decks[i].join()||p.linkedArts[i].join()!==ref.linkedArts[i].join();
+const difference=(p,ref,i)=>p.decks[i].join()!==ref.decks[i].join()||p.linkedArts[i].join()!==ref.linkedArts[i].join()||
+  Object.keys(paths).some(id=>artForm(withPreset(p,i),id)!==artForm(withPreset(ref,i),id));
 const labels={basic:'',career:'전직',signature:'절기',moon:'기연',pair:'조합'};
 
-export function trainingHall({p,show,content,sound,silence,back,say}){
+export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}){
   let host,profile,results,worker,revision=0,mode,selected,sortBy,match,rate,paused,carry,untilUpdate,frame;
-  let draft,slot,details='';
+  let draft,slot,baseline,details='';
+  const column=i=>profile.study?['각성 전','집중','광역'][i]:'편성 '+(i+1);
   const player=i=>withPreset(profile,i);
   const tabs=()=>`<div class="hallModes">${modes.map(k=>button(k,modesKo[k],'',`aria-pressed="${k===mode}"`)).join('')}</div>`;
-  const presets=(op,edit=false)=>`<div class="hallPresets">${profile.decks.map((_,i)=>button(op+'-'+i,'편성 '+(i+1),'tone'+i,
+  const presets=(op,edit=false)=>`<div class="hallPresets">${profile.decks.map((_,i)=>button(op+'-'+i,column(i),'tone'+i,
       `aria-pressed="${i===selected}" ${!edit&&!filled(profile,i)?'disabled':''}`)).join('')}</div>`;
   const foot=(...items)=>`<div class="foot">${items.join('')}</div>`;
   const compareBtn=()=>button('compare','‹ 비교표','go secondary');
@@ -53,6 +57,9 @@ export function trainingHall({p,show,content,sound,silence,back,say}){
     mode='boss';sortBy=null;details='';
     show('sparring','무공 수련장','<div class="trainingHall"></div>');
     host=content.querySelector('.trainingHall');
+    host.onchange=e=>{
+      if(e.target.matches('.studySelect'))study(e.target.value);
+    };
     host.onclick=e=>{
       const key=e.target.closest('[data-hall]')?.dataset.hall;
       if(key){sound('ui');command(key)}
@@ -61,14 +68,14 @@ export function trainingHall({p,show,content,sound,silence,back,say}){
   }
   function stopWatch(){
     if(!match)return;
-    match=null;silence();equipHD(activeDeck(p));
+    match=null;silence();equipHD(activeDeck(field()));
   }
   function stop(){
     revision++;
     worker?.terminate();worker=null;
     stopWatch();
-    if(host)host.onclick=null;
-    host=profile=results=draft=frame=null;
+    if(host)host.onclick=host.onchange=null;
+    host=profile=results=draft=frame=baseline=null;
   }
   function measure(){
     stopWatch();
@@ -111,8 +118,32 @@ export function trainingHall({p,show,content,sound,silence,back,say}){
     }catch{fallback()}
   }
 
+  function studies(){
+    const source=baseline?.profile??profile;
+    return source.decks.flatMap((_,i)=>activeDeck(withPreset(source,i))
+      .filter(id=>paths[id]&&source.owned[id]).map(id=>({id,preset:i,key:i+':'+id})));
+  }
+  function study(key){
+    const options=studies();
+    const which=key?options.find(o=>o.key===key):options.find(o=>o.preset===selected)??options[0];
+    if(!which)return;
+    baseline??={profile,selected,results};
+    profile=compareForms(baseline.profile,which.preset,which.id);
+    selected=mode==='boss'?1:2;sortBy=null;measure();
+  }
+  function studyTitle(){
+    const {id,preset,level,preview}=profile.study;
+    const options=studies().map(o=>`<option value="${o.key}" ${o.id===id&&o.preset===preset?'selected':''}>편성 ${o.preset+1} · ${books[o.id].name}</option>`);
+    return `<div class="studyHead">${art(id)}<select class="studySelect" aria-label="각성 비교 대상">${options.join('')}</select>
+      <span>Lv.${level} ${preview?'가정':'기준'} · 자동 사용</span></div>`;
+  }
   function summary(){
     const decks=profile.decks.map((_,i)=>{
+      if(profile.study){
+        const path=paths[profile.study.id][forms[i]];
+        return button('preview-'+i,`<b>${column(i)}</b><small>${path?.[0]??'보너스 없음'}</small>`,
+          'hallTeam tone'+i,`aria-label="${column(i)} 전투 보기"`);
+      }
       const attrs=`aria-label="편성 ${i+1} 시험 편성 열기"`;
       const edited=difference(profile,p,i);
       const icons=activeDeck(player(i)).map(art).join('');
@@ -136,7 +167,8 @@ export function trainingHall({p,show,content,sound,silence,back,say}){
   function contribution(){
     const reports=results[mode],keys=new Set(reports.flatMap(r=>Object.keys(r.rows)));
     const score=key=>sortBy===null?reports.reduce((s,r)=>s+(r.rows[key]?.damage??0),0):reports[sortBy]?.rows[key]?.damage??0;
-    const sorted=[...keys].sort((a,b)=>score(b)-score(a));
+    const pinned=profile.study&&'art:'+profile.study.id;
+    const sorted=[...keys].sort((a,b)=>Number(b===pinned)-Number(a===pinned)||score(b)-score(a));
     const style=discipline(profile.path,1);
     const rows=sorted.map(key=>{
       const tag=key.split(':')[0],label=sourceName(key,profile,style);
@@ -146,16 +178,25 @@ export function trainingHall({p,show,content,sound,silence,back,say}){
         const r=reports[i],item=r?.rows[key];
         if(!item)return '<span class="hallDash">—</span>';
         const share=r.total?100*item.damage/r.total:0;
-        return `<span class="hallValue tone${i}"><b>${amount(item.damage)}</b>
-          <i><i style="width:${share}%"></i></i><small>${pct(share)}</small></span>`;
+        const form=code!==null&&!profile.study?artForm(player(i),code):'base';
+        const tag=form==='base'?'':`<em class="hallForm ${form}">${formLabels[forms.indexOf(form)]}</em>`;
+        let delta='';
+        if(key===pinned){
+          const before=reports[0].rows[key].damage;
+          const change=before?100*(item.damage/before-1):0;
+          const amountText=!before?'—':(change>0?'▲ ':change<0?'▼ ':'')+pct(Math.abs(change));
+          delta=`<em class="hallChange ${change<0?'loss':''}">${i?amountText:'각성 전 대비'}</em>`;
+        }
+        return `<span class="hallValue tone${i}">${tag}<b>${amount(item.damage)}</b>
+          <i><i style="width:${share}%"></i></i><small>${pct(share)}</small>${delta}</span>`;
       }).join('');
       const expanded=details===key;
       const detail=expanded?`<span class="hallDetail">${profile.decks.map((_,i)=>{
         const item=reports[i]?.rows[key];
-        return item?`<span>편성 ${i+1} · ${item.hits}타 <b>${exact(item.damage)}</b></span>`:'';
+        return item?`<span>${column(i)} · ${item.hits}타 <b>${exact(item.damage)}</b></span>`:'';
       }).join('')}</span>`:'';
       return button('row-'+key,`<span class="hallSource">${sourceIcon(key)}<span>${extra?'<small>'+extra+'</small>':''}${label}</span></span>
-        ${cells}${detail}`,'hallRow',`aria-expanded="${expanded}"`);
+        ${cells}${detail}`,'hallRow'+(key===pinned?' hallPinned':''),`aria-expanded="${expanded}"`);
     }).join('');
     return rows||'<div class="hallBlank">편성된 무공이 없어요.<br>시험 편성에서 무공을 골라 보세요.</div>';
   }
@@ -164,28 +205,32 @@ export function trainingHall({p,show,content,sound,silence,back,say}){
     if(!first)return '무공을 한 개 이상 넣으면 측정할 수 있어요.';
     if(!second)return '위쪽 빈 편성을 눌러 비교할 무공을 골라 보세요.';
     if(first.total===second.total){
-      return planMatches(profile).length===modes.length?'편성이 같아요. 시험 편성에서 무공을 바꿔 보세요.':'두 편성 이상의 총피해가 공동 1위예요.';
+      return planMatches(profile).length===modes.length?'편성이 같아요. 시험 편성에서 무공을 바꿔 보세요.':'총피해 공동 1위예요.';
     }
-    const gap=second.total?(' · 편성 '+(second.preset+1)+'보다 '+pct(100*(first.total/second.total-1))+' 높아요'):'';
-    return `<b>${modesKo[mode]} 1위 · 편성 ${first.preset+1}</b>${gap}`;
+    const gap=second.total?(' · '+column(second.preset)+'보다 '+pct(100*(first.total/second.total-1))+' 높아요'):'';
+    return `<b>${modesKo[mode]} 1위 · ${column(first.preset)}</b>${gap}`;
   }
   function compare(){
     stopWatch();draft=null;
-    const names=profile.decks.map((_,i)=>button('sort-'+i,'편성 '+(i+1)+(sortBy===i?' ▾':''),'tone'+i,
-        `aria-label="편성 ${i+1} 피해순 정렬" aria-pressed="${sortBy===i}" ${results[mode][i]?'':'disabled'}`)).join('');
-    host.innerHTML=`${summary()}
-      <div class="hallLine"><strong>무공별 기여도</strong>${helpBtn()}${tabs()}</div>
+    const names=profile.decks.map((_,i)=>button('sort-'+i,column(i)+(sortBy===i?' ▾':''),'tone'+i,
+        `aria-label="${column(i)} 피해순 정렬" aria-pressed="${sortBy===i}" ${results[mode][i]?'':'disabled'}`)).join('');
+    const comparing=!!profile.study;
+    const extra=!comparing&&studies().length?button('study','각성 비교','hallMinor hallPath'):'';
+    host.innerHTML=`${comparing?studyTitle():''}${summary()}
+      <div class="hallLine"><strong>무공별 기여도</strong>${helpBtn()}${extra}${tabs()}</div>
       <div class="hallColumns">${button('sort-all','무공'+(sortBy===null?' ▾':''),'',`aria-pressed="${sortBy===null}"`)}${names}</div>
       <div class="hallScroll">${contribution()}</div>
       <div class="hallTip">${comparisonTip()}</div>
-      ${foot(button('back','‹ 무공','go secondary'),button('edit-'+selected,'시험 편성','go'),
+      ${foot(comparing?button('normal','‹ 편성 비교','go secondary'):button('back','‹ 무공','go secondary')+button('edit-'+selected,'시험 편성','go'),
         button('watch','▶ 전투 보기','go green',results[mode].some(Boolean)?'':'disabled'))}`;
   }
 
   function help(){
     host.innerHTML=`<div class="hallRules hallScroll">
       <h3>측정 기준</h3>
-      <b>편성을 비교하는 법</b><p>위쪽 무공 아이콘을 누르면 시험 편성을 바꿀 수 있어요. 기여도 표에서 편성 번호를 누르면 피해순으로 정렬되고, 무공을 누르면 타격 수와 정확한 피해가 보여요.</p>
+      ${profile.study?`<b>각성 전과 두 공격 방식</b><p>선택한 편성에서 ${books[profile.study.id].name}만 Lv.${profile.study.level}로 맞춰 자동 사용해요. 각성 전은 추가 단계 없이, 집중과 광역은 각성 보너스 1단계를 포함해요. 첫 줄의 막대는 기여도, 화살표는 각성 전과 비교한 이 무공의 피해 변화예요.</p>
+      ${Object.values(paths[profile.study.id]).map(([name,text])=>'<b>'+name+'</b><p>'+text+'</p>').join('')}`:
+      '<b>편성을 비교하는 법</b><p>위쪽 무공 아이콘을 누르면 시험 편성을 바꿀 수 있어요. 편성 번호를 누르면 피해순으로 정렬되고, 무공을 누르면 타격 수와 정확한 피해가 보여요.</p>'}
       <b>${duration}초 자동 전투</b><p>현재 장비, 동료, 전직, 절기와 기연을 그대로 써요. 치명타 판정에 쓰는 난수 순서는 편성마다 같아요. 자동 사용을 꺼 둔 무공은 시전하지 않아요.</p>
       <b>보스전 · 한 명에게 집중</b><p>쓰러지지 않는 보스를 상대해요. 총피해를 ${duration}으로 나누면 초당 피해예요.</p>
       <b>다수전 · ${targets}명 유지</b><p>현재 관문 일반 적 기준으로 한 명당 체력은 ${amount(targetHealth(profile))}이에요. 적이 쓰러지면 새 적이 합류해요. 남은 체력보다 큰 피해는 남은 만큼만 세요.</p>
@@ -201,7 +246,7 @@ export function trainingHall({p,show,content,sound,silence,back,say}){
     selected=i;draft.preset=i;
     const current=activeDeck(draft),joins=activePairs(draft);
     const available=pairs.filter(q=>current.includes(q.id)&&current.includes(q.partner)&&unlocked(draft,q));
-    const slots=current.map((id,j)=>button('slot-'+j,art(id)+`<small>${id===null?'빈칸':books[id].name}</small>`,
+    const slots=current.map((id,j)=>button('slot-'+j,art(id)+formBadge(draft,id)+`<small>${id===null?'빈칸':books[id].name}</small>`,
       'testSkill'+(joins.some(q=>q.id===id||q.partner===id)?' bonded':''),`aria-pressed="${slot===j}"`)).join('');
     const choices=studyOrder.filter(id=>draft.owned[id]).map(id=>button('put-'+id,art(id)+`<small>${books[id].name}</small>
       <em>${current.includes(id)?(current.indexOf(id)+1)+'번':draft.autoArts[id]?'Lv.'+tier(draft,id):'자동 끔'}</em>`,
@@ -213,6 +258,7 @@ export function trainingHall({p,show,content,sound,silence,back,say}){
     host.innerHTML=`<div class="hallLine"><strong>시험 편성</strong>${presets('edit',true)}</div>
       <p class="hallTip">실제 장착은 바뀌지 않아요. 수련장을 나가면 초기화돼요.</p>
       <div class="hallSlots">${slots}</div>
+      ${formPicker(draft,current[slot],true)}
       ${pairsUI?'<div class="hallJoins">'+pairsUI+'</div>':''}
       <div class="hallLine"><strong>${slot+1}번 칸에 넣을 무공</strong>
         ${button('remove','칸 비우기','hallMinor',current[slot]==null?'disabled':'')}
@@ -231,12 +277,12 @@ export function trainingHall({p,show,content,sound,silence,back,say}){
     equipHD(activeDeck(player(selected)));
     if(profile.signature!=null)loadRival(profile.signature).then(prepareSpirits).catch(()=>{});
     host.innerHTML=`<div class="hallLine">${presets('view')}${tabs()}</div>
-      <div class="hallStage"><canvas width="960" height="540" aria-label="${modesKo[mode]} 편성 ${selected+1} 자동 전투"></canvas>
+      <div class="hallStage"><canvas width="960" height="540" aria-label="${modesKo[mode]} ${column(selected)} 자동 전투"></canvas>
         <b class="hallTimer"></b><span hidden>수련 종료</span><i></i></div>
       <div class="hallResult"><span>총피해<b></b></span><span>초당 피해<b></b></span><span>${mode==='pack'?'처치 수':'타격 수'}<b></b></span></div>
-      <div class="hallLine"><strong>피해 순위</strong>${button('pause','일시 정지','hallMinor')+button('rate',rate+'×','hallMinor')+button('retry','다시 시작','hallMinor')}</div>
+      <div class="hallLine"><strong>${profile.study?books[profile.study.id].name:'피해 순위'}</strong>${button('pause','일시 정지','hallMinor')+button('rate',rate+'×','hallMinor')+button('retry','다시 시작','hallMinor')}</div>
       <div class="hallScroll hallLive"></div>
-      ${foot(compareBtn(),button('edit-'+selected,'시험 편성','go'))}`;
+      ${foot(compareBtn(),profile.study?button('normal','편성 비교','go'):button('edit-'+selected,'시험 편성','go'))}`;
     frame=host.querySelector('canvas');
     tick(0);
   }
@@ -280,6 +326,14 @@ export function trainingHall({p,show,content,sound,silence,back,say}){
     }
     switch(op){
       case 'back':back();break;
+      case 'study':study();break;
+      case 'preview':selected=i;rate=1;watch();break;
+      case 'normal':
+        ({profile,selected,results}=baseline);
+        baseline=null;sortBy=null;details='';compare();break;
+      case 'form':
+        if(chooseForm(draft,activeDeck(draft)[slot],forms[i]))edit(selected);
+        break;
       case 'compare':compare();break;
       case 'sort':
         sortBy=value==='all'?null:i;
@@ -295,6 +349,7 @@ export function trainingHall({p,show,content,sound,silence,back,say}){
       case 'edit':stopWatch();slot=0;edit(i);break;
       case 'slot':slot=i;edit(selected);break;
       case 'restore':
+        draft.artForms[selected]={...p.artForms[selected]};
         draft.decks[selected]=p.decks[selected].slice();
         draft.linkedArts[selected]=p.linkedArts[selected].slice();edit(selected);break;
       case 'remove':deck(draft)[slot]=null;maintainPairs(draft);edit(selected);break;

@@ -1,29 +1,35 @@
+import {source} from './damage-source.js';
+export {sourceName} from './damage-source.js';
 import {Battle} from './combat.js';
 import {challengeStats} from './challenge.js';
-import {activeDeck,books} from './codex.js';
-import {activePairs,pairs} from './links.js';
-import {rivals,learnedSignature} from './rivals.js';
+import {artForm,chooseForm,forms,paths} from './awakening.js';
+import {tier} from './masters.js';
+import {activeDeck,awakeningLevel} from './codex.js';
+import {activePairs} from './links.js';
+import {learnedSignature} from './rivals.js';
 import {hasFortune} from './fortunes.js';
 
 export const duration=30,targets=15,hz=120;
 export const modes=['boss','pack'];
-const linkTags={ice:26,sun:4,wind:40,quake:44,storm:2,meteor:36};
-function source(id,impact){
-  // Secondary hits sometimes use the partner's element or another technique's hit effect.
-  const tag=impact?.link??impact?.burnLink;
-  if(tag){
-    const leader=linkTags[tag]??pairs.find(q=>q.name===tag)?.id;
-    if(leader!==undefined)return 'pair:'+leader;
+// Compare the same loadout with the bonus off and with each path enabled.
+// Only the detached preview is raised to the minimum unlock level.
+export function compareForms(profile,preset,id){
+  if(!paths[id]||!profile.owned[id]||!activeDeck({...profile,preset}).includes(id))return null;
+  const p=structuredClone(profile);
+  p.autoArts[id]=true;
+  const owned=tier(p,id);
+  p.owned[id]=Math.max(p.owned[id],awakeningLevel*(awakeningLevel+1)/2);
+  p.study={preset,id,level:tier(p,id),preview:owned<awakeningLevel};
+  p.decks=forms.map(()=>profile.decks[preset].slice());
+  p.linkedArts=forms.map(()=>profile.linkedArts[preset].slice());
+  p.artForms=forms.map(()=>({...profile.artForms?.[preset]}));
+  for(const [i,key] of forms.entries()){
+    p.preset=i;chooseForm(p,id,key);
   }
-  const key=impact?.credit??id;
-  return typeof key==='string'?key:key<0?'basic':'art:'+key;
+  p.preset=0;
+  return p;
 }
-export function sourceName(key,p,style){
-  const [kind,id]=key.split(':');
-  if(kind==='art')return books[id].name;
-  if(kind==='pair')return pairs.find(q=>q.id===Number(id)).name;
-  return {basic:'기본 공격',signature:rivals[p.signature]?.signature,career:style?.name,moon:'잔월비검'}[kind];
-}
+
 export function targetHealth(p){
   return Math.round(challengeStats(p.step,p.round).common);
 }
@@ -53,7 +59,8 @@ export function trainingMatch(profile,preset,mode,sound){
       if(boss){e.size=108;e.r=35;g.boss=e;g.haveBoss=true}
     }
   }
-  const trial={kind:'training',boss,groups:[count],span:duration,intro:0,hp:1,
+  const unawakened=p.study&&preset===0?p.study.id:null;
+  const trial={kind:'training',boss,unawakened,groups:[count],span:duration,intro:0,hp:1,
     // Each formation starts on the same critical roll sequence, independent of visual randomness.
     critRoll:()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296),
     enter(g){
@@ -71,6 +78,7 @@ export function trainingMatch(profile,preset,mode,sound){
     }
   };
   const game=new Battle(p,undefined,sound,true,trial);
+  if(unawakened!=null)game.status.points[unawakened]=tier(p,unawakened);
   // Keep equipped arts with zero direct damage visible (defence, healing, disabled auto-cast).
   const include=key=>{report.rows[key]={damage:0,hits:0}};
   for(const id of activeDeck(p))if(id!=null)include('art:'+id);
@@ -98,7 +106,7 @@ export function planMatches(p){
     const player={...p,preset};
     const deck=activeDeck(player);
     if(deck.every(id=>id==null))continue;
-    const key=JSON.stringify([deck,activePairs(player).map(q=>q.id)]);
+    const key=JSON.stringify([deck,activePairs(player).map(q=>q.id),deck.map(id=>artForm(player,id)),!!p.study&&preset===0]);
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push(preset);
   }

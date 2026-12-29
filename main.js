@@ -1,3 +1,5 @@
+import {tacticsMenu} from './tactics-ui.js';
+import {presetFor,rememberBattle} from './tactics.js';
 import {equipHD,previewHD,encounterHD} from './hd-effects.js';
 import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
 import {friends,ranks,save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,reward,menuAlerts,fee} from './progress.js';
@@ -53,7 +55,8 @@ const menus=createMenus({p,show,refresh,sound,say,exit:close,
     repeatDemo=()=>{silenceArts();demoTick=practice(i,variant,mode);demoTick(0)};
     repeatDemo();
   }});
-const hall=trainingHall({p,show,content,sound,silence:silenceArts,say,back:()=>menus.home('book')});
+const tactics=tacticsMenu({view,p,battle:()=>battle,save,refresh,sound});
+const hall=trainingHall({p,show,content,sound,field:()=>battle.loadout,silence:silenceArts,say,back:()=>menus.home('book')});
 $('openHall').onclick=()=>{
   if(modal!=='book'||panel.dataset.page!=='library')return;
   sound('ui');hall.open();
@@ -284,10 +287,12 @@ function trigger(index){
   if(index<8&&index>=openSlots(p)){
     say((index+1)+'번 무공 칸은 Lv.'+slotLevels[index]+'에 열려요');return;
   }
-  const id=controls[index].id;
+  const id=index===8?dashId:deck(battle.loadout)[index]??-1;
   if(id===-1){
     if(battle.lane)say('기본 전장에서 무공을 편성할 수 있어요');
-    else{menus.home('book');menus.command('choose:'+index)}
+    else if(battle.loadout.preset!==p.preset){
+      menus.home('book');say('사냥 편성 '+(battle.loadout.preset+1)+'번을 선택해 주세요');
+    }else{menus.home('book');menus.command('choose:'+index)}
     return;
   }
   battle.request(id);
@@ -330,7 +335,7 @@ secret.onclick=()=>{
 function orderSpells(){
   const count=openSlots(p);
   let changed=false;
-  deck(p).forEach((slot,k)=>{
+  deck(battle.loadout).forEach((slot,k)=>{
     const entry=controls[k],locked=k>=count,id=locked?-2:slot??-1;
     const pairIndex=battle.links.findIndex(q=>q.id===id||q.partner===id);
     const pair=battle.links[pairIndex];
@@ -354,7 +359,7 @@ function orderSpells(){
     el.querySelector('.pic').className=b?'pic glyph g'+b.icon:'pic blankIcon';
     el.querySelector('.caption').textContent=b?.name||'';
   });
-  if(changed){mountFlames($('skills'));equipHD(deck(p).slice(0,count))}
+  if(changed){mountFlames($('skills'));equipHD(deck(battle.loadout).slice(0,count))}
 }
 function meterHud(g){
   const rail=$('timingRail'),a=g.arena;
@@ -424,7 +429,8 @@ function roadHud(g){
   $('mission').hidden=!intro;
   if(intro){
     const exam=['career','rival'].includes(g.trial?.kind)?g.trial:null;
-    write($('missionTitle'),exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관');
+    const title=exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관';
+    write($('missionTitle'),title+(p.routes[g.route]!=null?' · 편성 '+(g.loadout.preset+1):''));
     write($('missionGoal'),g.arena?(g.arena.archive?'떠다니는 비급을 1번부터 순서대로 누르세요':g.arena.chase?'도적 셋 추격 · 질주할 때 포박':g.arena.mine?'광맥 4개 채굴 · 낙석 쳐내기':
       g.arena.vault?'중앙에 맞춰 금종 울리기':'중앙에 맞춰 받아치기'):
       l.span+'초 안에 '+(exam?exam.target+' 격파':g.elite?'부하 '+(g.total-1)+'명과 '+g.name+' 격파':
@@ -543,7 +549,7 @@ function hud(){
   const score=arena?.mine?'격파':arena?.chase?'포박':'반격';
   write($('stage'),exam?'대련 · '+exam.target:
     arena?g.trial.name+' '+g.trial.level+'층 · '+(vault||arena.archive?'공세 '+arena.wave+'/'+lane.groups.length:score+' '+arena.counters+'회'):
-    p.round+'회차  ·  '+stageNum+(tag?'  ·  '+tag:''));
+    p.round+'회차  ·  '+stageNum+(tag?'  ·  '+tag:'')+(!lane&&p.routes.hunt!=null?' · 편성 '+(g.loadout.preset+1):''));
   write($('location'),arena?(vault?'금고 방어':task||g.name):g.trial?g.trial.name:danger?g.name:act.name);
   $('chapter').classList.toggle('danger',danger);
   const left=g.total-g.kills;
@@ -898,6 +904,7 @@ function settleDuel(run,reason,elapsed){
   else album.result(run,reason,elapsed);
 }
 function next(){
+  rememberBattle(battle,true);
   if(battle.trial){
     const run=battle.trial,arena=battle.arena;
     const elapsed=(battle.lane.span-remaining(battle)).toFixed(1);
@@ -905,6 +912,7 @@ function next(){
     if(run.kind==='rival')settleDuel(run,'',elapsed);
     else if(run.kind==='career')menus.examResult(run,'',elapsed);
     else events.result(run,arena,elapsed);
+    tactics.attach();
     return;
   }
   const {map,act,stage}=battle.info;
@@ -940,18 +948,20 @@ function next(){
       hint(`${act.name} · ${battle.kills}명 처치`)+rewardCards(loot)+(unlocks?hint(unlocks):'')+
       foot(action('field','기본 전장')+action('challenge','다음 관 도전','green')),false);
   }
+  if(modal==='victory'||modal==='story')tactics.attach();
 }
 function lost(){
+  rememberBattle(battle,false);
   const {trial,boss,reason}=battle;
   if(!trial)coachGate(p);
   save(p);
   if(trial?.kind==='rival'){
     const message=reason+' · 상대 체력 '+Math.ceil(100*boss.hp/boss.max)+'% 남음';
-    returnField();settleDuel(trial,message);return;
+    returnField();settleDuel(trial,message);tactics.attach();return;
   }
   if(trial?.kind==='career'){
     const message=reason+' · '+trial.target+' 체력 '+Math.ceil(boss.hp/boss.max*100)+'% 남음';
-    returnField();menus.examResult(trial,message);return;
+    returnField();menus.examResult(trial,message);tactics.attach();return;
   }
   const report=lossReport(battle);
   events.stopClimb();silenceArts();
@@ -959,7 +969,9 @@ function lost(){
   sound('defeat');showLoss(report);
 }
 function showLoss(report){
-  show('defeat',report.heading,defeatBody(report,p.skin,lossChoices(p,report)));
+  const preset=p.battleLog[0]?.phases.at(-1).preset??p.preset;
+  show('defeat',report.heading,defeatBody(report,p.skin,lossChoices({...p,preset},report)));
+  tactics.attach();
   if(report.kind==='gate'&&!battle.lane.revived){
     content.querySelector('.lossActions').insertAdjacentHTML('afterbegin',bonusButton('revive','부활 +10초'));
   }
@@ -971,7 +983,7 @@ function start(){
   sound('ui');cover.hidden=true;$('battle').hidden=false;$('pause').hidden=false;
   // Hunting can continue behind a manual. Only the visible demonstration
   // contributes skill sounds while its page is open.
-  battle=new Battle(p,say,(...cue)=>{if(!modal)sound(...cue)});
+  battle=new Battle(p,say,(...cue)=>{if(!modal)sound(...cue)},false,null,{live:true});
   updateExpand();
   battle.reducedMotion=motionPreference.matches;
   presents.welcome(()=>{if(p.won)ending();else introduce()});
@@ -1210,6 +1222,7 @@ function steer(){
   battle.input={x:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),y:down('KeyS','ArrowDown')-down('KeyW','ArrowUp')};
 }
 window.addEventListener('keydown',e=>{
+  if(tactics.visible){if(e.code==='Escape'){e.preventDefault();tactics.dismiss()}return}
   if(note.open||e.target===$('feedback')&&['Enter','Space'].includes(e.code))return;
   if(passage){
     if(['Enter','Space','Escape'].includes(e.code)){
@@ -1251,7 +1264,7 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('pagehide',()=>{menus.stopSummon();screenWake.set(false);save(p)});
 window.addEventListener('pageshow',syncScreenWake);
 function loop(now){
-  if(note.open){lastTime=now;requestAnimationFrame(loop);return}
+  if(note.open||tactics.visible){lastTime=now;requestAnimationFrame(loop);return}
   if(passage){advancePassage(now);requestAnimationFrame(loop);return}
   // Allow a slow field frame to catch up without changing the fixed tick or
   // advancing the game through a suspended tab. Trials keep their real deadline.
@@ -1346,7 +1359,7 @@ async function enter(fitting=false){
       const effects=!fitting&&!ready;
       // Decode alongside the base artwork. Optional HD files must never
       // hold up a slow connection or keep a player out of combat.
-      const hdReady=effects&&equipHD(deck(p).slice(0,openSlots(p)));
+      const hdReady=effects&&equipHD(deck({...p,preset:presetFor(p,'hunt')}).slice(0,openSlots(p)));
       await loadArt(list,(done,total)=>progress(label,(effects?70:99)*done/total));
       if(effects){
         progress('무공 준비 중',70);

@@ -266,7 +266,7 @@ export function arenaAction(g){
     z.done=t;z.smashed=true;a.counters++;
     z.source.cast=null;
     g.sound('counter');g.shake=5;
-    for(const e of g.mobs)g.damage(e,68,-1,{origin:z});
+    for(const e of g.mobs)g.damage(e,68,-1,{origin:z,credit:'counter'});
     g.mobs=g.mobs.filter(e=>e.hp>0);
     if(!g.mobs.length)g.finishLane();
   }else if(a.vault){
@@ -280,7 +280,7 @@ export function arenaAction(g){
       e.recoil={at:t,span:.39,dir,carry:0,up:22,sign:Math.sign(Math.cos(dir)),tilt:.23};
     }
     if(perfect){
-      for(const e of g.mobs)g.damage(e,85,-1,{origin:a.vault});
+      for(const e of g.mobs)g.damage(e,85,-1,{origin:a.vault,credit:'counter'});
       g.mobs=g.mobs.filter(e=>e.hp>0);
       if(!g.mobs.length&&a.wave===g.lane.groups.length)g.finishLane();
     }
@@ -292,7 +292,7 @@ export function arenaAction(g){
     e.cast=null;a.counterAt=t;a.broken=t+(perfect?2.25:1.8);a.exposed=perfect?2.35:1.65;e.next=a.broken+.24;
     a.counters++;g.hero.guard=Math.max(g.hero.guard,t+.5);
     g.sound('counter');g.shake=5;
-    g.damage(e,perfect?220:110,-1);
+    g.damage(e,perfect?220:110,-1,{credit:'counter'});
     // A tap can land between simulation ticks, even on the last frame.
     if(e.hp<=0){g.mobs.length=0;g.finishLane()}
   }
@@ -349,7 +349,7 @@ export function touchBook(g,x,y){
       if(e.hp<=0)continue;
       e.cast=null;e.stun=t+1.2;e.next=t+1.5;
       g.visual('linkForm',e,.41,{kind:'petals',size:129,dir:e.angle});
-      g.damage(e,Math.max(1,.28*e.max/g.status.attack),-1);
+      g.damage(e,Math.max(1,.28*e.max/g.status.attack),-1,{credit:'counter'});
     }
     g.sound('shatter');
   }

@@ -1,6 +1,7 @@
 import {shatter} from './elements.js';
 import {bladeWind,quake,openingLink,starFall} from './links.js';
 import {launchWind} from './whirlwind.js';
+import {directFactor} from './awakening.js';
 import {erupt} from './rupture.js';
 import {summon} from './volley.js';
 import {techniques,slamFlight} from './codex.js';
@@ -133,7 +134,13 @@ export function castArt(g,id,target){
       impact.thunder?1.6:(bonus||impact.perfect)?1.5:impact.iceBreak?0.4:id===30?1+n*.1:1;
     const hit={origin,last:n+1===art.hits,...impact};
     if(breaksIce){hit.iceBreak=true;hit.lock=.24}
-    g.damage(e,base*scale,id,hit);
+    let modifier=1;
+    if(id===48&&impact.aimedAt){
+      if(act.form==='focus'&&impact.aimedAt===e)modifier=directFactor(48,act.form);
+      if(act.form==='sweep'&&impact.aimedAt!==e)modifier=1.18;
+    }
+    if(id===50&&impact.sealBurst)modifier=2;
+    g.damage(e,base*scale*modifier,id,hit);
     // Each victim carries a single venom charge per cast, even in overlapping clouds.
     if(id===39&&!n&&e.hp>0){
       show(e,82,.64,{follow:e,venom:true});
@@ -616,7 +623,7 @@ export function castArt(g,id,target){
       case 48:
         fan.release(enemy);break;
       case 50:
-        erupt(g,start,a,art,strike,later);break;
+        erupt(g,start,a,art,strike,later,act.form,enemy);break;
       case 52:{
         const dest=offset(start,a,distance(start,p)+55);
         g.contain(dest);

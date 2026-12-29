@@ -135,6 +135,7 @@ function laneClear(g){
   if(l.group===l.groups.length-1)return true;
   l.group++;g.pending=-1;
   release(g);
+  g.enterPack();
   return false;
 }
 function bossStep(g,e,dt){

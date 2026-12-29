@@ -1,3 +1,4 @@
+import {sameFormation,newPhase,finishPhase,presetFor,routeOf,trackDamage} from './tactics.js';
 import {aidFromCave,doctorPulse,followSpirit} from './fortune-combat.js';
 import {stepSignature} from './signature.js';
 import {resetStyle,followArt,fistContact,replayArt} from './discipline.js';
@@ -5,6 +6,7 @@ import {activePairs,openingLink} from './links.js';
 import {makeLane,constrain,entrance,laneClear,bossStep,resolve,remaining} from './challenge.js';
 import {arenaFoe,updateArena} from './arena.js';
 import {sunBursts} from './nine-suns.js';
+import {artForm,paths} from './awakening.js';
 import {launchDragon,stepDragon} from './dragon.js';
 import {castRays,linearTarget,stepRay} from './rays.js';
 import {awakened,arts,books,sunHits,sunStats,techniques,dashId,enemies,blinkId,seekerId} from './codex.js';
@@ -25,7 +27,8 @@ const random=(min,max)=>min+Math.random()*(max-min);
 const around=(p,a,d)=>({x:p.x+Math.cos(a)*d,y:p.y+Math.sin(a)*d});
 export const strikeHeight=e=>e.size*.48+(e.kind===1?8:0);
 export class Battle{
-  constructor(profile,notify=()=>{},sound=()=>{},challenge=false,trial=null){
+  constructor(profile,notify=()=>{},sound=()=>{},challenge=false,trial=null,{live=false}={}){
+    this.live=live;
     this.p=profile;this.notify=notify;this.sound=sound;this.time=0;
     this.hero={x:W/2,y:H/2,r:17,angle:.6,stride:0,guard:0,hurt:0};
     this.camera={x:W/2,y:H/2-32};
@@ -35,8 +38,14 @@ export class Battle{
   refresh(){
     const before=this.status?.max||0;
     if(this.style?.path!==this.p.path||this.style?.rank!==this.p.career.levels[this.p.path-1])resetStyle(this);
-    this.links=activePairs(this.p);
-    this.status=stats(examProfile(this.p,this.trial));
+    const preset=this.live?presetFor(this.p,this.route):this.p.preset;
+    this.loadout=preset===this.p.preset?this.p:{...this.p,preset};
+    this.links=activePairs(this.loadout);
+    this.status=stats(examProfile(this.loadout,this.trial));
+    if(this.phase&&this.route==='hunt'&&!sameFormation(this)){
+      this.phase=newPhase(this,this.time);
+      this.pending=-1;
+    }
     if(this.trial?.kind==='career'){
       if(this.trial.path===2)this.status.crit=Math.min(1,this.status.crit+.20);
       if(this.trial.path===3)this.status.cooldown*=.80;
@@ -50,6 +59,7 @@ export class Battle{
   }
   begin(reset=false,challenge=false,trial=null,intro){
     this.trial=trial;this.linkPulse=null;
+    this.route=routeOf(challenge,trial);this.phase=null;this.lastReport=null;
     this.moonCount=0;this.moonReady=0;this.nextPulse=0;this.pet=null;
     this.signatureCast=null;this.signatureReady=this.time;this.nextSignatureScan=0;
     this.hunt=null;this.lane=null;this.arena=null;this.reason='';this.refresh();
@@ -64,9 +74,33 @@ export class Battle{
     this.kills=0;this.combo=0;this.sweep=null;this.xpBurst=null;this.nextEnemy=this.time+.45;
     if(trial?.kind==='rival')this.info.map=trial.level-1;
     this.elite=challenge&&(trial?trial.kind==='xp'||!!trial.boss:stage%5===0);
-    if(challenge){makeLane(this,intro);return}
-    this.name='';
-    this.cds.fill(0);openField(this);
+    if(challenge)makeLane(this,intro);
+    else{
+      this.name='';
+      this.cds.fill(0);openField(this);
+    }
+    if(this.live&&trial?.kind!=='training'){
+      this.phases=[];this.phase=newPhase(this,this.elapsed());
+    }
+  }
+  elapsed(){
+    return this.lane?this.lane.span-remaining(this):this.time;
+  }
+  enterPack(){
+    if(!this.phase||this.trial)return;
+    const time=this.elapsed();
+    this.phases.push(finishPhase(this,time));
+    if(this.boss){
+      this.route='boss';
+      const previous=this.loadout.preset;
+      this.refresh();
+      if(this.loadout.preset!==previous){
+        this.linkPulse=null;
+        if(this.style)this.style.echo=null;
+        this.notify('보스전 · 편성 '+(this.loadout.preset+1)+' 전환',1.25);
+      }
+    }
+    this.phase=newPhase(this,time);
   }
   spawn(pos,kind,boss,delay=0){
     const {map,stage}=this.info,base=enemies[kind];
@@ -96,7 +130,7 @@ export class Battle{
   stance(id,target,dir,wind,delay){
     const h=this.hero,at=this.time,art=techniques[id],hold=art?.hold||0;
     const link=this.links.find(pair=>pair.id===id);
-    const action=h.state={at,wind,id,a:dir,hold,target,link};
+    const action=h.state={at,wind,id,a:dir,hold,target,link,form:artForm(this.loadout,id)};
     if(link)this.event(wind,()=>{
       if(!action.cancelled)this.linkPulse={pair:link,at:this.time};
     });
@@ -110,7 +144,9 @@ export class Battle{
     }
     if(art){
       this.cds[id]=at+art.cd*this.status.cooldown;
-      this.visual('name',h,Math.max(.74,wind+.34),{txt:(this.style?.repeating?'환술 · ':'')+(awakened(id,tier(this.p,id))?'✦ ':'')+(link?.name??books[id].name),action});
+      const title=paths[id]?.[action.form]?.[0]??books[id].name;
+      const star=awakened(id,tier(this.p,id))&&this.trial?.unawakened!==id?'✦ ':'';
+      this.visual('name',h,Math.max(.74,wind+.34),{txt:(this.style?.repeating?'환술 · ':'')+star+(link?.name??title),action});
     }
     this.cooldown=at+wind+Math.max(hold,delay);
     followArt(this,action);
@@ -196,6 +232,7 @@ export class Battle{
     const scale=this.trial?.attack??this.lane?.stats?.attack??
       (.59+.069*Math.min(6,this.p.step)+.045*this.p.step)*Math.pow(1.29,this.p.round-1);
     const damage=Math.ceil(power*scale*this.status.resist);
+    if(this.phase)this.phase.taken+=Math.min(h.hp,damage);
     h.hp=Math.max(0,h.hp-damage);h.guard=this.time+.31;h.hurt=this.time+.12;
     playerRecoil(this,source);this.text(h,'−'+damage,'bad',source);this.sound('hurt');
     doctorPulse(this);
@@ -253,6 +290,11 @@ export class Battle{
     }
     // Credit the life actually removed, before an extra hit or a kill can run.
     this.trial?.recordHit?.(type,Math.min(e.hp,raw),impact);
+    if(this.phase){
+      // The final chapter protects the last 34% until its second phase.
+      const floor=e.boss&&!this.second&&!this.trial&&this.info.map===9&&this.info.stage===10?e.max*.34:0;
+      trackDamage(this.phase,type,Math.min(e.hp-floor,raw),impact,crit);
+    }
     e.hp-=raw;e.hurt=this.time+.088;
     if(e.camp)e.camp.awake=true;
     if(!dot){
@@ -507,7 +549,7 @@ export class Battle{
       h.dash={x:h.x,y:h.y,at:this.time,a,manual:true};h.guard=Math.max(h.guard,this.time+.45);
       this.visual('wind',h,.31,{dir:a});this.sound('dash');return;
     }
-    if(!assigned(this.p,i)){this.notify('무공 메뉴에서 먼저 편성해 주세요',1.35);return}
+    if(!assigned(this.loadout,i)){this.notify('무공 메뉴에서 먼저 편성해 주세요',1.35);return}
     this.pending=i;this.until=this.time+1.8;
   }
   moveHero(dt){
@@ -526,7 +568,7 @@ export class Battle{
     }
     const act=h.state;
     if(act?.id===blinkId){
-      if(act.auto&&(controlled||!this.p.auto||!this.p.autoArts[blinkId]||!assigned(this.p,blinkId)))act.stop=true;
+      if(act.auto&&(controlled||!this.p.auto||!this.p.autoArts[blinkId]||!assigned(this.loadout,blinkId)))act.stop=true;
       stepBlink(this,act);return;
     }
     if(act&&this.time>=act.at+act.wind+(act.id===54?techniques[54].span:act.hold||.21))h.state=null;
@@ -585,7 +627,7 @@ export class Battle{
     // A normal auto pass visits each equipped slot once in formation order.
     // Out-of-range and unavailable arts don't block the next ready slot.
     const distant=field&&(!group?.live||!close);
-    const options=this.p.auto?activeDeck(this.p).filter(id=>{
+    const options=this.p.auto?activeDeck(this.loadout).filter(id=>{
       if(id===null||!this.p.autoArts[id]||this.cds[id]>this.time||controlled&&id===blinkId)return false;
       if(!distant)return true;
       if(!group?.live||!field.prey||id!==blinkId&&id!==seekerId&&!canPursue(id))return false;
@@ -595,7 +637,7 @@ export class Battle{
     if(group?.live===1&&field.prey?.hp<=Math.round(28*this.status.attack)&&close)options.unshift(-1);
     if(this.pending>=0)options.unshift(this.pending);
     for(const i of options){
-      if(i>=0&&(!assigned(this.p,i)||this.cds[i]>this.time))continue;
+      if(i>=0&&(!assigned(this.loadout,i)||this.cds[i]>this.time))continue;
       if(i===8&&i!==this.pending&&!this.mobs.some(m=>m.cast&&!m.cast.done))continue;
       if(i===9&&i!==this.pending&&h.hp>this.status.max*.85&&this.cds.filter(d=>d>this.time+2).length<2)continue;
       // -1 also represents a basic attack, never a queued manual cast.

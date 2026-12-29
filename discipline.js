@@ -90,7 +90,7 @@ export function replayArt(g){
   const s=g.style,echo=s?.echo;
   if(!echo||g.pending>=0)return false;
   const {id,until}=echo;
-  if(g.time>until||!assigned(g.p,id)){s.echo=null;return false}
+  if(g.time>until||!assigned(g.loadout,id)){s.echo=null;return false}
   const target=g.target(id);
   if(!target)return false;
   const ready=g.cds[id];

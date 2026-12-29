@@ -1,0 +1,21 @@
+import {pairs} from './links.js';
+import {books} from './codex.js';
+import {rivals} from './rivals.js';
+
+const linkTags={ice:26,sun:4,wind:40,quake:44,storm:2,meteor:36};
+export function source(id,impact){
+  // Secondary hits sometimes use the partner's element or another technique's hit effect.
+  const tag=impact?.link??impact?.burnLink;
+  if(tag){
+    const leader=linkTags[tag]??pairs.find(q=>q.name===tag)?.id;
+    if(leader!==undefined)return 'pair:'+leader;
+  }
+  const key=impact?.credit??id;
+  return typeof key==='string'?key:key<0?'basic':'art:'+key;
+}
+export function sourceName(key,p,style){
+  const [kind,id]=key.split(':');
+  if(kind==='art')return books[id].name;
+  if(kind==='pair')return pairs.find(q=>q.id===Number(id)).name;
+  return {basic:'기본 공격',counter:'던전 특기',signature:rivals[p.signature]?.signature,career:style?.name,moon:'잔월비검'}[kind];
+}

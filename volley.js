@@ -1,3 +1,5 @@
+import {radiusFactor} from './awakening.js';
+
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const unit=t=>Math.min(1,Math.max(0,t));
 const turn=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
@@ -6,6 +8,10 @@ const turn=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 // The same positions are sampled by both the summon and the flight renderer.
 function summon(g,act,art,disc){
   const h=g.hero,wave=g.lane?.group,camp=act.target.camp,blades=[];
+  const focused=act.form==='focus',sweep=act.form==='sweep';
+  // Capture a single quarry for the whole salvo. Retarget only when it leaves play.
+  let mark;
+  const lock=list=>mark&&list.includes(mark)?mark:(mark=list.find(e=>e.boss)??list[0]);
   const flashes=new Map();
   let lastImpact,waveIndex=0;
   const fan=g.visual('volley',h,act.wind+art.span,{action:act,blades,wave});
@@ -29,9 +35,9 @@ function summon(g,act,art,disc){
     h.angle=act.a=Math.atan2(enemy.y-h.y,enemy.x-h.x);
     blades.forEach((s,i)=>{
       // All leave on the pointing frame. Stagger only the arrival by arc length.
-      const target=list[i%list.length];
+      const target=focused?lock(list):list[i%list.length];
       const heading=Math.atan2(target.y-26-s.y,target.x-s.x);
-      s.dir=heading+s.side*(.72+s.row*.14);
+      s.dir=heading+s.side*(focused?.39:.72+s.row*.14);
       aim(s,target,g.time,.26+.12*s.row+distance(s,target)/1540+.011*(i%7));
       s.trail=[];
     });
@@ -46,7 +52,7 @@ function summon(g,act,art,disc){
         const rise=unit((age-s.birth)/.16);
         s.opacity=unit(rise*1.5);
         s.y=s.home+22*(1-rise)**2+2.6*Math.sin(age*11+s.side*4+s.row);
-        const end=Math.atan2(act.target.y-26-s.y,act.target.x-s.x)+s.side*(.72+s.row*.14);
+        const end=Math.atan2(act.target.y-26-s.y,act.target.x-s.x)+s.side*(focused?.39:.72+s.row*.14);
         s.dir=s.point+turn(s.point,end)*twist*twist*(3-2*twist);
       }
       return;
@@ -59,10 +65,15 @@ function summon(g,act,art,disc){
       else{
         const n=waveIndex++;
         for(let j=0;j<4;j++){
-          const target=list[(4*n+j)%list.length],side=j%2?1:-1;
+          const target=focused?lock(list):list[(4*n+j)%list.length],side=j%2?1:-1;
           const s={x:fan.x+side*(136+110*(j>>1)+n*22),y:fan.y-236+42*(j>>1),
             phase:n*4+j,side,row:3,trail:[],opacity:0,width:120,echo:true,born:t};
-          s.dir=Math.atan2(target.y-s.y,target.x-s.x)+side*.93;
+          if(sweep){
+            s.x=target.x+side*(28+36*(j>>1));s.y=target.y-205-26*n;
+          }else if(focused){
+            s.x=target.x+side*(171+47*(j>>1));s.y=target.y-83-65*(j>>1);
+          }
+          s.dir=Math.atan2(target.y-s.y,target.x-s.x)+side*(sweep?.11:focused?.52:.93);
           aim(s,target,t,.44+Math.min(.3,distance(s,target)/1890));
           blades.push(s);
         }
@@ -74,7 +85,10 @@ function summon(g,act,art,disc){
       if(s.echo)s.opacity=unit((t-s.born)/.105);
       if(s.target.hp<=0||s.target.seal>t||!g.mobs.includes(s.target)){
         let next,d=Infinity;
-        for(const e of g.mobs)if(active(e)&&distance(s,e)<d){next=e;d=distance(s,e)}
+        if(focused){
+          next=lock(g.mobs.filter(active));
+          if(next)d=distance(s,next);
+        }else for(const e of g.mobs)if(active(e)&&distance(s,e)<d){next=e;d=distance(s,e)}
         const flight=Math.min(.15+d/1340,fan.at+fan.duration-t-.025);
         if(!next||flight<.08||d>flight*1800){s.done=true;continue}
         aim(s,next,t,flight);
@@ -92,11 +106,11 @@ function summon(g,act,art,disc){
       if(k>=1){
         s.done=true;
         const hit=lastImpact={x:s.target.x,y:s.target.y};
-        disc(hit,art.radius,{dir:s.dir,echo:s.echo});
+        disc(hit,art.radius*radiusFactor(48,act.form),{dir:s.dir,echo:s.echo,aimedAt:s.target});
         if(s.trail.length)g.visual('afterglow',s,.145,{trail:s.trail,phase:s.phase});
         if(!(flashes.get(s.target)>t)){
           flashes.set(s.target,t+.12);
-          g.visual('swordHit',hit,.25,{dir:s.dir,size:s.echo?206:114+s.row*17,echo:s.echo});
+          g.visual('swordHit',hit,.25,{dir:s.dir,size:(s.echo?206:114+s.row*17)*(sweep?1.25:focused?.81:1),echo:s.echo});
         }
       }else left++;
     }

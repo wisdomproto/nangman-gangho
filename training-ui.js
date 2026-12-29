@@ -1,3 +1,4 @@
+import {scrolls} from './journey.js';
 import {formBadge,formPicker} from './awakening-ui.js';
 import {forms,formLabels,chooseForm,artForm,paths} from './awakening.js';
 import {compareForms,duration,hz,targets,modes,planMatches,trainingMatch,targetHealth,sourceName} from './training.js';
@@ -26,6 +27,7 @@ export function amount(n){
 const trophy='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5H2v2q0 5 6 5M18 5h4v2q0 5-6 5M12 13v6m-4 1h8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path fill="currentColor" d="M5 2h14v5q0 7-7 9-7-2-7-9Z"/></svg>';
 export function sourceIcon(key){
   const [kind,id]=key.split(':');
+  if(kind==='journey')return art(scrolls[id].icon);
   if(kind==='art')return art(+id);
   if(kind==='pair'){
     const q=pairs.find(item=>item.id===Number(id));

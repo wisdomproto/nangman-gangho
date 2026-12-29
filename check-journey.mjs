@@ -1,0 +1,254 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Battle} from './combat.js';
+import {activeDeck} from './codex.js';
+import {fresh,restore,save} from './progress.js';
+import {resetPeriods} from './economy.js';
+import {battleReport,readHistory} from './tactics.js';
+import {changeJourney,journeyWeek,journeyOpen,choices,readJourney,mapFor,expedition,orePrize,scrolls} from './journey.js';
+
+const ok=()=>true;
+const act=(p,action,value)=>changeJourney(p,action,value,ok);
+const index=(p,kind)=>mapFor(p.journey.week)[p.journey.run.step].findIndex(v=>v.kind===kind);
+function player(art=0,mode=0){
+  const p=fresh();
+  p.step=50;p.level=49;
+  assert.ok(act(p,'start',{art,mode}));
+  return p;
+}
+function embark(p,kind='raid'){
+  const i=index(p,kind);
+  assert.ok(act(p,'enter',i));
+  return expedition(p.journey,i);
+}
+function victory(p,trial,life=.75){
+  const event={trial,won:true,life,seconds:10.25};
+  assert.equal(changeJourney(p,'settle',event,()=>false),false);
+  assert.ok(p.journey.run.lock!=null);
+  const result=act(p,'settle',event);
+  assert.ok(result);
+  assert.equal(act(p,'settle',event),false);
+  return result;
+}
+function choose(p){
+  const r=p.journey.run;
+  assert.equal(new Set(r.offer).size,3);
+  assert.ok(r.offer.every(n=>!r.picks.includes(n)));
+  assert.equal(act(p,'pick',r.picks[0]),false);
+  assert.ok(act(p,'pick',r.offer[0]));
+}
+
+test('Chapter 5 unlock and Korean Monday rollover, retaining only permanent rewards',()=>{
+  const sunday=Date.parse('2032-03-07T23:59:59+09:00'),monday=sunday+1000;
+  assert.equal(journeyWeek(monday),journeyWeek(sunday)+1);
+  const p=fresh();p.step=49;
+  assert.equal(journeyOpen(p),false);
+  assert.equal(act(p,'start',{art:0,mode:0}),false);
+  p.step=50;
+  assert.ok(journeyOpen(p));
+  const s=p.journey=readJourney({owned:[1],trail:1,iron:3},sunday);
+  assert.ok(changeJourney(p,'start',{art:3,mode:2},ok,sunday));
+  const current=p.journey;
+  assert.deepEqual(mapFor(current.week),mapFor(s.week));
+  assert.notDeepEqual(mapFor(current.week),mapFor(current.week+1));
+  assert.equal(changeJourney(p,'enter',0,ok,monday),false);
+  const clean=readJourney(current,monday);
+  resetPeriods(p,monday);
+  assert.deepEqual(p.journey,clean);
+  assert.equal(clean.run,null);
+  assert.deepEqual([clean.iron,clean.owned,clean.trail],[3,[1],1]);
+  p.round=2;p.step=0;
+  assert.ok(journeyOpen(p));
+});
+
+test('Saved route locks the chosen battle, and a pending scroll cannot be rerolled',()=>{
+  const p=player(2);
+  const d=embark(p,'duel');
+  assert.equal(act(p,'enter',1-d.index),false);
+  assert.equal(expedition(p.journey,1-d.index),null);
+  let data;
+  const previous=globalThis.localStorage;
+  globalThis.localStorage={getItem:()=>data,setItem:(_,v)=>data=v};
+  try{
+    assert.ok(save(p));
+    const loaded=restore();
+    assert.deepEqual(expedition(loaded.journey,d.index),d);
+    assert.equal(victory(loaded,d,.46).cash,3);
+    assert.ok(Math.abs(loaded.journey.run.life-.58)<1e-6);
+    assert.equal(act(loaded,'study',index(loaded,'shop')),false);
+    save(loaded);
+    assert.deepEqual(restore().journey,loaded.journey);
+    choose(loaded);
+    const preview=choices(loaded.journey,59);
+    assert.ok(act(loaded,'study',index(loaded,'shop')));
+    assert.deepEqual(loaded.journey.run.offer,preview);
+    assert.equal(loaded.journey.run.cash,0);
+  }finally{globalThis.localStorage=previous}
+});
+
+test('Full health never consumes coins, a cave can be passed and a duplicate selection is harmless',()=>{
+  const p=player();
+  victory(p,embark(p,'duel'),1);choose(p);
+  assert.equal(act(p,'rest',index(p,'shop')),false);
+  assert.equal(p.journey.run.cash,3);
+  assert.ok(act(p,'rest',index(p,'cave')));
+  assert.equal(p.journey.run.step,2);
+  assert.equal(act(p,'rest',0),false);
+  assert.equal(p.journey.run.cash,3);
+  assert.equal(p.journey.run.offer,null);
+  const copy=structuredClone(p.journey);
+  copy.run.picks=[0,0];
+  assert.equal(readJourney(copy).run,null);
+  assert.deepEqual(p.journey,readJourney(p.journey));
+});
+
+test('Complete seven nodes, craft, replay without farming, lose and restart',()=>{
+  const p=player(1),ore=p.ore,before=[p.xp,p.coins,p.step];
+  for(const first of [true,false]){
+    if(!first)assert.ok(act(p,'start',{art:0,mode:2}));
+    for(let i=0;i<6;i++){
+      assert.equal(p.journey.run.step,i);
+      if(i===1||i===4){
+        if(i===1)assert.equal(act(p,'study',index(p,'shop')),false);
+        const old=p.journey.run.life;
+        assert.ok(act(p,'study',index(p,'cave')));
+        assert.equal(p.journey.run.life,old-.18);
+      }else victory(p,embark(p));
+      choose(p);
+    }
+    assert.equal(p.journey.run.picks.length,7);
+    assert.ok(act(p,'heal'));
+    assert.equal(p.journey.run.life,1);
+    assert.equal(act(p,'heal'),false);
+    const chief=embark(p,'chief');
+    assert.ok(chief.boss);
+    const cleared=victory(p,chief);
+    assert.equal(cleared.prize,first);
+    assert.equal(cleared.record,true);
+    assert.equal(p.journey.times[chief.mode],51250);
+    assert.equal(p.journey.iron,Number(first));
+    assert.equal(p.journey.run,null);
+    assert.equal(p.ore,ore+orePrize);
+    assert.ok(act(p,'wear',2));
+    assert.equal(p.journey.iron,0);
+    assert.equal(act(p,'wear',1),false);
+    assert.ok(act(p,'wear',-1));
+    assert.equal(p.journey.trail,null);
+  }
+  assert.deepEqual([p.xp,p.coins,p.step],before);
+  assert.ok(act(p,'start',{art:3,mode:0}));
+  const trial=embark(p);
+  assert.ok(act(p,'settle',{trial,life:0,won:false}).lost);
+  assert.ok(act(p,'start',{art:1,mode:0}));
+  embark(p);
+  assert.equal(act(p,'settle',{trial,life:1,won:true}),false);
+  assert.ok(act(p,'abandon'));
+  assert.equal(p.journey.run,null);
+  assert.ok(act(p,'wear',2));
+});
+
+function spar(art=0,kind='raid',extra=[]){
+  const p=player(art);
+  p.auto=false;
+  const trial=embark(p,kind);
+  trial.picks.push(...extra);
+  trial.intro=0;
+  const g=new Battle(p,undefined,undefined,true,trial,{live:true});
+  g.cooldown=Infinity;g.status.crit=0;g.status.attack=1;
+  for(const [i,e] of g.mobs.entries()){
+    e.x=g.hero.x+180+i*12;e.y=g.hero.y+i%3*26;
+    e.speed=0;e.next=Infinity;e.hp=e.max=1e7;
+  }
+  return g;
+}
+const advance=(g,t)=>{for(let i=0;i<Math.ceil(t*120);i++)g.tick(1/120)};
+const effects=(g,type)=>g.fx.filter(f=>f.type==='itinerant'&&f.art===type);
+
+test('Borrowed arts use the configured journey preset without teaching, spending or changing the field',()=>{
+  const p=player();
+  p.routes.journey=2;p.decks[2][1]=13;p.owned[13]=1;
+  const d=embark(p);
+  d.picks=[0,1,2,3];d.life=.4;
+  const before=structuredClone(p);
+  const g=new Battle(p,undefined,undefined,true,d,{live:true});
+  assert.deepEqual(activeDeck(g.loadout).slice(0,4),[4,26,48,43]);
+  assert.equal(g.loadout.preset,2);
+  assert.equal(g.hero.hp,Math.round(g.status.max*.4));
+  assert.equal(g.route,'journey');
+  assert.equal(g.arena,null);
+  assert.ok(g.mobs.every(e=>e.region===d.map));
+  g.damage(g.mobs[0],1e6,26);
+  assert.deepEqual(p,before);
+  g.begin(true);
+  assert.equal(g.travel,null);
+  assert.deepEqual(activeDeck(g.loadout),activeDeck(p));
+});
+
+test('Nine live dragons launch in three waves and ordinary casts keep three',()=>{
+  for(const count of [9,3]){
+    const g=spar(0,'duel');
+    if(count===3)g.travel.picks.clear();
+    g.cast(4,g.boss);g.cooldown=Infinity;
+    advance(g,.85);
+    const dragons=g.fx.filter(f=>f.type==='dragon');
+    assert.equal(dragons.length,count);
+    assert.equal(new Set(dragons.map(f=>f.at)).size,count/3);
+    advance(g,1.1);
+    assert.ok(g.boss.hp<g.boss.max);
+  }
+});
+
+test('Prism splits from a kill and its returns hit a lone boss; stale waves cannot do damage',()=>{
+  for(const kind of ['raid','duel']){
+    const g=spar(1,kind),victim=g.mobs[0];
+    if(kind==='raid')victim.hp=1;
+    g.damage(victim,100,26,{dir:0});
+    assert.equal(effects(g,'split').length,3);
+    assert.ok(effects(g,'split').every(f=>f.x===victim.x));
+    advance(g,.46);
+    assert.equal(effects(g,'gem').length,3);
+    assert.equal(g.phase.rows.get('art:26')[2],4);
+  }
+  const g=spar(1);
+  g.mobs[0].hp=1;g.damage(g.mobs[0],100,26);
+  g.lane.group++;
+  advance(g,.36);
+  assert.equal(g.phase.rows.get('art:26')[2],1);
+});
+
+test('A reborn blade finds a live target and ice shatters into a real area freeze',()=>{
+  const g=spar(2);
+  g.mobs[0].hp=1;
+  g.damage(g.mobs[0],100,48);
+  assert.equal(effects(g,'sword').length,1);
+  advance(g,.57);
+  assert.equal(effects(g,'pierce').length,1);
+  assert.equal(g.phase.rows.get('art:48')[2],2);
+  const duel=spar(2,'duel');
+  for(let i=0;i<6;i++)duel.damage(duel.boss,1,48);
+  assert.equal(effects(duel,'sword').length,1);
+  const b=spar(3),[a,near,far]=b.mobs;
+  far.x+=400;a.hp=1;b.damage(a,90,43);
+  assert.equal(effects(b,'crystal').length,1);
+  assert.ok(!near.frozen);
+  advance(b,.18);
+  assert.ok(near.frozen>b.time&&near.hp<near.max);
+  assert.equal(far.hp,far.max);
+  assert.equal(effects(b,'crystal').length,1);
+});
+
+test('Five passive scrolls do actual damage, healing and reduction and survive battle report validation',()=>{
+  const ids=[4,5,6,7,8];
+  const g=spar(3,'duel',ids),e=g.boss;
+  assert.equal(g.status.resist,spar(3,'duel').status.resist*.8);
+  g.hero.hp=Math.round(g.status.max*.5);
+  for(let i=0;i<12;i++)g.damage(e,1,0);
+  for(let i=0;i<3;i++)g.stance(0,e,0,.05,.12);
+  g.hero.guard=-1;g.hurtHero(1,e);
+  const hp=g.hero.hp;
+  advance(g,.64);
+  assert.ok(g.hero.hp>hp);
+  for(const i of ids)assert.ok(g.phase.rows.has('journey:'+i),scrolls[i].name);
+  const report=battleReport(g);
+  assert.deepEqual(readHistory([report]),[report]);
+});

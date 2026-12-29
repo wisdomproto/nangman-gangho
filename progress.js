@@ -1,3 +1,4 @@
+import {readJourney} from './journey.js';
 import {readRoutes,readHistory} from './tactics.js';
 import {restoreForms} from './awakening.js';
 import {readEncounters,fieldFortune,hasFortune,spiritFriend} from './fortunes.js';
@@ -68,7 +69,7 @@ export function fresh(){
     autoArts:techniques.map(()=>true),fieldKills:0,continuous:false,owned:books.map((_,i)=>Number(i===12||i===13)),pages:empty(books.length),bag:parts.map(bagRow),wear:empty(4),
     draws:0,summon:defaultSummon(),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
     optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
-    routes:{},battleLog:[],huntLoot:emptyHunt(),seenPairs:{},artForms:[{},{},{}],linkedArts:[[],[],[]],preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,
+    journey:readJourney(),routes:{},battleLog:[],huntLoot:emptyHunt(),seenPairs:{},artForms:[{},{},{}],linkedArts:[[],[],[]],preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,
     showHints:true,haptics:false,keepAwake:true,challengeTaught:false,xpCurve:2};
   resetPeriods(player);return player;
 }
@@ -168,6 +169,7 @@ export function restore(){
       }
     }
     // Old implicit pairings have no confirmation. Keep their slots unchanged.
+    p.journey=readJourney(prior.journey);
     p.routes=readRoutes(prior.routes);
     p.battleLog=readHistory(prior.battleLog);
     p.artForms=restoreForms(p);

@@ -29,7 +29,7 @@ function setup(p,draft){
     }).join('');
     return `<div><b>편성 ${i+1}</b><div class="formationStrip">${cells}</div>${enabled[i]?i===p.preset?'<em>기본</em>':'':'<em>비어 있음</em>'}</div>`;
   }).join('');
-  const sections=[['전장',['hunt','gate','boss']],['던전',['gold','xp','chase','mine','archive']],['대련',['career','rival','hermit']]];
+  const sections=[['전장',['hunt','gate','boss','journey']],['던전',['gold','xp','chase','mine','archive']],['대련',['career','rival','hermit']]];
   const rows=sections.map(([title,keys])=>`<h4>${title}</h4>`+keys.map(k=>{
     const buttons=[-1,0,1,2].map(i=>{
       const name=i===-1?k==='boss'?'소탕과 동일':'기본':i+1;
@@ -60,7 +60,7 @@ function diagnosis(r,s){
   }
   const phase=r.phases.at(-1);
   const status=r.left>0?'상대 체력 '+r.left+'% 남음':r.route==='mine'?'광맥 '+s.kills+' / '+r.total+'개':
-    r.route==='gate'||r.total>1?'처치 '+s.kills+' / '+r.total+'명':'대련 종료';
+    r.route==='gate'||r.route==='journey'||r.total>1?'처치 '+s.kills+' / '+r.total+'명':'대련 종료';
   const record=[r.won?'승리':safe(r.reason),status,skills[r.route]?skills[r.route]+' '+r.counters+'회':''].filter(Boolean).join(' · ');
   let tip='';
   if(!r.won){
@@ -100,7 +100,7 @@ function breakdown(r,index,prior){
     const forms=new Set(list.map(a=>a.forms?.[key.split(':')[1]]));
     const form=forms.size===1&&key.startsWith('art:')?[...forms][0]:null;
     const variant=form==='focus'?' · 집중':form==='sweep'?' · 광역':'';
-    const type={signature:'절기',career:'전직',moon:'기연',pair:'조합'}[key.split(':')[0]];
+    const type=r.enhanced?.includes(key)?'강호행 강화':{journey:'기연',signature:'절기',career:'전직',moon:'기연',pair:'조합'}[key.split(':')[0]];
     return `<div class="damageEntry">${sourceIcon(key)}
       <div><div><b>${safe(label(key,r))}${variant}</b><strong>${amount(damage)}</strong></div>
         <div class="damageTrack"><i style="width:${share}%"></i></div>
@@ -126,7 +126,7 @@ function history(records,pos,phase){
   if(!records.length)return '<p>전투를 마치면 여기에 기록이 남아요.</p>';
   const r=records[pos];
   const prior=records.slice(pos+1).find(q=>q.title===r.title&&q.round===r.round&&q.route===r.route);
-  const parts=r.route==='gate'?`<div class="phaseNav"><button data-phase="-1" aria-pressed="${phase===-1}">전체<br>${seconds(r.time)}</button>`+
+  const parts=r.route==='gate'||r.phases.length>1?`<div class="phaseNav"><button data-phase="-1" aria-pressed="${phase===-1}">전체<br>${seconds(r.time)}</button>`+
     phasesOf(r).map((name,i)=>`<button data-phase="${i}" aria-pressed="${phase===i}">${name}<br>${seconds(r.phases[i].time)}</button>`).join('')+'</div>':'';
   return `<select aria-label="전투 기록 선택">${options}</select>${parts}
     <div class="tacticScroll">${breakdown(r,phase,prior)}<p>이 기기에 최근 8전까지 저장해요.</p></div>`;

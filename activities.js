@@ -1,5 +1,6 @@
 import {nextFortune} from './fortunes.js';
 import {rivalsOpen} from './rivals.js';
+import {travelEntry} from './journey-ui.js';
 import {archiveRun,awardManual,campaignGate,resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claim,claimAll,offers,available,rewardTicket,trials,dungeon,complete,dailyKeys} from './economy.js';
 import {canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarget,
   forgeNames,forgeOdds,forgeState,growthNames,growthRate,growthState,powerNames,rankedArts,assigned,requirements,drawProgress} from './progress.js';
@@ -161,7 +162,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     const footer=`<div class="trialFoot"><span>소탕 1회당 열쇠 1개<br>매일 0시 각 ${dailyKeys}개로 초기화</span>
       ${rivalsOpen(p)?`<button class="fateOpen${nextFortune(p)?' notify':''}" data-do="fortune:book">기연록 ›</button>`:''}
       <button class="albumOpen" data-do="rivals" ${rivalsOpen(p)?'':'disabled'}>${rivalsOpen(p)?'비무첩 ›':'비무첩<br><small>5-10 돌파 후</small>'}</button><button data-do="world"><i class="navIcon"></i>전장 지도 ›</button></div>`;
-    book('dungeons',sealRow()+html+archiveCard(focus==='archive'?message:''),'',{footer});
+    book('dungeons',travelEntry(p)+sealRow()+html+archiveCard(focus==='archive'?message:''),'',{footer});
     if(focus!=='archive'&&!Object.hasOwn(trials,focus))return;
     const card=view.querySelector('.chamber-'+focus);
     card?.scrollIntoView({behavior:'instant',block:'nearest',inline:'nearest'});

@@ -1,3 +1,4 @@
+import {scrolls} from './journey.js';
 import {pairs} from './links.js';
 import {books} from './codex.js';
 import {rivals} from './rivals.js';
@@ -15,6 +16,7 @@ export function source(id,impact){
 }
 export function sourceName(key,p,style){
   const [kind,id]=key.split(':');
+  if(kind==='journey')return scrolls[id].name;
   if(kind==='art')return books[id].name;
   if(kind==='pair')return pairs.find(q=>q.id===Number(id)).name;
   return {basic:'기본 공격',counter:'던전 특기',signature:rivals[p.signature]?.signature,career:style?.name,moon:'잔월비검'}[kind];

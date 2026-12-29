@@ -1,0 +1,115 @@
+/* Weekly solo adventure */
+#view.portrait .activityList[data-list=dungeons]:has(>.journeyEntry:first-child){grid-template-rows:auto;grid-auto-rows:minmax(160px,auto)}
+#view.portrait .activityList[data-list=dungeons]:has(>.journeyEntry+.sealRow){grid-template-rows:auto auto}
+.journeyEntry{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:6px;padding:12px 19px;
+  background:linear-gradient(90deg,#1a182bee,transparent 70%),linear-gradient(0deg,#220e26ad,transparent),url('/murim/art/horizons.webp') var(--x) var(--y)/201% 501%;
+  color:#fff0c3;text-shadow:0 2px 3px #150823;border:3px solid #653129;border-radius:18px;box-shadow:0 4px #ba7638,inset 0 0 0 2px #ffdc90}
+.journeyEntry small{font-size:17px;color:#ffdc8d}
+.journeyEntry strong{display:block;font-size:36px;line-height:1.1;color:#ffedab}
+.journeyEntry b,.forgeLink{padding:10px 15px;background:linear-gradient(#8a5136,#642d22);color:#ffecb8;
+  font-size:17px;box-shadow:inset 0 0 0 2px #ffcf7f,0 2px 1px #29111b;border-radius:12px;font-weight:400}
+.journeyEntry:enabled b{background:linear-gradient(#159d83,#086558);color:white}
+#view #panel[data-pane=journey]{width:min(100%,510px);max-height:min(99%,965px);padding:16px 12px 14px;overflow:visible;
+  background:linear-gradient(#ffe0a3,#fff3cd 50%,#ffdf9c)}
+#panel[data-pane=journey] h2{flex:none;margin:0 31px 9px;font-size:27px}
+#view #panel[data-pane=journey] #content,.tripPage{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0}
+.tripPage .foot{flex:none;gap:12px;padding:13px 6px 7px;border-top:2px solid #cea165;margin:0}
+.tripPage .foot .go{flex:1;min-height:50px;font-size:20px}
+.tripScroll{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#af6644 transparent;
+  padding:3px 5px 12px;text-align:left;color:#57291c;font-size:18px;word-break:keep-all}
+.tripScroll h3,.tripResources{display:flex;align-items:center;justify-content:space-between;font-size:20px;margin:16px 0 7px;gap:6px;color:#56261b}
+.tripScroll h3 small,.tripResources span{font-size:16px;color:#865535;font-weight:400}
+.tripScroll p{font-size:16px;line-height:1.42;margin:12px 6px 2px;color:#76452d;text-align:center}
+.tripScroll :is(strong,b){font-weight:400}
+.tripScroll .drop{width:23px;height:23px;vertical-align:middle;margin:-4px 4px 0 0}
+.journeySky,.tripVerdict{position:relative;overflow:hidden;isolation:isolate;color:#fff9e3;
+  background:linear-gradient(#19122be8,transparent 55%,#180c1ada),url('/murim/art/horizons.webp') var(--x) var(--y)/201% 501%;
+  border-radius:17px;box-shadow:inset 0 0 0 2px #793e2a,0 2px #bc8049;text-shadow:0 2px 2px #180d21}
+.tripSkyHead{padding:12px 15px 0;display:flex;align-items:center;justify-content:space-between;gap:3px}
+.tripSkyHead span{font-size:15px;color:#ffebc3}
+.tripSkyHead b{font-size:19px;color:#ffe596}
+.tripLine{position:relative;height:104px;margin:9px 2px 0}
+.tripLine svg{width:100%;height:100%;position:absolute;inset:0;fill:none;stroke:#482526;stroke-width:7;stroke-linejoin:round}
+.tripLine polyline+polyline{stroke:#ffecac;stroke-width:3.5;stroke-dasharray:6 4}
+.tripLine i{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;font-style:normal;
+  width:33px;height:33px;background:linear-gradient(#824631,#44161d);border-radius:50%;box-shadow:0 2px 3px #35152a,inset 0 0 0 2px #f0bb75}
+.tripLine i.done{background:#077565;color:white}
+.tripLine i.now{background:linear-gradient(#fffcb0,#ffa221);width:40px;height:40px;font-size:24px;color:#5c2716;text-shadow:none;
+  box-shadow:0 0 0 2px #6c2c14,0 0 0 4px #fff39b,0 0 16px 5px #ffb62b}
+.tripBoss{text-align:right;margin:-18px 15px 0;padding-bottom:12px;font-size:18px;color:#ffe9b4}
+.tripHp{margin:0 14px 13px;position:relative;overflow:hidden;border-radius:15px;height:20px;background:#381516;outline:2px solid #2b0b16}
+.tripHp i{display:block;background:linear-gradient(#3de5ac,#058655);height:100%}
+.tripHp span{position:absolute;inset:0;font-size:15px;line-height:21px;text-align:center}
+.tripPrize,.tripDescription{display:flex;align-items:center;justify-content:space-between;background:#fff6d7;border:2px solid #cb884d;
+  padding:10px 12px;margin-top:12px;border-radius:14px;gap:6px}
+.tripPrize small{display:block;color:#a45124;margin-bottom:5px}
+.forgeLink{flex:none;position:relative}
+.tripModes,.firstArts,.trailGrid{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.tripModes button,.firstArts button,.trailChoice,.trade,.boonChoice,.fork{position:relative;border-radius:14px;border:2px solid #c6874b;background:linear-gradient(#fffbea,#ffe6af);
+  font-size:20px;padding:8px 2px;box-shadow:0 2px #a86232}
+.tripModes small{display:block;font-size:15px;opacity:.88}
+.firstArts{grid-template-columns:repeat(4,minmax(0,1fr))}
+.firstArts button{font-size:16px;display:grid;justify-items:center;gap:7px}
+.tripPage .chosen,.tripPage .chosen:disabled{background:linear-gradient(#1c9c80,#096551);border-color:#094d42;color:white;
+  box-shadow:inset 0 0 0 2px #8ff1bf,0 3px #094539;filter:none;opacity:1}
+.tripScroll .glyph{width:64px;height:64px;box-shadow:0 0 0 2px #4a231e,0 2px 2px #63321e}
+.tripDescription{display:block;font-size:17px;background:#512b24;color:#fff5d4;padding:12px 15px;line-height:1.4}
+.tripDescription strong{display:block;font-size:20px;color:#ffd877}
+.fork,.boonChoice{display:flex;width:100%;text-align:left;align-items:center;gap:13px;margin-bottom:12px;overflow:hidden;padding:0 9px 0 0}
+.tripScene{display:block;position:relative;flex:none;width:29%;height:99px;overflow:hidden;
+  background:url('/murim/art/horizons.webp') var(--x) var(--y)/201% 501%}
+.tripScene:is(.duel,.shop,.cave){background-image:url('/murim/art/encounters.webp');background-size:201% 201%}
+.tripScene.shop{background-position:100% 0}
+.tripScene.cave{background-position:0 0}
+.tripScene.duel{background-position:0 100%}
+.tripScene canvas{position:absolute;width:100%;height:100%;object-fit:cover;inset:0}
+.tripScene.visitArt{width:100%;height:auto;aspect-ratio:2.12;border-radius:14px;border:2px solid #773927}
+.tripScroll .tripQuote{font-size:19px;line-height:1.55}
+.tripScroll :is(.fork,.boonChoice) span:last-of-type{flex:1;padding:7px 0}
+.tripScroll :is(.fork,.boonChoice) strong{font-size:23px}
+.tripScroll :is(.fork,.boonChoice) em{color:#127763;font-size:16px;font-style:normal}
+.fork em{display:block}
+.tripScroll :is(.fork,.boonChoice) small{display:block;font-size:16px;line-height:1.32;color:#865033}
+.tripScroll :is(.fork,.boonChoice)>b{font-size:32px;color:#a15123}
+.roadPreview{display:flex;justify-content:space-evenly;gap:5px;border:2px solid #cc8a47;background:#fff3cb;border-radius:12px;padding:12px 4px;margin-bottom:12px}
+.roadPreview span{display:grid;text-align:center;gap:5px;font-size:16px;justify-items:center}
+.roadPreview .glyph{width:51px;height:51px}
+.tripScroll .trade{display:flex;align-items:center;justify-content:space-between;width:100%;padding:16px 13px;margin-bottom:12px}
+.trade b{font-size:17px;color:#9b401d}
+.tripInventory,.travelDeck{display:flex;align-items:center;background:#572d24;color:#ffdd9a;border-radius:13px;
+  padding:11px 10px;min-height:60px;font-size:16px;gap:8px;margin-top:10px;flex-wrap:wrap}
+.travelDeck{display:grid;grid-template-columns:repeat(8,1fr)}
+.tripInventory .glyph{width:39px;height:39px;border-radius:7px}
+.travelDeck i,.travelDeck .glyph{width:100%;height:auto;aspect-ratio:1;border-radius:8px;box-shadow:0 0 0 2px #f1b56696}
+.travelDeck i:not(.glyph){background:#38191a}
+.tripOfferHeading{padding:17px;background:linear-gradient(120deg,#542325,#96452a);text-align:center;color:#ffebc3;border-radius:13px;margin-bottom:14px}
+.tripOfferHeading b{display:block;color:#ffd47c;font-size:24px;margin-bottom:5px}
+.boonChoice{padding:9px 12px 9px 16px;min-height:113px}
+.boonChoice em{display:inline-block;margin-left:8px}
+.boonChoice small{margin-top:4px}
+.learnTravel{margin:12px 0;text-align:center;color:#fff7c4;background:linear-gradient(90deg,transparent,#126657 20% 80%,transparent);padding:8px 0;font-size:20px}
+.tripVerdict{padding:32px 7px;text-align:center;box-shadow:inset 0 0 0 2px #793e2a,inset 0 0 0 200px #1c0d21a1}
+.tripVerdict small{font-size:17px}
+.tripVerdict strong{display:block;margin:13px auto;color:#ffdf7c;font-size:32px}
+.tripVerdict .personalTime{display:block;margin:14px auto 0;color:#fff2b6;font-size:19px}
+.tripVerdict.fall{filter:grayscale(.7)}
+.tripPrize.final{display:block;text-align:center;color:#08694c;font-size:20px;padding:16px 3px}
+.tripPrize.final.lost{color:#88442a}
+.trailGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.trailChoice{background:radial-gradient(#795045,#351825);color:#ffebc0;padding:4px 4px 10px}
+.trailChoice:disabled{opacity:1;filter:none}
+.trailChoice.ice{background:radial-gradient(#215784,#1d193c)}
+.trailChoice.jade{background:radial-gradient(#26776b,#12293c)}
+.trailChoice.plum{background:radial-gradient(#953952,#33152b)}
+.trailChoice canvas{max-width:100%;display:block;margin:auto}
+.trailChoice span{display:block;font-size:16px;color:#ffd78b;margin-top:3px}
+.trailChoice.chosen span{color:#fff}
+#view #skills .action.journeyArt .pic{box-shadow:inset 0 0 0 2px #fffca8,0 0 4px 2px #fff57b,0 0 12px 2px #fb6115}
+#skills .action.journeyArt:before{content:'✦';position:absolute;top:-10px;left:-5px;z-index:2;font-size:20px;color:#fffec0;
+  text-shadow:0 0 4px #ff8a00;-webkit-text-stroke:3px #a34112;paint-order:stroke}
+@media(prefers-reduced-motion:no-preference){
+  .learnTravel,.tripVerdict strong,.boonChoice{animation:travelRise .28s ease-out both}
+  .boonChoice+.boonChoice{animation-delay:.06s}
+  .boonChoice+.boonChoice+.boonChoice{animation-delay:.12s}
+}
+@keyframes travelRise{from{opacity:0;transform:translateY(10px)}}

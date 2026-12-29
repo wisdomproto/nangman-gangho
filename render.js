@@ -3,6 +3,7 @@ import {rivalSprite,rivalPose} from './rival-art.js';
 import {windBlades,drawLink} from './link-art.js';
 import {hd} from './hd-effects.js';
 import {drawSuns,gatherSuns} from './nine-suns.js';
+import {regalia,drawJourney} from './journey-art.js';
 import {prepareDragon,drawDragon,gatherDragon,dragonContact,dragonBurst,dragonWave} from './dragon.js';
 import {preparePrism,prismCharge,prismHit} from './prism.js';
 import {drawWind} from './whirlwind.js';
@@ -1034,6 +1035,7 @@ function drawFx(c,f,t,g){
   const stamp=(row,w,h,frame,x=0,y=0,alpha=fade)=>decal(c,x,y,w,h,'forces',4,row,frame,alpha);
   c.save();c.translate(f.x,f.y);
   switch(f.type){
+    case 'itinerant':drawJourney(c,f,a,u,decal,g.reducedMotion);break;
     case 'moonBlade':{
       if(f.group!==g.lane?.group)break;
       const {victim:v}=f,dx=v.x-f.x,dy=v.y-v.size*.48-f.y;
@@ -1750,6 +1752,8 @@ export function paint(canvas,map,g,w,h,view=null){
   for(const f of g.fx)if(f.type==='blink'||f.type==='gather'&&behindHero(f))drawFx(c,f,t,g);
   c.imageSmoothingQuality='medium';
   // The tail sweeps behind the caster, above the enemy sprites.
+  const trailStyle=g.p.journey?.trail;
+  if(trailStyle!=null)regalia(c,trailStyle,g.hero.x,g.hero.y,t,false,g.reducedMotion);
   const dragons=g.fx.filter(f=>f.type==='dragon'&&!f.done);
   const jumping=g.hero.state?.id===44;
   if(!dragons.length&&!jumping)queue.push(g.hero);
@@ -1768,6 +1772,7 @@ export function paint(canvas,map,g,w,h,view=null){
     if(!jumping)hero(c,g,lights);
   }
   c.imageSmoothingQuality='low';
+  if(trailStyle!=null)regalia(c,trailStyle,g.hero.x,g.hero.y,t,true,g.reducedMotion);
   for(const f of g.fx)if((f.type==='fade'||f.type==='mist')&&canSee(f))drawFx(c,f,t,g);
   for(const f of g.fx){
     if((f.type==='coin'||f.type==='shatter')&&!canSee(f))continue;

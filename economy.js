@@ -378,6 +378,7 @@ export function migrateOrders(p){
   a.index=old.n-1;
   delete a.lesson;
 }
+export const freshTravelWeek=week=>({week,claimed:false,best:0,times:[0,0,0],attempts:0,run:null});
 function resetPeriods(p,time=Date.now()){
   const a=p.activities,day=dayAt(time),week=Math.floor((day+3)/7);
   // Older saves may already be inside a chapter.
@@ -394,6 +395,7 @@ function resetPeriods(p,time=Date.now()){
     a.daily=period(day);a.views={};
   }
   if(!a.weekly||week>a.weekly.id)a.weekly=period(week);
+  if(p.journey&&week>p.journey.week)Object.assign(p.journey,freshTravelWeek(week));
   return a;
 }
 // A failed gate keeps its original payout. Offer short, affordable steps

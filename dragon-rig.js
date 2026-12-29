@@ -51,7 +51,7 @@ export function dragonPose(f,time,reduced=false){
   const near=closeUp(f);
   const emerge=19+span*(.542+.13*near*smooth(after/.054));
   const breath=.048*Math.sin(p*4.1)+.088*Math.sin(Math.PI*unit(after/.19));
-  const size=Math.min(emerge,204*(.19+.81*ease(age/.234)))*(1+force*breath);
+  const size=Math.min(emerge,(f.surge?147:204)*(.19+.81*ease(age/.234)))*(1+force*breath);
   const bite=time-(f.biteAt??-1);
   // A lost target also starts the fade. Only a completed dive reached
   // the bite pose that the closing and reopening frames start from.

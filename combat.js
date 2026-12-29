@@ -1,3 +1,5 @@
+import {travelLoadout,scrolls} from './journey.js';
+import {createTravel,travelCast,travelContact,travelRetort} from './journey-combat.js';
 import {sameFormation,newPhase,finishPhase,presetFor,routeOf,trackDamage} from './tactics.js';
 import {aidFromCave,doctorPulse,followSpirit} from './fortune-combat.js';
 import {stepSignature} from './signature.js';
@@ -9,7 +11,7 @@ import {sunBursts} from './nine-suns.js';
 import {artForm,paths} from './awakening.js';
 import {launchDragon,stepDragon} from './dragon.js';
 import {castRays,linearTarget,stepRay} from './rays.js';
-import {awakened,arts,books,sunHits,sunStats,techniques,dashId,enemies,blinkId,seekerId} from './codex.js';
+import {acts,awakened,arts,books,sunHits,sunStats,techniques,dashId,enemies,blinkId,seekerId} from './codex.js';
 import {launchBlades,guideBlade} from './seeker.js';
 import {startBlink,stepBlink} from './blink.js';
 import {hitMark,onContact,shatter,updateElements} from './elements.js';
@@ -40,8 +42,10 @@ export class Battle{
     if(this.style?.path!==this.p.path||this.style?.rank!==this.p.career.levels[this.p.path-1])resetStyle(this);
     const preset=this.live?presetFor(this.p,this.route):this.p.preset;
     this.loadout=preset===this.p.preset?this.p:{...this.p,preset};
+    if(this.travel)this.loadout=travelLoadout(this.loadout,this.trial);
     this.links=activePairs(this.loadout);
     this.status=stats(examProfile(this.loadout,this.trial));
+    if(this.travel?.picks.has(8))this.status.resist*=.8;
     if(this.phase&&this.route==='hunt'&&!sameFormation(this)){
       this.phase=newPhase(this,this.time);
       this.pending=-1;
@@ -58,7 +62,7 @@ export class Battle{
     }
   }
   begin(reset=false,challenge=false,trial=null,intro){
-    this.trial=trial;this.linkPulse=null;
+    this.trial=trial;this.travel=createTravel(trial);this.linkPulse=null;
     this.route=routeOf(challenge,trial);this.phase=null;this.lastReport=null;
     this.moonCount=0;this.moonReady=0;this.nextPulse=0;this.pet=null;
     this.signatureCast=null;this.signatureReady=this.time;this.nextSignatureScan=0;
@@ -73,8 +77,16 @@ export class Battle{
     this.mobs=[];this.fx=[];this.tickets=[];this.haveBoss=false;this.boss=null;this.ally=false;this.second=false;
     this.kills=0;this.combo=0;this.sweep=null;this.xpBurst=null;this.nextEnemy=this.time+.45;
     if(trial?.kind==='rival')this.info.map=trial.level-1;
+    if(this.travel){
+      this.info.map=trial.map;this.info.act=acts[trial.map];
+      this.info.stage=trial.encounter==='chief'?10:1;
+      this.info.crowd=trial.boss?0:3;
+    }
     this.elite=challenge&&(trial?trial.kind==='xp'||!!trial.boss:stage%5===0);
-    if(challenge)makeLane(this,intro);
+    if(challenge){
+      makeLane(this,intro);
+      if(this.travel)this.hero.hp=Math.max(1,Math.round(this.status.max*trial.life));
+    }
     else{
       this.name='';
       this.cds.fill(0);openField(this);
@@ -87,7 +99,7 @@ export class Battle{
     return this.lane?this.lane.span-remaining(this):this.time;
   }
   enterPack(){
-    if(!this.phase||this.trial)return;
+    if(!this.phase||this.trial&&!this.travel)return;
     const time=this.elapsed();
     this.phases.push(finishPhase(this,time));
     if(this.boss){
@@ -113,7 +125,7 @@ export class Battle{
       sheet:'foes',stun:0,recoil:null,slide:null};
     // Keep the previous fallback (and spawn RNG) while the next atlas is in flight.
     if(!boss&&map>=4&&kind===0&&Math.random()<.55){e.sheet='cast';e.type=1}
-    if(!this.trial&&(!boss||stage===5))e.region=map;
+    if((!this.trial&&(!boss||stage===5))||(this.travel&&!boss))e.region=map;
     if(boss&&stage===10&&map>=3){e.sheet='cast';e.type=map===9?3:map>=7?2:1}
     this.contain(e);this.mobs.push(e);
     return e;
@@ -144,11 +156,13 @@ export class Battle{
     }
     if(art){
       this.cds[id]=at+art.cd*this.status.cooldown;
-      const title=paths[id]?.[action.form]?.[0]??books[id].name;
+      const blessing=this.travel&&this.trial.picks.find(k=>scrolls[k].id===id);
+      const title=blessing!=null?'강호행 · '+scrolls[blessing].name:paths[id]?.[action.form]?.[0]??books[id].name;
       const star=awakened(id,tier(this.p,id))&&this.trial?.unawakened!==id?'✦ ':'';
       this.visual('name',h,Math.max(.74,wind+.34),{txt:(this.style?.repeating?'환술 · ':'')+star+(link?.name??title),action});
     }
     this.cooldown=at+wind+Math.max(hold,delay);
+    if(this.travel)travelCast(this,action);
     followArt(this,action);
     aidFromCave(this,action);
     return action;
@@ -235,6 +249,7 @@ export class Battle{
     if(this.phase)this.phase.taken+=Math.min(h.hp,damage);
     h.hp=Math.max(0,h.hp-damage);h.guard=this.time+.31;h.hurt=this.time+.12;
     playerRecoil(this,source);this.text(h,'−'+damage,'bad',source);this.sound('hurt');
+    if(this.travel&&h.hp>0)travelRetort(this);
     doctorPulse(this);
   }
   contain(p){
@@ -328,6 +343,7 @@ export class Battle{
         this.shake=7;
       }else if(!this.arena)this.notify(this.name+' 격노!',.9);
     }
+    if(this.travel)travelContact(this,e,type,power,impact);
     if(e.hp>0)return;
     // A phase change can rescue a boss. Celebrate only a confirmed defeat,
     // keeping the running total when a flurry lands the last hit.
@@ -628,7 +644,7 @@ export class Battle{
     // Out-of-range and unavailable arts don't block the next ready slot.
     const distant=field&&(!group?.live||!close);
     const options=this.p.auto?activeDeck(this.loadout).filter(id=>{
-      if(id===null||!this.p.autoArts[id]||this.cds[id]>this.time||controlled&&id===blinkId)return false;
+      if(id===null||!this.loadout.autoArts[id]||this.cds[id]>this.time||controlled&&id===blinkId)return false;
       if(!distant)return true;
       if(!group?.live||!field.prey||id!==blinkId&&id!==seekerId&&!canPursue(id))return false;
       return dist(h,field.prey)<=techniques[id].range+field.prey.r;

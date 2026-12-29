@@ -67,13 +67,22 @@ export function launchDragon(g,origin,action,hit){
   const dir=action.a,team=[];
   action.releaseAt=g.time;
   const palm=palmAnchor(dir,g.p.ride,1);
-  for(const wing of [0,-1,1]){
-    const start={x:origin.x+palm.x,y:origin.y+palm.y,s:0};
-    const f=g.visual('dragon',origin,4.05,{dir,heading:dir,origin,wing,team,pass:0,visited:new Set(),
-      hit,form:action.form,solar:!!action.link,group:g.lane?.group,camp:action.target.camp,start,path:[start],palm,travel:0});
-    const enemy=action.form!=='focus'&&!wing&&viable(g,f,action.target)?action.target:quarry(g,f);
-    if(!enemy){f.done=true;continue}
-    team.push(f);dive(f,enemy,g.time);
+  const wave=g.lane?.group,camp=action.target.camp;
+  function school(wings,surge){
+    if(g.state!=='fight'||wave!==g.lane?.group)return;
+    for(const wing of wings){
+      const start={x:origin.x+palm.x,y:origin.y+palm.y,s:0};
+      const f=g.visual('dragon',origin,4.05,{dir,heading:dir,origin,wing,team,pass:0,visited:new Set(),
+        hit,form:action.form,solar:!!action.link,group:wave,camp,start,path:[start],palm,travel:0,surge});
+      const enemy=action.form!=='focus'&&!wing&&viable(g,f,action.target)?action.target:quarry(g,f);
+      if(!enemy){f.done=true;continue}
+      team.push(f);dive(f,enemy,g.time);
+    }
+  }
+  school([0,-1,1],0);
+  if(g.travel?.picks.has(0)){
+    g.event(.17,()=>school([-.55,1.52,-1.48],1));
+    g.event(.35,()=>school([.52,-.24,1.14],2));
   }
 }
 export function stepDragon(g,f,dt,strikeHeight){
@@ -104,7 +113,7 @@ export function stepDragon(g,f,dt,strikeHeight){
   trackDragon(f,g.time,g.reducedMotion);
   const tight=f.form==='focus',wide=f.form==='sweep';
   const radius=(first?art.radius:final?237:160)*radiusFactor(4,f.form);
-  const power=first?art.power:art.power/4,splash=wide?.83:.61;
+  const power=first?art.power:art.power/(f.surge?5:4),splash=wide?.83:.61;
   const center={x,y};
   const opening=first&&wide?new Set():null;
   for(const other of g.mobs){
@@ -279,7 +288,11 @@ export function drawDragon(c,f,t,decal,art,sheet,reduced){
   const {jaw,size,age,pitch,spine,frame}=pose;
   const alpha=smooth(age/.05+(.6*Number(landed)));
   const fade=alpha*smooth((end-after)/.147);
-  const stream=alpha*smooth((end-after-.006)/.138);
+  const stream=alpha*smooth((end-after-.006)/.138)*(f.surge?.72:1);
+  if(f.surge&&stream>.03){
+    const i=f.surge===1?3:1;
+    decal(c,jaw.x-f.x,jaw.y-f.y,size*1.55,size*1.38,'dragon-burst',4,i,(age*12)%3,stream*.91);
+  }
   const flow=stream*(1-smooth((age-.095)/.145));
   if(flow>.01)decal(c,f.start.x-f.x,f.start.y-f.y,72,72,fx,4,0,2.94,flow*.9);
   c.save();

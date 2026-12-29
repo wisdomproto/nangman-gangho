@@ -1,3 +1,5 @@
+import {journeyMenu} from './journey-ui.js';
+import {scrolls,journeyWeek} from './journey.js';
 import {tacticsMenu} from './tactics-ui.js';
 import {presetFor,rememberBattle} from './tactics.js';
 import {equipHD,previewHD,encounterHD} from './hd-effects.js';
@@ -81,6 +83,23 @@ const events=activities({p,show,save,refresh,sound,say,view,adAudio:active=>swit
     for(const kind of Object.keys(raiders))if(kind!==d.kind)for(const file of raidFiles(kind))delete atlas[file];
   }
   announcement=0;battle.begin(true,true,d);close();
+}});
+const journey=journeyMenu({p,show,content,save,say,sound,refresh,back:()=>events.dungeons(),launch:async d=>{
+  const request=++raidRequest;
+  const button=content.querySelectorAll('.fork')[d.index];
+  if(button){button.disabled=true;button.querySelector('small').textContent='전장 준비 중…'}
+  try{
+    if(d.encounter==='raid')await loadArt([foeSheet(d.map),foeArt(d.map)]);
+    else if(d.encounter==='duel')await loadRival(d.rival);
+    else await loadChief(d.map);
+    if(request!==raidRequest)return;
+    if(d.week!==journeyWeek())return journey.home();
+    prepareSpirits();
+  }catch{
+    if(request===raidRequest){journey.home();say('그림을 불러오지 못했어요. 같은 길을 다시 눌러 주세요.')}
+    return;
+  }
+  announcement=0;battle.begin(true,true,d);close();hud();
 }});
 const presents=createGifts({p,show,close,refresh,sound,say,events,view});
 const growthModes=['character','profile','book','gear','shop'];
@@ -339,8 +358,10 @@ function orderSpells(){
     const entry=controls[k],locked=k>=count,id=locked?-2:slot??-1;
     const pairIndex=battle.links.findIndex(q=>q.id===id||q.partner===id);
     const pair=battle.links[pairIndex];
-    if(id===entry.id&&entry.pair===pair&&entry.pairIndex===pairIndex)return;
-    entry.pair=pair;entry.pairIndex=pairIndex;
+    const charm=battle.travel&&battle.trial.picks.find(k=>scrolls[k].id===id);
+    entry.el.classList.toggle('journeyArt',charm!=null);
+    if(id===entry.id&&entry.charm===charm&&entry.pair===pair&&entry.pairIndex===pairIndex)return;
+    entry.charm=charm;entry.pair=pair;entry.pairIndex=pairIndex;
     entry.el.querySelector('.pairBadge')?.remove();
     entry.el.querySelector('.pairFlame')?.remove();
     if(pair&&pair.id===id){
@@ -351,8 +372,9 @@ function orderSpells(){
     const el=entry.el,b=books[id];
     el.title=locked?(k+1)+'번 무공 칸 · Lv.'+slotLevels[k]+'에 열림':
       b?(k+1)+' · '+b.name+' · '+techniques[id].note:(k+1)+'번 칸에 무공 편성';
+    if(charm!=null)el.title+=' · '+scrolls[charm].name;
     if(pair)el.title+=' · '+pair.name+' · '+books[pair.id].name+' 사용 시 자동 발동';
-    el.setAttribute('aria-label',pair?el.title:b?.name||el.title);
+    el.setAttribute('aria-label',pair||charm!=null?el.title:b?.name||el.title);
     el.classList.toggle('empty',!b);
     el.classList.toggle('locked',locked);el.disabled=locked;
     if(locked)write(entry.number,'Lv.'+slotLevels[k]);
@@ -425,13 +447,14 @@ function roadHud(g){
   $('secondsBar').style.width=(100*seconds/l.span)+'%';
   write($('seconds'),(Math.ceil(seconds*10)/10).toFixed(1)+'초');
   $('chain').hidden=!!g.trial;
+  write($('leaveLane'),g.travel?'‹  여정 중단':'‹  기본 전장');
   $('chain').setAttribute('aria-pressed',String(p.continuous));
   $('mission').hidden=!intro;
   if(intro){
     const exam=['career','rival'].includes(g.trial?.kind)?g.trial:null;
-    const title=exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관';
+    const title=g.travel?'강호행 · '+g.trial.level+'번째 길':exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관';
     write($('missionTitle'),title+(p.routes[g.route]!=null?' · 편성 '+(g.loadout.preset+1):''));
-    write($('missionGoal'),g.arena?(g.arena.archive?'떠다니는 비급을 1번부터 순서대로 누르세요':g.arena.chase?'도적 셋 추격 · 질주할 때 포박':g.arena.mine?'광맥 4개 채굴 · 낙석 쳐내기':
+    write($('missionGoal'),g.travel?g.trial.name+' · '+(g.elite?'일대일 대결':'적 '+g.total+'명 처치'):g.arena?(g.arena.archive?'떠다니는 비급을 1번부터 순서대로 누르세요':g.arena.chase?'도적 셋 추격 · 질주할 때 포박':g.arena.mine?'광맥 4개 채굴 · 낙석 쳐내기':
       g.arena.vault?'중앙에 맞춰 금종 울리기':'중앙에 맞춰 받아치기'):
       l.span+'초 안에 '+(exam?exam.target+' 격파':g.elite?'부하 '+(g.total-1)+'명과 '+g.name+' 격파':
         (l.stats?.guard?'정예 포함 ':'')+'적 '+g.total+'명 처치'));
@@ -547,7 +570,7 @@ function hud(){
   const arena=g.arena,vault=arena?.vault;
   const task=arena?.archive?(arena.open?'수호령 처치':arena.wrong>g.time?'순서가 틀렸어요':(arena.step+1)+'번 비급을 누르세요'):arena?.mine?'광맥 수호령':arena?.chase?arena.target.raider.name:'';
   const score=arena?.mine?'격파':arena?.chase?'포박':'반격';
-  write($('stage'),exam?'대련 · '+exam.target:
+  write($('stage'),g.travel?'강호행 · '+g.trial.level+' / 7'+(g.elite?'':' · '+(lane.group+1)+'무리'):exam?'대련 · '+exam.target:
     arena?g.trial.name+' '+g.trial.level+'층 · '+(vault||arena.archive?'공세 '+arena.wave+'/'+lane.groups.length:score+' '+arena.counters+'회'):
     p.round+'회차  ·  '+stageNum+(tag?'  ·  '+tag:'')+(!lane&&p.routes.hunt!=null?' · 편성 '+(g.loadout.preset+1):''));
   write($('location'),arena?(vault?'금고 방어':task||g.name):g.trial?g.trial.name:danger?g.name:act.name);
@@ -772,13 +795,16 @@ function dismiss(){
   else close();
 }
 function pause(){
-  show('pause','잠시 쉬어가기','<div class="info">'+(p.round)+'회차 · '+(battle.info.map+1)+'-'+battle.info.stage+' '+battle.info.act.name+' · 누적 '+p.kills+'명</div>'+
+  const location=battle.travel?'강호행 · '+battle.trial.level+' / 7 · '+battle.trial.name:
+    p.round+'회차 · '+(battle.info.map+1)+'-'+battle.info.stage+' '+battle.info.act.name+' · 누적 '+p.kills+'명';
+  show('pause','잠시 쉬어가기','<div class="info">'+location+'</div>'+
     foot(action('audio:music','배경음악 '+(p.sound&&p.music?'켬':'끔'),p.sound&&p.music?'green':'secondary')+
       action('audio:effects','효과음 '+(p.sound&&p.effects?'켬':'끔'),p.sound&&p.effects?'green':'secondary'))+
     hint('전장을 드래그해 이동해요. 자동 모드에선 손을 떼면 다시 적을 찾아가요.<br>수동 모드에서는 기본 공격만 자동으로 나가요.')+
+    (battle.travel?hint('이번 여정에만 적용되는 효과예요.<br>'+battle.trial.picks.map(i=>scrolls[i].name+' · '+scrolls[i].text).join('<br>')):
     hint('현재 사냥 한도는 Lv.'+huntLevel(p)+'예요. 모아 둔 경험치와 전리품 경험치도 포함해요. '+nextHuntGate(p)+' 돌파 시 한도가 올라요.<br>임무와 연무탑에서는 한도를 넘어 경험치를 얻을 수 있어요.')+
     hint('적을 잡으면 경험치가 바로 쌓여요. 캐릭터에서 직접 레벨업을 눌러요.<br>기본 전장 전리품은 적 '+huntTarget(p).toLocaleString('ko-KR')+'명을 처치하면 열려요.')+
-    hint('도전하기를 눌러 30초 안에 모든 적을 잡으면 다음 관이 열려요.')+
+    hint('도전하기를 눌러 30초 안에 모든 적을 잡으면 다음 관이 열려요.'))+
     hint('PC는 방향키 또는 WASD로 이동하고, 1~8로 무공, 스페이스로 경공을 써요.')+
     foot(action('journal','강호록')+action('title','첫 화면')+action('resume','계속하기','green')));
 }
@@ -832,7 +858,7 @@ const note=setupFeedback(()=>{
   if(!battle||passage||modal&&!growthModes.includes(modal))return;
   stopInput();
   const {map,stage,act}=battle.info;
-  const place=battle.trial?battle.trial.name+' '+battle.trial.level+'층':
+  const place=battle.travel?'강호행 '+battle.trial.level+'길 · '+battle.trial.name:battle.trial?battle.trial.name+' '+battle.trial.level+'층':
     (map+1)+'-'+stage+' '+act.name+(battle.lane?' 도전':' 사냥');
   return p.round+'회차 · '+place+' · Lv.'+p.level+(modal?' · '+$('heading').textContent:'');
 });
@@ -903,8 +929,20 @@ function settleDuel(run,reason,elapsed){
   if(run.fortune==='hermit')fortunesUI.result(reason,elapsed);
   else album.result(run,reason,elapsed);
 }
+function journeyResult(won){
+  const run=battle.trial,life=battle.hero.hp/battle.status.max;
+  const elapsed=battle.elapsed(),reason=battle.reason;
+  returnField();
+  if(run.map!==stageOf(p).map){
+    if(run.encounter==='raid'){delete atlas[foeSheet(run.map)];delete atlas[foeArt(run.map)]}
+    if(run.encounter==='chief')delete atlas[chiefStance(run.map)];
+  }
+  journey.finish(run,won,life,reason,elapsed);
+  if(reason!=='여정 포기')tactics.attach();
+}
 function next(){
   rememberBattle(battle,true);
+  if(battle.travel)return journeyResult(true);
   if(battle.trial){
     const run=battle.trial,arena=battle.arena;
     const elapsed=(battle.lane.span-remaining(battle)).toFixed(1);
@@ -920,7 +958,7 @@ function next(){
   const clearedNow=map*10+stage;
   const ally=p.round===1&&friends.find(([, ,gate])=>gate===clearedNow);
   const unlocks=[
-    p.round===1&&clearedNow===50&&'강호 → 비무첩 · 기연록 개방<br>기본 전장에서 사냥하면 기연을 발견할 수 있어요.',
+    p.round===1&&clearedNow===50&&'강호 → 강호행 · 비무첩 · 기연록 개방<br>기본 전장에서 사냥하면 기연을 발견할 수 있어요.',
     ally&&('장비 → 동료 · '+ally[0]+' 동행 가능 ('+ally[1]+')'),
     p.round===1&&ranks.includes(clearedNow)&&'캐릭터 → 돌파 · 공격력과 체력 +4%'
   ].filter(Boolean).join('<br>');
@@ -952,6 +990,7 @@ function next(){
 }
 function lost(){
   rememberBattle(battle,false);
+  if(battle.travel)return journeyResult(false);
   const {trial,boss,reason}=battle;
   if(!trial)coachGate(p);
   save(p);
@@ -1062,6 +1101,10 @@ function command(key){
       else if(value==='form'&&hasFortune(p,'hermit')&&p.rivalWins)album.encounter(p.signature??0,'pursuit');
       else fortunesUI.command(value);
       break;
+    case 'journey':if(modal==='journey'||modal==='dungeons')journey.command(value);break;
+    case 'journeyEnd':if(modal==='travelQuit'&&battle.travel){
+      battle.reason='여정 포기';journeyResult(false);
+    }break;
     case 'rivals':album.open(value===undefined?undefined:i);break;
     case 'encounter':album.encounter(i);break;
     case 'tryForm':album.tryForm(value);break;
@@ -1175,6 +1218,10 @@ $('arenaSkill').onpointerdown=e=>{if(e.isPrimary&&e.button===0)tapArena()};
 $('arenaSkill').onclick=e=>{if(!e.detail)tapArena()};
 $('leaveLane').onclick=()=>{
   if(modal)return;
+  if(battle.travel){
+    show('travelQuit','여정을 포기할까요?',hint('이번 여정의 비급과 엽전이 사라져요.')+
+      foot(action('journeyEnd','여정 포기','secondary')+action('resume','전투 계속','green')));return;
+  }
   const run=battle.trial;save(p);
   if(battle.arena)events.stopClimb();
   if(run?.kind==='rival'){returnField();settleDuel(run,'비무 중단')}

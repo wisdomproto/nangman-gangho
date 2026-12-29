@@ -1,3 +1,4 @@
+import {scrolls,paths as journeyModes} from './journey.js';
 import {artForm} from './awakening.js';
 import {activeDeck,books} from './codex.js';
 import {pairs} from './links.js';
@@ -6,7 +7,7 @@ import {source} from './damage-source.js';
 export const routes={
   hunt:'기본 사냥',gate:'관문 소탕',boss:'관문 보스',
   gold:'황금전',xp:'연무탑',chase:'흑풍채',mine:'천철광산',archive:'장경각',
-  career:'전직 시험',rival:'비무첩',hermit:'은둔 고수'
+  journey:'강호행',career:'전직 시험',rival:'비무첩',hermit:'은둔 고수'
 };
 export const routeOf=(challenge,trial)=>trial?.fortune==='hermit'?'hermit':trial?.kind??(challenge?'gate':'hunt');
 const presetId=n=>Number.isInteger(n)&&n>=0&&n<3;
@@ -24,7 +25,7 @@ export function presetFor(p,route){
 }
 
 const maxLogs=8;
-const validKey=new Set(['basic','counter','moon','signature','career',
+const validKey=new Set([...scrolls.flatMap((s,i)=>s.id==null?['journey:'+i]:[]),'basic','counter','moon','signature','career',
   ...books.map((_,id)=>'art:'+id),...pairs.map(q=>'pair:'+q.id)]);
 const positive=v=>Number.isFinite(v)&&v>=0;
 function validPhase(s){
@@ -36,6 +37,7 @@ function validPhase(s){
 export function readHistory(input){
   if(!Array.isArray(input))return [];
   return input.slice(0,maxLogs).filter(r=>r&&Object.hasOwn(routes,r.route)&&
+    (r.enhanced==null||Array.isArray(r.enhanced)&&r.enhanced.length<=4&&r.enhanced.every(k=>validKey.has(k)))&&
     typeof r.title==='string'&&typeof r.reason==='string'&&typeof r.won==='boolean'&&
     positive(r.time)&&positive(r.total)&&positive(r.kills)&&positive(r.counters)&&
     (r.left==null||positive(r.left))&&Array.isArray(r.phases)&&r.phases.length>0&&r.phases.length<=4&&
@@ -70,6 +72,7 @@ export function finishPhase(g,time){
 function title(g){
   const d=g.trial;
   if(!d)return (g.info.map+1)+'-'+g.info.stage+' '+(g.elite?g.name:g.info.act.name);
+  if(d.kind==='journey')return '강호행 · '+journeyModes[d.mode]+' '+d.level+'길 · '+d.name;
   if(d.kind==='career')return d.name+' · '+d.target;
   if(d.target)return routes[g.route]+' · '+d.target;
   return d.kind==='archive'?d.name+' · '+books[d.manual].name:d.name+' '+d.level+'층';
@@ -80,6 +83,7 @@ export function battleReport(g,won=false){
   const time=g.elapsed(),hunt=!g.lane;
   const phases=[...g.phases,finishPhase(g,time)];
   return {title:hunt?'기본 사냥':title(g),route:hunt?'hunt':g.trial?g.route:'gate',
+    ...(g.travel?{enhanced:g.trial.picks.filter(i=>scrolls[i].id!=null).map(i=>'art:'+scrolls[i].id)}:{}),
     round:g.p.round,revived:!!g.lane?.revived,signature:g.p.signature,path:g.p.path,reason:g.reason,won,time:time-(hunt?g.phase.at:0),
     kills:phases.reduce((v,s)=>v+s.kills,0),total:hunt?0:g.total,counters:g.arena?.counters||0,
     left:g.boss?Math.ceil(Math.max(0,g.boss.hp)*100/g.boss.max):null,phases};

@@ -64,7 +64,7 @@ function makeLane(g,intro=entry){
   if(g.trial)g.name=g.trial.name;
   g.cds.fill(0);g.nextEnemy=lane.entry+.25;
   if(g.trial?.kind==='training')return g.trial.enter(g);
-  if(g.trial&&g.trial.kind!=='career'&&g.trial.kind!=='rival')return openArena(g);
+  if(g.trial&&!g.travel&&g.trial.kind!=='career'&&g.trial.kind!=='rival')return openArena(g);
   const h=g.hero;
   Object.assign(h,{x:110,y:midY,angle:0,hp:g.status.max,stride:0,guard:lane.entry+.5});
   g.camera={x:h.x+96,y:midY};g.cooldown=lane.entry+.05;
@@ -82,11 +82,11 @@ function release(g){
   const camp={awake:false};
   if(boss){
     const e=g.spawn({x,y:midY},3,true);
-    if(g.trial?.kind==='career'||g.trial?.kind==='rival'){
+    if(g.trial?.kind==='career'||g.trial?.kind==='rival'||g.trial?.encounter==='duel'){
       e.rival=g.trial.rival;
       e.sheet='cast';e.type=g.trial.portrait;e.master=g.trial.path;
       e.size=duelistHeight;e.r=30;
-    }else if(!g.trial&&g.info.stage===10){
+    }else if((!g.trial||g.travel)&&g.info.stage===10){
       e.chief=chapterBoss(g.info.map);
       e.size=g.info.map<5?114+g.info.map*3:duelistHeight;
       e.r=34+g.info.map*.66;

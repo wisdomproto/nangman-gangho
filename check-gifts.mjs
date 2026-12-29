@@ -23,6 +23,30 @@ test('field and list flag claimable gifts immediately and a claim plays its own 
   ui.command('gift:open:tasks');ui.command('gift:claim');ui.dismiss();
   assert.deepEqual(sounds,['gift']);assert.equal(badge.notify,false);
 });
+test('rookie and weekly claims update the banner and the claimed day without a second receipt or scrolling',ctx=>{
+  ctx.mock.method(Date,'now',()=>t);
+  const p=fresh(),content={scrollTop:0,scrollHeight:900};
+  Object.assign(giftState(p,t),{rookie:1,weekly:6});
+  const nodes={'#battle':{},'#system':{},'#content':content};
+  let html='';
+  const ui=createGifts({p,view:{querySelector:key=>nodes[key]},
+    show:(_,title,body)=>{html=body},refresh(){},sound(){}});
+  ui.welcome(()=>{});
+  for(const [day,kind,amount] of [[2,'강화석',30],[7,'소환석',1500]]){
+    assert.match(html,/gift:claim/);
+    ui.command('gift:claim');
+    assert.ok(html.includes(day+'일차 수령 완료'));
+    assert.ok(html.includes(kind+' +'+amount.toLocaleString('ko-KR')));
+    assert.match(html,/role="status".*수령 완료.*giftDays/s);
+    assert.match(html,new RegExp('justPaid stamped">\\s*<span>'+day+'일차'));
+    assert.doesNotMatch(html,/giftReveal|gift:claim/);
+    assert.equal(content.scrollTop,0);
+    assert.match(html,/다음 선물/);
+    ui.command('gift:back');
+  }
+  ui.command('gift:claim');
+  assert.match(html,/giftReveal receipt/);
+});
 test('first login, repeat visits, midnight, missed days and cycle rollover',()=>{
   const p=fresh();
   assert.deepEqual(readyGifts(p,t),['rookie','weekly','mail']);

@@ -1231,7 +1231,10 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 .giftDays>div:last-child i{width:84px;height:84px}
 .giftDays>div:last-child .miniLoot{font-size:24px}
 .giftDays .stamped .miniLoot,.giftLine.paid{opacity:.56}
-.giftDays .stamped b{position:absolute;color:#006242;border:4px solid;border-radius:50%;font:bold 34px/48px Arial;width:56px;background:#fffc;transform:rotate(-12deg)}
+.giftDays .stamped b{position:absolute;right:-4px;top:-9px;width:28px;border:2px solid #fff8d8;border-radius:50%;font:bold 20px/24px Arial;color:white;background:#40846c;box-shadow:0 1px 3px #59300e77;transform:rotate(-12deg)}
+.giftDayReceipt{display:flex;align-items:center;gap:12px;color:white;text-shadow:0 2px 2px #260b10,0 0 6px #260b10}
+.giftDayReceipt strong{color:#ffde72;font-size:23px}
+#panel .giftControls .giftLater{flex:0 0 33%;background:linear-gradient(#fff9dc,#ffe1ac);color:#774122;text-shadow:none;box-shadow:inset 0 -3px #e8b777,0 3px #9c542c}
 #panel .giftNote{font-size:18px;color:#6f3b21;margin:14px 3px;line-height:1.35}
 .giftControls,.giftTabs,.giftMilestones{display:flex;justify-content:center;gap:9px}
 #panel .giftControls button{flex:1;min-height:60px}
@@ -1263,6 +1266,10 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
  .giftReveal strong{animation:giftStamp .48s cubic-bezier(.16,.9,.36,1.36) backwards}
  .giftReveal .rewardTile{animation:giftStamp .38s calc(.15s + .09s * var(--order)) backwards}
  .giftDays .today i{animation:giftBob 1.7s ease-in-out infinite}
+ .giftDays .justPaid i{animation:giftDayGlow .52s ease-out}
+ .giftDays .justPaid b{animation:giftDayCheck .35s .12s ease-out backwards}
+ @keyframes giftDayGlow{35%{scale:1.16;filter:brightness(1.35) drop-shadow(0 0 7px #fff698)}}
+ @keyframes giftDayCheck{from{opacity:0;scale:1.8}65%{scale:.84}}
  @keyframes giftTurn{to{rotate:360deg}}
  @keyframes giftSpark{0%{opacity:0;transform:rotate(var(--angle)) translateY(-5px)}22%,61%{opacity:1}100%{opacity:0;transform:translateY(60px) rotate(var(--angle)) translateY(calc(-1 * var(--range))) rotate(390deg)}}
  @keyframes giftStamp{from{opacity:0;transform:translateY(18px) scale(.35);filter:brightness(3)}}
@@ -1403,7 +1410,7 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 #view .giftReveal.receipt strong{font-size:26px}
 #view .giftReveal.receipt .rewardCards{display:flex;flex-wrap:wrap;justify-content:center}
 #view .giftDays .justPaid{background:#b5f2c2;box-shadow:inset 0 0 0 3px #168565}
-#view .giftDays .justPaid b{right:-4px;top:-6px;font-size:22px;line-height:25px;width:31px;border-width:2px}
+#view .giftDays .justPaid b{background:#007557;box-shadow:0 0 0 2px #007557,0 2px 4px #59300e77}
 #view .giftDays .justPaid .miniLoot{opacity:1}
 #view.short #panel[data-pane=gifts] .giftHall{height:76px}
 #view.short .giftDays{margin:9px 0}

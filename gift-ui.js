@@ -54,12 +54,17 @@ export function createGifts({p,show,close,refresh,sound,say,events,view}){
     const ready=rows.filter(r=>r.ready);
     let body='',note='',extra='';
     page=key;
+    const next=button('back',after&&queue.length?'다음 선물 ›':'확인');
     if(calendar[key]){
-      body=days(rows,loot?1+(g[key]-1)%7:0);
-      note=key==='rookie'?'하루 한 번, 일곱 번째 선물까지 받을 수 있어요.':'하루를 쉬어도 이어서 받아요. 7일차 다음은 다시 1일차예요.';
-      if(ready.length)note='오늘의 선물 · '+items(ready[0].loot).map(v=>names[v.kind]+' '+fmt(v.qty)).join(' + ');
-      else if(g[key]>=7&&key==='rookie')note='일곱 번의 여정을 모두 마쳤어요.';
-    }else if(key==='tasks'){
+      const received=loot?1+(g[key]-1)%calendar[key].length:0;
+      const reward=items(loot||ready[0]?.loot||{}).map(({kind,qty})=>names[kind]+' '+(loot?'+':'')+fmt(qty)).join(' · ');
+      const caption=loot?`<span class="giftDayReceipt" role="status">${received}일차 수령 완료 <strong>${reward}</strong></span>`:labels[key];
+      const controls=ready.length?
+        button('back',after?'나중에':'선물 목록','giftLater')+button('claim',reward+' 받기'):next;
+      return open(gifts[key],`<div class="giftHall ${key}">${caption}</div>${days(rows,received)}
+        <div class="giftControls">${controls}</div>`);
+    }
+    if(key==='tasks'){
       const unlocked=Math.min(4,dayAt(now)-g.first);
       const first=rows.slice(0,15).findIndex(r=>r.ready);
       tab=dayIndex??(first<0?unlocked:Math.floor(first/3));
@@ -83,12 +88,10 @@ export function createGifts({p,show,close,refresh,sound,say,events,view}){
     }
     if(loot){
       const sparks=Array.from({length:18},(_,i)=>`<i style="--angle:${i*20}deg;--range:${82+i%4*20}px;--delay:${i%5*36}ms"></i>`).join('');
-      const day=calendar[key]?1+(g[key]-1)%7:0;
-      const label=day?day+'일차 선물 수령 완료':'보상 수령 완료';
       open(gifts[key],`<div class="giftHall ${key}">${labels[key]}</div>${body}
         <div class="giftReveal receipt" role="status"><div class="giftRays"></div>${sparks}
-          <strong>${label}</strong>${rewardCards(items(loot))}</div>
-        <div class="giftControls">${button('back',after&&queue.length?'다음 선물 ›':'확인')}</div>`);
+          <strong>보상 수령 완료</strong>${rewardCards(items(loot))}</div>
+        <div class="giftControls">${next}</div>`);
       const c=view.querySelector('#content');
       if(c)c.scrollTop=c.scrollHeight;
       return;

@@ -1,9 +1,9 @@
 import {requirement} from './chapter-unlocks.js';
 import {village} from './village.js';
-import {archiveRun,awardManual,campaignGate,resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claim,claimAll,offers,available,rewardTicket,trials,dungeon,complete,dailyKeys} from './economy.js';
+import {archiveRun,awardManual,campaignGate,trainingCost,resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claim,claimAll,offers,available,rewardTicket,trials,dungeon,complete,dailyKeys} from './economy.js';
 import {canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarget,
   forgeNames,forgeOdds,forgeState,growthNames,growthRate,growthState,powerNames,rankedArts,assigned,requirements,drawProgress} from './progress.js';
-import {books,grades,artGrade} from './codex.js';
+import {books,grades,artGrade,activeDeck} from './codex.js';
 import {timeLimit} from './challenge.js';
 import {adSource,presentRewarded} from './rewarded.js';
 import {playReveal} from './menu-effects.js';
@@ -28,6 +28,38 @@ const keyIcon=`<svg class="trialKey" viewBox="0 0 36 36" aria-hidden="true">
 </svg>`;
 const prize=j=>[j.gold?icon('gold')+fmt(j.gold)+'냥':'',j.xp?icon('xp')+fmt(j.xp):'',j.stones?icon('crystal')+fmt(j.stones):''].filter(Boolean).map(part=>'<span>'+part+'</span>').join('');
 // Only animate a saved receipt. Fast consecutive taps share one total.
+// Keep the opening shortcuts tied to the gate or first floor just cleared.
+export function resultOrder(p,event='stage'){
+  if(p.round!==1||p.step<1||p.step>10)return null;
+  const gate=event==='stage';
+  if(gate?p.continuous:!Object.hasOwn(trials,event)||p.activities.best[event]!==1)return null;
+  const j=mainJob(p);
+  return j.event===event&&j.goal===(gate?p.step:1)&&j.count>=j.goal?j:null;
+}
+export function levelSource(p,hasQuestXP){
+  const need=levelXP(p)-p.xp;
+  if(need<=0)return '';
+  const loot=p.huntLoot;
+  if(loot.xp&&canCollect(loot)&&(loot.xp>=need||!huntRoom(p)))return 'hunt';
+  return hasQuestXP?'jobs':'';
+}
+export function levelHint(p,first){
+  const need=levelXP(p)-p.xp;
+  if(need<=0)return '';
+  if(!huntRoom(p)){
+    if(p.huntLoot.xp&&!canCollect(p.huntLoot))return '전리품까지 '+fmt(huntTarget(p)-p.huntLoot.kills)+'명';
+    if(p.gifts?.away?.xp)return '자리 비움 보상 받기 ›';
+    return '사냥 한도 도달';
+  }
+  if(!p.auto)return '자동 사냥을 켜 보세요';
+  return first?'적을 잡으면 바로 획득\n경험치 '+fmt(p.xp)+' / '+fmt(levelXP(p)):
+    '경험치 '+fmt(need)+' 더 필요';
+}
+export function orderButton(j){
+  return `<button class="gateClaim" data-do="claimOrder:${j.n}:${j.event}">
+    <span>지령 ${j.n} 완료</span><span class="gatePay">${prize(j)}</span>
+    <strong>${j.event==='stage'&&j.goal===10?'받고 2장으로':'받고 복귀'} ›</strong></button>`;
+}
 function showPayout(view,reward,all,order){
   const old=view.querySelector('.questPrize');
   const total={count:all?reward.count:1,gold:reward.gold||0,xp:reward.xp||0,stones:reward.stones||0};
@@ -309,7 +341,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     });
     if(document.getElementById('adClock'))cancel=stop;
   }
-  function receive(key,index,field=false){
+  function receive(key,index,field=false,onClaim){
     const all=index===undefined;
     const next={...p,activities:structuredClone(p.activities)};
     const receipt=all?claimAll(next):claim(next,key,index);
@@ -326,8 +358,8 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     Object.assign(p,next);
     refresh();
     if(!field)jobs(key);
-    sound('quest');
-    showPayout(view,receipt,all,field);
+    const present=()=>{sound('quest');showPayout(view,receipt,all,field)};
+    if(onClaim)onClaim(present);else present();
     return true;
   }
   function command(cmd){
@@ -399,6 +431,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       (arena.mine?'낙석 격파 ':arena.chase?'포박 ':'받아치기 ')+arena.counters+'회';
     const left=p.activities.keys[d.kind];
     const auto=climbKind===d.kind&&saved;
+    const order=saved&&!auto&&d.level===1&&resultOrder(p,d.kind);
     const next=btn((auto?'climb:':'trial:')+d.kind,auto?(d.level+1)+'층 시작 · 3초':'도전');
     const continuous=!auto&&saved?btn('climb:'+d.kind,'연속 도전',true,''):'';
     const reward=(p.activities.seals>seals?'강호패 +1 · ':'')+d.reward+' +'+fmt(amount)+(v?'냥':'');
@@ -411,6 +444,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       </div>
       <div class="trialRecord"><span>${elapsed}초</span><span>${record}</span><span>소탕 열쇠 ${left}개</span></div>
       ${saved?'':'<div role="alert">기기에 저장하지 못했어요. 저장 공간을 확인해 주세요.</div>'}
+      ${order?orderButton(order):''}
       <div class="foot">${btn('dungeons:'+d.kind,auto?'연속 중단':'돌아가기',true,'')}${continuous}${next}</div>`);
     if(auto)countdown={left:3,kind:d.kind,level:d.level,button:view.querySelector('[data-do="climb:'+d.kind+'"]')};
     sound(v?'goldClear':'towerClear');
@@ -431,7 +465,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     }
   }
   function stopClimb(){climbKind='';countdown=null}
-  return {jobs,result,command,dungeons,watch,backToList,tickClear,stopClimb,claimMain:()=>receive('main',0,true)};
+  return {jobs,result,command,dungeons,watch,backToList,tickClear,stopClimb,claimMain:onClaim=>receive('main',0,true,onClaim)};
 }
 
 export {activities};
@@ -540,8 +574,16 @@ export function guideCopy(p,job,key){
     case 'char':return event==='level'?['수련 탭','수련 탭에서 모은 경험치로\n레벨을 올릴 수 있어요.']
       :i===1?['성장 탭','여기서 성장 포인트를 투자해요.\n이번엔 힘을 키워 볼까요?']
       :['수련 탭','여기에서 금화로 '+stat+'을 높여요.'];
-    case 'train':return [powerNames[i]+' 수련   Lv.'+p.training[i]+' → Lv.'+(p.training[i]+1),
-      '금화 '+fmt(fee(p,i))+'냥으로 한 단계 올려요.\n'+(goal-count===1?'이번 수련으로 지령이 끝나요.':'이번 목표는 수련 Lv.'+goal+'이에요.')];
+    case 'train':{
+      if(job.slot===i&&goal-count>1&&!firstMission(p,job)){
+        let cost=0;
+        for(let rank=p.training[i];rank<goal;rank++)cost+=trainingCost(rank,i);
+        return [powerNames[i]+' 수련   Lv.'+p.training[i]+' → Lv.'+goal,
+          '목표까지 금화 '+fmt(cost)+'냥\n길게 누르면 목표에서 멈춰요.'];
+      }
+      return [powerNames[i]+' 수련   Lv.'+p.training[i]+' → Lv.'+(p.training[i]+1),
+        '금화 '+fmt(fee(p,i))+'냥으로 한 단계 올려요.\n'+(goal-count===1?'이번 수련으로 지령이 끝나요.':'이번 목표는 수련 Lv.'+goal+'이에요.')];
+    }
     case 'point':{
       const bonus=n=>'+'+n*growthRate[i]+([3,4].includes(i)?'%p':'%');
       return [growthNames[i]+'에 1점 투자',powerNames[i]+' 보너스 '+bonus(p.growth[i])+' → '+bonus(p.growth[i]+1)+'\n'+
@@ -557,7 +599,11 @@ export function guideCopy(p,job,key){
     case 'breakForge':return ['장비 강화 돌파','재료 없이 돌파할 수 있어요.\n모든 부위의 강화 한도가 올라요.'];
     case 'book':return event==='loadout'?['무공 편성','방금 배운 무공을 빈칸에 넣으면\n전투에서 쓸 수 있어요.']:
       ['새 무공을 배워요','레벨과 장비 등 조건을 갖추면\n여기서 새 무공을 익힐 수 있어요.'];
-    case 'equip':return [books[i].name+' 장착','+를 누르면 빈칸에 들어가요.\n전투에서 바로 써 봐요.'];
+    case 'equip':{
+      const slot=activeDeck(p).indexOf(null);
+      return [books[i].name+' 장착',slot<0?'바꿀 무공을 고르면 교체돼요.':
+        (slot+1)+'번 빈칸에 넣으면 다음 전투부터\n'+books[i].name+'도 사용할 수 있어요.'];
+    }
     case 'detail':return [books[i].name,'빨간 점이 뜨면 무공을 배우거나\n강화할 수 있어요.'];
     case 'learnNow':return [books[i].name+' 습득','먼저 무공을 익혀요.\n전투에 쓰려면 직접 장착해요.'];
     case 'upgrade':{
@@ -590,7 +636,7 @@ export function guideCopy(p,job,key){
 
 export function createOnboarding(view,p,state,stopInput){
   const hand=view.querySelector('#guideHand'),panel=view.querySelector('#panel');
-  const hint=view.querySelector('#taskHint'),order=view.querySelector('#guide');
+  const hint=view.querySelector('#taskHint'),route=view.querySelector('#xpRoute'),order=view.querySelector('#guide');
   const dismiss=hand.querySelector('#guideDismiss');
   const speech=hand.querySelector('#guideSpeech'),title=speech.querySelector('strong'),copy=speech.querySelector('p');
   const field=view.querySelector('#battle');
@@ -616,11 +662,12 @@ export function createOnboarding(view,p,state,stopInput){
     // before committing any stones.
     if((target.id==='shop'||target.dataset.menu==='autoDraw')&&
        e.target.closest('#summonLevel,#summonSettings,.shopTools [data-menu]'))return;
-    if(requested){
+    if(requested||target.classList.contains('newEquip')){
       if(e.type!=='click'||target.contains(e.target))return;
       if(e.target.closest('.touchPoint')){
         e.stopImmediatePropagation();e.preventDefault();target.click();return;
       }
+      target.classList.remove('newEquip');
       requested=0;stop();
       if(speech.contains(e.target)){e.stopImmediatePropagation();e.preventDefault()}
       return;
@@ -640,8 +687,11 @@ export function createOnboarding(view,p,state,stopInput){
   }
   window.addEventListener('keydown',e=>{
     if(!target||e.metaKey||e.ctrlKey||e.altKey||e.target.closest?.('#note,#feedback'))return;
-    if(requested){
-      if(e.code==='Escape'){e.stopImmediatePropagation();e.preventDefault();requested=0;stop()}
+    if(requested||target.classList.contains('newEquip')){
+      if(e.code==='Escape'){
+        e.stopImmediatePropagation();e.preventDefault();
+        target.classList.remove('newEquip');requested=0;stop();
+      }
       return;
     }
     e.stopImmediatePropagation();
@@ -692,10 +742,9 @@ export function createOnboarding(view,p,state,stopInput){
     if(!active||!p.showHints){requested=0;hint.hidden=true;stop();return}
     const job=mainJob(p),dialog=view.querySelector('.itemVeil');
     if(!modal||requested!==job.n||job.count>=job.goal)requested=0;
-    const waiting=job.event==='level'&&firstMission(p,job)&&job.count<job.goal&&p.xp<levelXP(p);
+    const waiting=job.event==='level'&&job.count<job.goal&&p.xp<levelXP(p)&&route.hidden;
     hint.hidden=!waiting;
-    if(waiting)hint.textContent=!huntRoom(p)&&p.huntLoot.xp?'전리품 경험치 받기\n'+(canCollect(p.huntLoot)?'상자를 열어 보세요':fmt(huntTarget(p)-p.huntLoot.kills)+'명 더 처치'):
-      '적을 잡으면 바로 획득\n경험치 '+fmt(p.xp)+' / '+fmt(levelXP(p));
+    if(waiting)hint.textContent=levelHint(p,firstMission(p,job));
     const selector=firstStep(p,job,modal,dialog?.dataset.detail,panel.dataset.branch,
       {requested:!!requested,walked:walked===job.n,summoning});
     const fx=view.querySelector('.menuFx,.artResult,.questPrize');
@@ -711,9 +760,10 @@ export function createOnboarding(view,p,state,stopInput){
       const part=root.querySelector(command('forgeSlot:'+forgeTarget(p,job)));
       if(part?.getAttribute('aria-pressed')==='false')el=part;
     }
-    // After a lesson the player may equip, replace another art or simply leave.
+    // Offer one skippable shortcut on the newly learned art, never on a replacement.
     if(job.event==='arts'&&dialog?.dataset.detail==='art'&&dialog.querySelector('[data-menu^="equip:"]')){
-      stop();return;
+      el=job.count>=job.goal&&activeDeck(p).includes(null)&&dialog.querySelector('.newEquip');
+      if(!el){stop();return}
     }
     const button=el&&el.closest('button');
     if(!button||button.disabled||button.closest('[hidden],[inert]')){stop();return}
@@ -738,8 +788,9 @@ export function createOnboarding(view,p,state,stopInput){
     hand.style.setProperty('--touch-y',py*100+'%');
     hand.style.setProperty('--tilt',(point?81:(above?149:28)*(right?1:-1))+'deg');
     hand.classList.toggle('onClaim',pay);
-    hand.classList.toggle('onRequest',!!requested);
-    dismiss.hidden=!requested;
+    const optional=!!requested||button.classList.contains('newEquip');
+    hand.classList.toggle('onRequest',optional);
+    dismiss.hidden=!optional;
     if(target!==button){
       if(!target)stopInput();
       target?.removeAttribute('aria-describedby');
@@ -768,7 +819,7 @@ export function createOnboarding(view,p,state,stopInput){
       job.event==='forge'?p.ore<forgeFee(p,forgeTarget(p,job)):
       job.route==='char'&&job.slot!=null&&p.coins<fee(p,job.slot)&&!canCollect(p.huntLoot);
     const key=[active,summoning,blocked,job.n,job.count>=job.goal,p.auto,canCollect(p.huntLoot),p.xp>=levelXP(p),p.showHints,
-      hint.hidden?0:p.xp,hint.hidden||!p.huntLoot.xp?0:p.huntLoot.kills].join('/');
+      route.hidden,hint.hidden?0:p.xp,hint.hidden||!p.huntLoot.xp?0:p.huntLoot.kills].join('/');
     if(key!==last){
       last=key;
       order.classList.toggle('withHint',p.showHints&&!!section[job.event]&&job.count<job.goal&&!blocked&&

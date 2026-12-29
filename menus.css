@@ -453,3 +453,8 @@
 .dojo .optList button .glyph{width:33px;height:33px}
 .dojo .optList+.barActions+.guide{margin:5px auto}
 @media(prefers-reduced-motion:reduce){.radiance{opacity:.4}.deckCell.justSet .glyph,.pickedArt .glyph{animation:none}}
+
+#view .dojo #levelSource{display:block;width:100%;min-height:46px;margin:7px auto 1px;
+ border:2px solid #704428;border-radius:12px;font-size:19px;color:#fff7d8;
+ background:linear-gradient(#1c9b79,#086958);box-shadow:0 2px #754026}
+#view .dojo #levelSource[hidden]{display:none}

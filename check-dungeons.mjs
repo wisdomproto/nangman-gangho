@@ -170,3 +170,19 @@ test('Archive grades get harder and each pays once regardless of chosen book or 
   assert.equal(p.activities.keys.archive,2);
   assert.equal(awardManual(p,run,false,today+86400000),0);
 });
+
+test('only the first matching dungeon victory offers the order payout',()=>{
+  for(const [step,kind] of [[4,'gold'],[6,'xp'],[8,'chase'],[10,'mine']]){
+    const {p,screen,runs,ui}=board();
+    p.step=step;
+    p.activities.journey={event:kind,cursor:10,goal:1,stones:500};
+    const clear=()=>{
+      ui.command('trial:'+kind);
+      ui.result(runs.at(-1),{counters:1,vault:kind==='gold'?{hp:2,max:3}:null},'12.0');
+    };
+    clear();
+    assert.match(screen.html,new RegExp('data-do="claimOrder:[0-9]+:'+kind+'"'));
+    clear();
+    assert.doesNotMatch(screen.html,/claimOrder:/);
+  }
+});

@@ -1,7 +1,7 @@
 import {remaining} from './challenge.js';
 import {books,activeDeck,rankedArts,studyOrder,requirements,nextLesson,forgeIndex,trainingMax} from './codex.js';
 import {characterAlerts,fee,forgeAlerts,growthState,spare,recommended} from './progress.js';
-import {readyXPQuest} from './economy.js';
+import {readyXPQuest,mainJob} from './economy.js';
 
 const titles={archive:'장경각 돌파 실패',gold:'방어 실패',xp:'대련 패배',chase:'추격 실패',mine:'채굴 실패',gate:'도전 실패'};
 const percent=e=>Math.ceil(Math.min(1,Math.max(0,e.hp/e.max))*100);
@@ -55,6 +55,13 @@ export function lossChoices(p,report){
     smith.available[key]?[hurt?'armor':'forge',hurt?'방어구 강화하기':'무기 강화하기']:
     report.kind!=='mine'&&p.forge[key]<smith.cap?['dungeons:mine','천철광산에서 강화석 얻기','world']:
     ['gear','장비와 세트 효과 확인'];
+  const prep=report.kind==='gate'&&mainJob(p);
+  if(prep?.coach&&prep.count<prep.goal){
+    const icon=prep.event==='xp'?'world':prep.route==='char'?'character':'gear';
+    const direct=['coach','돌파 준비 · '+prep.name,icon];
+    if(prep.route==='char'&&!level)return [direct,art,gear];
+    return [direct,[character[0],character[1],character[2]??'character'],prep.event==='forge'?art:gear];
+  }
   return [character,art,gear];
 }
 

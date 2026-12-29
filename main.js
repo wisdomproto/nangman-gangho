@@ -17,7 +17,7 @@ import {fieldResolution,fieldPixels} from './field-resolution.js';
 import {returnToField} from './gifts.js';
 import {adSource} from './rewarded.js';
 import {coachGate,campaignGate,mainJob,available,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
-import {adIcon,activities,createOnboarding,forgeTarget} from './activities.js';
+import {adIcon,activities,createOnboarding,forgeTarget,resultOrder,orderButton,levelSource} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards} from './menus.js';
 import {huntLimit,huntTarget,nextHuntTarget,huntLevel,nextHuntGate,huntRoom,accrueHunt,collectHunt,canCollect,slotLevels,openSlots} from './progress.js';
@@ -533,7 +533,18 @@ function hud(){
     markQuests();
   }
   const job=mainJob(p),ready=job.count>=job.goal;
-  setHidden($('xpRoute'),job.event!=='level'||ready||canLevel||!hasQuestXP);
+  const waiting=job.event==='level'&&!ready&&!canLevel;
+  const source=waiting?levelSource(p,hasQuestXP):'';
+  const xpLabel=source==='hunt'?'전리품 경험치 받기 ›':'임무 경험치 받기 ›';
+  setHidden($('xpRoute'),!source);
+  if(source)write($('xpRoute'),xpLabel);
+  if(modal==='character'){
+    const help=$('levelSource');
+    if(help){
+      setHidden(help,!source);
+      if(source)write(help,xpLabel);
+    }
+  }
   if(job.n!==shownJob||job.count!==shownCount||$('taskName').textContent!==job.name){
     shownJob=job.n;shownCount=job.count;
     write($('orderNumber'),job.unlock?'개방 지령':job.coach?'돌파 준비':'지령 '+job.n);
@@ -831,16 +842,16 @@ function scene(title,who,message,button,fn,extra='',loot=null,automatic=false){
     cell(can.getContext('2d'),e?.sheet||'foes',e?.type??3,0,142,270,238);
   }
 }
-function introduce(automatic=false){
+function introduce(automatic=false,present){
   const {act,map,stage}=battle.info;
   if(stage===1&&!p.read.includes(map)){
     scene('제'+(map+1)+'장 · '+act.title,'강호록',act.start,act.name+' 입장',()=>{
       p.read.push(map);save(p);
       if(automatic&&p.continuous)challenge(true);
-      else close();
+      else{close();present?.()}
     },'',null,automatic);
   }else if(automatic&&p.continuous)challenge(true);
-  else{close();say(act.name+' · '+stage+'관',1)}
+  else{close();if(present)present();else say(act.name+' · '+stage+'관',1)}
 }
 function ending(){
   scene('마교 토벌 · '+p.round+'회차 완결','소하 사저','산 아래서 웃음소리가 들렸다. 내공을 되찾은 아이들이 날린 연 열 개가 절벽 위로 올라왔다. 둘은 연줄을 타고 집으로 돌아갔다. “만두는 또 식었겠네.” “사저 몫은 따로 쪄 뒀어요.”',
@@ -975,14 +986,15 @@ function next(){
   if(p.step===99)p.won=true;else p.step++;
   queueUnlock(p,clearedNow);
   save(p);
-  const proceed=()=>{
+  const proceed=present=>{
     if(p.won){ending();return}
     crossGate(()=>{
-      if(stage===10){battle.begin(true);introduce(p.continuous);return}
+      if(stage===10){battle.begin(true);introduce(p.continuous,present);return}
       if(p.continuous)challenge(true);
-      else returnField();
+      else{returnField();present?.()}
     },p.continuous);
   };
+  const order=resultOrder(p);
   if(stage%5===0){
     const who=stage===5?'연우':map===5?'소하 사저':map===9?'마교주 단천악':act.boss;
     scene((map+1)+'-'+stage+' · '+battle.name+' 격파',who,stage===5?act.clue:act.end,
@@ -994,9 +1006,12 @@ function next(){
     show('victory',(map+1)+'-'+stage+' 관문 돌파',
       `<div class="finishTime">${time}<small>초</small></div>`+
       hint(`${act.name} · ${battle.kills}명 처치`)+rewardCards(loot)+(unlocks?hint(unlocks):'')+
-      foot(action('field','기본 전장')+action('challenge','다음 관 도전','green')),false);
+      foot(action('field','기본 전장')+action('challenge','다음 관 도전',order?'':'green')),false);
   }
-  if(modal==='victory'||modal==='story')tactics.attach();
+  if(modal==='victory'||modal==='story'){
+    if(order)content.querySelector('.foot').insertAdjacentHTML('beforebegin',orderButton(order));
+    tactics.attach();
+  }
 }
 function lost(){
   rememberBattle(battle,false);
@@ -1098,9 +1113,41 @@ function command(key){
       if(modal!=='defeat')return;
       const route=key.slice('prepare:'.length);
       close();
+      if(route==='coach'){
+        const order=mainJob(p);
+        if(order.coach&&order.count<order.goal){
+          onboarding.request(order);
+          followGuide();
+        }
+        return;
+      }
       if(route.startsWith('manual:'))menus.direct(Number(route.split(':')[1]));
       else if(route==='rank'){menus.home('character');menus.command('char:2')}
       else followGuide(route);
+      break;
+    }
+    case 'levelSource':{
+      const job=mainJob(p);
+      if(modal!=='character'||job.event!=='level'||job.count>=job.goal)return;
+      if(!levelSource(p,readyXPQuest(p)))return;
+      close();
+      onboarding.request(job);
+      followGuide();
+      break;
+    }
+    case 'claimOrder':{
+      const event=key.split(':')[2];
+      if(passage||resultOrder(p,event)?.n!==i)return;
+      if(modal==='trialClear'&&event!=='stage'){
+        events.claimMain(present=>{close();present()});
+      }else if(event==='stage'&&(modal==='victory'||modal==='story')&&battle?.state==='settled'){
+        // Save on tap. Show the payout after the gate transition and any chapter intro.
+        events.claimMain(present=>{
+          const advance=afterScene;afterScene=null;
+          if(modal==='story')advance(present);
+          else crossGate(()=>{returnField();present()});
+        });
+      }
       break;
     }
     case 'field':if(modal==='victory')crossGate(()=>returnField());else if(modal==='defeat')close();else returnField();break;
@@ -1220,10 +1267,15 @@ function visitUnlock(go){
 function followGuide(route){
   const job=mainJob(p),mission=!route;
   if(route==='questXP'||(mission&&job.event==='level'&&p.xp<levelXP(p))){
-    if(mission&&p.huntLoot.xp&&!huntRoom(p)&&canCollect(p.huntLoot))return openChest();
+    if(mission&&levelSource(p,false)==='hunt')return openChest();
     const tab=readyXPQuest(p);
     if(tab)return events.jobs(tab);
     if(!mission)return events.jobs('daily');
+    if(huntRoom(p)){
+      return say((p.auto?'자동 사냥 중':'자동 사냥을 켜 보세요')+' · 경험치 '+(levelXP(p)-p.xp).toLocaleString('ko-KR')+' 더 필요해요',2);
+    }
+    if(p.huntLoot.xp&&!canCollect(p.huntLoot))return say('전리품까지 '+(huntTarget(p)-p.huntLoot.kills)+'명 더 처치하세요',2);
+    if(p.gifts?.away?.xp)return presents.command('gift:open:away');
   }
   route??=job.route;
   if(route==='dungeons')return events.dungeons('',job.event);

@@ -1,7 +1,8 @@
 import {test} from 'node:test';
+import {lossChoices} from './defeat.js';
 import assert from 'node:assert/strict';
-import {activities,firstStep,guideCopy} from './activities.js';
-import {mainJob,record,claim,claimAll,dungeon,complete} from './economy.js';
+import {activities,firstStep,guideCopy,resultOrder,orderButton,levelSource,levelHint} from './activities.js';
+import {mainJob,record,claim,claimAll,dungeon,complete,coachGate} from './economy.js';
 import {fresh,levelXP,levelUp,huntTarget,reward,learn,nextLesson,requirements,save,restore,resetProgress,gain,fee,drawCost,forgeFee,train,investGrowth,put,enhance,createAutoSummon} from './progress.js';
 
 const tip=(p,...args)=>firstStep(p,mainJob(p),...args);
@@ -63,7 +64,14 @@ test('opening orders teach one action at a time, including the gold vault after 
   };
   const gate=step=>{
     assert.equal(mainJob(p).goal,step);
-    reward(p);p.step++;take('stage');
+    assert.equal(resultOrder(p),null);
+    reward(p);p.step++;
+    const earned=resultOrder(p);
+    assert.equal(earned.goal,step);
+    assert.match(orderButton(earned),new RegExp('data-do="claimOrder:'+earned.n+':stage"'));
+    assert.equal(resultOrder({...p,continuous:true}),null);
+    take('stage');
+    assert.equal(resultOrder(p),null);
   };
   for(let i=0;i<38;i++)gain(p,false,true);
   assert.equal(tip(p),'#taskPay');
@@ -81,7 +89,10 @@ test('opening orders teach one action at a time, including the gold vault after 
   while(p.xp<levelXP(p))gain(p,false,true);
   assert.ok(levelUp(p));take('level');
   assert.equal(tip(p,'book','art'),'[data-menu="learnNow:14"]');
-  assert.ok(learn(p,14));take('arts');
+  assert.ok(learn(p,14));
+  assert.match(guideCopy(p,mainJob(p),'equip:14')[1],/3번 빈칸/);
+  assert.equal(p.decks[p.preset][2],null);
+  take('arts');
   assert.equal(tip(p,'book'),'[data-menu="equip:14"]');
   assert.ok(put(p,14,2));take('loadout');
   gate(3);
@@ -338,4 +349,91 @@ test('first challenge is local, respects settings and never restarts on later mi
   record(p,'kill',20);
   assert.equal(tip(p),'');
   assert.equal(p.challengeTaught,false);
+});
+
+test('first chapter gate payout saves once, before playing the field animation',()=>{
+  const p=fresh();
+  p.activities.journey={event:'stage',goal:5,cursor:13,gold:320,stones:500};
+  p.step=5;
+  const before=structuredClone(p),job=resultOrder(p);
+  for(const change of [{step:6},{step:10},{round:2},{continuous:true}])
+    assert.equal(resultOrder({...p,...change}),null);
+  const final=resultOrder({...p,step:10,activities:{...p.activities,journey:{...job,goal:10}}});
+  assert.match(orderButton(final),/받고 2장으로/);
+  assert.equal(resultOrder({...p,step:11,activities:{...p.activities,journey:{...job,goal:11}}}),null);
+  let writes=0,success=0;
+  const ui=activities({p,save:()=>++writes>1,say:()=>{},sound:()=>assert.fail('early payout'),refresh:()=>{}});
+  const transition=play=>{
+    assert.equal(typeof play,'function');
+    assert.equal(p.coins,before.coins+320);
+    assert.equal(p.stones,before.stones+500);
+    assert.equal(resultOrder(p),null);
+    success++;
+  };
+  ui.claimMain(transition);
+  assert.deepEqual(p,before);
+  assert.equal(success,0);
+  ui.claimMain(transition);
+  assert.equal(success,1);
+  assert.equal(writes,2);
+});
+
+test('a level order points to available XP and stops as soon as the player can level',()=>{
+  const p=fresh();
+  p.level=4;p.step=4;
+  p.huntLoot.xp=25;
+  p.huntLoot.target=huntTarget(p);
+  p.xp=levelXP(p)-25;
+  assert.equal(levelSource(p,false),'');
+  assert.equal(levelSource(p,true),'jobs');
+  p.huntLoot.kills=p.huntLoot.target;
+  assert.equal(levelSource(p,true),'hunt');
+  p.xp=0;
+  assert.equal(levelSource(p,true),'jobs');
+  assert.equal(levelSource(p,false),'');
+  p.xp=levelXP(p);
+  assert.equal(levelSource(p,true),'');
+  assert.equal(levelHint(p,false),'');
+  p.xp-=127;
+  assert.equal(levelHint(p,false),'경험치 127 더 필요');
+});
+
+
+test('after a summon the opening order follows the current weapon until any track qualifies',()=>{
+  const p=fresh();
+  p.activities.journey={event:'forge',goal:2,cursor:26,gold:240,stones:500};
+  p.forge[0]=1;p.wear[0]=31;
+  assert.equal(mainJob(p).name,'권갑 강화 +2');
+  assert.equal(mainJob(p).count,0);
+  p.forge[5]=1;
+  assert.equal(mainJob(p).count,1);
+  p.forge[5]=2;p.wear[0]=0;
+  assert.equal(mainJob(p).count,2);
+  assert.equal(mainJob(p).name,'권갑 강화 +2');
+  assert.ok(claim(p,'main',0));
+});
+
+test('an active preparation order is visible on gate failure, with level-up still accessible',()=>{
+  const p=fresh();
+  p.step=14;p.level=8;p.xp=levelXP(p);
+  p.activities.journey={event:'stage',goal:15,cursor:38,stones:1000};
+  coachGate(p);
+  const list=lossChoices(p,{kind:'gate',reason:'시간 초과',boss:true});
+  assert.equal(list.length,3);
+  assert.equal(list[0][0],'coach');
+  assert.ok(list[0][1].includes(mainJob(p).name));
+  assert.equal(list[1][0],'char');
+  assert.equal(lossChoices(p,{kind:'mine'})[0][0],'char');
+  p.forge[0]++;
+  assert.ok(!lossChoices(p,{kind:'gate'}).some(([route])=>route==='coach'));
+});
+
+test('the guided attack drill quotes exactly the price for all missing ranks',()=>{
+  const p=fresh();p.level=8;p.step=14;p.coins=22602;p.training[0]=7;
+  p.activities.journey={event:'attack',goal:27,cursor:38,slot:0};
+  const copy=guideCopy(p,mainJob(p),'train:0').join(' ');
+  const gold=p.coins;
+  while(p.training[0]<27)assert.ok(train(p,0));
+  assert.ok(copy.includes((gold-p.coins).toLocaleString('ko-KR')));
+  assert.ok(copy.includes('목표에서 멈춰요'));
 });

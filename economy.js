@@ -150,7 +150,6 @@ const rotation=[
 ];
 const statOrder=[0,1,3,0,2,1,4,0,5];
 const equipped=p=>activeDeck(p).filter(id=>id!=null).length;
-const weapon=p=>Math.max(p.forge[0],p.forge[4],p.forge[5]);
 const firstLesson=event=>opening.findIndex(row=>row[0]===event);
 // Interleave new floors without renumbering the saved opening/rotation cursor.
 // Each chapter asks for at most one floor per dungeon. Never require a sweep.
@@ -270,7 +269,13 @@ function orderJob(p,n,j=p.activities.journey){
   const {progress}=p.activities,{event,goal,slot}=j;
   const job=(name,route,value=progress)=>({...j,n,name,route,count:Math.min(goal,value)});
   if(Object.hasOwn(trials,event))return job(trials[event].name+' '+goal+'층','dungeons',p.activities.best[event]??0);
-  if(event==='forge'&&slot==null)return job('무기 강화 +'+goal,'forge',weapon(p));
+  if(event==='forge'&&slot==null){
+    // A weapon change can switch tracks between two orders. Match the guide
+    // to the equipped weapon without revoking an already earned reward.
+    const current=forgeIndex(0,p.wear[0]);
+    const track=p.forge[current]>=goal?current:([0,4,5].find(i=>p.forge[i]>=goal)??current);
+    return job(forgeNames[track]+' 강화 +'+goal,'forge',p.forge[track]);
+  }
   if(event==='draw')return job('장비 '+goal+'회 소환','shop',j.lifetime?p.draws:progress);
   if(event==='stage'){
     const stage=(goal-1)%100+1;

@@ -151,7 +151,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     if(growth?index!==attribute||!investGrowth(p,index):!train(p,index))return stopDrill();
     press.count++;
     commit(growth?growthNames[index]+' +'+press.count:powerNames[index]+' Lv.'+p.training[index]+'  ·  연속 수련 '+press.count+'회');
-    if(!insideDrill())return stopDrill();
+    if(!press||(!growth&&p.training[index]>=press.limit)||!insideDrill())return stopDrill();
     body.querySelector('[data-menu="'+press.key+'"]').classList.add('trainingHeld');
     press.timeout=setTimeout(repeatDrill,press.count<5?175:93);
   }
@@ -159,8 +159,11 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const button=e.target.closest('button[data-menu^="train:"]:enabled,button[data-menu^="point:"]:enabled');
     if(!button||!e.isPrimary||e.button!==0)return;
     stopDrill();
-    const key=button.dataset.menu;
-    press={key,growth:key.startsWith('point:'),index:Number(key.slice(6)),id:e.pointerId,x:e.clientX,y:e.clientY,count:0,timeout:setTimeout(repeatDrill,380)};
+    const key=button.dataset.menu,index=Number(key.slice(6));
+    const order=button.getAttribute('aria-describedby')==='guideSpeech'?mainJob(p):null;
+    // Only a hold started on the guided button stops at the requested rank.
+    const limit=order?.slot===index&&key.startsWith('train:')&&order.count<order.goal?order.goal:Infinity;
+    press={key,growth:key.startsWith('point:'),index,limit,id:e.pointerId,x:e.clientX,y:e.clientY,count:0,timeout:setTimeout(repeatDrill,380)};
   });
   window.addEventListener('pointermove',e=>{
     if(e.pointerId!==press?.id)return;
@@ -453,7 +456,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       <div><div class="heroName">Lv.${p.level} 연우 <span>${titles[p.rank]}</span></div>
       <div class="xpBand">${bar(p.xp,levelXP(p),'xpMeter')}<span>경험치　<b data-bind="xp"></b></span></div>
       <div class="worth"><span>전투력 <b>${fmt(s.strength)}</b></span>${purse()}</div></div>
-      ${go('levelUp','레벨업<small data-bind="levelHint"></small>',p.xp>=levelXP(p),'green raiseLevel')}</div>`+(cost?note(cost):'');
+      ${go('levelUp','레벨업<small data-bind="levelHint"></small>',p.xp>=levelXP(p),'green raiseLevel')}</div>
+      <button id="levelSource" data-do="levelSource" hidden></button>`+(cost?note(cost):'');
     const center=[training,growth,elevation,career][i]();
     panel.dataset.branch=String(i);
     const barTabs=tabRow('char',tabs,i,'',characterAlerts(p).tabs);

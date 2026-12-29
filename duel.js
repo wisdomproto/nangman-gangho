@@ -67,7 +67,7 @@ export function planDuel(book,e,h,art,at,l,second=false,allied=false){
   const aim=h.x,y=h.y,sx=e.x,sy=e.y;
   const grand=longCasts.has(style)||style==='emblem'&&(map>=4||art.rage);
   const rush=rushes.has(style),jump=row===1;
-  const wind=(allied?.55:1)*((grand?1.12:jump?.9:rush?.73:.81)+(rank<3?.15:0)-(second?.1:0));
+  const wind=art.wind??(allied?.55:1)*((grand?1.12:jump?.9:rush?.73:.81)+(rank<3?.15:0)-(second?.1:0));
   const impact=at+wind;
   const reach=e.chief?e.size*.78:61;
   const land=limit(aim-dir*reach),through=limit(aim+dir*82);
@@ -98,7 +98,8 @@ export function planDuel(book,e,h,art,at,l,second=false,allied=false){
   }
   const pass=(i,from,to)=>beat(i*.395,'dash',from,34,to,Math.sign(to-from)||dir);
   const spirit=(delay,side=dir)=>beat(delay,'spirit',aim,61,aim,side);
-  switch(style){
+  if(art.volley!=null)huntVolley(art.volley,a,beat,leg,through,limit);
+  else switch(style){
     case 'emblem':chiefCombo(a,beat);break;
     case 'cut':case 'punch':beat(0,style,aim,53);break;
     case 'drop':beat(0,'land',aim,72);break;
@@ -169,6 +170,44 @@ export function planDuel(book,e,h,art,at,l,second=false,allied=false){
   }
   a.last=a.beats.at(-1);a.until=a.last+.36;
   return a;
+}
+
+// Every opening is committed on the combat clock. All contact zones belong
+// to the same cast, so interrupting the cast also cancels its later waves.
+function huntVolley(id,a,beat,leg,through,limit){
+  const {x,sx,dir,impact,art:{rage}}=a;
+  const pair=(delay,type,gap,r)=>{beat(delay,type,x-gap,r,x-gap,1);beat(delay,type,x+gap,r,x+gap,-1)};
+  switch(id){
+    case 0: // The far fissures close in before the central stomp.
+      pair(0,'pillar',118,42);pair(.22,'pillar',65,50);beat(.49,'emblem',x,77);
+      if(rage)beat(.94,'land',x,87);
+      break;
+    case 1:
+      for(let i=0;i<3;i++)beat(i*.41,'emblem',x+[-62,55,0][i]*dir,64);
+      if(rage)pair(1.24,'shade',46,52);
+      break;
+    case 2:{ // The second crossing is also an actual movement of the actor.
+      const back=limit(x-dir*105);
+      beat(0,'dash',sx,38,through);
+      leg(impact+.38,through,back);beat(.38,'dash',through,43,back,-dir);
+      beat(.79,'echo',x,58,x,-dir);
+      if(rage)beat(1.17,'cross',x,77);
+      break;
+    }
+    case 3:
+      beat(0,'emblem',x,65);
+      for(let i=0;i<(rage?5:3);i++)beat(.38+i*.185,'stone',x+dir*[88,32,-26,-82,0][i],53);
+      break;
+    case 4:
+      beat(0,'echo',x-53,49,x-53,1);beat(.35,'echo',x+53,49,x+53,-1);
+      if(rage)pair(.7,'echo',32,44);
+      beat(rage?1.06:.72,'emblem',x,75);
+      break;
+    case 5:
+      for(let i=0;i<4;i++)pair(i*.17,'blade',143-i*39,39);
+      beat(.71,'emblem',x,65);
+      if(rage)pair(1.13,'pillar',34,51);
+  }
 }
 
 export function duelPosition(a,t){

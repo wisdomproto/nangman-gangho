@@ -2,6 +2,7 @@ import {accessible,requirement} from './chapter-unlocks.js';
 import {artGrade} from './codex.js';
 import {trials,campaignGate} from './economy.js';
 import {fortuneBookOpen,nextFortune} from './fortunes.js';
+import {bountyOpen,readBounty} from './bounty.js';
 import {rivalsOpen} from './rivals.js';
 
 // A next-floor attempt is unlimited, so a dot for that alone would never clear.
@@ -32,6 +33,7 @@ function landmark(key,name,cmd,badge='',locked=''){
 
 export function village(p,detail){
   const gate=p.round===1&&p.step>=9&&!p.won?campaignGate(p):null;
+  const hunt=bountyOpen(p)?readBounty(p.bounty):null;
   const {journey}=p;
   const places=['gold','xp','chase','mine','archive'].map(key=>
     landmark(key,trials[key]?.name??'장경각','dungeons:'+key,dungeonNotice(p,key))).join('')+
@@ -41,7 +43,7 @@ export function village(p,detail){
   return `<div class="village">
     <div class="villageMap" ${detail?'inert':''}>
       <div class="townBar"><button data-do="world">전장 지도</button>
-        ${gate?`<button data-do="entry">강호패 ${gate.seals}/7</button>`:''}</div>
+        ${hunt?`<button class="toHunt${Object.keys(hunt.best).length<3?' notify':''}" data-do="bounty:next">잔당 추적전</button>`:gate?`<button data-do="entry">강호패 ${gate.seals}/7</button>`:''}</div>
       <div class="places">${places}</div>
       <canvas class="wayfarer" width="200" height="200" aria-hidden="true"></canvas>
       <div class="townHint" role="status" hidden></div>

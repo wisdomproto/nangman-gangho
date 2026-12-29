@@ -16,6 +16,7 @@ const packs={
 };
 const encounters={
   journey:['glint','bolt','icebreak','crater'],
+  bounty:['glint','bolt','icebreak','crater'],
   xp:['sleet','icebreak','plum','petals','curve','pinion'],
   mine:['sleet','blitz','wildfire','glint'],
   exam1:['crane','sleet','icebreak','silk'],

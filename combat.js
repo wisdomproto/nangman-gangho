@@ -6,6 +6,7 @@ import {stepSignature} from './signature.js';
 import {resetStyle,followArt,fistContact,replayArt} from './discipline.js';
 import {activePairs,openingLink} from './links.js';
 import {makeLane,constrain,entrance,laneClear,bossStep,resolve,remaining} from './challenge.js';
+import {createBounty,bountyDodge,vulnerability,stepBounty} from './bounty-combat.js';
 import {arenaFoe,updateArena} from './arena.js';
 import {sunBursts} from './nine-suns.js';
 import {artForm,paths} from './awakening.js';
@@ -62,7 +63,7 @@ export class Battle{
     }
   }
   begin(reset=false,challenge=false,trial=null,intro){
-    this.trial=trial;this.travel=createTravel(trial);this.linkPulse=null;
+    this.trial=trial;this.bounty=createBounty(trial);this.travel=createTravel(trial);this.linkPulse=null;
     this.route=routeOf(challenge,trial);this.phase=null;this.lastReport=null;
     this.moonCount=0;this.moonReady=0;this.nextPulse=0;this.pet=null;
     this.signatureCast=null;this.signatureReady=this.time;this.nextSignatureScan=0;
@@ -77,9 +78,9 @@ export class Battle{
     this.mobs=[];this.fx=[];this.tickets=[];this.haveBoss=false;this.boss=null;this.ally=false;this.second=false;
     this.kills=0;this.combo=0;this.sweep=null;this.xpBurst=null;this.nextEnemy=this.time+.45;
     if(trial?.kind==='rival')this.info.map=trial.level-1;
-    if(this.travel){
+    if(this.travel||this.bounty){
       this.info.map=trial.map;this.info.act=acts[trial.map];
-      this.info.stage=trial.encounter==='chief'?10:1;
+      this.info.stage=this.bounty||trial.encounter==='chief'?10:1;
       this.info.crowd=trial.boss?0:3;
     }
     this.elite=challenge&&(trial?trial.kind==='xp'||!!trial.boss:stage%5===0);
@@ -290,6 +291,7 @@ export class Battle{
     // gates and dungeon enemies keep their own damage rules.
     if(this.hunt&&e.home&&type>=0&&!dot)power*=2.2;
     if(!dot)power*=specialty(type,e.boss);
+    if(this.bounty&&e.boss)power*=vulnerability(this,dot);
     if(this.arena?.vault&&this.arena.surge>this.time)power*=this.arena.boost;
     if(e.boss&&this.arena?.broken>this.time)power*=this.arena.exposed??1.65;
     else if(this.arena?.archive&&!this.arena.open)power*=.24;
@@ -563,6 +565,7 @@ export class Battle{
       if(h.combo)h.combo.cancelled=true;
       h.followThrough=null;
       h.dash={x:h.x,y:h.y,at:this.time,a,manual:true};h.guard=Math.max(h.guard,this.time+.45);
+      if(this.bounty)bountyDodge(this);
       this.visual('wind',h,.31,{dir:a});this.sound('dash');return;
     }
     if(!assigned(this.loadout,i)){this.notify('무공 메뉴에서 먼저 편성해 주세요',1.35);return}
@@ -731,6 +734,11 @@ export class Battle{
   }
   finishLane(){
     if(this.state!=='fight')return;
+    if(this.bounty?.window){
+      // A lethal blow during a wind-up ends the encounter without a failed input.
+      this.bounty.window=null;
+      this.bounty.attempts--;
+    }
     this.state='clear';this.lane.stop=this.time;this.finish=this.time+.75;this.sound('up');
     if(this.boss?.hp<=0&&!this.reducedMotion){
       const e=this.boss;
@@ -773,6 +781,7 @@ export class Battle{
       if(t<this.lane.entry){entrance(this,dt);return}
       if(!remaining(this)){this.state='lost';this.reason='시간 초과';return}
     }
+    if(this.bounty)stepBounty(this,dt);
     if(this.hunt&&!this.preview)replenish(this);
     this.moveHero(dt);
     stepSignature(this);

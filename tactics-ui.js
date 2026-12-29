@@ -3,6 +3,7 @@ import {artForm} from './awakening.js';
 import {discipline} from './discipline.js';
 import {amount,pct,sourceIcon} from './training-ui.js';
 import {sourceName} from './damage-source.js';
+import {bountyOpen} from './bounty.js';
 import {routes,presetFor,usable,battleReport,totals} from './tactics.js';
 
 const seconds=n=>n.toFixed(1)+'초';
@@ -29,7 +30,7 @@ function setup(p,draft){
     }).join('');
     return `<div><b>편성 ${i+1}</b><div class="formationStrip">${cells}</div>${enabled[i]?i===p.preset?'<em>기본</em>':'':'<em>비어 있음</em>'}</div>`;
   }).join('');
-  const sections=[['전장',['hunt','gate','boss','journey']],['던전',['gold','xp','chase','mine','archive']],['대련',['career','rival','hermit']]];
+  const sections=[['전장',['hunt','gate','boss','journey',...(bountyOpen(p)?['bounty']:[])]],['던전',['gold','xp','chase','mine','archive']],['대련',['career','rival','hermit']]];
   const rows=sections.map(([title,keys])=>`<h4>${title}</h4>`+keys.map(k=>{
     const buttons=[-1,0,1,2].map(i=>{
       const name=i===-1?k==='boss'?'소탕과 동일':'기본':i+1;
@@ -45,8 +46,9 @@ function setup(p,draft){
     </div><div class="tacticFoot"><button data-reset>모두 기본</button><button data-apply>적용하기</button></div>`;
 }
 
-const skills={gold:'금종',xp:'받아치기',chase:'포박',mine:'낙석 격파',archive:'봉인 해제'};
+const skills={bounty:'약점 공략',gold:'금종',xp:'받아치기',chase:'포박',mine:'낙석 격파',archive:'봉인 해제'};
 const hints={
+  bounty:'두목의 공격을 끊고 3.2초 동안 강한 무공을 집중하세요.',
   gold:'도적이 금고에 몰릴 때 종을 울리세요. 정중앙에 맞추면 금고를 수리해요.',
   xp:'받아치기 직후 상대가 약해져요. 강한 무공을 이때 몰아 쓰세요.',
   chase:'질주 중에 포박하고 움직임이 멈춘 동안 집중 공격하세요.',
@@ -60,7 +62,7 @@ function diagnosis(r,s){
   }
   const phase=r.phases.at(-1);
   const status=r.left>0?'상대 체력 '+r.left+'% 남음':r.route==='mine'?'광맥 '+s.kills+' / '+r.total+'개':
-    r.route==='gate'||r.route==='journey'||r.total>1?'처치 '+s.kills+' / '+r.total+'명':'대련 종료';
+    r.route==='bounty'?'토벌 완료':r.route==='gate'||r.route==='journey'||r.total>1?'처치 '+s.kills+' / '+r.total+'명':'대련 종료';
   const record=[r.won?'승리':safe(r.reason),status,skills[r.route]?skills[r.route]+' '+r.counters+'회':''].filter(Boolean).join(' · ');
   let tip='';
   if(!r.won){

@@ -3,6 +3,7 @@ import {duelistHeight} from './codex.js';
 import {openArena,boundArena,arenaEntrance} from './arena.js';
 import {castDuel,advanceDuel} from './duel.js';
 import {castKeeper,advanceKeeper} from './keepers.js';
+import {bountyCast} from './bounty-combat.js';
 import {chapterBoss} from './chiefs.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -64,7 +65,7 @@ function makeLane(g,intro=entry){
   if(g.trial)g.name=g.trial.name;
   g.cds.fill(0);g.nextEnemy=lane.entry+.25;
   if(g.trial?.kind==='training')return g.trial.enter(g);
-  if(g.trial&&!g.travel&&g.trial.kind!=='career'&&g.trial.kind!=='rival')return openArena(g);
+  if(g.trial&&!g.travel&&!g.bounty&&g.trial.kind!=='career'&&g.trial.kind!=='rival')return openArena(g);
   const h=g.hero;
   Object.assign(h,{x:110,y:midY,angle:0,hp:g.status.max,stride:0,guard:lane.entry+.5});
   g.camera={x:h.x+96,y:midY};g.cooldown=lane.entry+.05;
@@ -86,13 +87,14 @@ function release(g){
       e.rival=g.trial.rival;
       e.sheet='cast';e.type=g.trial.portrait;e.master=g.trial.path;
       e.size=duelistHeight;e.r=30;
-    }else if((!g.trial||g.travel)&&g.info.stage===10){
+    }else if((!g.trial||g.travel||g.bounty)&&g.info.stage===10){
       e.chief=chapterBoss(g.info.map);
       e.size=g.info.map<5?114+g.info.map*3:duelistHeight;
       e.r=34+g.info.map*.66;
     }else{
       e.size=95;e.r=32;
     }
+    if(g.bounty)camp.awake=true;
     e.camp=camp;e.next=g.time+.65;
     g.second=false;g.boss=e;g.haveBoss=true;
   }else{
@@ -141,13 +143,15 @@ function laneClear(g){
 function bossStep(g,e,dt){
   const t=g.time,h=g.hero;
   e.moving=false;
+  if(g.bounty?.exposed>t)return;
   if(e.cast){
     if(e.master||e.chief)advanceDuel(g,e);
     else advanceKeeper(g,e);
   }else if(!(e.seal>t)){
     const d=distance(e,h);
     if(d<=270&&t>=e.next){
-      if(e.master||e.chief)castDuel(g,e);
+      if(g.bounty)bountyCast(g,e);
+      else if(e.master||e.chief)castDuel(g,e);
       else castKeeper(g,e);
     }
     else if(d>117){

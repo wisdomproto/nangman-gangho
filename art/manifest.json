@@ -766,6 +766,11 @@
     "sha256": "a03934fc2ab73684d2f4067d37a1b8c737e6ead3172e68d1c04be125670a1352",
     "versioned": true
   },
+  "remnants.webp": {
+    "bytes": 577262,
+    "sha256": "911cbf9169e75597b7cd4a94081927a0e040e1fda4f7ca12c171748f84e38312",
+    "versioned": true
+  },
   "resonance.webp": {
     "bytes": 195170,
     "sha256": "9c702cf17f4dafab0dc1ccbbf98f63d32f653f442748ca3c3055c8f699048057"

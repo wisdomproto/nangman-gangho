@@ -3,6 +3,8 @@ import {rivalSprite,rivalPose} from './rival-art.js';
 import {windBlades,drawLink} from './link-art.js';
 import {hd} from './hd-effects.js';
 import {drawSuns,gatherSuns} from './nine-suns.js';
+import {mantle,vulnerabilityFx} from './bounty-art.js';
+import {targets as remnants} from './bounty.js';
 import {regalia,drawJourney} from './journey-art.js';
 import {prepareDragon,drawDragon,gatherDragon,dragonContact,dragonBurst,dragonWave} from './dragon.js';
 import {preparePrism,prismCharge,prismHit} from './prism.js';
@@ -326,6 +328,8 @@ function hero(c,g,lights,visibility=0,solo=false){
   if(solo)return;
   const lift=Math.max(0,-(m?.y||0)-4)+(m?.air||0);
   line(c,h.x,h.y-(g.p.ride===4?84:115)-lift,53,5,h.hp/g.status.max,'#5bea7a');
+  if(!g.lane&&!g.preview&&!visibility&&g.p.bounty?.title!=null)
+    lettering(c,remnants[g.p.bounty.title].title,h.x,h.y-(g.p.ride===4?93:124)-lift,19,'#fff2a5','#54213d');
   if(g.ally&&!visibility){
     const e=g.boss;
     const dx=g.lane?e.x+94:clamp(e.x+94,70,W-70),dy=e.y-56;
@@ -1753,8 +1757,12 @@ export function paint(canvas,map,g,w,h,view=null){
   c.imageSmoothingQuality='medium';
   // The tail sweeps behind the caster, above the enemy sprites.
   const trailStyle=g.p.journey?.trail;
+  const aura=g.p.bounty?.aura;
+  if(aura!=null&&!g.preview)mantle(c,aura,g.hero.x,g.hero.y-(g.p.ride===4?0:23),t,g.reducedMotion);
   if(trailStyle!=null)regalia(c,trailStyle,g.hero.x,g.hero.y,t,false,g.reducedMotion);
   const dragons=g.fx.filter(f=>f.type==='dragon'&&!f.done);
+  // Keep the wind-up and its timing bar visible through multi-dragon attacks.
+  const winding=g.bounty?.window&&g.boss?.hp>0?g.boss:null;
   const jumping=g.hero.state?.id===44;
   if(!dragons.length&&!jumping)queue.push(g.hero);
   const vault=g.arena?.vault;
@@ -1763,7 +1771,7 @@ export function paint(canvas,map,g,w,h,view=null){
   for(const e of queue){
     if(e===g.hero)hero(c,g,lights);
     else if(e===vault)treasure(c,g);
-    else foe(c,e,t,lights);
+    else if(e!==winding)foe(c,e,t,lights);
   }
   if(dragons.length){
     c.imageSmoothingQuality='low';
@@ -1785,6 +1793,9 @@ export function paint(canvas,map,g,w,h,view=null){
   for(const f of g.fx)if(f.type==='gather'&&!behindHero(f))drawFx(c,f,t,g);
   for(const f of g.fx)if(f.type==='contact'&&canSee(f))drawFx(c,f,t,g);
   for(const f of g.fx)if(f.type==='finisher')finishingBlow(c,f,unit((t-f.at)/f.duration));
+  if(winding){
+    c.imageSmoothingQuality='medium';foe(c,winding,t,lights);c.imageSmoothingQuality='low';
+  }
   for(const e of queue)if(e!==g.hero&&(e.frozen>t||e.burn||e.shocked>t))status(c,e,t);
   // Keep incoming attacks readable even during the player's area attacks.
   for(const e of queue)if(e!==g.hero&&e.cast)enemyWindup(c,e,t,g.reducedMotion);
@@ -1815,6 +1826,7 @@ export function paint(canvas,map,g,w,h,view=null){
   if(jumping)hero(c,g,lights);
   const visibility=jumping?0:heroVisibility(g);
   if(visibility>.01)hero(c,g,lights,visibility);
+  if(g.bounty)vulnerabilityFx(c,g);
   if(g.arena)arenaFlare(c,g,decal,line,lettering);
   numbers(c,g,view,{x,y,vw,vh});
   if(g.arena)arenaMotes(c,g,x,y,vw,vh);

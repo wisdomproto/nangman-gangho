@@ -8,7 +8,7 @@ export const unlocks={
   fortunes:{chapter:7,name:'기연록',tip:'기본 전장에서 사냥하면 특별한 인연을 만날 수 있어요.'},
   pass:{chapter:8,name:'강호행 · 험로',tip:'강호행에서 더 강한 적에게 도전하고 개인 기록을 세워 보세요.'},
   awakening:{chapter:9,name:'최상급 무공 각성',tip:'각성 대상 무공은 Lv.5부터 전투 효과가 한 단계 올라요.'},
-  asura:{chapter:10,name:'잔당 추적전 · 강호행 수라',tip:'강호에서 매주 바뀌는 마교 잔당 세 명에게 도전하세요.'}
+  asura:{chapter:10,name:'잔당 추적전 · 강호행 수라',tip:'잔당을 추적해 마혼석을 얻고 새 장비를 만드세요.'}
 };
 export const journeyModes=['stroll','pass','asura'];
 export const accessible=(p,key)=>!!unlocks[key]&&cleared(p)>=unlocks[key].chapter*10;
@@ -29,7 +29,7 @@ const tours={
   fortunes:['기연록 보기','기연록 열기','강호 → 기연록','기본 전장에서 사냥하다 초대가 나타나면 눌러 보세요. 기연록에서 만난 인연과 받은 효과를 다시 볼 수 있어요.'],
   pass:['험로 살펴보기','험로 보기','강호 → 강호행 → 험로','유람보다 적이 강해져요. 도중에 체력을 회복할지, 비급을 더 얻을지 고르며 이번 주 최고 기록에 도전하세요.'],
   awakening:['각성 알아보기','무공 보기','무공 → 각성 대상 무공','상급 무공 18종은 무공 Lv.5부터 위력이 한 단계 올라요. 일부는 편성마다 집중과 광역 중 하나를 고를 수 있어요.'],
-  asura:['잔당 추적전 보기','추적전 열기','강호 → 잔당 추적전','매주 세 명의 약점을 공략해 칭호와 외형을 얻으세요. 강호행에도 가장 어려운 수라가 열렸어요. 2회차에도 주간 기록이 유지돼요.']
+  asura:['잔당 추적전 보기','추적전 열기','강호 → 잔당 추적전','매주 잔당 세 명을 쓰러뜨리면 마혼석을 총 4개 얻어요. 장비 → 제작에서 원하는 부위를 만드세요. 강호행 수라도 열렸어요. 2회차에도 주간 기록이 유지돼요.']
 };
 export const tourFor=key=>tours[key];
 export function queueUnlock(p,stage){

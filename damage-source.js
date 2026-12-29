@@ -1,3 +1,4 @@
+import {gearArts} from './gear-arts.js';
 import {scrolls} from './journey.js';
 import {pairs} from './links.js';
 import {books} from './codex.js';
@@ -16,6 +17,7 @@ export function source(id,impact){
 }
 export function sourceName(key,p,style){
   const [kind,id]=key.split(':');
+  if(kind==='set')return gearArts[id].name;
   if(kind==='journey')return scrolls[id].name;
   if(kind==='art')return books[id].name;
   if(kind==='pair')return pairs.find(q=>q.id===Number(id)).name;

@@ -1,3 +1,4 @@
+import {drawSetShot,drawSetBurst,setAura} from './set-art.js';
 import {duelPosition} from './duel.js';
 import {rivalSprite,rivalPose} from './rival-art.js';
 import {windBlades,drawLink} from './link-art.js';
@@ -1039,6 +1040,8 @@ function drawFx(c,f,t,g){
   const stamp=(row,w,h,frame,x=0,y=0,alpha=fade)=>decal(c,x,y,w,h,'forces',4,row,frame,alpha);
   c.save();c.translate(f.x,f.y);
   switch(f.type){
+    case 'setBurst':drawSetBurst(c,f,a,u,decal,g.reducedMotion);break;
+    case 'setShot':drawSetShot(c,f,a,u,decal,g.reducedMotion,lit['gold-dragon'],lit['dragon-hunt'].sheet);break;
     case 'itinerant':drawJourney(c,f,a,u,decal,g.reducedMotion);break;
     case 'moonBlade':{
       if(f.group!==g.lane?.group)break;
@@ -1758,6 +1761,8 @@ export function paint(canvas,map,g,w,h,view=null){
   // The tail sweeps behind the caster, above the enemy sprites.
   const trailStyle=g.p.journey?.trail;
   const aura=g.p.bounty?.aura;
+  const outfit=!g.preview&&g.outfit,quiet=aura!=null||trailStyle!=null;
+  if(outfit)setAura(c,outfit.art,g.hero.x,g.hero.y,t,false,outfit.pulse,g.reducedMotion,quiet);
   if(aura!=null&&!g.preview)mantle(c,aura,g.hero.x,g.hero.y-(g.p.ride===4?0:23),t,g.reducedMotion);
   if(trailStyle!=null)regalia(c,trailStyle,g.hero.x,g.hero.y,t,false,g.reducedMotion);
   const dragons=g.fx.filter(f=>f.type==='dragon'&&!f.done);
@@ -1780,6 +1785,7 @@ export function paint(canvas,map,g,w,h,view=null){
     if(!jumping)hero(c,g,lights);
   }
   c.imageSmoothingQuality='low';
+  if(outfit)setAura(c,outfit.art,g.hero.x,g.hero.y,t,true,outfit.pulse,g.reducedMotion,quiet);
   if(trailStyle!=null)regalia(c,trailStyle,g.hero.x,g.hero.y,t,true,g.reducedMotion);
   for(const f of g.fx)if((f.type==='fade'||f.type==='mist')&&canSee(f))drawFx(c,f,t,g);
   for(const f of g.fx){

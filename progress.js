@@ -1,3 +1,4 @@
+import {gearArts,setOwned,relics,isRelic,firstRelic} from './gear-arts.js';
 import {accessible} from './chapter-unlocks.js';
 import {worldAlert} from './village.js';
 import {readBounty} from './bounty.js';
@@ -20,12 +21,7 @@ export {parts,powerNames,trainingMax,forgeMax,forgeNames,forgeState,forgeStep,dr
 // IDs 0–5 are the original items. Each additional family occupies six IDs
 // in the same order, so saved equipment never changes its meaning.
 // Append after the original 18 IDs so inventory and pending draws stay valid.
-const extraSets=[
-  ['운학',5],['취우',1],['청학',2],['월영',3],['금우',0],['단학',2],
-  ['맹호',0],['벽호',4],['뇌호',2],['자전',0],['천뢰',3],['적뢰',4],
-  ['연심',1],['청련',4],['빙련',5],['묘련',1],['금강',4],['겁화',0]
-];
-const extraNames=(...suffix)=>extraSets.map(([name],i)=>name+suffix[gearSeries(i)]);
+const extraNames=(...suffix)=>gearArts.slice(18,firstRelic).map(({set},i)=>set+suffix[gearSeries(i)]);
 export const gear=[
   ['목검','청강검','금사검','현철검','의천검','천룡검',
     '환도','청월도','빙하도','귀영도','용아도','홍련도',
@@ -40,14 +36,19 @@ export const gear=[
     '철인환','죽인환','해인환','월인환','제왕인환','봉인환',
     '깃털반지','연화반지','파도반지','월광반지','천익반지','불새반지',...extraNames('지환','인환','반지')]
 ];
+// Draws, gate drops and fusion use the original 36 IDs. The workshop
+// appends its unique, non-consumable pieces only to the equipment catalog.
+export const equipment=gear.map((row,s)=>row.concat(relics.map(r=>r[s+1])));
 export const forgePart=i=>i<4?i:0;
 export function forgeDisplay(p,i){
   const s=forgePart(i),worn=forgeIndex(s,p.wear[s])===i;
   const match=id=>forgeIndex(s,id)===i;
-  const id=worn?p.wear[s]:gearOrder.findLast(g=>match(g)&&p.bag[s][g])??gearOrder.find(match);
+  const id=worn?p.wear[s]:equipmentOrder.findLast(g=>match(g)&&p.bag[s][g])??gearOrder.find(match);
   return {s,id,worn,owned:!!p.bag[s][id]};
 }
 export const gearOrder=gear[0].map((_,id)=>id).sort((a,b)=>gearGrade(a)-gearGrade(b));
+const equipmentOrder=gearOrder.concat(relics.map((_,i)=>i+firstRelic));
+export const inventoryOrder=p=>accessible(p,'asura')?equipmentOrder:gearOrder;
 export const mythicFusionLevel=140;
 export const canFuse=(id,count,level)=>count>=3&&gearGrade(id)<grades.length-1&&
   (gearGrade(id)!==grades.length-2||level>=mythicFusionLevel);
@@ -155,7 +156,10 @@ export function restore(){
         return [...known,...Array(8).fill(null)].slice(0,8);
       });
     }
-    p.bag=gear.map((names,s)=>names.map((_,id)=>p.bag[s]?.[id]??0));
+    const made=accessible(p,'asura')&&p.bag.some(row=>row.length>firstRelic);
+    p.bag=(made?equipment:gear).map((names,s)=>names.map((_,id)=>
+      isRelic(id)?Number(p.bag[s]?.[id]===1):p.bag[s]?.[id]??0));
+    p.wear=p.wear.map((id,s)=>isRelic(id)&&!p.bag[s][id]?0:id);
     p.pages=books.map((_,i)=>p.pages[i]??0);
     p.owned=books.map((_,i)=>p.owned[i]??0);
     if(prior.owned&&!prior.school){
@@ -242,7 +246,7 @@ export const ranks=[0,2,5,10,30,60,100];
 export function trialWeapon(p,path){
   const s=examState(p,path).school,match=g=>gearLine(g)===s.family;
   if(match(p.wear[0]))return {id:p.wear[0],label:'착용 중'};
-  const owned=gearOrder.findLast(g=>match(g)&&p.bag[0][g]>0);
+  const owned=inventoryOrder(p).findLast(g=>match(g)&&p.bag[0][g]>0);
   return {id:owned??s.family*grades.length,label:owned===undefined?'시험용 대여':'시험 중 장착'};
 }
 export function prepareExam(p,path){
@@ -346,14 +350,9 @@ export const gearNames=['공격력','최대 체력','재사용 가속','치명�
 export const forgeValue=(p,i,level=p.forge[i])=>[3,4,2,5][forgePart(i)]*level*(10+p.forgeBreaks)/10;
 export const gearPercent=(i,id,p)=>[18,16,6,10][i]*gearGrade(id)+(p?forgeValue(p,forgeIndex(i,id)):0);
 // One matching piece in each slot. Set membership is independent of slot enhancement.
-const setData=[
-  ['수련',1],['청운',5],['비룡',2],['자하',0],['봉황',1],['천명',0],
-  ['철혈',1],['청린',4],['빙혼',2],['귀영',3],['일륜',0],['홍련',2],
-  ['나한',4],['죽림',5],['설화',3],['자련',1],['금룡',2],['천익',0],...extraSets
-];
-export const setName=id=>setData[id][0];
+export const setName=id=>gearArts[id].set;
 export function setSkill(id,wear){
-  const [name,stat]=setData[id],grade=gearGrade(id);
+  const {set:name,stat}=gearArts[id],grade=gearGrade(id);
   const count=wear.filter(piece=>piece===id).length;
   const steps=[1,2,4,6].map(n=>Math.round((grade+1)*n*[6,10,9,2,2.5,5][stat])/10);
   return {id,name,stat,steps,count,value:steps[count-1]||0};
@@ -427,7 +426,7 @@ export function stats(p){
 function highest(row,current){
   // Keep a current piece if it ties for first. For new upgrades use the catalog order.
   let best=-1;
-  for(const id of gearOrder){
+  for(const id of equipmentOrder){
     if(!row[id])continue;
     if(best<0||gearGrade(id)>gearGrade(best)||id===current)best=id;
   }
@@ -441,8 +440,25 @@ export function best(p){
   if(changed){p.wear=next;storeObsoleteDrop(p)}
   return changed;
 }
+export function craftRelic(p,slot,id,commit=save){
+  if(!accessible(p,'asura')||!isRelic(id)||!Number.isInteger(slot)||!parts[slot]||
+    p.bag[slot][id]||!Number.isSafeInteger(p.bounty.souls)||p.bounty.souls<1)return false;
+  const bag=equipment.map((row,s)=>row.map((_,n)=>p.bag[s][n]??0));
+  bag[slot][id]=1;
+  const bounty={...p.bounty,souls:p.bounty.souls-1};
+  if(!commit({...p,bag,bounty}))return false;
+  Object.assign(p,{bag,bounty});
+  return true;
+}
+export function equipSet(p,id){
+  if(isRelic(id)&&!accessible(p,'asura'))return false;
+  if(!Number.isInteger(id)||!gearArts[id]||setOwned(p,id)!==4||p.wear.every(item=>item===id))return false;
+  p.wear=parts.map(()=>id);
+  storeObsoleteDrop(p);
+  return true;
+}
 export function equip(p,i,id){
-  if(!p.bag[i]?.[id])return false;
+  if(!p.bag[i]?.[id]||isRelic(id)&&!accessible(p,'asura'))return false;
   p.wear[i]=id;storeObsoleteDrop(p);return true;
 }
 export function fusionPlan(p){

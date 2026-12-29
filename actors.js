@@ -100,7 +100,7 @@ export function rider(c,skin,ride,time,angle,stride=0,moving=false,motion=null){
   }else if(motion)frame=motion.frame;
   cell(c,skins[skin].id,row,frame,x+(motion?.x||0),base+(motion?.y||0)-bounce*.24,size,sign,tilt);
 }
-export function avatar(canvas,skin,ride,time=0,kind='full',direction=Math.PI/4){
+export function avatar(canvas,skin,ride,time=0,kind='full',direction=Math.PI/4,aura=null){
   const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
   c.clearRect(0,0,w,h);c.save();
   c.imageSmoothingQuality='high';
@@ -108,7 +108,9 @@ export function avatar(canvas,skin,ride,time=0,kind='full',direction=Math.PI/4){
   if(kind==='full'){
     const k=Math.min(w/128,h/130);
     c.scale(k,k);c.translate(0,ride===4?35:48);shadow(c,0,2,32);
+    if(aura)aura(c,false);
     rider(c,skin,ride,time,direction);
+    if(aura)aura(c,true);
   }else{
     const k=Math.min(w,h)/100;c.scale(k,k);
     if(kind==='mount'&&ride<4)cell(c,'mounts',ride,0,0,34,ride===0?59:71);

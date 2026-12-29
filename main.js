@@ -1,3 +1,4 @@
+import {setDemo} from './set-demo.js';
 import {fitViewport,appMode,installed,touchScreen} from './viewport.js';
 import {bountyMenu} from './bounty-ui.js';
 import {targets as remnants} from './bounty.js';
@@ -56,11 +57,12 @@ const p=restore(),view=$('view'),cover=$('cover'),canvas=$('field');
 const overlay=$('overlay'),content=$('content'),panel=$('panel');
 let battle=null,modal='',lastTime=0,accum=0,w,h,scale,ready=false,announcement=0;
 let draft,preview,pointer=null,afterScene=null,demoTick=null,repeatDemo=null;
-const menus=createMenus({p,show,refresh,sound,say,exit:close,
+const menus=createMenus({p,show,refresh,sound,say,exit:close,openBounty:()=>bounties.home(null),
   launchExam(run){
     announcement=0;battle.begin(true,true,run);close();
   },
   demo(i,variant,mode){
+    if(mode==='set'){demoTick=setDemo($('setReel'),p,i);demoTick(0);return}
     repeatDemo=()=>{silenceArts();demoTick=practice(i,variant,mode);demoTick(0)};
     repeatDemo();
   }});
@@ -111,7 +113,7 @@ const journey=journeyMenu({p,show,content,save,say,sound,refresh,back:()=>events
   announcement=0;battle.begin(true,true,d);close();hud();
 }});
 const bountyHud=bountyControls($('bountyCue'),()=>modal?null:battle);
-const bounties=bountyMenu({p,show,content,save,say,sound,refresh,launch:async d=>{
+const bounties=bountyMenu({p,show,content,save,say,sound,refresh,workshop:()=>menus.home('gear','craft'),launch:async d=>{
   const request=++raidRequest;
   try{
     await loadChief(d.map);
@@ -862,7 +864,7 @@ function ending(){
     (p.round+1)+'회차 도전',()=>{
       p.step=0;p.round++;p.won=false;p.read=[];save(p);
       crossGate(()=>{battle.begin(true);introduce()});
-    },'강호에서 마교 잔당 추적전과 강호행 수라에 도전할 수 있어요. 다음 회차에도 무공, 장비, 레벨과 금화는 유지돼요.');
+    },'마교 잔당 추적전과 강호행 수라가 열렸어요. 잔당을 쓰러뜨리면 마혼석으로 새 장비를 만들 수 있어요. 다음 회차에도 무공, 장비, 레벨과 금화는 유지돼요.');
 }
 const gateButton=$('passage'),gateCanvas=gateButton.querySelector('canvas');
 let passage=null;

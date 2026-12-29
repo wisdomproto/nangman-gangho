@@ -1,3 +1,4 @@
+import {isRelic,relicSeries} from './gear-arts.js';
 import {advanced,artRate,studyPaths,pathRanks,tier,bookProgress} from './masters.js';
 import {accessible} from './chapter-unlocks.js';
 import {cleared} from './career.js';
@@ -145,8 +146,8 @@ export const enemies=[
 // Shared advancement rules for the player, the menus and the next order.
 export const grades=['일반','고급','희귀','영웅','전설','신화'];
 
-export const gearGrade=id=>id%grades.length;
-export const gearSeries=id=>Math.floor(id/grades.length);
+export const gearGrade=id=>isRelic(id)?grades.length-1:id%grades.length;
+export const gearSeries=id=>relicSeries(id)??Math.floor(id/grades.length);
 export const gearLine=id=>gearSeries(id)%3;
 export const variantOffset=3*grades.length;
 export const forgeIndex=(s,id)=>s||[0,4,5][gearLine(id)];

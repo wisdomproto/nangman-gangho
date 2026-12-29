@@ -1,3 +1,4 @@
+import {syncSet,setCast,setContact,stepSpirit} from './set-combat.js';
 import {travelLoadout,scrolls} from './journey.js';
 import {createTravel,travelCast,travelContact,travelRetort} from './journey-combat.js';
 import {sameFormation,newPhase,finishPhase,presetFor,routeOf,trackDamage} from './tactics.js';
@@ -45,7 +46,9 @@ export class Battle{
     this.loadout=preset===this.p.preset?this.p:{...this.p,preset};
     if(this.travel)this.loadout=travelLoadout(this.loadout,this.trial);
     this.links=activePairs(this.loadout);
-    this.status=stats(examProfile(this.loadout,this.trial));
+    const equipped=examProfile(this.loadout,this.trial);
+    this.status=stats(equipped);
+    syncSet(this,equipped.wear);
     if(this.travel?.picks.has(8))this.status.resist*=.8;
     if(this.phase&&this.route==='hunt'&&!sameFormation(this)){
       this.phase=newPhase(this,this.time);
@@ -65,6 +68,7 @@ export class Battle{
   begin(reset=false,challenge=false,trial=null,intro){
     this.trial=trial;this.bounty=createBounty(trial);this.travel=createTravel(trial);this.linkPulse=null;
     this.route=routeOf(challenge,trial);this.phase=null;this.lastReport=null;
+    this.outfit=null;this.setReady=this.time;this.setSeed=739;
     this.moonCount=0;this.moonReady=0;this.nextPulse=0;this.pet=null;
     this.signatureCast=null;this.signatureReady=this.time;this.nextSignatureScan=0;
     this.hunt=null;this.lane=null;this.arena=null;this.reason='';this.refresh();
@@ -163,6 +167,7 @@ export class Battle{
       this.visual('name',h,Math.max(.74,wind+.34),{txt:(this.style?.repeating?'환술 · ':'')+star+(link?.name??title),action});
     }
     this.cooldown=at+wind+Math.max(hold,delay);
+    setCast(this,action);
     if(this.travel)travelCast(this,action);
     followArt(this,action);
     aidFromCave(this,action);
@@ -316,12 +321,12 @@ export class Battle{
     if(e.camp)e.camp.awake=true;
     if(!dot){
       react(this,e,type,crit,impact,strikeHeight(e));
-      if(!impact?.iceBreak&&!impact?.discipline)onContact(this,e,type,power,impact?.link);
-      if(!impact?.discipline&&!impact?.iceBreak)fistContact(this,e,crit);
-      this.sound('impact',type,e.x-this.hero.x);
+      if(!impact?.iceBreak&&!impact?.discipline)onContact(this,e,impact?.element??type,power,impact?.link);
+      if(impact?.setArt==null&&!impact?.discipline&&!impact?.iceBreak)fistContact(this,e,crit);
+      if(impact?.setArt==null)this.sound('impact',type,e.x-this.hero.x);
     }
     const label=this.text(e,String(raw),dot?'burn':shock?'shock':crit?'crit':'normal',undefined,impact?.sunIndex!==undefined);
-    label.mark=dot?'火':hitMark(type)||(shock?'雷':'');
+    label.mark=dot?'火':hitMark(impact?.element??type)||(shock?'雷':'');
     if((type===20||type===24)&&!dot)label.y=Math.min(label.y,this.hero.y-(this.p.ride===4?89:111));
     if((type===34||type===46)&&!dot)label.y=Math.min(label.y,e.y-(type===46?106:87));
     if(type===44&&!dot&&Math.abs(e.x-this.hero.x)<90&&Math.abs(e.y-this.hero.y)<102)
@@ -345,7 +350,8 @@ export class Battle{
         this.shake=7;
       }else if(!this.arena)this.notify(this.name+' 격노!',.9);
     }
-    if(this.travel)travelContact(this,e,type,power,impact);
+    if(this.travel&&impact?.setArt==null)travelContact(this,e,type,power,impact);
+    if(this.outfit)setContact(this,e,crit,impact);
     if(e.hp>0)return;
     // A phase change can rescue a boss. Celebrate only a confirmed defeat,
     // keeping the running total when a flurry lands the last hit.
@@ -796,7 +802,9 @@ export class Battle{
         this.visual('mist',f,.38,{warm:false,dir:f.dir,lift:38,size:81});
         f.nextSmoke=t+.05;
       }
-      if(f.type==='charge'&&this.hunt){
+      if(f.type==='setShot'&&f.rig){
+        stepSpirit(f,t,this.reducedMotion);
+      }else if(f.type==='charge'&&this.hunt){
         f.x=this.hero.x;f.y=this.hero.y;
       }else if(f.type==='beam'){
         stepRay(this,f,strikeHeight);

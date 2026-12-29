@@ -298,6 +298,11 @@
     "sha256": "f2fbb60697c0edacd2662ef9447f7dc61e7ad446b055da319d3527d5af4dced7",
     "versioned": true
   },
+  "gear-crests.webp": {
+    "bytes": 408032,
+    "sha256": "4f2c9782d54636ea29e390fcbe9156260473014ebd1517d60a4dcbedd09bd4a6",
+    "versioned": true
+  },
   "glacier.webp": {
     "bytes": 239668,
     "sha256": "fd38c2ce40de49d5b66c707be97bff784d4b5bccd24f0bd3cf08626dfbe6601b"
@@ -764,6 +769,11 @@
   "relic-break.webp": {
     "bytes": 438558,
     "sha256": "a03934fc2ab73684d2f4067d37a1b8c737e6ead3172e68d1c04be125670a1352",
+    "versioned": true
+  },
+  "relics.webp": {
+    "bytes": 484608,
+    "sha256": "0d9f2a593d7d66b88cd34eba9c739e18c047894faa4a9a3139cefa095397d4dd",
     "versioned": true
   },
   "remnants.webp": {

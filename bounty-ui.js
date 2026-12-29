@@ -9,8 +9,9 @@ const foot=(...buttons)=>'<div class="foot">'+buttons.join('')+'</div>';
 const stones=n=>`<span class="bountyStones"><i class="crystal"></i>소환석 ${n.toLocaleString('ko-KR')}개</span>`;
 const tag=title=>'〈'+title+'〉';
 const entry='마교 잔당 추적전';
+const souls=n=>`<span class="soulCount"><i class="soulOre"></i>마혼석 ${n}개</span>`;
 
-export function bountyMenu({p,show,content,say,sound,save,refresh,launch}){
+export function bountyMenu({p,show,content,say,sound,save,refresh,launch,workshop}){
   let selected=null,pending=null;
   function home(id=selected,error=''){
     if(!bountyOpen(p))return;
@@ -28,10 +29,11 @@ export function bountyMenu({p,show,content,say,sound,save,refresh,launch}){
         <div class="huntRow"><strong>${t.place} · ${t.name}</strong><span>45초</span></div>
         <p><b>${t.skill}</b>　${t.attack}</p>
         <div class="huntWeak"><b>약점　${t.cue}</b><p>${t.tip}</p><small>성공 시 3.2초간 기본 피해의 2.4배</small></div>
-        <div class="huntPrize">${best?'이번 주 최고 기록　'+time(best):'주간 첫 토벌　'+stones(prizeStones)}${has?'':'<br>칭호 '+tag(t.title)}</div>
+        <div class="huntPrize">${best?'이번 주 최고 기록　'+time(best):'주간 첫 토벌　'+stones(prizeStones)+' · '+souls(1)}${has?'':'<br>칭호 '+tag(t.title)}</div>
       </div>
       <div class="huntRow huntCollection"><span>${count===3?'이번 주 토벌 완료':s.clears<auras.length?'세 명 토벌 시 외형 획득<br><b>'+auras[s.clears]+'</b>':'외형 모두 획득'}</span>
         <button data-do="bounty:rewards" class="forgeLink">칭호 · 외형  ›</button></div>
+      <button class="workshopLink" data-do="bounty:craft">${souls(s.souls)}<small>세 명 토벌 시 1개 추가</small><b>장비 제작 ›</b></button>
       ${error?'<p class="huntError">'+error+'</p>':''}
       </div>`+foot('<button data-do="dungeons" class="go secondary">강호</button>',button('fight:'+selected,best?'기록 도전':'도전','green')));
   }
@@ -75,12 +77,12 @@ export function bountyMenu({p,show,content,say,sound,save,refresh,launch}){
     if(rotated)desc='이번 주 상대가 바뀌었어요. 지난주 기록과 보상은 남지 않아요.';
     else if(pending)desc='저장하지 못했어요. 저장 공간을 확보한 뒤 다시 눌러 주세요.';
     else if(r){
-      desc=[r.first?stones(r.bonus):'주간 최고 기록　'+time(r.best),r.title?'칭호 '+tag(t.title)+' 획득':'',
+      desc=[r.first?stones(r.bonus)+' · '+souls(r.earned):'주간 최고 기록　'+time(r.best),r.title?'칭호 '+tag(t.title)+' 획득':'',
         r.full?'이번 주 세 명 모두 토벌!':'',r.aura!==null?'새 외형　'+auras[r.aura]:''].filter(Boolean).join('<br>');
       refresh();sound(r.first?'up':'ui');
     }else desc=`<b>${t.cue}</b><p>${t.tip}</p>`;
     const actions=rotated?button('next','이번 주 추적전'):pending?button('discard','저장 포기','secondary')+button('save','다시 저장','green'):
-      button(won?'next':'home','추적전','secondary')+(won&&r.first?button('rewards','칭호 · 외형','green'):button('fight:'+t.id,'재도전','green'));
+      button(won?'next':'home','추적전','secondary')+(won&&r.first?button('craft','장비 제작','green'):button('fight:'+t.id,'재도전','green'));
     show('bounty',won?'토벌 성공':'추적 실패',`<div class="huntBoard">
       <div class="huntEnd ${won?'success':''}">${face(t.id)}<div>
         <small>${won?(r?.record?'이번 주 최고 기록':'토벌 완료'):detail.reason||'시간 초과'}</small><strong>${t.name}</strong>
@@ -94,6 +96,7 @@ export function bountyMenu({p,show,content,say,sound,save,refresh,launch}){
     if(!bountyOpen(p)||pending&&op!=='save')return;
     if(op==='save'&&pending)return result(pending.run,true,pending.detail);
     if(op==='home'||op==='next'||op==='select')return home(op==='home'?selected:op==='next'?null:id);
+    if(op==='craft')return workshop();
     if(op==='rewards')return collection();
     if(op==='title'||op==='aura'){
       if(!equipBounty(p,op,p.bounty[op]===id?null:id,save))return say('저장 공간을 확인해 주세요.');

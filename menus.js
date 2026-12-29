@@ -1,3 +1,6 @@
+import {bountyOpen} from './bounty.js';
+import {gearArts,fullSet,crest,setOwned,isRelic,firstRelic} from './gear-arts.js';
+import {setAura} from './set-art.js';
 import {tacticsNav} from './tactics-ui.js';
 import {formBadge,formPicker,formNote} from './awakening-ui.js';
 import {artForm,chooseForm,forms,paths as awakenings,directFactor,radiusFactor} from './awakening.js';
@@ -19,7 +22,7 @@ import {loadForms,avatar,cell,spiritSprite,loadArt,atlas} from './actors.js';
 import {loadDuel} from './duel-art.js';
 import {prepareSpirits} from './render.js';
 import {save,stats,tier,deck,activeDeck,openSlots,slotLevels,assigned,put,learn,levelXP,levelUp,huntLevel,nextHuntGate,huntRoom,xpBonus,xpPerArt,studyOrder,syllabus,bookGroups,artGrade,rankedArts,requirements,nextLesson,
- parts,gear,gearOrder,gearSeries,variantOffset,gearLine,gearGrade,gearBonus,mythicFusionLevel,gearNames,gearPercent,setName,setSkill,sets,grades,equip,best,recommended,combine,fusionPlan,salvage,salvageValue,
+ parts,equipment as gear,inventoryOrder,craftRelic,gearSeries,variantOffset,gearLine,gearGrade,gearBonus,mythicFusionLevel,gearNames,gearPercent,setName,setSkill,sets,grades,equip,equipSet,best,recommended,combine,fusionPlan,salvage,salvageValue,
  forgeFee,forgeOdds,enhance,optionFee,optionTables,optionLevel,optionGrade,paths,ranks,titles,friends,friendAvailable,cleared,fee,spare,train,roll,selectOptions,
  forgeIndex,forgeStep,forgeNames,forgeState,forgeDisplay,forgeValue,advanceForge,forgeAlerts,gearAlert,
  powerNames,trainingRate,trainingMax,canDraw,drawProgress,drawLevel,summonLevels,maxDrawLevel,drawCost,drawOdds,gradeOpensAt,
@@ -35,7 +38,9 @@ function artIcon(id,slotTag=null){
     ${glyph(books[id].icon)}${slotTag||''}</span>`;
 }
 const jewel=i=>`<span class="glyph jewel${i===12?' ore':''}" style="--x:${i%6*20}%;--y:${[55.4,75.6,97.9][Math.floor(i/6)]}%"></span>`;
+const soulCount=p=>`<span class="soulCount"><i class="soulOre"></i>마혼석 ${p.bounty.souls}개</span>`;
 const gearIcon=(s,id)=>{
+  if(isRelic(id))return `<span class="glyph relicArt" style="--cx:${(id-firstRelic)*20}%;--cy:${(s+1)*20}%"></span>`;
   const line=gearSeries(id),grade=gearGrade(id);
   if(line)return `<span class="glyph gearArt ${['','blade','fist','crane','tiger','lotus'][line]}" style="background-position:${grade*20}% ${s*100/3}%"></span>`;
   return s===3?jewel(grade):`<span class="glyph arsenal" style="background-position:${grade*20}% ${s*50}%"></span>`;
@@ -114,15 +119,17 @@ const oneBased=n=>(Math.floor((n-1)/10)+1)+'-'+((n-1)%10+1);
 const presetNames=['1','2','3'];
 const pursuitScenes=['분산 추적','표적 전환','집중 공격'];
 
-export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
+export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openBounty}){
   const body=document.getElementById('content'),panel=document.getElementById('panel');
   const back=document.getElementById('back'),pop=document.getElementById('flash');
   let route='',stack=[],timer,slot=0,dir=0,scene=0,animated=null,stamp='';
+  let setView=true,workshop=false,attunedAt=-Infinity;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let newLessons=[],replacing=[];
   let jobPath=1,jobTier=1,report=null;
   let fused=null,attribute=-1,beforeAscent=null;
   let branch=0,bookView=0,portraitAt=-1,mount=p.ride,skin=p.skin,ally=p.friend,viewing=false;
-  const dialogs=new Set(['gear','sets','art','source','rates','drawOptions','compare','forge','forgeHelp','merge',
+  const dialogs=new Set(['gear','autoWear','setStats','sets','art','source','rates','drawOptions','compare','forge','forgeHelp','merge',
     'guideInfo','ascended','exam','examEnd','examHelp','optionRates','fused','salvage','salvaged','collection','legacy','place','choose','learnable','links','pairPick']);
   const isDialog=key=>dialogs.has(key.split(':')[0]);
   const view=document.getElementById('view');
@@ -231,13 +238,17 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       }else cell(c,id===4?'cast':'foes',id===4?0:id-1,0,168,279,212);
     }else if(kind==='skin')avatar(canvas,id,p.ride,t,'skin');
     else if(kind==='mount')avatar(canvas,p.skin,id,t,'mount');
-    else avatar(canvas,kind==='outfit'?skin:p.skin,kind==='steed'?mount:p.ride,t,kind==='face'?'face':'full');
+    else if(kind==='set'){
+      const art=gearArts[id],pulse=fullSet(p.wear)===art?attunedAt:-Infinity;
+      avatar(canvas,p.skin,p.ride,t,'full',Math.PI/4,(c,front)=>setAura(c,art,0,0,t,front,pulse,reduced.matches));
+    }else avatar(canvas,kind==='outfit'?skin:p.skin,kind==='steed'?mount:p.ride,t,kind==='face'?'face':'full');
   }
   function screen(section,title,top,center,foot='',classes=''){
     const page=`<div class="dojo ${classes}">${top?`<div class="pin">${top}</div>`:''}<div class="shelf">${center}</div>${foot?`<div class="rail">${foot}</div>`:''}</div>`;
     if(isDialog(route)){
       showDialog(title,page);mountFlames(dialog);
       for(const c of dialog.querySelectorAll('[data-portrait]'))paintAvatar(c,0);
+      animated=dialog.querySelector('.setShowcase .animated')||animated;
       stamp='';sync(0);return;
     }
     viewing=true;panel.dataset.school=section;panel.dataset.page=route.split(':')[0];
@@ -298,7 +309,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     reset();dir=0;scene=0;
     if(section==='character')attribute=-1;
     if(section==='book'&&mainJob(p).event==='arts')bookView=0;
-    if(section==='gear'){slot=0;ally=p.friend;mount=p.ride}
+    if(section==='gear'){setView=true;workshop=shortcut==='craft'&&bountyOpen(p);slot=0;ally=p.friend;mount=p.ride}
     navigate(({character:'char:0',gear:'armory',book:'library',shop:'market',profile:'profile'})[section]);
     // Field shortcuts return directly to the field without resolving a pending drop.
     if(section==='gear'&&shortcut==='spirit'){ally=spiritFriend;navigate('friend',true)}
@@ -363,6 +374,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       case 'mount':dress(true);break;
       case 'friend':partner();break;
       case 'armory':armory();break;
+      case 'autoWear':autoWear();break;
       case 'forge':forge();break;
       case 'forgeHelp':forgeHelp();break;
       case 'merge':merge();break;
@@ -370,7 +382,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       case 'salvage':salvageInfo(i,j);break;
       case 'salvaged':salvageResult(i,j);break;
       case 'gear':gearInfo(i,j);break;
-      case 'sets':setPanel(i);break;
+      case 'sets':case 'setStats':setPanel(i,page==='sets');break;
       case 'collection':collection(i||0);break;
       case 'source':source(i);break;
       case 'library':library();break;
@@ -404,6 +416,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       ['치명타 확률',pct(s.crit)],['치명타 피해',pct(s.critPower)],['피해 감소',pct(1-s.resist)],
       ['이동 속도',Math.round(s.speed)],['경공 재사용',Number(s.dash.toFixed(2))+'초'],
       ['전직 효과','공격력 · 체력 +'+careerBonus(p,gearLine(p.wear[0])).total+'%']];
+    const activeSet=fullSet(p.wear);
+    if(activeSet)fields.push([activeSet.set+' 세트',activeSet.name+' · 발동 중']);
     if(hasFortune(p,'cave'))fields.push(['숨은 무공','잔월비검 · 자동 발동']);
     if(hasFortune(p,'doctor'))fields.push(['체질','청명지체']);
     if(p.friend)fields.push(['동행',friends[p.friend][0]]);
@@ -652,34 +666,84 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
   // The same two-character seal follows a set across every equipment slot.
   const seal=id=>`<span class="setMark grade${gearGrade(id)}">${setName(id)}</span>`;
   const equipBox=(s,g)=>`<span class="slotArt grade${gearGrade(g)}">${gearIcon(s,g)}${seal(g)}<b>+${p.forge[forgeIndex(s,g)]}</b></span>`;
-  function armory(){
-    const plan=fusionPlan(p),g=p.wear[slot],bag=p.bag[slot],suggested=recommended(p);
-    const better=suggested.map((id,s)=>id!==p.wear[s]);
-    const equipped=p.wear.map((id,s)=>`<button class="standItem pos${s}" data-menu="inspect:${s}:${id}"
-      aria-label="${parts[s]} · ${gear[s][id]} +${p.forge[forgeIndex(s,id)]} · ${setName(id)} 세트">${equipBox(s,id)}</button>`);
-    const badges=[...new Set(p.wear)].map(id=>{
-      const a=setSkill(id,p.wear);
-      return `<button class="setSeal grade${gearGrade(id)}" data-menu="sets:${id}"
-        aria-label="${a.name} 세트 ${a.count}부위 · ${powerNames[a.stat]} ${powerText(a.stat,a.value)}">${seal(id)}<b>${a.count}/4</b></button>`;
-    }).join('');
-    const rack=`<div class="rack">${equipped.join('')}${face('full','','animated')}
-      <div class="seals" aria-label="세트 효과"><span>세트</span>${badges}</div>
-      ${btn('best','자동 장착','wearAuto'+(better.some(Boolean)?' notify':''),better.some(Boolean))}</div>`;
-    const tabs=`<div class="partTabs">${parts.map((name,s)=>`<button data-menu="part:${s}" aria-pressed="${slot===s}" aria-label="${name}">
-      ${gearIcon(s,0)}${better[s]?'<i>⬆</i>':''}</button>`).join('')}</div>`;
-    const inventory=`<div class="stock">${gearOrder.map(id=>{
-      const n=bag[id],worn=g===id,grade=gearGrade(id);
+  function wornNotice(before,notice){
+    const now=fullSet(p.wear);
+    if(before!==now&&now){
+      attunedAt=performance.now()/1000;
+      notice=now.set+' 세트 완성 · '+now.name+' 발동';
+    }else if(before&&!now)notice+=' · '+before.name+' 해제';
+    commit(notice);
+    if(before!==now&&now)active().querySelector('.activeCrest,.setPower')?.classList.add('setArrived');
+  }
+  function changeNotice(next,preview=false){
+    const old=fullSet(p.wear),active=fullSet(next);
+    if(old===active)return '';
+    return `<div class="switchSet">${preview?'장착 시':''}${old?`<b>${old.name} 해제</b>`:''}${active?`<strong>${active.name} 발동</strong>`:''}</div>`;
+  }
+  function autoWear(){
+    const next=recommended(p),after=stats({...p,wear:next}).strength,before=stats(p).strength;
+    const list=parts.map((name,s)=>`<span class="previewEquip">${equipBox(s,next[s])}${name}</span>`).join('');
+    screen('gear','자동 장착',head('자동 장착','높은 등급 우선'),
+      `<div class="wearSlots">${list}</div>`+block(line('전투력',fmt(before)+' → '+fmt(after))+changeNotice(next))+
+      note('지금 입고 있는 세트의 고유 효과와 오라가 해제돼요. 기존 장비는 가방에 남아요.'),
+      row(go('back','취소',true,'secondary')+go('applyBest','자동 장착')),'autoWear');
+  }
+  function outfitBook(craft=false){
+    const unlocked=bountyOpen(p);
+    const rows=gearArts.slice(craft?firstRelic:0,unlocked?gearArts.length:firstRelic).map(art=>({art,owned:setOwned(p,art.id),worn:setSkill(art.id,p.wear).count}));
+    rows.sort((a,b)=>Number(b.worn===4)-Number(a.worn===4)||b.owned-a.owned||b.worn-a.worn||gearGrade(b.art.id)-gearGrade(a.art.id));
+    const count=rows.filter(a=>a.owned===4).length;
+    const tabs=unlocked?`<div class="relicNav">
+      ${btn('craftList:'+Number(craft),craft?'‹ 전체 세트':'장비 제작 ›','forgeLink')}
+      ${craft?btn('goBounty',soulCount(p)+'　추적전 ›','soulLink'):soulCount(p)}</div>`:'';
+    return tabs+`<div class="stockHeading"><b>완성 ${count} / ${rows.length}</b><span>${craft?'세트 선택 후 원하는 부위를 눌러요':'4부위 장착 시 고유 효과 발동'}</span></div>`+
+      rows.map(({art,owned,worn})=>{
+        const {id,set,name,color}=art;
+        const pieces=parts.map((_,s)=>`<span class="${p.wear[s]===id?'on':p.bag[s][id]?'':'missing'}">${gearIcon(s,id)}</span>`).join('');
+        const status=worn===4?'발동 중':owned===4?'장착 가능':owned+' / 4';
+        return `<button class="setRow grade${gearGrade(id)}${isRelic(id)?' heirloom':''}${worn===4?' current':owned===4?' complete':!owned?' empty':''}" style="--qi:${color}" data-menu="sets:${id}"
+          aria-label="${set} 세트 · ${name} · ${owned}부위 보유 · ${worn}부위 장착${owned===4?' · '+status:''}">
+          ${crest(id)}<span class="setLabel">${set}<small>${name}</small></span>${pieces}<b>${status}</b><i>›</i></button>`;
+      }).join('');
+  }
+  function stock(g,bag){
+    const order=inventoryOrder(p);
+    const owned=order.filter(id=>bag[id]).sort((a,b)=>Number(b===g)-Number(a===g)||gearGrade(b)-gearGrade(a)||setOwned(p,b)-setOwned(p,a));
+    const grid=ids=>`<div class="stock">${ids.map(id=>{
+      const n=bag[id]??0,worn=g===id,grade=gearGrade(id);
       const status=worn?'착용 중':!n?'미보유':grade>gearGrade(g)?'장착 추천':'보유';
       return `<button class="piece grade${grade}${!n?' missing':worn?' worn':''}" data-menu="inspect:${slot}:${id}"
         aria-label="${grades[grade]} ${gear[slot][id]} · ${setName(id)} 세트 · ${status} ${n}개">
         <span class="stockArt">${gearIcon(slot,id)}${seal(id)}${n?`<em>${n}</em>`:''}${worn?'<i>장착</i>':''}</span></button>`;
     }).join('')}</div>`;
+    const missing=order.filter(id=>!bag[id]);
+    return `<div class="stockHeading"><b>보유 ${owned.length} / ${order.length}</b><span>장착 중 · 높은 등급순</span></div>`+
+      grid(owned)+(missing.length?`<div class="stockHeading"><b>미보유 ${missing.length}</b></div>`+grid(missing):'');
+  }
+  function armory(){
+    const plan=fusionPlan(p),g=p.wear[slot],suggested=recommended(p),art=fullSet(p.wear);
+    const better=suggested.map((id,s)=>id!==p.wear[s]);
+    const equipped=p.wear.map((id,s)=>`<button class="standItem pos${s}" data-menu="inspect:${s}:${id}"
+      aria-label="${parts[s]} · ${gear[s][id]} +${p.forge[forgeIndex(s,id)]} · ${setName(id)} 세트">${equipBox(s,id)}</button>`);
+    const badges=art?`<button class="activeCrest" data-menu="sets:${art.id}" style="--qi:${art.color}">
+      ${crest(art.id)}<span>${art.name}</span><b>4/4</b></button>`:[...new Set(p.wear)].map(id=>{
+      const a=setSkill(id,p.wear);
+      return `<button class="setSeal grade${gearGrade(id)}" data-menu="sets:${id}"
+        aria-label="${a.name} 세트 ${a.count}부위 · ${powerNames[a.stat]} ${powerText(a.stat,a.value)}">${seal(id)}<b>${a.count}/4</b></button>`;
+    }).join('');
+    const rack=`<div class="rack${art?' attuned':''}" style="--qi:${art?.color||'transparent'}">${equipped.join('')}${art?face('set',art.id,'animated'):face('full','','animated')}
+      <div class="seals" aria-label="세트 효과">${art?'':'<span>세트</span>'}${badges}</div>
+      ${btn('best','자동 장착','wearAuto'+(better.some(Boolean)?' notify':''),better.some(Boolean))}</div>`;
+    const tabs=`<div class="partTabs"><button data-menu="setView" aria-pressed="${setView}">${crest(art?.id??g)}세트</button>
+      ${parts.map((name,s)=>`<button data-menu="part:${s}" aria-pressed="${!setView&&slot===s}" aria-label="${name}">
+      ${gearIcon(s,p.wear[s])}${name}${better[s]?'<i>⬆</i>':''}</button>`).join('')}</div>`;
+    const inventory=setView?outfitBook(workshop):stock(g,p.bag[slot]);
     const actionBar=`<div class="armoryActions">${btn('forge:'+forgeIndex(slot,g),jewel(12)+'강화','smallAction'+(forgeAlerts(p).any?' notify':''))}
       ${go('merge','합성',!!plan.count,plan.count?'notify':'')}
       ${btn('collection',jewel(14)+'도감','smallAction')}</div>`;
     screen('gear','장비',rack+tabs,inventory,actionBar+gearTabs(0),'equipment');
   }
-  function setContents(id,selected=-1){
+  function setContents(id,selected=-1,reel=false){
     const a=setSkill(id,p.wear);
     const swap=selected>=0&&p.wear[selected]!==id&&p.bag[selected][id]>0;
     const old=swap?setSkill(p.wear[selected],p.wear):null;
@@ -689,15 +753,22 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         <span>${powerNames[a.stat]} ${powerText(a.stat,v)}</span>${current?'<i>적용 중</i>':next?'<i>장착 시</i>':''}</div>`;
     }).join('');
     const list=p.bag.map((bag,s)=>{
-      const worn=p.wear[s]===id;
-      return `<button data-menu="inspect:${s}:${id}" class="setPart grade${gearGrade(id)}${worn?' on':!bag[id]?' locked':''}"
-        aria-label="${gear[s][id]} ${worn?'장착 중':bag[id]?'보유':'미보유'}" ${selected===s?'disabled':''}>
-        ${gearIcon(s,id)}${worn?'<i>장착</i>':''}</button>`;
+      const worn=p.wear[s]===id,make=isRelic(id)&&!bag[id];
+      return `<button data-menu="inspect:${s}:${id}" class="setPart grade${gearGrade(id)}${worn?' on':make?' craftable':!bag[id]?' locked':''}"
+        aria-label="${gear[s][id]} ${worn?'장착 중':bag[id]?'보유':make?'제작':'미보유'}" ${selected===s?'disabled':''}>
+        ${gearIcon(s,id)}${worn?'<i>장착</i>':make?'<i>제작</i>':''}</button>`;
     }).join('');
+    const art=gearArts[id],active=a.count===4;
     const change=swap?`<div class="setChange">장착 시 ${seal(id)} ${a.count} → ${a.count+1}부위
       ${seal(old.id)} ${old.count} → ${old.count-1}부위</div>`:'';
-    return `<div class="setTitle">${seal(id)}<strong>세트</strong><span>${a.count} / 4부위 장착</span></div>
-      ${change}<div class="setSteps">${steps}</div><div class="setParts">${list}</div>`;
+    const power=`<div class="setPower${active?' lit':''}" style="--qi:${art.color}">
+      <div>${crest(id)}<span><strong>${art.name}</strong><small>${art.condition} · 재사용 ${art.cd}초</small></span>
+      <b>${active?'발동 중':swap&&a.count===3?'장착 시 발동':'4부위 효과'}</b></div>
+      <p>${art.description}</p></div>`;
+    const title=selected>=0?`<div class="setTitle">${seal(id)}<strong>세트</strong><span>${a.count} / 4부위 장착</span></div>`:'';
+    const info=reel?`<canvas width="812" height="420" id="setReel" aria-label="${art.name} 발동 시연"></canvas>`:
+      `<div class="setSteps">${steps}</div>`;
+    return title+change+power+`<div class="setParts">${list}</div>`+info;
   }
   function gearInfo(s,g){
     const current=p.wear[s],amount=p.bag[s][g],worn=current===g,index=forgeIndex(s,g);
@@ -708,28 +779,41 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const before=stats(p).strength,after=stats({...p,wear:next}).strength;
     const fusionHint=gearGrade(g)===grades.length-2&&p.level<mythicFusionLevel
       ?note('같은 장비 3개를 모으면 Lv.'+mythicFusionLevel+'부터 신화 장비로 합성할 수 있어요.'):'';
-    const detail=fusionHint+setContents(g,s)+`<div class="gearDiff">전투력　${fmt(before)}${!worn?` <b class="${after<before?'negative':''}">→ ${fmt(after)}</b>`:''}</div>`;
+    const detail=fusionHint+setContents(g,s)+changeNotice(next,!amount)+`<div class="gearDiff">${amount?'전투력':'장착 시 전투력'}　${fmt(before)}${!worn?` <b class="${after<before?'negative':''}">→ ${fmt(after)}</b>`:''}</div>`;
     const smith=forgeAlerts(p);
+    if(isRelic(g)&&!amount){
+      const spend=p.bounty.souls>0;
+      const action=spend?go('craft:'+s+':'+g,'마혼석 1개로 제작'):go('goBounty','추적전으로');
+      screen('gear',n,title,detail,`<div class="craftBalance">${soulCount(p)}<span>제작 후 직접 장착해요</span></div>`+
+        row(go('back','돌아가기',true,'secondary')+action),'pieceDetail crafting');
+      return;
+    }
     screen('gear',n,title,detail,row(go('salvage:'+s+':'+g,'여분 분해',!!salvageValue(p,s,g),'secondary')+
       go('forge:'+index,forgeNames[index]+' 강화',true,smith.ready||smith.available[index]?'green notify':'green')+
       go('wear:'+s+':'+g,worn?'장착 중':amount?'장착':'미보유',!!amount&&!worn,'')),'pieceDetail');
   }
-  function setPanel(id){
-    screen('gear','세트 효과','',setContents(id),note('같은 이름표가 붙은 장비를 서로 다른 부위에 장착하면 세트 단계가 올라가요.'),'pieceDetail');
+  function setPanel(id,reel){
+    const n=setOwned(p,id),next=parts.map(()=>id),worn=fullSet(p.wear)===gearArts[id];
+    const before=stats(p).strength,after=stats({...p,wear:next}).strength;
+    const hero=`<div class="setShowcase" style="--qi:${gearArts[id].color}">${face('set',id,'animated')}
+      <div><b>${setName(id)} 세트</b><small>${grades[gearGrade(id)]} · ${n} / 4부위 보유</small></div>
+      ${btn('setMode:'+id,reel?'능력치 보기':'▶ 발동 보기','setMode')}</div>`;
+    const action=worn?row(go('back','확인')):n===4?
+      `<div class="gearDiff">전투력　${fmt(before)} <b class="${after<before?'negative':''}">→ ${fmt(after)}</b></div>`+
+        changeNotice(next)+row(go('wearSet:'+id,'세트 장착')):
+      isRelic(id)?`<div class="craftBalance">${soulCount(p)}<span>부위당 1개</span></div>`+
+        (p.bounty.souls?note('원하는 부위의 ‘제작’을 누르세요.'):row(go('goBounty','추적전에서 마혼석 얻기'))):
+      note('완성까지 '+parts.filter((_,s)=>!p.bag[s][id]).join(' · ')+' 필요');
+    screen('gear','세트 효과',hero,setContents(id,-1,reel),action,'pieceDetail setDetails');
+    if(reel)demo(id,0,'set');
   }
   function collection(tab=0){
     const {pair,full}=sets(p.wear);
-    const summary=head('장비 도감',tab?'착용한 장비 기준':'공격력 +'+pair*4+'% · 체력 +'+full*8+'%')+
+    const summary=head('장비 도감',tab?'보유 부위순':'공격력 +'+pair*4+'% · 체력 +'+full*8+'%')+
       tabRow('catalog',['등급 보너스','세트 효과'],tab);
     let content;
     if(tab){
-      const byWear=gearOrder.slice().sort((a,b)=>setSkill(b,p.wear).count-setSkill(a,p.wear).count);
-      content=byWear.map(id=>{
-        const a=setSkill(id,p.wear);
-        const pieces=parts.map((_,s)=>`<span class="${p.wear[s]===id?'on':p.bag[s][id]?'':'missing'}">${gearIcon(s,id)}</span>`).join('');
-        return `<button class="gearFamily grade${gearGrade(id)}" data-menu="sets:${id}" aria-label="${a.name} 세트 ${a.count}개 착용">
-          ${seal(id)}${pieces}<b>${a.count} / 4</b><strong>›</strong></button>`;
-      }).join('');
+      content=outfitBook(workshop);
     }else{
       content='<div class="gradeList"><div><span>등급</span><span>착용</span><span>2부위 공격력</span><span>4부위 체력</span></div>'+
         grades.map((grade,k)=>{
@@ -738,7 +822,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
             <b class="${k===pair&&k?'on':''}">${k?'+'+k*4+'%':'—'}</b><b class="${k===full&&k?'on':''}">${k?'+'+k*8+'%':'—'}</b></div>`;
         }).join('')+'</div>';
     }
-    const footer=tab?'같은 이름표가 한 세트예요. 장착한 부위 수에 따라 효과가 달라져요.':'더 높은 등급도 포함해요. 각 열에서 달성한 최고 효과만 적용돼요.';
+    const footer=tab?'세트를 눌러 고유 효과와 오라를 확인하세요.':'더 높은 등급도 포함해요. 각 열에서 달성한 최고 효과만 적용돼요.';
     screen('gear','장비 도감',summary,content,note(footer),'gearCatalog');
   }
   function merge(){
@@ -776,7 +860,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     const help=warning?'착용 중인 장비도 합성돼요. 위의 착용 변경을 확인하세요.':
       single?'같은 장비 3개를 한 단계 높은 장비 1개로 합쳐요.':'모든 부위에 적용돼요. 만든 장비도 3개가 모이면 다시 합쳐요.';
     screen('gear','일괄 합성',summary,changes?changes+detail:note(p.level<mythicFusionLevel?'합성할 장비가 없어요. 신화 합성은 Lv.'+mythicFusionLevel+'부터 가능해요.':'합성할 수 있는 장비가 없어요.'),
-      (changes?note(help+(p.level<mythicFusionLevel?' 신화 합성은 Lv.'+mythicFusionLevel+'부터 열려요.':'')):'')+row(go('back','취소',true,'secondary')+go('combine',fmt(plan.count)+'회 합성하기',!!plan.count,plan.count?'green notify':'green')),
+      (changes?changeNotice(plan.wear)+note(help+(p.level<mythicFusionLevel?' 신화 합성은 Lv.'+mythicFusionLevel+'부터 열려요.':'')):'')+row(go('back','취소',true,'secondary')+go('combine',fmt(plan.count)+'회 합성하기',!!plan.count,plan.count?'green notify':'green')),
       'fusionPreview'+(single?' oneBatch':''));
   }
   function prizes(list){
@@ -1220,7 +1304,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
     }).join('');
     const delta=`<span class="drawDelta ${difference<0?'lower':''}">${signed(difference)}</span>`;
     const gold=saleValue(p,r);
-    const detail=block(line('전투력',fmt(before)+' → '+fmt(after)+'　'+delta)+setChanges);
+    const detail=block(line('전투력',fmt(before)+' → '+fmt(after)+'　'+delta)+setChanges)+changeNotice(wear);
     const buttons=go('decide:sell','판매<small>+'+fmt(gold.gold)+'냥'+(gold.xp?' · 경험치 +'+gold.xp:'')+'</small>',true,'')+
       go('decide:keep','보관',true,'secondary')+go('decide:equip',worn===id?'장착 중':'장착',worn!==id);
     screen('shop','장비 비교',top,change+detail,row(buttons),'drawCompare');
@@ -1391,21 +1475,52 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
       case 'eqpage':
         ally=p.friend;mount=p.ride;
         navigate(['armory','friend','mount'][i],true);return;
-      case 'part':case 'forgeSlot':slot=i;render(0);return;
+      case 'craftList':workshop=bountyOpen(p)&&i===0;render(0);return;
+      case 'goBounty':if(bountyOpen(p))openBounty();return;
+      case 'craft':{
+        if(route!=='gear:'+i+':'+j||!isRelic(j)||p.bag[i]?.[j])return;
+        if(!craftRelic(p,i,j)){info('제작하지 못했어요. 마혼석과 저장 공간을 확인하세요.');return}
+        refresh();sound('rare');
+        if(stack.at(-1)?.route==='sets:'+j||stack.at(-1)?.route==='setStats:'+j)previous();
+        else render(0);
+        active().querySelector('.setParts .setPart:nth-child('+(i+1)+')')?.classList.add('setArrived');
+        info(gear[i][j]+' 제작 완료'+(setOwned(p,j)===4?' · 세트 완성':''));
+        return;
+      }
+      case 'setView':setView=true;render(0);return;
+      case 'part':setView=false;slot=i;render(0);return;
+      case 'forgeSlot':slot=i;render(0);return;
       case 'inspect':navigate('gear:'+i+':'+j,route.startsWith('gear:'));return;
-      case 'inventory':navigate('armory',false,{slot:i});return;
+      case 'inventory':setView=false;navigate('armory',false,{slot:i});return;
       case 'seek':navigate('market');return;
       case 'returnArt':{
         const index=stack.findLastIndex(entry=>entry.route==='art:'+i);
         if(index>=0){stack.length=index+1;previous()}
         return;
       }
-      case 'best':{
+      case 'best':case 'applyBest':{
+        const before=fullSet(p.wear);
+        if(op==='best'&&before&&before!==fullSet(recommended(p)))return navigate('autoWear');
+        if(op==='applyBest'&&route!=='autoWear')return;
         const count=best(p);
-        if(count)commit(count+'부위 자동 장착 완료');
+        if(route==='autoWear')previous();
+        if(count)wornNotice(before,count+'부위 자동 장착 완료');
         return;
       }
-      case 'wear':if(equip(p,i,j))commit(gear[i][j]+' 장착');return;
+      case 'wear':{
+        const before=fullSet(p.wear);
+        if(equip(p,i,j))wornNotice(before,gear[i][j]+' 장착');
+        return;
+      }
+      case 'setMode':navigate((route==='sets:'+i?'setStats:':'sets:')+i,true);return;
+      case 'wearSet':{
+        const before=fullSet(p.wear);
+        if((route==='sets:'+i||route==='setStats:'+i)&&equipSet(p,i)){
+          if(stack.at(-1)?.route==='armory'){stack.at(-1).y=0;previous()}
+          wornNotice(before);
+        }
+        return;
+      }
       case 'combine':{
         if(route!=='merge')return;
         const plan=fusionPlan(p);
@@ -1514,9 +1629,12 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam}){
         const r=p.summon.pending;
         if(!r||route!=='compare')return;
         const name=gear[r.slot][r.id],value=saleValue(p,r);
+        const before=fullSet(p.wear);
         if(!auto.decide(a)){info('저장 공간을 확인해 주세요');return}
         sound(a==='equip'?'equip':'up');
-        const message=a==='equip'?name+' 장착 · 기존 장비 보관':a==='keep'?name+' 보관':
+        const after=fullSet(p.wear);
+        const change=before!==after?(after?after.name+' 발동':before.name+' 해제'):'기존 장비 보관';
+        const message=a==='equip'?name+' 장착 · '+change:a==='keep'?name+' 보관':
           name+' 판매 · +'+value.gold+'냥'+(value.xp?' · 경험치 +'+value.xp:'');
         if(auto.run?.active){
           elapsed=0;exit();say(message+' · 자동 소환 재개');

@@ -1461,7 +1461,7 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 #view.short .giftDays{margin:9px 0}
 #view.portrait.menuOpen #panel[data-page=char]:not([data-branch="3"]){--height:808px}
 #view.portrait.menuOpen #panel[data-page=library]{--height:815px}
-#view.portrait.menuOpen #panel[data-page=armory]{--height:752px}
+#view.portrait.menuOpen #panel[data-page=armory]{--height:854px}
 #view.portrait .dojo .rail>.switches .pickTab,
 #view.portrait .activity :is([data-do^="claim"],[data-do^="trial:"],[data-do^="extraKey:"],[data-do^="rivals"]),
 #view.portrait .dojo :is([data-menu^="forge:"],[data-menu="merge"],[data-menu="collection"]){min-height:var(--control)}
@@ -2000,3 +2000,99 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 .gatePay,.gatePay span{display:flex;align-items:center;gap:4px}
 .gatePay{column-gap:14px;color:white;flex-wrap:wrap}
 .gatePay .drop{height:23px;width:23px}
+
+/* Equipment crests are separate from the grade colour around the four pieces. */
+.gearCrest{display:inline-block;flex:none;width:43px;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 2px #432028,0 0 0 3px #f4c271;
+ background:#0c0a1a url('/murim/art/gear-crests.webp') var(--cx) var(--cy)/600% 600% no-repeat}
+.hallSource .gearCrest,.hallLive .gearCrest{width:32px}
+#view .equipment .rack.attuned{background:radial-gradient(ellipse at 50% 31%,color-mix(in srgb,var(--qi) 35%,transparent),transparent 45%),
+ linear-gradient(#1e183a7d,#291932b0),url('/murim/art/wide.webp') 0 69%/246% auto;border-color:#583425}
+#view .equipment .rack.attuned .doll{top:-12px}
+.equipment .activeCrest{display:flex;position:relative;gap:8px;align-items:center;font-size:20px;white-space:nowrap;
+ background:linear-gradient(115deg,#261329,#362337 70%,#1e1023);border:2px solid #ffd77b;border-radius:22px;color:#fff5d3;
+ padding:2px 11px 2px 3px;box-shadow:0 2px 0 #4c271d,0 0 14px color-mix(in srgb,var(--qi) 63%,transparent)}
+.activeCrest .gearCrest{width:34px;box-shadow:0 0 0 1px var(--qi)}
+.activeCrest b{color:var(--qi);font-size:17px}
+#view .equipment .partTabs{grid-template-columns:repeat(5,minmax(0,1fr));margin:8px 0 1px;gap:5px}
+#view .equipment .partTabs button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:48px;font-size:18px;
+ border:2px solid #bc8046;background:linear-gradient(#fff9e6,#ffda99);color:#6a371e;box-shadow:inset 0 -3px #deaa68}
+#view .equipment .partTabs button[aria-pressed=true]{background:linear-gradient(#975530,#71321f);border-color:#602711;color:#fff6bf;box-shadow:inset 0 -3px #602711}
+#view .partTabs .glyph{filter:none;width:29px;height:29px}
+#view .partTabs .gearCrest{width:28px;position:static;box-shadow:0 0 0 1px #6f3e22}
+.stockHeading{display:flex;align-items:center;justify-content:space-between;text-align:left;font-size:18px;color:#834625;margin:3px 0 10px}
+.stockHeading b{font-size:20px;color:#5e271a}
+.stock+.stockHeading{padding-top:9px;border-top:2px solid #da9958}
+.equipment .stock{gap:14px 3px;padding:6px 0 10px}
+#view .piece.worn .stockArt .glyph{box-shadow:0 0 0 2px #025345,0 0 0 4px #4adba1}
+.piece .stockArt i{background:#006a54;color:white;bottom:0;left:0;font-size:14px;padding:3px 4px;border-radius:0 7px 0 9px;text-shadow:none;-webkit-text-stroke:0}
+#view .setRow{display:grid;width:100%;grid-template-columns:54px 1.6fr repeat(4,1fr) 1.38fr 12px;gap:5px;align-items:center;justify-items:center;
+ border:2px solid #c7884c;border-radius:14px;padding:8px;min-height:76px;margin-bottom:8px;
+ background:linear-gradient(110deg,#ffdf9e,#fffae3 50%,#ffe5b3);box-shadow:0 2px #bd7f4f;color:#633519}
+#view .setRow.current{border-color:#482219;background:linear-gradient(115deg,#38203b,#271b30 70%,#512e39);
+ box-shadow:inset 0 0 0 2px var(--qi),0 2px #90502f;color:#fff1bd}
+#view .setRow.complete{border-color:#7f501e;background:linear-gradient(106deg,#ffe4a4,#fffae5 66%,#ffda79)}
+#view .setRow .gearCrest{width:45px;box-shadow:0 0 0 2px var(--rim),0 0 0 4px #62381a}
+.setRow.current .gearCrest{box-shadow:0 0 0 2px var(--qi),0 0 16px var(--qi)}
+.setRow .setLabel{text-align:left;justify-self:start;font-size:22px}
+#view .setRow small{font-size:16px;display:block;white-space:nowrap;color:#8d4a27}
+#view .setRow.current small{color:var(--qi)}
+#view .setRow .glyph{width:44px;height:44px;border:2px solid var(--rim);border-radius:10px;box-shadow:0 0 0 1.5px #58321d}
+.setRow .missing .glyph{filter:grayscale(.9);opacity:.43}
+.setRow.empty .gearCrest{filter:saturate(.7)}
+.setRow .on{position:relative}
+.setRow .on:after{content:'✓';position:absolute;right:-2px;bottom:-2px;display:grid;place-items:center;color:white;background:#038263;
+ font:bold 14px/1 sans-serif;border-radius:50%;border:1.5px solid #fff2bd;width:17px;height:17px}
+.setRow b{font-size:18px;white-space:nowrap}
+.setRow.current b,.setRow.complete b{font-size:16px;color:#fff5d6;letter-spacing:-.4px;padding:6px 5px;border-radius:7px;background:#87441e}
+.setRow.current b{color:#172735;background:var(--qi)}
+.setRow>i:last-child{font-style:normal;font-size:25px}
+.setPower{border-radius:13px;background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--qi) 28%,transparent),transparent 66%),#302033;
+ border:2px solid #835338;padding:11px 13px;color:#fff5d7;text-align:left}
+.setPower.lit{box-shadow:inset 0 0 0 2px var(--qi)}
+.setPower>div,.setShowcase{display:flex;align-items:center;gap:12px}
+.setPower strong,.setShowcase b{font-size:23px;color:var(--qi)}
+.setPower .gearCrest{margin-left:2px;width:49px;box-shadow:0 0 0 2px var(--qi)}
+#view .setPower small,#view .setShowcase small{font-size:17px;display:block;line-height:1.4}
+.setShowcase .setMode{margin-left:auto;padding:9px 10px;color:#fff4c9;background:#4b2c32;border:2px solid #f7bc6d;border-radius:13px;font-size:18px;white-space:nowrap}
+#view #setReel{width:100%;display:block;border:3px solid #864623;border-radius:14px}
+.setPower b{margin-left:auto;color:#ffebb6;font-size:17px}
+.setPower.lit b{background:var(--qi);padding:5px 8px;color:#2c1c28;border-radius:7px}
+#view .setPower p{margin:8px 0 0;font-size:18px;line-height:1.36;word-break:keep-all}
+#view .setDetails .pin{background:linear-gradient(120deg,#21182e,#442f3b)}
+#view .setDetails .setTitle{font-size:20px}
+.setShowcase{height:111px;text-align:left;color:#ffe7bf;padding-right:5px}
+#view .setShowcase .doll{width:124px;height:124px;margin:0;flex:none}
+#view .setShowcase b{font-size:26px}
+#view .pieceDetail .setParts{padding:14px 0}
+#view .pieceDetail .setSteps>div{min-height:33px;padding:3px 14px}
+.switchSet{display:flex;gap:18px;justify-content:center;padding:4px 0;font-size:18px;color:#a62c1e}
+.switchSet strong{color:#00785d}
+@keyframes setArrived{0%{scale:.8;filter:brightness(2.5)}35%{scale:1.09;filter:brightness(1.4)}100%{scale:1}}
+@media(prefers-reduced-motion:no-preference){.setArrived{animation:setArrived .55s ease-out}}
+#view:is(.short,:not(.portrait)) .setShowcase{height:90px}
+#view:is(.short,:not(.portrait)) .setShowcase .doll{width:99px;height:99px}
+
+.autoWear .wearSlots{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:13px 0 16px}
+.autoWear .previewEquip{display:grid;justify-items:center;gap:6px;font-size:18px}
+.autoWear .previewEquip .glyph{width:77px;height:77px}
+
+/* Single-copy boss gear. The red rim still denotes mythic grade. */
+.gearCrest.relicArt,.glyph.relicArt,.soulOre{background:#090619 url('/murim/art/relics.webp') var(--cx) var(--cy)/600% 600% no-repeat}
+.soulOre{--cx:40%;--cy:100%;display:inline-block;width:31px;height:31px;border-radius:50%;box-shadow:0 0 0 1px #e0a0fb;vertical-align:middle}
+.soulCount,.soulLink,.craftBalance,.workshopLink,.relicNav{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.soulCount{display:inline-flex;vertical-align:middle;white-space:nowrap}
+.workshopLink,.relicNav{border-radius:12px;padding:6px 10px;margin:4px auto 9px;width:100%;background:linear-gradient(120deg,#311d3b,#592f4c);border:2px solid #76374a;color:#ffefce;font-size:18px}
+.relicNav .forgeLink,.workshopLink b{border-radius:8px;color:#69301c;background:linear-gradient(#ffef90,#ffa734);padding:7px 12px;font-size:18px;min-height:39px;border:1px solid #ffc976}
+.soulLink{color:#ffedbc;min-height:42px}
+.workshopLink small{font-size:16px}
+.workshopLink .soulCount,.relicNav .soulCount{color:#fff1c9}
+.craftBalance{padding:4px 5px;color:#753f23;font-size:18px}
+#view .crafting .barActions .green{flex:1.55}
+#view .setRow.heirloom:not(.current){border-color:#713b5c;background:linear-gradient(112deg,#432439,#291930 42%,#3d2537);color:#fff0d5}
+#view .setRow.heirloom small{color:var(--qi)}
+#view .setRow.heirloom .missing .glyph{filter:saturate(.94);opacity:.82;border-style:dashed}
+#view .setRow.heirloom.complete b{color:#542d17;background:#ffcf61}
+.setPart.craftable i{position:absolute;bottom:-5px;min-width:53px;font-size:16px;font-style:normal;border-radius:6px;padding:1px 5px;
+ background:linear-gradient(#ffeca2,#ffae35);color:#5c241c;box-shadow:0 0 0 2px #562719}
+#view .setPart.craftable:disabled i{display:none}
+#view .setPart.craftable:disabled .glyph{outline-color:#90352b}

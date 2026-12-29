@@ -39,7 +39,10 @@ export function readBounty(data,time){
     const v=data.best?.[id];
     if(valid(v,45000)&&v>0&&titles.includes(id))best[id]=v;
   }
-  return {week,best,titles,title,aura,clears};
+  // Existing saves receive credit for this week's completed contracts once.
+  const jobs=Object.keys(best).length;
+  const souls=valid(data?.souls,Number.MAX_SAFE_INTEGER)?data.souls:jobs+Number(jobs===3);
+  return {week,best,titles,title,aura,clears,souls};
 }
 export function bountyRun(p,id,now){
   if(!bountyOpen(p)||!Number.isInteger(id))return null;
@@ -62,11 +65,13 @@ export function finishBounty(p,run,elapsed,save,now){
   const full=first&&wanted(s.week).every(k=>s.best[k]);
   const aura=full&&s.clears<auras.length?s.clears:null;
   if(full)s.clears++;
+  const earned=Number(first)+Number(full);
+  s.souls+=earned;
   const bonus=first?prizeStones:0;
   const stones=p.stones+bonus;
   if(!save({...p,bounty:s,stones}))return null;
   p.bounty=s;p.stones=stones;
-  return {first,full,record,bonus,title,aura,best:s.best[id]};
+  return {first,full,record,bonus,earned,title,aura,best:s.best[id]};
 }
 export function equipBounty(p,slot,id,save){
   const s=readBounty(p.bounty);

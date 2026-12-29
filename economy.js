@@ -403,6 +403,8 @@ function resetPeriods(p,time=Date.now()){
   }
   if(!a.weekly||week>a.weekly.id)a.weekly=period(week);
   if(p.journey&&week>p.journey.week)Object.assign(p.journey,freshTravelWeek(week));
+  // Keep a running game and a reloaded save on the same weekly boss roster.
+  if(p.bounty&&week>p.bounty.week)Object.assign(p.bounty,{week,best:{}});
   return a;
 }
 // A failed gate keeps its original payout. Offer short, affordable steps

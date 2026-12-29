@@ -1,3 +1,4 @@
+import {gearArts} from './gear-arts.js';
 import {scrolls,paths as journeyModes} from './journey.js';
 import {artForm} from './awakening.js';
 import {activeDeck,books} from './codex.js';
@@ -25,7 +26,7 @@ export function presetFor(p,route){
 }
 
 const maxLogs=8;
-const validKey=new Set([...scrolls.flatMap((s,i)=>s.id==null?['journey:'+i]:[]),'basic','counter','moon','signature','career',
+const validKey=new Set([...gearArts.map(a=>'set:'+a.id),...scrolls.flatMap((s,i)=>s.id==null?['journey:'+i]:[]),'basic','counter','moon','signature','career',
   ...books.map((_,id)=>'art:'+id),...pairs.map(q=>'pair:'+q.id)]);
 const positive=v=>Number.isFinite(v)&&v>=0;
 function validPhase(s){

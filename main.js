@@ -17,6 +17,8 @@ import {scrolls,journeyWeek} from './journey.js';
 import {tacticsMenu} from './tactics-ui.js';
 import {presetFor,rememberBattle} from './tactics.js';
 import {equipHD,previewHD,encounterHD} from './hd-effects.js';
+import {parryControls} from './counter-hud.js';
+import {patterns,bonus} from './chief-counter.js';
 import {canFinish,breakSeconds,perfectBonus,finishRatio,finishers} from './guard-break.js';
 import {threat,onBeat,windowSeconds,counters,opening,exposure,counterRatio} from './riposte.js';
 import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
@@ -132,6 +134,7 @@ const journey=journeyMenu({p,show,content,save,say,sound,refresh,back:()=>events
   }
   announcement=0;battle.begin(true,true,d);close();hud();
 }});
+const parryHud=parryControls($('parry'),()=>modal?null:battle);
 const bountyHud=bountyControls($('bountyCue'),()=>modal?null:battle);
 const bounties=bountyMenu({p,show,content,save,say,sound,refresh,workshop:()=>menus.home('gear','craft'),launch:async d=>{
   const request=++raidRequest;
@@ -497,7 +500,12 @@ function breakHud(g){
   return true;
 }
 function dodgeHud(g){
+  const special=parryHud.draw(g);
   if(breakHud(g))return;
+  if(special){
+    dodgeCue.hidden=true;delete dashButton.dataset.timing;
+    return;
+  }
   const boss=g.boss,now=g.time;
   const open=!g.trial&&g.state==='fight'&&boss?.hp>0&&boss.openUntil>now&&!(boss.seal>now);
   const zone=threat(g),armed=g.lane?.dodge;
@@ -566,6 +574,10 @@ function roadHud(g){
       g.arena.vault?'중앙에 맞춰 금종 울리기':g.trial.kind==='xp'&&g.trial.level>=17?'곧! 준비 → 지금! 받아치기':'중앙에 맞춰 받아치기'):
       l.span+'초 안에 '+(exam?exam.target+' 격파':g.elite?'부하 '+(g.total-1)+'명과 '+g.name+' 격파':
         (l.stats?.guard?'정예 포함 ':'')+'적 '+g.total+'명 처치'));
+    if(!g.trial&&g.info.stage===10){
+      write($('missionGoal'),l.span+'초 안에 '+g.name+' 격파');
+      $('missionGoal').dataset.read=patterns[g.info.map].hint;
+    }else delete $('missionGoal').dataset.read;
     $('mission').style.opacity=clamp((l.entry-g.time)*3.8,0,1);
   }
   if(g.arena?.archive){
@@ -777,6 +789,7 @@ function hud(){
   });
 }
 function stopInput(){
+  parryHud.release();
   bountyHud.release();
   keys.clear();pointer=null;$('stick').style.display='none';
   if(battle)battle.input={x:0,y:0};
@@ -974,7 +987,7 @@ function pause(){
     foot(action('audio:music','배경음악 '+(p.sound&&p.music?'켬':'끔'),p.sound&&p.music?'green':'secondary')+
       action('audio:effects','효과음 '+(p.sound&&p.effects?'켬':'끔'),p.sound&&p.effects?'green':'secondary'))+
     hint('전장을 드래그해 이동해요. 자동 모드에선 손을 떼면 다시 적을 찾아가요.<br>수동 모드에서는 기본 공격만 자동으로 나가요.')+
-    (battle.lane&&!battle.trial&&battle.elite?hint('완벽 회피 · '+counters[p.path||0].name+'<br>공격 범위 안에서 게이지가 금빛이 될 때 경공을 누르세요. 자동 전투 중에도 직접 눌러야 해요.<br>마지막 '+windowSeconds+'초에 피하면 반격으로 보스 최대 체력의 '+Math.round(counterRatio*100)+'%를 깎고, '+opening+'초 동안 보스가 받는 피해가 '+exposurePercent+'% 늘어요.<br><br>무력화 · '+finishers[p.path||0].name+'<br>보스에게 피해를 주면 무력화가 쌓이고 완벽 회피로 '+Math.round(perfectBonus*100)+'%가 더 차요. 가득 차면 '+breakSeconds+'초간 경공 자리에 마무리 버튼이 나타나요. 누르면 보스 최대 체력의 '+Math.round(finishRatio*100)+'%만큼 피해를 줘요.'):
+    (battle.lane&&!battle.trial&&battle.elite?hint((battle.info.stage===10?'필살기 파훼 · '+patterns[battle.info.map].name+'<br>'+patterns[battle.info.map].hint+'. 첫 필살기를 끊으면 무력화 게이지가 '+Math.round(100*bonus)+'% 차요. 파훼 중에는 전투 시간이 멈춰요.<br><br>':'')+'완벽 회피 · '+counters[p.path||0].name+'<br>공격 범위 안에서 게이지가 금빛이 될 때 경공을 누르세요. 자동 전투 중에도 직접 눌러야 해요.<br>마지막 '+windowSeconds+'초에 피하면 반격으로 보스 최대 체력의 '+Math.round(counterRatio*100)+'%를 깎고, '+opening+'초 동안 보스가 받는 피해가 '+exposurePercent+'% 늘어요.<br><br>무력화 · '+finishers[p.path||0].name+'<br>보스에게 피해를 주면 무력화가 쌓이고 완벽 회피로 '+Math.round(perfectBonus*100)+'%가 더 차요. 가득 차면 '+breakSeconds+'초간 경공 자리에 마무리 버튼이 나타나요. 누르면 보스 최대 체력의 '+Math.round(finishRatio*100)+'%만큼 피해를 줘요.'):
     battle.endless?arenaHint(battle.endless):battle.bounty?hint(remnants[battle.bounty.id].tip+'<br>약점을 공략하면 3.2초간 2.4배 피해를 줘요.'):battle.travel?hint('이번 여정에만 적용되는 효과예요.<br>'+battle.trial.picks.map(i=>scrolls[i].name+' · '+scrolls[i].text).join('<br>')):
     hint('현재 사냥 한도는 Lv.'+huntLevel(p)+'예요. 모아 둔 경험치와 전리품 경험치도 포함해요. '+nextHuntGate(p)+' 돌파 시 한도가 올라요.<br>임무와 연무탑에서는 한도를 넘어 경험치를 얻을 수 있어요.')+
     hint('적을 잡으면 경험치가 바로 쌓여요. 캐릭터에서 직접 레벨업을 눌러요.<br>기본 전장 전리품은 적 '+huntTarget(p).toLocaleString('ko-KR')+'명을 처치하면 열려요.')+
@@ -1640,7 +1653,7 @@ view.addEventListener('pointerdown',e=>{
   if(p.haptics&&navigator.vibrate)navigator.vibrate(9);
 },{capture:true,passive:true});
 canvas.addEventListener('pointerdown',e=>{
-  if(!battle||modal||pointer)return;
+  if(!battle||modal||pointer||battle.lane?.parry)return;
   if(battle.arena?.archive){
     const rect=canvas.getBoundingClientRect(),box=viewRect(battle,w,h);
     if(touchBook(battle,box.x+(e.clientX-rect.left)*box.vw/rect.width,box.y+(e.clientY-rect.top)*box.vh/rect.height)){
@@ -1688,6 +1701,7 @@ window.addEventListener('keydown',e=>{
     if(e.code==='Enter'&&e.target.tagName!=='BUTTON'){e.preventDefault();enter()}
     return;
   }
+  if(parryHud.keydown(e))return;
   if(/^(Key[WASD]|Arrow)/.test(e.code)){e.preventDefault();keys.add(e.code);steer()}
   if(e.code==='Space'){e.preventDefault();battle.request(dashId)}
   if(battle.bounty)bountyHud.keydown(e);
@@ -1696,7 +1710,7 @@ window.addEventListener('keydown',e=>{
   if(e.key==='9'&&!e.repeat)secret.click();
   if(/^[1-8]$/.test(e.key))trigger(Number(e.key)-1);
 });
-window.addEventListener('keyup',e=>{bountyHud.release(e.code);if(keys.delete(e.code))steer()});
+window.addEventListener('keyup',e=>{parryHud.release(e.code,false);bountyHud.release(e.code);if(keys.delete(e.code))steer()});
 window.addEventListener('blur',stopInput);
 document.addEventListener('visibilitychange',()=>{
   syncScreenWake();

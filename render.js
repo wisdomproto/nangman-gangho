@@ -17,6 +17,7 @@ import {fingertip,drawRay} from './rays.js';
 import {handForm} from './forms.js';
 import {castMotion,riposteMotion} from './choreography.js';
 import {kneel} from './stances.js';
+import {drawCounter} from './counter-art.js';
 import {drawFinish,finishView,brokenArt,stoop} from './guard-art.js';
 import {drawRiposte,drawRiposteHit,drawOpening} from './riposte-art.js';
 import {electric} from './elements.js';
@@ -1778,6 +1779,10 @@ export function paint(canvas,map,g,w,h,view=null){
   else if(g.lane)laneScenery(c,g,x,y,vw,vh);
   else terrain(c,g.info.map,x,y,vw,vh);
   c.translate(-x,-y);
+  if(g.lane?.parry){
+    c.imageSmoothingQuality='medium';
+    drawCounter(c,g,{x,y,vw,vh});return;
+  }
   if(g.lane?.finishing){
     c.imageSmoothingQuality='medium';
     drawFinish(c,g,{x,y,vw,vh},foe,decal,lettering);

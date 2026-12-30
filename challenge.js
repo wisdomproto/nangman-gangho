@@ -7,6 +7,7 @@ import {castDuel,advanceDuel} from './duel.js';
 import {castKeeper,advanceKeeper} from './keepers.js';
 import {bountyCast} from './bounty-combat.js';
 import {chapterBoss} from './chiefs.js';
+import {offerCounter} from './chief-counter.js';
 import {damageZone,resolveDodge} from './riposte.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -165,7 +166,10 @@ function bossStep(g,e,dt){
     const d=distance(e,h);
     if(d<=270&&t>=e.next){
       if(g.bounty)bountyCast(g,e);
-      else if(e.master||e.chief)castDuel(g,e);
+      else if(e.master||e.chief){
+        castDuel(g,e);
+        if(g.live&&e.chief&&!g.lane.counterSeen)offerCounter(g,e);
+      }
       else castKeeper(g,e);
     }
     else if(d>117){

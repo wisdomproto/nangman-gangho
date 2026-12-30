@@ -1,3 +1,4 @@
+import {stepCounter} from './chief-counter.js';
 import {gearFor,sameGear} from './gear-plans.js';
 import {syncSet,setCast,setContact,stepSpirit} from './set-combat.js';
 import {travelLoadout,scrolls} from './journey.js';
@@ -593,6 +594,7 @@ export class Battle{
     return action.target;
   }
   request(i){
+    if(this.lane?.parry)return;
     if(this.state!=='fight'||(this.lane&&this.time<this.lane.entry))return;
     if(this.lane?.finishing)return;
     if(i===dashId&&startFinish(this))return;
@@ -815,6 +817,7 @@ export class Battle{
   }
   tick(dt){
     if(this.state!=='fight'&&this.state!=='clear')return;
+    if(this.lane?.parry){stepCounter(this,dt);return}
     if(this.lane?.finishing){stepFinish(this,dt);return}
     // Stop the poses on impact, but count elapsed time toward the active trial deadline.
     if(this.hold>1e-6){

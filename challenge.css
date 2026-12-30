@@ -312,3 +312,84 @@
 #view.finishing :is(#roadControls,#combo,#actions,#callout){opacity:0;pointer-events:none}
 #view.short #dodgeCue:is([data-cue=finish],[data-cue=strike]){top:26%}
 #view:not(.portrait) #dodgeCue:is([data-cue=finish],[data-cue=strike]){left:50%;top:19%}
+
+/* The signature move has one large instruction and a thumb-height control.
+   No other action, pop-up or boss telegraph competes for this input. */
+#missionGoal[data-read]:after{display:block;content:"파훼  ·  " attr(data-read);color:#8ffff1;font-size:21px;margin-top:7px}
+#view:has(#parry:not([hidden])) :is(#actions,#roadControls,#callout,#feedback,#stick,#bossWarning,#combo,#dodgeCue){visibility:hidden}
+#parry{position:absolute;inset:0;pointer-events:none;--rim:#facf7d;--mint:#6fffe5;--deep:#1c1529}
+#parry button{touch-action:none;font:inherit;color:#fffbed}
+.readMove{
+  position:absolute;left:50%;top:25%;width:min(92%,490px);transform:translateX(-50%);
+  text-align:center;padding:11px 20px 14px;background:linear-gradient(118deg,#381e32f5,#201831f7 57%,#3b2232f5);
+  border-radius:22px;border:2px solid var(--rim);box-shadow:0 4px 0 #371827,0 0 0 3px #27102785,0 9px 14px #18062452;
+}
+.readMove div{display:flex;justify-content:space-between;align-items:center;margin:0 1px 7px;font-size:21px;color:#ffda84}
+.readMove b,.readMove strong{font-weight:400}
+.readMove small{color:#fff;font-size:19px;font-variant-numeric:tabular-nums}
+.readMove strong{display:block;font-size:27px;color:white;line-height:1.16;white-space:nowrap;text-shadow:0 2px #391126}
+.readMove i,.goldRail{display:block;position:relative;height:8px;margin-top:12px;border-radius:12px;background:#0b0819;box-shadow:0 1px #ffffff35}
+.readMove i:before{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--remain);background:linear-gradient(90deg,#20bdbd,#79ffcf);border-radius:inherit}
+#parry .skipMove{position:absolute;bottom:7%;left:50%;transform:translateX(-50%);border:1px solid #f2d4aa82;border-radius:27px;padding:11px 26px;background:#20182dc4;color:#ffe1bf;min-height:var(--tap)}
+.answerMove{position:absolute;left:50%;top:71%;transform:translate(-50%,-50%);width:80%;display:flex;flex-wrap:wrap;justify-content:center;gap:16px;align-items:center}
+#parry .answerMove button{
+  position:relative;display:grid;place-items:center;min-height:max(83px,var(--tap));min-width:236px;font-size:29px;
+  padding:0 25px;border-radius:42px;line-height:1;text-shadow:0 2px #07193a;
+  color:#fff;border:3px solid #fcda87;box-shadow:inset 0 3px 1px #fff5,0 6px #602736,0 9px #18081980,0 0 0 4px #291123;
+  background:linear-gradient(#268fac,#124068 57%,#16264d);
+}
+#parry .answerMove button:active{scale:1;filter:none}
+#parry .answerMove .lit{
+  background:linear-gradient(#fff4aa,#ffc746 56%,#ff8625);border-color:#fffad2;color:#572114;text-shadow:0 1px #fffece;
+  box-shadow:0 5px #a5410d,0 0 0 6px #ed920b,0 0 22px 7px #ffc327bd;
+}
+#parry .answerMove button.thump{scale:.93;filter:brightness(1.4)}
+#parry .answerMove em{display:none}
+.goldRail{
+  width:90%;height:19px;margin:0 0 6px;border:2px solid #ffdfa6;box-shadow:0 0 0 3px #240e21;
+  background:linear-gradient(90deg,#1a162f var(--from),#ffb323 var(--from),#fff49a);
+}
+.goldRail i{display:block;width:var(--fill);height:100%;border-radius:inherit;background:linear-gradient(#74fff2,#26bdca)}
+.goldRail:after{position:absolute;content:"";width:15px;height:26px;border-radius:6px;left:var(--fill);top:50%;translate:-50% -50%;background:#fffdeb;border:2px solid #ac5312;box-shadow:0 0 9px #ffbd32}
+#parry:is([data-map="1"],[data-map="6"]) button[data-slot]{
+  width:100%;height:93px;padding:0 5px;font-size:24px;border-radius:50px;
+}
+#parry[data-map="1"] button[data-slot] em,#parry[data-map="6"] button[data-slot] em{
+  display:block;position:absolute;left:var(--slide);top:50%;translate:-50% -50%;height:55px;width:55px;border-radius:50%;
+  border:3px solid #fff4ae;background:radial-gradient(circle at 40% 30%,#fffde9 3%,#ffd959 31%,#f88114 70%,#b53915);
+  box-shadow:0 0 0 3px #6b241e,0 0 16px #ffc52f;
+}
+#parry[data-map="1"] button[data-slot] em:after{content:"➜";display:grid;place-items:center;height:100%;transform:scaleX(var(--side));color:#752d0f;text-shadow:none;font:700 33px/1 sans-serif}
+#parry[data-map="6"] button[data-slot]{background:#39204f;color:white}
+#parry[data-map="6"] button[data-slot] span{display:none}
+#parry[data-map="6"] button[data-slot] em{left:clamp(8%,var(--ball),92%)}
+#parry[data-map="6"] button[data-slot]:before{
+  content:"여기";position:absolute;left:var(--safe);width:26%;height:92%;translate:-50% 0;display:grid;place-items:center;
+  border-radius:32px;border:3px dashed #b5ffff;background:#167ca5;box-shadow:0 0 20px #20cded;
+}
+#parry[data-map="3"] .answerMove{width:100%;top:50.5%;height:18%}
+#parry[data-map="3"] .answerMove button{
+  position:absolute;translate:-50% 0;width:17%;height:100%;padding:0;min-width:0;align-items:end;
+  background:none;border:0;box-shadow:none;border-radius:0
+}
+#parry[data-map="3"] button span{background:#26152ada;min-width:45px;border-radius:24px;padding:7px;border:2px solid #fdd895;font-size:23px}
+#parry:is([data-map="5"],[data-map="8"]) button[data-slot]{
+  min-width:max(88px,var(--tap));border-radius:50%;height:91px;padding:0;font-size:33px;
+}
+#parry[data-map="5"] .answerMove .snapped{opacity:.35;scale:.85;box-shadow:none}
+#parry[data-map="7"] .answerMove{width:100%;height:36%;top:62%}
+#parry[data-map="7"] .answerMove button{width:100%;height:100%;padding:0;align-items:end;background:none;border:0;box-shadow:none}
+#parry[data-map="7"] button span{padding:21px 38px;background:linear-gradient(#3399b8,#133462);border-radius:40px;box-shadow:0 4px #17214a;border:3px solid #94faff}
+.moonSteps{width:100%;display:flex;justify-content:center;gap:10px}
+.moonSteps i{font:24px/39px Jua;display:block;width:48px;text-align:center;border-radius:10px;background:#140d25b8;border:2px solid #d8ad87}
+.moonSteps .lit{background:#ffe389;color:#51221d;text-shadow:none}
+#parry[data-outcome=win] .readMove,#parry[data-outcome=miss] .readMove{
+  background:linear-gradient(90deg,transparent,#190e29e8 24% 76%,transparent);box-shadow:none;border:0;
+}
+#parry[data-outcome] .readMove div:has(small:empty){justify-content:center;letter-spacing:3px;font-size:32px;color:#ffdb83}
+#parry[data-outcome=win] strong{color:#8ffff1;font-size:24px}
+#parry:not([data-outcome=""]) :is(.skipMove,.answerMove,.readMove i){display:none}
+#view.short .readMove{top:24%;padding-block:7px}
+#view.short .readMove strong{font-size:24px}
+#view.short .answerMove:not(:has(.moonSteps)){margin-top:7px}
+#view.short #parry .skipMove{bottom:4%}

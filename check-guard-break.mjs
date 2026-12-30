@@ -5,6 +5,7 @@ import {fresh} from './progress.js';
 import {dashId} from './codex.js';
 import {laneClear,remaining} from './challenge.js';
 import {canFinish,finishers} from './guard-break.js';
+import {counterInput} from './chief-counter.js';
 import {threat} from './riposte.js';
 import {rememberBattle,readHistory} from './tactics.js';
 import {sourceName} from './damage-source.js';
@@ -45,6 +46,8 @@ test('gate pressure depends on damage rather than number of attacks; automatic m
   assert.ok(!canFinish(a));
   assert.ok(!a.phase.rows.has('finisher'));
   assert.ok(a.boss.cast||a.lane.hazards.length);
+  // This is still the chief's first cast if the break came from the opening hit.
+  if(a.lane.parry)counterInput(a,'skip');
   a.request(dashId);
   assert.ok(a.hero.dash);
 });
@@ -54,6 +57,7 @@ test('perfect dodge grants one bonus even for the triple counter, then break int
   hit(g,38000);
   for(let i=0;i<320;i++){
     frames(g);
+    if(g.lane.parry)counterInput(g,'skip');
     const z=threat(g);
     if(z&&z.impact-g.time<.1)break;
   }

@@ -53,7 +53,7 @@ const encounters={
   region8:['field8','splinters'],region9:['field9','embers'],
   keeper0:['flurry','curve'],keeper1:['flurry'],keeper2:['embers','lord1'],keeper3:['embers','curve'],keeper4:['splinters','raven','lord1'],
   keeper5:['splinters','lord2'],keeper6:['flurry'],keeper7:['splinters'],keeper8:['splinters','bolt','lord2'],keeper9:['embers','lord3','curve'],
-  chief0:['curve'],chief1:['duet'],chief3:['petals','flurry'],chief4:['shock'],chief5:['bolt','frost'],chief6:['bolt','jade'],chief7:['frost','silk'],
+  chief0:['curve','crater'],chief1:['duet','tide'],chief2:['crater','fault'],chief3:['petals','flurry'],chief4:['shock','crater'],chief5:['bolt','frost'],chief6:['bolt','jade','lotus'],chief7:['frost','silk','icebreak'],
   chief8:['bolt','splinters','curve','omen'],chief9:['inferno','bolt','embers','meteor','jets','omen'],
   exam1:['crane','sleet','icebreak','silk','bolt'],
   exam2:['inferno','wyrm','tiger','wildfire','meteor','jets'],

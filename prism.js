@@ -58,6 +58,23 @@ function bakePrism(src,rays){
   return {sheet,rows,count};
 }
 
+// Continue the fully opened part of the ray with mirrored seams. Its
+// tapered start stays at the fingertip even across the longest diagonals.
+export function paintShaft(c,src,sx,sy,sw,sh,x,y,width,height){
+  const span=254;
+  c.drawImage(src,sx,sy,sw,sh,x,y,span,height);
+  const tail=span*.5;
+  c.save();c.translate(x+span,y);c.scale(-1,1);
+  for(let offset=span;offset<width;offset+=tail){
+    const len=Math.min(tail,width-offset),sample=sw*len/span;
+    const reverse=(offset-span)%(2*tail)===0;
+    const start=reverse?sx+sw-sample:sx+sw*.5;
+    c.drawImage(src,start,sy,sample,sh,reverse?-len:0,0,len,height);
+    c.translate(reverse?-tail:tail,0);c.scale(-1,1);
+  }
+  c.restore();
+}
+
 export function drawPrism(c,f,age,decal,reduced){
   const i=f.index,k=age/f.duration,length=f.front*f.view.scale;
   const fade=1-smooth((k-.72)/.28);

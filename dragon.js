@@ -296,9 +296,34 @@ function drawSpine(c,art,pose,alpha,decal,reduced){
 export function dragonWave(c,f,u,decal,reduced){
   const size=f.radius*(.35+1.91*ease(u*1.22));
   const fade=1-smooth((u-.57)/.43);
-  decal(c,0,-13,size,size*.68,fx,4,3,3*ease(u*.85),fade*(reduced?.53:1));
+  const core=Math.min(394,size),frame=3*ease(u*.85);
+  decal(c,0,-13,core,core*.68,fx,4,3,frame,fade*(reduced?.53:1));
+  if(size>core&&!reduced){
+    const a=fade*.68*smooth((size-core)/85);
+    for(const side of [-1,1])decal(c,side*size*.318,-17,size*.43,size*.31,fx,4,3,frame,a);
+  }
 }
 
+// The three pearls follow the same rig as their dragons. A ribbon winds
+// over and under the spine, tightening towards the jaw on the final dive.
+const pearlTone=wing=>wing<0?4:wing>0?3:0;
+function scaleLight(c,f,pose,fade,decal,front){
+  const {age,spine,step}=pose,colour=pearlTone(f.wing);
+  const glow=fade*smooth(step/4),rush=f.pass===3?smooth(f.progress):0;
+  if(glow<.015)return;
+  const spin=age*9+f.wing*2.1;
+  for(let i=2;i<spine.length;i+=4){
+    const p=spine[i],u=i/spine.length,phase=spin+u*9.6;
+    const height=Math.sin(phase);
+    if((height>0)!==front)continue;
+    const radius=(24-10*u)*(1-rush*.55)*Math.cos(phase);
+    c.save();c.translate(p.x,p.y);c.rotate(p.a);c.translate(0,radius);
+    c.rotate(.43*height);
+    const len=Math.min(95,step*12+26);
+    decal(c,0,0,len,46-18*u,'prism',4,colour,1.5+1.4*Math.sin(phase),glow*(.62+.33*Math.abs(height)));
+    c.restore();
+  }
+}
 export function drawDragon(c,f,t,decal,art,sheet,reduced){
   if(f.done||f.progress===undefined)return;
   const p=f.progress,landed=f.impactAt!==undefined,after=landed?t-f.impactAt:0;
@@ -337,10 +362,20 @@ export function drawDragon(c,f,t,decal,art,sheet,reduced){
     c.restore();
   }
   c.imageSmoothingQuality='medium';
+  if(f.converge&&!reduced)scaleLight(c,f,pose,stream,decal,false);
   paw(c,sheet,pose,p,true,fade);
   drawSpine(c,art,pose,stream,decal,reduced);
   cel(c,sheet,skull,frame,size,pitch,fade);
   paw(c,sheet,pose,p,false,fade);
+  if(f.converge){
+    if(!reduced)scaleLight(c,f,pose,stream,decal,true);
+    const charge=smooth((p-.74)/.26),tone=pearlTone(f.wing);
+    const r=18+8*charge,light=(reduced?.54:1)*fade;
+    c.save();c.rotate(pitch);c.translate(11*(1-charge),2);
+    decal(c,0,0,r*3,r*3,'prism',4,12+tone,1.32+.71*Math.cos(age*17),light);
+    decal(c,0,0,r,r,'nine-suns',4,0,1.5+1.4*Math.sin(age*12),light);
+    c.restore();
+  }
   if(!reduced){
     const flash=smooth((p-.63)/.37)*(1-smooth(after/.082));
     decal(c,-4,7,55+flash*41,55+flash*41,fx,4,0,2.98,fade*flash*.79);
@@ -349,7 +384,7 @@ export function drawDragon(c,f,t,decal,art,sheet,reduced){
 }
 
 export function dragonBurst(c,f,u,decal){
-  const size=f.size*(.26+.74*ease(u));
+  const size=Math.min(302,f.size)*(.26+.74*ease(u));
   decal(c,0,-f.lift,size,size,fx,4,2,Math.min(3,u*3.6),1-smooth((u-.42)/.58));
 }
 export function dragonContact(c,f,u,decal){

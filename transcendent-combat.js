@@ -94,7 +94,7 @@ export function inferno(g,act,points,radius,power){
 }
 export function apparition(g,act){
   const {show}=field(g,act);
-  show('lord',g.hero,act.wind+.67,{under:true,wind:act.wind,hero:g.hero,casting:act});
+  show('lord',g.hero,act.wind+.67,{under:true,behindCaster:true,wind:act.wind,hero:g.hero,casting:act});
 }
 export function crush(g,act,point,power){
   const {show,targets}=field(g,act);

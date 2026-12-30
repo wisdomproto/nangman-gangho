@@ -36,6 +36,46 @@
     "bytes": 448320,
     "sha256": "1f429b01ff2b98426bd5906c160cd5de919f4ef4f9e611e9d00fd62259e10484"
   },
+  "ascension-blades.webp": {
+    "bytes": 679824,
+    "sha256": "bd9da7fe36f24ea3a1af4cbef1b4361d0cb17c730ba32f37d7932ac145a227ab",
+    "versioned": true
+  },
+  "ascension-dragon-back.webp": {
+    "bytes": 823404,
+    "sha256": "eda0768255515ec9d0f6c3fd65135445f47ee612a4c7c1b5a954e82a61fafef9",
+    "versioned": true
+  },
+  "ascension-dragon-backangle.webp": {
+    "bytes": 726960,
+    "sha256": "99addf8948e91dd606b6a3b57070fbdcc8116a06b9ddfc69aceaf0dca8b7a3bf",
+    "versioned": true
+  },
+  "ascension-dragon-frontangle.webp": {
+    "bytes": 788356,
+    "sha256": "fcdbacb991606fb63071e12aec107acbcfd1718f9d69b1ba2cefa3eb4b46e073",
+    "versioned": true
+  },
+  "ascension-dragon-side.webp": {
+    "bytes": 673032,
+    "sha256": "0b4a8b8b21e4b262c45b1d1058a19de4a5670eedf1e7202396e206ae1247571d",
+    "versioned": true
+  },
+  "ascension-dragon.webp": {
+    "bytes": 847394,
+    "sha256": "9bb24c56ea38541280d944a1fc59feb69d2a678683fa5f0bfe7ad3df1251e2db",
+    "versioned": true
+  },
+  "ascension-eclipse.webp": {
+    "bytes": 658310,
+    "sha256": "8a870570f743946800a7431dca2b49bfebb0e8a0f24179f69b0b556e6adbd068",
+    "versioned": true
+  },
+  "ascension-prism.webp": {
+    "bytes": 519122,
+    "sha256": "164af3b4e0e690e7fdf2dd3189a1961f5dbf73539001d83cf3bc3d582a270b45",
+    "versioned": true
+  },
   "ascension.webp": {
     "bytes": 1063202,
     "sha256": "d79ca02790c7c24e00af444dab0235c8d283983f56949cdb8102deee01088663"

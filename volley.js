@@ -15,14 +15,24 @@ function summon(g,act,art,disc){
   const lock=list=>mark&&list.includes(mark)?mark:(mark=list.find(e=>e.boss)??list[0]);
   const flashes=new Map();
   let lastImpact,waveIndex=0;
-  const fan=g.visual('volley',h,act.wind+art.span,{action:act,blades,wave});
+  const fan=g.visual('volley',h,act.wind+art.span,{action:act,blades,wave,exalted:act.transcendent});
   for(let row=0;row<3;row++){
     const count=9+row*3,reach=116+row*54;
     for(let j=0;j<count;j++){
       const u=2*j/(count-1)-1,a=u*(.94+.045*row);
-      const x=h.x+reach*Math.sin(a),y=h.y-(g.p.ride===4?45:74)-reach*Math.cos(a);
-      blades.push({x,y,home:y,dir:a-Math.PI/2,point:a-Math.PI/2,
-        birth:.09+row*.065+Math.abs(u)*.081,width:53+row*4,side:u,row,phase:(j*7+row*11)%13});
+      let x=h.x+reach*Math.sin(a),y=h.y-(g.p.ride===4?45:74)-reach*Math.cos(a);
+      let heading=a-Math.PI/2,side=u,birth=.09+row*.065+Math.abs(u)*.081;
+      if(act.transcendent){
+        // Eighteen blades peel off each wing. The centre stays open
+        // until the final pointing gesture releases both sides at once.
+        const n=blades.length,sign=n%2?1:-1,band=Math.floor(n/12),k=(n%12>>1)/5;
+        x=h.x+sign*(74+band*37+68*k);
+        y=h.y-(g.p.ride===4?49:73)-55-band*37-104*k;
+        heading=sign*(.49+1.02*(1-k))-Math.PI/2;
+        side=sign*(.31+.58*k);birth=.19+.055*band+.115*k;
+      }
+      blades.push({x,y,home:y,dir:heading,point:heading,
+        birth,width:53+row*4,side,row,phase:(j*7+row*11)%13});
     }
   }
   const active=e=>e.hp>0&&!(e.seal>g.time)&&e.camp===camp&&distance(fan,e)<=art.range+e.r;

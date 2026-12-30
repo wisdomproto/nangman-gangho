@@ -1,3 +1,5 @@
+import {directionIndex,crest} from './transcendent-art.js';
+import {atlas} from './actors.js';
 import {pursuitCamp} from './transcendent-combat.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -171,4 +173,57 @@ test('The late sword formation survives its initial target disappearing during t
   advance(2.6);
   assert.equal(hits.length,24);
   assert.ok(hits.every(h=>h.target===arrival));
+});
+
+test('The first-beat effects belong to the transcendent cast and are separate from ordinary awakening',()=>{
+  for(const id of [4,48,2,3]){
+    const {g}=scene(id);
+    const effects=g.fx.filter(f=>f.type==='visage');
+    assert.equal(effects.length,1);
+    assert.equal(effects[0].casting,g.hero.state);
+    assert.equal(effects[0].id,id);
+    assert.ok(effects[0].duration>g.hero.state.wind);
+    assert.equal(scene(id,false).g.fx.some(f=>f.type==='visage'),false);
+  }
+  assert.equal(scene(50).g.fx.some(f=>f.type==='visage'),false);
+});
+
+test('The dragon and the lord face eight compass points, mirroring only the left profiles',()=>{
+  const sides=['','-frontangle','-side','-backangle','-back'];
+  const expected=[2,1,0,1,2,3,4,3];
+  for(const [id,name] of [[4,'ascension-dragon'],[50,'transcendent-lord']]){
+    const keys=sides.map(s=>name+s);
+    const original=keys.map(key=>atlas[key]);
+    try{
+      for(const key of keys)atlas[key]={width:1536,height:1024,key};
+      for(let i=0;i<8;i++){
+        let sheet,flip=1;
+        const dir=i*Math.PI/4;
+        const ctx={globalAlpha:1,save(){},restore(){},translate(){},scale(x){flip=x},
+          drawImage(src,sx,sy,w,h){
+            sheet=src.key;
+            assert.ok(sx>=0&&sy>=0&&sx+w<=src.width&&sy+h<=src.height);
+          }};
+        assert.equal(directionIndex(dir),expected[i]);
+        crest(ctx,id,dir,3,0,0,244,1);
+        assert.equal(sheet,keys[expected[i]]);
+        assert.equal(flip,i>=3&&i<=5?-1:1);
+      }
+    }finally{
+      keys.forEach((key,i)=>{if(original[i])atlas[key]=original[i];else delete atlas[key]});
+    }
+  }
+});
+
+test('The transcendent sword fan opens two equal wings and launches from the formation',()=>{
+  const {g,advance}=scene(48);
+  const formation=g.fx.find(f=>f.type==='volley');
+  assert.equal(formation.exalted,true);
+  for(const sign of [-1,1]){
+    const wing=formation.blades.filter(s=>(s.x-g.hero.x)*sign>0);
+    assert.equal(wing.length,18);
+    assert.ok(wing.every(s=>sign*(s.x-(g.hero.x+sign*74))>=0&&s.y<g.hero.y));
+  }
+  advance(g.hero.state.wind+.04);
+  assert.ok(formation.blades.every(s=>s.trail?.length));
 });

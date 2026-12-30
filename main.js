@@ -57,7 +57,7 @@ import {nextUnlock,unlockMessage,queueUnlock,readTour,unlocks as chapterFeatures
 import {rivals,signaturesOpen} from './rivals.js';
 import {loadRival,portraitRival} from './rival-art.js';
 import {castSignature} from './signature.js';
-import {prepareLord} from './transcendent-art.js';
+import {prepareAscent} from './transcendent-art.js';
 import {hasTranscendence} from './transcend.js';
 import {motionIcon,mountIcons,paintIcons} from './transcendent-icons.js';
 import {mountFlames,paintFlames} from './link-flame.js';
@@ -389,7 +389,7 @@ function orderSpells(){
     el.querySelector('.pic').className=b?'pic glyph g'+b.icon:'pic blankIcon';
     el.querySelector('.caption').textContent=b?.name||'';
   });
-  if(changed){mountIcons($('skills'));mountFlames($('skills'));equipHD(deck(battle.loadout).slice(0,count))}
+  if(changed){mountIcons($('skills'));mountFlames($('skills'));equipHD(deck(battle.loadout).slice(0,count),battle.loadout.transcended)}
 }
 function meterHud(g){
   const rail=$('timingRail'),a=g.arena;
@@ -1726,9 +1726,9 @@ async function enter(fitting=false){
       const effects=!fitting&&!ready;
       // Decode alongside the base artwork. Optional HD files must never
       // hold up a slow connection or keep a player out of combat.
-      if(effects&&hasTranscendence(p,50)&&p.decks.some(d=>d.includes(50)))prepareLord();
       const hdReady=effects&&Promise.all([
-        equipHD(deck({...p,preset:presetFor(p,'hunt')}).slice(0,openSlots(p))),
+        ...p.transcended.filter(id=>hasTranscendence(p,id)&&p.decks.some(d=>d.includes(id))).map(id=>prepareAscent(id)),
+        equipHD(deck({...p,preset:presetFor(p,'hunt')}).slice(0,openSlots(p)),p.transcended),
         encounterHD(null,{p,info:stageOf(p)})
       ]);
       await loadArt(list,(done,total)=>progress(label,(effects?70:99)*done/total));

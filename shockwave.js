@@ -33,14 +33,17 @@ export function wavefronts(g,x,y,vw,vh){
 
 // One bounded snapshot shared by all simultaneous impacts, including the nine
 // suns. Each quad shades only the moving band. No CPU pixel readback.
-const side=640;
+// A tall chain of impacts can span most of a portrait viewport. Budget
+// more rows for the lens without allocating a full square 960px buffer.
+const width=544,height=960;
+const dimensions=`vec2(${width}.0,${height}.0)`;
 const vertex=`
   attribute vec2 corner;
   uniform vec4 wave;
   varying vec2 delta,uv;
   void main(){
     delta=corner*(wave.z+wave.w);
-    uv=(wave.xy+delta)/${side}.0;
+    uv=(wave.xy+delta)/${dimensions};
     gl_Position=vec4(uv.x*2.0-1.0,1.0-uv.y*2.0,0.0,1.0);
   }`;
 const fragment=`
@@ -56,8 +59,8 @@ const fragment=`
     if(abs(s)>=1.0)discard;
     float crest=1.0-smoothstep(0.0,1.0,abs(s));
     vec2 dir=delta/max(1.0,d);
-    vec2 offset=dir*power*crest/${side}.0;
-    vec2 texel=clamp(uv-offset,vec2(0.5/${side}.0),bounds);
+    vec2 offset=dir*power*crest/${dimensions};
+    vec2 texel=clamp(uv-offset,0.5/${dimensions},bounds);
     vec3 color=texture2D(floorMap,texel).rgb;
     // Light compresses on the leading edge and falls away behind the crest.
     color+=vec3(1.0,.94,.79)*s*crest*power/wave.w*.62;
@@ -68,7 +71,7 @@ const fragment=`
 let gpu,copy;
 function surface(){
   const el=document.createElement('canvas');
-  el.width=el.height=side;
+  el.width=width;el.height=height;
   return el;
 }
 function build(gl){
@@ -90,7 +93,7 @@ function build(gl){
   gl.vertexAttribPointer(slot,2,gl.FLOAT,false,0,0);
   const tex=gl.TEXTURE_2D;
   gl.bindTexture(tex,gl.createTexture());
-  gl.texImage2D(tex,0,gl.RGBA,side,side,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.texImage2D(tex,0,gl.RGBA,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
   for(const edge of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(tex,edge,gl.CLAMP_TO_EDGE);
   gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -99,7 +102,7 @@ function build(gl){
   return (c,waves,x,y,w,h,scale)=>{
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.texSubImage2D(tex,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,copy.canvas);
-    gl.uniform2f(bounds,(w*scale-.5)/side,(h*scale-.5)/side);
+    gl.uniform2f(bounds,(w*scale-.5)/width,(h*scale-.5)/height);
     for(const p of waves){
       gl.uniform4f(wave,(p.x-x)*scale,(p.y-y)*scale,p.r*scale,p.w*scale);
       gl.uniform1f(power,p.amp*scale);
@@ -153,7 +156,7 @@ export function refract(c,g,x,y,vw,vh){
   }
   l=Math.max(l,x);top=Math.max(top,y);
   const w=Math.min(r,x+vw)-l,h=Math.min(b,y+vh)-top;
-  const scale=Math.min(sx,sy,side/Math.max(w,h));
+  const scale=Math.min(sx,sy,width/w,height/h);
   if(w*scale<2||h*scale<2)return;
   copy.drawImage(c.canvas,(l-x)*sx,(top-y)*sy,w*sx,h*sy,0,0,w*scale,h*scale);
   gpu(c,waves,l,top,w,h,scale);

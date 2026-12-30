@@ -179,6 +179,8 @@ export class Battle{
     }
     if(art){
       this.cds[id]=at+this.artDelay(id);
+      if(transcendent&&id!==50)this.visual('visage',h,wind+({4:.54,2:.55,48:.42,3:.85}[id]),
+        {id,casting:action,under:true,behindCaster:true,group:this.lane?.group,ride:this.p.ride});
       if(this.endless)ascendedCast(this,action);
       const blessing=this.travel&&this.trial.picks.find(k=>scrolls[k].id===id);
       const title=blessing!=null?'강호행 · '+scrolls[blessing].name:paths[id]?.[action.form]?.[0]??books[id].name;

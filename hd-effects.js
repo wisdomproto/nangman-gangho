@@ -27,6 +27,7 @@ const packs={
   0:['sweep','frost'],1:['ink0','ink1','ink2','ink3'],2:['jets'],3:['sunwheel','sunflare'],4:['dragonwave'],
   19:['glint','palm'],21:['petals'],26:['glint'],28:['glint','curve'],32:['sleet','glint'],
   34:['jade','glint'],36:['sleet','glint'],39:['jade'],40:['jade','curve','sweep'],46:['curve','shock'],
+  ascent48:['tide'],ascent50:['drain'],
   48:['glint'],50:['glint','wildfire','crater','vent','slag'],
   5:['tide'],6:['shock'],
   12:['arc'],13:['leaves','jade'],15:['petals'],17:['gold','fire'],
@@ -56,7 +57,7 @@ const encounters={
   exam2:['inferno','wyrm','tiger','wildfire','meteor','jets'],
   exam3:['raven','blitz','bolt']
 };
-let equipped=[],preview,scene,region,companion,outfit,signature,opponent;
+let equipped=[],preview=[],scene,region,companion,outfit,signature,opponent;
 const requested=new Map();
 export function sheetColumns(name,count){
   if(name==='party-lance'||name==='party-stream'||name==='inferno'||name==='jets')return 2;
@@ -112,7 +113,7 @@ async function loadSheet(name,token){
 }
 function refresh(){
   if(typeof Image==='undefined')return;
-  const ids=[...equipped,preview,companion,outfit,signature,opponent];
+  const ids=[...equipped,...preview,companion,outfit,signature,opponent];
   const wanted=new Set(ids.flatMap(id=>packs[id]||[]).concat(encounters[scene]||[],encounters[region]||[]));
   for(const name of requested.keys())if(!wanted.has(name)){
     requested.delete(name);
@@ -144,8 +145,14 @@ export function encounterHD(trial,g){
   scene=key;region=area;
   return refresh();
 }
-export function equipHD(ids){equipped=ids;return refresh()}
-export function previewHD(id){preview=id;return refresh()}
+export function equipHD(ids,ascended=[]){
+  equipped=ids.concat(ids.filter(id=>ascended.includes(id)).map(id=>'ascent'+id));
+  return refresh();
+}
+export function previewHD(id,ascended=false){
+  preview=ascended?[id,'ascent'+id]:[id];
+  return refresh();
+}
 
 // Return false only for a cold or unavailable sheet. Keep the old art while decoding.
 export function hd(c,name,t,x,y,w,h=w,alpha=1,wrap=false){

@@ -57,7 +57,7 @@ function corona(c,radius,t,first,second,decal,reduced){
       }
       if(tail>0){
         c.save();c.rotate(Math.atan2(dy,dx));
-        const length=radius*(reach-.095)*Math.hypot(dx,dy)*1.21*(1-.84*smooth(second/.136));
+        const length=radius*(reach-.095)*Math.hypot(dx,dy)*1.11*(1-.84*smooth(second/.136));
         decal(c,0,0,length,d*1.21,sheet,4,1,1.15+.54*frame,lit*tail,.82);
         c.restore();
       }
@@ -87,7 +87,7 @@ function corona(c,radius,t,first,second,decal,reduced){
 function heat(c,r,age,decal,reduced){
   const u=age/.227;
   if(u<0||u>=1)return;
-  const w=r*(.57+1.51*ease(u*1.71));
+  const w=r*(.57+1.33*ease(u*1.71));
   c.save();c.scale(1,flatten);
   if(!reduced)c.rotate(-1.22*u);
   decal(c,0,0,w,w,sheet,4,2,.24+2.76*ease(u*.96),(reduced?.29:.67)*(1-smooth((u-.31)/.69)));

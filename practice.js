@@ -1,5 +1,5 @@
 import {ascents,hasTranscendence} from './transcend.js';
-import {prepareLord} from './transcendent-art.js';
+import {prepareAscent} from './transcendent-art.js';
 import {pairs} from './links.js';
 import {previewHD} from './hd-effects.js';
 import {Battle} from './combat.js';
@@ -14,11 +14,15 @@ export const battleArt=[...impactArt,'frost-wing','silk-bell','sword-dance','ink
 // Run actual attacks in a private sparring match. Its experience, loot, skill
 // timers and opponents never enter the saved campaign.
 export function practice(el,p,battle,id,variant,sound=()=>{},boss=false,mode){
-  previewHD(id);
   const data={...p,step:battle.info.map*10,owned:p.owned.slice(),auto:false};
   const comparing=mode==='transcend'||mode==='ordinary';
   const ascended=comparing?mode==='transcend':hasTranscendence(p,id);
-  if(id===50&&ascended)prepareLord();
+  previewHD(id,comparing||ascended);
+  // Let a cold preview start on the actual first cel. The live battle
+  // clock is independent, and optional artwork can never block the menu.
+  const loading=ascended?prepareAscent(id):null;
+  let waitUntil=loading?performance.now()+800:0;
+  loading?.then(()=>{waitUntil=0});
   if(mode&&!comparing)data.damageNumbers=false;
   data.owned[id]=Math.max(1,data.owned[id]);
   if(isSupport(id)){
@@ -78,10 +82,16 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false,mode){
     y:offset?center.y-Math.sin(dir)*offset:id===0||id===44?center.y-dy/2:center.y
   };
   const framing=mode&&({16:632,17:710,24:760,27:1040,30:850,31:904,36:924})[id];
-  const size=framing?framing:sun?984:dragon?(boss?956:1066):ray?(id===2?894:698):id===41?862:id===54?782:id===28?799:id===40?794:id===50?1210:id===48?900:id===44?Math.max(822,434*el.width/el.height):id===53?991:id===51?946:id===1?895:id===49?977:id>=18?Math.max(homing?795:678,techniques[id].radius*2.67+102):id===0?574:[1,2,3,4].includes(id)?710:525;
+  const prismRoom=id===2&&(ascended||comparing);
+  const size=prismRoom?950:framing?framing:sun?984:dragon?(boss?956:1066):ray?(id===2?894:698):id===41?862:id===54?782:id===28?799:id===40?794:id===50?1210:id===48?900:id===44?Math.max(822,434*el.width/el.height):id===53?991:id===51?946:id===1?895:id===49?977:id>=18?Math.max(homing?795:678,techniques[id].radius*2.67+102):id===0?574:[1,2,3,4].includes(id)?710:525;
   const vh=size*el.height/el.width;
   const lift=framing?({17:73,24:67,27:10,30:86,31:12,36:88}[id]??30):dragon?27:sun?35:ray?25:id===44?75:id===41?114:id===40?78:id===48?112:id===53||id===51?69:id===blinkId||id===seekerId?29:42;
   const box={slam:id===44,x:center.x-size/2+(id===54&&!battle.poseOnly?65:0),y:center.y-vh*.5-lift,vw:size,vh,solo:battle.poseOnly};
+  if(prismRoom){
+    // A downward shot needs room above the shoulder for the whole wheel.
+    box.y-=Math.sin(dir)*77;
+    box.x-=Math.cos(dir)*15;
+  }
   // Rotate the sparring targets around the actor rather than rotating
   // the canvas. Pursuit and retargeting still determine the later blows.
   const turn=box.solo?(battle.poseDirection||0)*Math.PI/4:0;
@@ -154,6 +164,7 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false,mode){
   const cycle=box.solo?art.wind+(id===blinkId?.91:id===34?.86:id===54?art.span:art.hold||.34)+.14:
     Math.max(ascended||comparing?ascents[id]?.cycle||0:0,linger,(art.span||0)+art.wind+.52);
   function play(dt){
+    if(waitUntil&&performance.now()<waitUntil)dt=0;
     if(elapsed>=cycle)reset();
     remaining+=dt;
     while(remaining>=1/120){g.tick(1/120);remaining-=1/120}

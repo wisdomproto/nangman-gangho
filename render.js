@@ -11,13 +11,13 @@ import {mantle,vulnerabilityFx} from './bounty-art.js';
 import {targets as remnants} from './bounty.js';
 import {regalia,drawJourney} from './journey-art.js';
 import {prepareDragon,drawDragon,gatherDragon,dragonContact,dragonBurst,dragonWave} from './dragon.js';
-import {preparePrism,prismCharge,prismHit} from './prism.js';
+import {preparePrism,prismCharge,prismHit,paintShaft} from './prism.js';
 import {drawWind} from './whirlwind.js';
 import {fingertip,drawRay} from './rays.js';
 import {handForm} from './forms.js';
 import {castMotion} from './choreography.js';
 import {electric} from './elements.js';
-import {drawTranscend} from './transcendent-art.js';
+import {drawTranscend,drawVisage} from './transcendent-art.js';
 import {sheets,spiritSheet,flightLift,whiteTiger,drawSpirit,wake,cutMotion} from './technique-effects.js';
 import {burstArt,scatter,storm,frames} from './impact-art.js';
 import {drawDamage,prepareDigits} from './damage-art.js';
@@ -200,6 +200,7 @@ export function decal(c,x,y,w,h,img,n,row,f,alpha=1,anchor=.5){
     if(detail&&hd(c,detail,clamp(f,0,3)*7/24,x+w*(.5-anchor),y,w,h,alpha))return;
   }
   let texture=lit[img]||prepareSheet(img,n);
+  const extend=texture.rays&&row<texture.rays.rows&&w>254;
   if(texture.rays){
     if(row<texture.rays.rows)texture=texture.rays;
     else row-=texture.rays.rows;
@@ -214,7 +215,8 @@ export function decal(c,x,y,w,h,img,n,row,f,alpha=1,anchor=.5){
     if(a<=.002)continue;
     const col=(ix+i)%n,r=(row+Math.floor((ix+i)/n))%rows;
     c.globalAlpha=unit(a);
-    c.drawImage(src,col*cw+2,r*ch+2,cw-4,ch-4,x-w*anchor,y-h/2,w,h);
+    if(extend)paintShaft(c,src,col*cw+2,r*ch+2,cw-4,ch-4,x-w*anchor,y-h/2,w,h);
+    else c.drawImage(src,col*cw+2,r*ch+2,cw-4,ch-4,x-w*anchor,y-h/2,w,h);
   }
   c.restore();
 }
@@ -984,7 +986,7 @@ function rite(c,f,age,u,reduced){
 // Bend the texture along the last eight flight samples. Use a single pass
 // per segment even when all 36 blades are visible. The tail drains on impact.
 function ribbon(c,s,t,alpha){
-  const {sheet}=lit['sword-fire'],w=sheet.width/4,h=sheet.height/4;
+  const {sheet}=lit['sword-aura'],w=sheet.width/4,h=sheet.height/4;
   const phase=(s.phase+Math.floor(t*9))%4;
   let p=s;
   const n=s.trail.length;
@@ -1006,7 +1008,7 @@ function swords(c,f,t,reduced,mounted){
   if(f.done)return;
   const age=t-f.at,flying=!!f.launched,after=t-(f.launched??t);
   const wing=unit((age-.067)*2.63),vanish=unit(after/.235);
-  if(wing>0&&vanish<1){
+  if(!f.exalted&&wing>0&&vanish<1){
     // Fan opens and flashes just above the pointing hand, behind the steel.
     const height=(178+113*ease(wing))*(1+.16*vanish);
     const width=447+51*wing+80*vanish;
@@ -1079,6 +1081,7 @@ function drawFx(c,f,t,g){
   const stamp=(row,w,h,frame,x=0,y=0,alpha=fade)=>decal(c,x,y,w,h,'forces',4,row,frame,alpha);
   c.save();c.translate(f.x,f.y);
   switch(f.type){
+    case 'visage':drawVisage(c,f,a,u,g,decal,fingertip);break;
     case 'transcend':drawTranscend(c,f,a,u,g,decal);break;
     case 'rage':case 'ascend':case 'starCut':drawPower(c,f,u,g.reducedMotion,decal);break;
     case 'tempest':drawTempest(c,a,g.reducedMotion,decal);break;
@@ -1149,7 +1152,7 @@ function drawFx(c,f,t,g){
         // A brief line of light follows the actual angle of entry.
         c.translate(0,-25);c.rotate(f.dir);
         burstArt(c,f.echo?'gold':'ice',0,0,w*.81,u,fade);
-        if(f.echo&&!g.reducedMotion)trail(c,'sunEdge',u,-w*.28,0,w*1.65,w*.61);
+        if(f.echo&&!g.reducedMotion)trail(c,'sunEdge',u,-w*.28,0,w*1.51,w*.61);
       }else if(!g.reducedMotion){
         c.translate(0,-42);
         scatter(c,'gold',f.size*1.07,u,.85*fade);
@@ -1200,7 +1203,7 @@ function drawFx(c,f,t,g){
       const phase=u<.19?.62+u*5.7:1.7+(u-.19)*1.61;
       decal(c,0,0,w*1.10,w*.61,'fissure',4,0,phase,fade*.9);
       decal(c,0,-h*.34,w*.92,h,'fissure',4,1,phase,fade);
-      if(!g.reducedMotion)decal(c,0,-h*.27,w*1.21,h*1.17,'fissure',4,2,3*u,fade*.88);
+      if(!g.reducedMotion)decal(c,0,-h*.27,w*1.08,h*1.05,'fissure',4,2,3*u,fade*.88);
       break;
     }
     case 'icePillar':case 'frost':{
@@ -1764,7 +1767,7 @@ export function paint(canvas,map,g,w,h,view=null){
   c.translate(-x,-y);
   const lights=lamps(g);illuminate(c,lights);
   for(const f of g.fx){
-    if(f.under)drawFx(c,f,t,g);
+    if(f.under&&!f.behindCaster)drawFx(c,f,t,g);
     if(f.swords)windBlades(c,f,t,false,decal);
     if(f.type==='whirlwind')drawWind(c,f,t,false,g.reducedMotion,decal,lit.whirlwind.sheet);
   }
@@ -1813,12 +1816,12 @@ export function paint(canvas,map,g,w,h,view=null){
   if(outfit)setAura(c,outfit.art,g.hero.x,g.hero.y,t,false,outfit.pulse,g.reducedMotion,quiet);
   if(aura!=null&&!g.preview)mantle(c,aura,g.hero.x,g.hero.y-(g.p.ride===4?0:23),t,g.reducedMotion);
   if(trailStyle!=null)regalia(c,trailStyle,g.hero.x,g.hero.y,t,false,g.reducedMotion);
-  const dragons=g.fx.filter(f=>f.type==='dragon'&&!f.done);
+  const backdrop=g.fx.filter(f=>!f.done&&(f.type==='dragon'||f.behindCaster));
   // Keep the wind-up and its timing bar visible through multi-dragon attacks.
   const winding=g.bounty?.window&&g.boss?.hp>0?g.boss:null;
   const jumping=g.hero.state?.id===44;
   const breathing=g.pet?.play?.id===5&&!g.preview;
-  if(!breathing&&!dragons.length&&!jumping&&!g.endless)queue.push(g.hero);
+  if(!breathing&&!backdrop.length&&!jumping&&!g.endless)queue.push(g.hero);
   const vault=g.arena?.vault;
   if(vault)queue.push(vault);
   queue.sort((a,b)=>a.y-b.y);
@@ -1830,10 +1833,10 @@ export function paint(canvas,map,g,w,h,view=null){
       foe(c,e,t,g.endless&&e.footSoldier?noLights:lights);
     }
   }
-  if(breathing||dragons.length){
+  if(breathing||backdrop.length){
     c.imageSmoothingQuality='low';
     if(breathing)drawBreath(c,g);
-    for(const dragon of dragons)drawFx(c,dragon,t,g);
+    for(const effect of backdrop)drawFx(c,effect,t,g);
     c.imageSmoothingQuality='medium';
     if(!jumping&&!g.endless)hero(c,g,lights);
   }

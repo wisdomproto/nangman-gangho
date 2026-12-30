@@ -1,12 +1,12 @@
 import {test} from 'node:test';
 import {pairs,activePairs,changePair,neededSlots,pairSpareSlots,artPracticeSlot} from './links.js';
 import {careerWin} from './career.js';
-import {prepareExam,activeDeck,advanceForge} from './progress.js';
+import {prepareExam,activeDeck,advanceForge,trainingMax} from './progress.js';
 import {lossChoices} from './defeat.js';
 import assert from 'node:assert/strict';
 import {activities,firstStep,guideCopy,resultOrder,orderButton,levelSource,levelHint} from './activities.js';
-import {mainJob,record,claim,claimAll,dungeon,complete,coachGate,migrateOrders,resetPeriods,campaignGate} from './economy.js';
-import {fresh,levelXP,levelUp,huntTarget,reward,learn,nextLesson,requirements,save,restore,resetProgress,gain,fee,drawCost,forgeFee,train,investGrowth,advanceGrowth,refundGrowth,spare,put,enhance,createAutoSummon} from './progress.js';
+import {mainJob,record,claim,claimAll,dungeon,complete,coachGate,coachTower,migrateOrders,resetPeriods,campaignGate} from './economy.js';
+import {applyBossPlan,equipTowerWeapon,equip,stats,fresh,levelXP,levelUp,huntTarget,reward,learn,nextLesson,requirements,save,restore,resetProgress,gain,fee,drawCost,forgeFee,train,investGrowth,advanceGrowth,refundGrowth,spare,put,enhance,createAutoSummon} from './progress.js';
 
 const tip=(p,...args)=>firstStep(p,mainJob(p),...args);
 function lesson(index){
@@ -1293,4 +1293,1105 @@ test('daily seal shortcut covers a repeat gate and failed tower without advancin
     claimAll(p);
     assert.equal(a.seals,j.goal);
   }
+});
+
+function towerLoadout(){
+  const p=beforeTower18(),a=p.activities;
+  p.level=133;p.growth[3]=29;p.training[3]=21;
+  a.best.xp=17;a.seals=7;
+  p.decks[0]=[22,20,24,52,0,26,11,32];
+  for(const id of [...p.decks[0],30,38])p.owned[id]=6;
+  p.linkedArts[0]=[22,24];
+  migrateOrders(p);
+  return p;
+}
+
+test('losing floor 18 offers one single-target swap, keeping both pairs, the original reward and the retry',()=>{
+  const p=towerLoadout(),a=p.activities,mode={requested:true};
+  const before=structuredClone(p.decks),stones=p.stones,loss=dungeon('xp',18);
+  assert.equal(mainJob(p).goal,18);
+  for(const d of [dungeon('xp',17),dungeon('gold',18),dungeon('xp',19)])coachTower(p,d);
+  assert.equal(mainJob(p).event,'xp');
+  coachTower(p,loss);
+  const j=mainJob(p);
+  assert.deepEqual(p.decks,before);
+  assert.deepEqual([j.towerSwap,j.art,j.replace,j.count],[true,30,4,0]);
+  assert.equal(lossChoices(p,{kind:'xp',reason:'시간 초과'})[0][0],'coach');
+  assert.equal(tip(p,'book','art','0',mode),'[data-menu="equip:30"]');
+  assert.equal(tip(p,'book','place','0',mode),'[data-menu="put:30:4"]');
+  assert.match(guideCopy(p,j,'put:30:4')[0],/태극검법.*어검술/);
+  assert.equal(claim(p,'main',0),false);
+  assert.ok(put(p,j.art,j.replace));
+  migrateOrders(p);
+  assert.deepEqual(activePairs(p).map(q=>q.id),[22,24]);
+  assert.deepEqual(activeDeck(p),[22,20,24,52,30,26,11,32]);
+  assert.equal(tip(p,'book','','0',mode),'#close');
+  assert.ok(claim(p,'main',0));
+  assert.equal(p.stones,stones+500);
+  coachTower(p,loss);
+  migrateOrders(p);
+  assert.equal(mainJob(p).name,'연무탑 18층');
+  assert.equal(claim(p,'main',0),false);
+  assert.ok(complete(p,'xp',18));
+  assert.ok(resultOrder(p,'xp'));
+  assert.ok(claim(p,'main',0));
+  assert.equal(p.stones,stones+1000);
+  assert.equal(mainJob(p).name,'10-1 돌파');
+});
+
+test('floor 18 uses the actual tower preset, chooses learned arts and skips unsafe replacements',()=>{
+  const p=towerLoadout(),d=dungeon('xp',18),mode={requested:true};
+  p.preset=1;p.routes.xp=0;p.autoArts[30]=false;
+  const backup=structuredClone(p.decks[1]);
+  coachTower(p,d);
+  const j=mainJob(p);
+  assert.deepEqual([j.art,j.replace,j.preset],[38,4,0]);
+  assert.equal(tip(p,'book','','0',mode),'[data-menu="preset:0"]');
+  assert.ok(put(p,j.art,3));
+  assert.equal(claim(p,'main',0),false);
+  p.decks[1]=backup;
+  p.preset=0;
+  assert.equal(tip(p,'book','','0',mode),'[data-menu="detail:38"]');
+  assert.ok(put(p,j.art,j.replace));
+  assert.ok(claim(p,'main',0));
+  assert.deepEqual(p.decks[1],backup);
+  const empty=towerLoadout();
+  empty.decks[0][7]=null;
+  empty.owned[30]=0;
+  coachTower(empty,d);
+  assert.deepEqual([mainJob(empty).replace,mainJob(empty).art],[7,38]);
+  const paired=towerLoadout();
+  paired.decks[0]=[22,20,24,52,26,43,27,28];
+  paired.linkedArts[0]=[22,24,26,27];
+  for(const id of paired.decks[0])paired.owned[id]=10;
+  assert.equal(activePairs(paired).length,4);
+  coachTower(paired,d);
+  assert.equal(mainJob(paired).event,'xp');
+  const none=towerLoadout();
+  none.owned[30]=none.owned[38]=none.owned[14]=0;
+  coachTower(none,d);
+  assert.equal(mainJob(none).event,'xp');
+});
+
+test('a saved tower defeat can be addressed, but manually clearing it always takes priority',()=>{
+  const p=towerLoadout();
+  p.battleLog=[{route:'xp',won:false}];
+  migrateOrders(p);
+  assert.ok(mainJob(p).towerSwap);
+  assert.ok(complete(p,'xp',18));
+  migrateOrders(p);
+  assert.equal(mainJob(p).event,'xp');
+  assert.ok(claim(p,'main',0));
+  assert.equal(mainJob(p).name,'10-1 돌파');
+});
+
+test('19th floor precedes the last boss without adding a permanent gate, repeating the floor or charging keys',()=>{
+  const p=atGate(100),a=p.activities,j=structuredClone(a.journey);
+  a.best.xp=18;a.seals=7;
+  p.level=166;p.growthBreaks=2;p.growth=[30,22,30,30,20,20];
+  p.owned[26]=p.owned[30]=1;p.decks[0]=[26,30,14,15,21,null,null,null];
+  migrateOrders(p);
+  assert.equal(campaignGate(p).locked,false);
+  const floor=mainJob(p),keys=a.keys.xp;
+  assert.deepEqual([floor.event,floor.goal,floor.count],['xp',19,18]);
+  assert.match(guideCopy(p,floor,'trial:xp')[0],/10-10.*19층/);
+  assert.equal(tip(p,'dungeons','','0',{requested:true}),'[data-do="trial:xp"]');
+  assert.equal(claim(p,'main',0),false);
+  coachTower(p,dungeon('xp',19));
+  assert.equal(resultOrder(p,'xp'),null);
+  const xp=p.xp;
+  assert.ok(complete(p,'xp',19));
+  migrateOrders(p);
+  assert.equal(p.xp,xp+dungeon('xp',19).first);
+  assert.equal(a.keys.xp,keys);
+  assert.match(orderButton(resultOrder(p,'xp')),/받고 10-10 준비/);
+  assert.ok(claim(p,'main',0));
+  migrateOrders(p);
+  assert.equal(mainJob(p).name,'10-10 돌파');
+  assert.deepEqual(a.journey,j);
+  assert.equal(claim(p,'main',0),false);
+  assert.equal(resultOrder(p,'xp'),null);
+  const earlier=atGate(99);
+  earlier.activities.best.xp=18;earlier.activities.seals=7;
+  migrateOrders(earlier);
+  assert.equal(mainJob(earlier).name,'10-9 돌파');
+});
+
+function beforeTower19(){
+  const p=atGate(100),a=p.activities;
+  Object.assign(p,{level:142,xp:139458007,growthBreaks:2,growth:[30,22,20,29,20,20]});
+  a.seals=7;a.best.xp=18;
+  p.decks[0]=[22,20,24,52,0,26,11,32];
+  for(const id of [...p.decks[0],30,38])p.owned[id]=6;
+  p.linkedArts[0]=[22,24];
+  p.wear=[0,22,20,21];p.forge=[22,19,18,22,0,1];
+  for(const [s,id] of p.wear.entries())p.bag[s][id]=1;
+  p.bag[0][20]=2;
+  return p;
+}
+
+test('old 19th-floor saves spend existing XP, cap both stats, compare the bag and guide a boss art before the counter',()=>{
+  const p=beforeTower19(),a=p.activities,mode={requested:true};
+  const coins=p.coins,stones=p.stones,keys=a.keys.xp;
+  a.practice={event:'xp',goal:19,practice:true,stones:500};
+  migrateOrders(p);
+  assert.equal(mainJob(p).goal,160);
+  assert.match(guideCopy(p,mainJob(p),'levelUp')[0],/19층.*160/);
+  while(p.level<160)assert.ok(levelUp(p));
+  assert.ok(claim(p,'main',0));
+  for(const [attribute,remaining,name] of [[3,1,'감각'],[2,10,'내력']]){
+    const j=mainJob(p);
+    assert.deepEqual([j.name,j.attribute,j.goal-j.count,j.growthStage],[name+' 성장',attribute,remaining,3]);
+    assert.equal(tip(p,'character','','1',mode),'[data-menu="point:'+attribute+'"]');
+    assert.match(guideCopy(p,j,'char:1')[0],/19층/);
+    assert.equal(investGrowth(p,attribute,true),remaining);
+    migrateOrders(p);
+    assert.ok(claim(p,'main',0));
+  }
+  assert.deepEqual(p.growth,[30,22,30,30,20,20]);
+  const job=mainJob(p),old=stats(p).strength;
+  assert.equal(job.name,'청학검 장착');
+  assert.equal(tip(p,'gear','towerWeapon','0',mode),'[data-menu="useTowerWeapon:20"]');
+  assert.ok(!claim(p,'main',0));
+  assert.ok(equipTowerWeapon(p,job));
+  assert.ok(stats(p).strength>old);
+  assert.equal(p.wear[0],20);
+  assert.ok(!equipTowerWeapon(p,job));
+  assert.ok(claim(p,'main',0));
+  const swap=mainJob(p);
+  assert.deepEqual([swap.towerFloor,swap.art,swap.replace],[19,30,4]);
+  assert.match(guideCopy(p,swap,'equip:30')[0],/19층/);
+  assert.equal(tip(p,'book','place','0',mode),'[data-menu="put:30:4"]');
+  assert.ok(put(p,swap.art,swap.replace));
+  assert.deepEqual(activePairs(p).map(q=>q.id),[22,24]);
+  migrateOrders(p);
+  assert.ok(claim(p,'main',0));
+  assert.equal(mainJob(p).name,'연무탑 19층');
+  const copy=guideCopy(p,mainJob(p),'trial:xp');
+  assert.match(copy[1],/곧!.*지금!.*\n.*돌아올/);
+  assert.match(copy[2],/2\.25초.*135%/);
+  assert.deepEqual([p.coins,p.stones,a.keys.xp],[coins,stones+2500,keys]);
+  assert.ok(complete(p,'xp',19));
+  assert.ok(claim(p,'main',0));
+  assert.equal(mainJob(p).name,'캐릭터 Lv.166');
+});
+
+function readyFor19(){
+  const p=beforeTower19();
+  p.level=160;p.growth[2]=30;p.growth[3]=30;
+  p.decks[0][4]=30;
+  return p;
+}
+
+test('tower gear is equipped only in the requested preset and cannot consume or overwrite another preset',()=>{
+  const p=readyFor19();
+  p.routes.xp=2;p.decks[2]=p.decks[0].slice();p.linkedArts[2]=[22,24];
+  p.presetGear[2]=p.wear.slice();p.presetGear[1]=p.wear.slice();
+  const original=structuredClone(p.wear),bag=structuredClone(p.bag);
+  migrateOrders(p);
+  const j=mainJob(p);
+  assert.deepEqual([j.fixed,j.preset,j.weapon],[true,2,20]);
+  assert.ok(equip(p,0,20));
+  assert.equal(claim(p,'main',0),false);
+  assert.ok(equip(p,0,0));
+  assert.ok(equipTowerWeapon(p,j));
+  assert.deepEqual(p.presetGear[2],[20,22,20,21]);
+  assert.deepEqual(p.wear,original);
+  assert.equal(p.preset,0);
+  assert.deepEqual(p.presetGear[1],original);
+  assert.deepEqual(p.bag,bag);
+  assert.ok(claim(p,'main',0));
+  assert.equal(mainJob(p).name,'연무탑 19층');
+});
+
+test('the tower skips unsuitable or unavailable replacements and accepts a floor cleared manually',()=>{
+  for(const mutate of [
+    p=>{p.wear=[0,0,0,0]},
+    p=>{p.bag[0][20]=0;p.bag[0][7]=1},
+    p=>{assert.ok(equip(p,0,20))},
+    p=>{p.bag[0][20]=0;p.autoArts[30]=false;p.decks[0][4]=0}
+  ]){
+    const p=readyFor19();mutate(p);migrateOrders(p);
+    assert.equal(mainJob(p).name,'연무탑 19층');
+  }
+  const p=readyFor19();
+  migrateOrders(p);
+  const j=mainJob(p);
+  p.bag[0][20]=0;
+  assert.equal(equipTowerWeapon(p,j),false);
+  assert.equal(mainJob(p).name,'연무탑 19층');
+  const q=readyFor19();
+  migrateOrders(q);
+  assert.equal(mainJob(q).event,'towerWeapon');
+  assert.ok(complete(q,'xp',19));
+  assert.equal(resultOrder(q,'xp').goal,19);
+  assert.ok(claim(q,'main',0));
+  assert.equal(mainJob(q).name,'캐릭터 Lv.166');
+  const r=beforeTower19();
+  r.level=166;
+  r.activities.best.xp=19;
+  migrateOrders(r);
+  assert.equal(mainJob(r).name,'설화검우 조합');
+  assert.equal(campaignGate(r).locked,false);
+});
+
+test('a repeated defeat earlier in chapter ten can also lead to the 19th-floor preparation',()=>{
+  const p=beforeTower19(),a=p.activities;
+  p.step=94;a.journey.goal=95;
+  a.coach={goal:95,used:['forge','attack','draw','health']};
+  coachGate(p);
+  assert.equal(mainJob(p).goal,160);
+  assert.ok(mainJob(p).earlyTower);
+  assert.doesNotMatch(orderButton({event:'xp',goal:19,earlyTower:true}),/10-10/);
+});
+
+test('an early floor 19 detour can only spend current XP, then releases the original gate',()=>{
+  const p=beforeTower19(),a=p.activities;
+  p.step=94;a.journey.goal=95;
+  a.coach={goal:95,used:['forge','attack','draw','health']};
+  const cost=levelXP(p)+levelXP({level:p.level+1});
+  p.xp=cost;
+  coachGate(p);
+  const j=mainJob(p);
+  assert.equal(j.goal,144);
+  assert.equal(j.earlyTower,true);
+  assert.match(guideCopy(p,j,'levelUp')[0],/10-5.*144/);
+  assert.ok(levelUp(p));
+  migrateOrders(p);
+  assert.equal(mainJob(p).goal,144);
+  assert.ok(levelUp(p));
+  assert.equal(p.xp,0);
+  assert.equal(claim(p,'main',0).event,'level');
+  assert.equal(mainJob(p).name,'10-5 돌파');
+  p.xp=levelXP(p);
+  coachGate(p);
+  assert.equal(mainJob(p).name,'10-5 돌파');
+  assert.equal(claim(p,'main',0),false);
+  p.xp=140000000;
+  coachGate(p);
+  assert.equal(mainJob(p).goal,160);
+  assert.equal(a.best.xp,18);
+});
+
+test('existing early 19th-floor prompts leave a playable gate if the player has no more XP',()=>{
+  const p=beforeTower19(),a=p.activities;
+  p.step=94;a.journey.goal=95;p.xp=levelXP(p)-1;
+  a.practice={event:'level',goal:160,towerFloor:19,earlyTower:true,practice:true,stones:500};
+  const stones=p.stones;
+  migrateOrders(p);
+  assert.equal(mainJob(p).name,'10-5 돌파');
+  assert.equal(p.stones,stones);
+  p.step=99;a.journey.goal=100;
+  migrateOrders(p);
+  assert.equal(mainJob(p).goal,160);
+  assert.equal(mainJob(p).earlyTower,false);
+});
+
+test('clearing 19 during a level order or spending points elsewhere leaves a payable floor without a reset',()=>{
+  const p=beforeTower19();
+  migrateOrders(p);
+  const stones=p.stones;
+  assert.equal(mainJob(p).goal,160);
+  assert.ok(complete(p,'xp',19));
+  assert.equal(resultOrder(p,'xp').goal,19);
+  assert.equal(claim(p,'main',0).event,'xp');
+  assert.equal(p.stones,stones+500);
+  assert.equal(mainJob(p).name,'캐릭터 Lv.166');
+  const q=beforeTower19();
+  q.level=160;
+  migrateOrders(q);
+  assert.equal(mainJob(q).attribute,3);
+  for(const i of [1,5])investGrowth(q,i,true);
+  assert.equal(spare(q),0);
+  assert.equal(mainJob(q).name,'연무탑 19층');
+  assert.equal(claim(q,'main',0),false);
+  assert.ok(complete(q,'xp',19));
+  assert.equal(claim(q,'main',0).event,'xp');
+  assert.equal(q.growth[3],29);
+});
+
+test('a better draw while the comparison is open refreshes the target without equipping it silently',()=>{
+  const p=readyFor19();
+  migrateOrders(p);
+  const j=mainJob(p);
+  p.bag[0][21]=1;
+  assert.equal(equipTowerWeapon(p,j),false);
+  assert.equal(p.wear[0],0);
+  assert.equal(mainJob(p).weapon,21);
+  assert.ok(equipTowerWeapon(p,mainJob(p)));
+  assert.equal(p.wear[0],21);
+  assert.ok(claim(p,'main',0));
+  assert.equal(mainJob(p).goal,19);
+});
+
+function afterFloor19(){
+  const p=readyFor19();
+  p.activities.best.xp=19;
+  p.forgeBreaks=3;p.ore=10000;
+  p.training[2]=21;p.coins=228531;
+  return p;
+}
+
+test('floor 19 leads to jade +22 and Lv.166 while keeping 10-10, its payout and the manual choice to challenge',()=>{
+  const p=afterFloor19(),a=p.activities,stage=structuredClone(a.journey),mode={requested:true};
+  a.best.xp=18;p.forgeBreaks=2;
+  migrateOrders(p);
+  assert.ok(complete(p,'xp',19));
+  assert.ok(claim(p,'main',0));
+  const xp=p.xp,stones=p.stones,ore=p.ore;
+  migrateOrders(p);
+  const jade=mainJob(p);
+  assert.deepEqual([jade.event,jade.slot,jade.goal,jade.count,jade.finalBoss],['forge',2,22,18,true]);
+  assert.equal(campaignGate(p).locked,false);
+  assert.equal(tip(p,'gear','forge','0',mode),'[data-menu="breakForge"]');
+  assert.equal(claim(p,'main',0),false);
+  assert.ok(advanceForge(p));
+  assert.equal(tip(p,'gear','forge','0',mode),'[data-menu="strike"]');
+  assert.match(guideCopy(p,jade,'strike')[0],/10-10.*옥패.*22/);
+  assert.deepEqual([p.ore,p.xp,p.level],[ore,xp,160]);
+  for(let i=0;i<16&&p.forge[2]<22;i++)assert.ok(enhance(p,2));
+  assert.equal(mainJob(p).count,22);
+  assert.equal(claim(p,'main',0).event,'forge');
+  migrateOrders(p);
+  assert.equal(mainJob(p).name,'캐릭터 Lv.166');
+  assert.match(guideCopy(p,mainJob(p),'levelUp')[0],/10-10.*166/);
+  assert.equal(tip(p,'character','','0',mode),'[data-menu="levelUp"]');
+  for(let i=0;i<6;i++)assert.ok(levelUp(p));
+  assert.equal(claim(p,'main',0).event,'level');
+  migrateOrders(p);
+  assert.equal(p.stones,stones+1000);
+  const j=mainJob(p);
+  assert.equal(j.name,'설화검우 조합');
+  assert.equal(tip(p,'book','bossPair','0',mode),'[data-menu="useBossPlan:'+j.n+'"]');
+  assert.equal(claim(p,'main',0),false);
+  assert.ok(changePair(p,pairs.find(q=>q.id===30),true,[],()=>true));
+  assert.equal(claim(p,'main',0).event,'bossPair');
+  assert.equal(mainJob(p).name,'10-10 돌파');
+  assert.deepEqual(a.journey,{...stage,bossPairDone:true});
+  assert.equal(claim(p,'main',0),false);
+});
+
+test('only obsolete, unearned floor 20 coaching is retired on load',()=>{
+  for(const best of [19,20]){
+    const p=afterFloor19(),a=p.activities;
+    a.best.xp=best;
+    a.coach={goal:100,used:['attack'],task:{coach:true,event:'xp',goal:20,stones:500,gold:500,xp:0}};
+    migrateOrders(p);migrateOrders(p);
+    if(best===20){
+      const stones=p.stones;
+      assert.equal(claim(p,'main',0).event,'xp');
+      assert.equal(p.stones,stones+500);
+    }
+    assert.equal(mainJob(p).name,'옥패 강화 +22');
+    assert.equal(claim(p,'main',0),false);
+    assert.equal(a.best.xp,best);
+  }
+});
+
+test('10-10 coaching uses crit damage for timeouts, HP for deaths and stops before extra tower floors',()=>{
+  const p=afterFloor19();
+  p.activities.journey.bossPairDone=true;
+  const stage=structuredClone(p.activities.journey);
+  p.level=166;p.forge[2]=22;
+  migrateOrders(p);
+  for(const [reason,slot,steps] of [['시간 초과',2,3],['시간 초과',2,2],['체력 소진',1,3]]){
+    const from=p.training[slot],before=p.coins;
+    coachGate(p,reason);coachGate(p,reason);migrateOrders(p);
+    const j=mainJob(p);
+    assert.deepEqual([j.event,j.slot,j.goal,j.count,j.coach],['train',slot,from+steps,from,true]);
+    assert.equal(lossChoices(p,{kind:'gate',reason,boss:true})[0][0],'coach');
+    assert.equal(tip(p,'character','','0',{requested:true}),'[data-menu="train:'+slot+'"]');
+    assert.match(guideCopy(p,j,'train:'+slot)[0],slot===2?/치명타 피해/:/체력/);
+    assert.equal(claim(p,'main',0),false);
+    for(let i=0;i<steps;i++)assert.ok(train(p,slot));
+    if(from===21)assert.equal(before-p.coins,20522);
+    assert.equal(claim(p,'main',0).event,'train');
+    assert.deepEqual(p.activities.journey,stage);
+    assert.equal(mainJob(p).name,'10-10 돌파');
+  }
+  coachGate(p,'시간 초과');
+  assert.equal(mainJob(p).name,'10-10 돌파');
+  assert.equal(p.activities.best.xp,19);
+});
+
+test('a short wallet never creates an unaffordable 10-10 training order or sends the player up to 20',()=>{
+  const p=afterFloor19();
+  p.level=166;p.ore=0;p.coins=0;
+  p.autoArts[30]=false;
+  migrateOrders(p);coachGate(p,'시간 초과');
+  assert.equal(mainJob(p).name,'10-10 돌파');
+  p.coins=fee(p,2);
+  coachGate(p,'시간 초과');
+  assert.equal(mainJob(p).goal,22);
+  assert.ok(train(p,2));
+  assert.ok(claim(p,'main',0));
+  assert.equal(mainJob(p).name,'10-10 돌파');
+  const q=afterFloor19();
+  q.step=98;q.activities.journey.goal=99;
+  q.activities.coach={goal:99,used:['attack','forge','health','draw']};
+  coachGate(q,'시간 초과');
+  assert.equal(mainJob(q).name,'10-9 돌파');
+});
+
+test('10-10 counts previous misses toward a guaranteed last jade strike and skips the tower even at max attack',()=>{
+  const p=afterFloor19();
+  p.forge[2]=21;p.miss[2]=3;p.level=166;
+  p.activities.journey.bossPairDone=true;
+  p.ore=forgeFee(p,2);
+  migrateOrders(p);
+  assert.equal(mainJob(p).name,'옥패 강화 +22');
+  assert.ok(enhance(p,2));
+  assert.equal(p.ore,0);
+  assert.equal(claim(p,'main',0).event,'forge');
+  p.training[0]=trainingMax[0];p.training[2]=trainingMax[2];p.coins=p.xp=0;
+  coachGate(p,'시간 초과');
+  assert.equal(mainJob(p).name,'10-10 돌파');
+  assert.ok(!lossChoices(p,{kind:'gate',reason:'시간 초과',boss:true}).some(([k])=>k==='dungeons:xp'));
+});
+
+function retryPlayer(floor){
+  const p=floor===18?towerLoadout():readyFor19();
+  p.training[2]=floor===18?20:21;
+  p.coins=180000;
+  if(floor===18){
+    p.activities.journey.towerDone=true;
+    p.decks[0][4]=30;
+  }else p.bag[0][20]=0;
+  migrateOrders(p);
+  assert.equal(mainJob(p).event,'xp');
+  return p;
+}
+function towerLoss(p,left,reason='시간 초과'){
+  const floor=p.activities.best.xp+1;
+  const info={route:'xp',floor,left,reason,won:false,counters:8,perfect:6,missed:1,title:'연무탑 '+floor+'층'};
+  p.battleLog=[info];
+  coachTower(p,dungeon('xp',floor),info);
+  return mainJob(p);
+}
+
+test('both late floors offer one close retry, then a paid drill and the same floor with no key spent',()=>{
+  for(const floor of [18,19]){
+    const p=retryPlayer(floor),a=p.activities,mode={requested:true};
+    const before=structuredClone(a.journey),keys=a.keys.xp,st=p.stones;
+    const retry=towerLoss(p,5);
+    assert.ok(retry.retry.suggest);
+    assert.equal(retry.name,'연무탑 '+floor+'층 재도전');
+    assert.equal(tip(p,'dungeons','','0',mode),'[data-do="trial:xp"]');
+    assert.match(guideCopy(p,retry,'trial:xp').join(' '),/곧!.*지금!.*\n.*1회.*5%/);
+    migrateOrders(p);migrateOrders(p);
+    assert.deepEqual(mainJob(p),retry);
+    assert.equal(claim(p,'main',0),false);
+    const j=towerLoss(p,4);
+    assert.deepEqual([j.event,j.slot,j.towerFloor,j.goal-j.count],['train',2,floor,3]);
+    assert.ok(j.towerLesson);
+    assert.equal(lossChoices(p,{kind:'xp',tower:floor,reason:'시간 초과'})[0][0],'coach');
+    assert.equal(tip(p,'character','','0',mode),'[data-menu="train:2"]');
+    assert.match(guideCopy(p,j,'train:2')[0],new RegExp(floor+'층'));
+    assert.ok(train(p,2));
+    assert.equal(towerLoss(p,9).goal,j.goal);
+    migrateOrders(p);
+    assert.equal(claim(p,'main',0),false);
+    while(p.training[2]<j.goal)assert.ok(train(p,2));
+    assert.equal(claim(p,'main',0).event,'train');
+    assert.equal(mainJob(p).goal,floor);
+    assert.equal(claim(p,'main',0),false);
+    assert.deepEqual(a.journey,before);
+    assert.ok(complete(p,'xp',floor));
+    assert.equal(resultOrder(p,'xp').goal,floor);
+    assert.equal(claim(p,'main',0).event,'xp');
+    assert.equal(a.keys.xp,keys);
+    assert.equal(p.stones,st+1000);
+    assert.equal(claim(p,'main',0),false);
+    assert.equal(mainJob(p).name,floor===18?'10-1 돌파':'캐릭터 Lv.166');
+  }
+});
+
+test('floor 18 levels and spends earned points on inner force without losing the original growth cursor',()=>{
+  const p=retryPlayer(18),a=p.activities;
+  a.journey.growthStep=2;p.coins=0;
+  const j=towerLoss(p,17);
+  assert.deepEqual([j.event,j.goal],['level',136]);
+  assert.match(guideCopy(p,j,'levelUp')[0],/18층.*136/);
+  for(let i=0;i<3;i++)assert.ok(levelUp(p));
+  assert.equal(claim(p,'main',0).event,'level');
+  const next=mainJob(p);
+  assert.deepEqual([next.event,next.attribute,next.goal,next.name],['points',2,3,'내력 성장']);
+  assert.equal(tip(p,'character','','1',{requested:true}),'[data-menu="point:2"]');
+  assert.ok(investGrowth(p,2));migrateOrders(p);
+  assert.equal(mainJob(p).count,1);
+  assert.equal(investGrowth(p,2,true),2);
+  assert.equal(claim(p,'main',0).event,'points');
+  assert.equal(mainJob(p).goal,18);
+  assert.equal(a.journey.growthStep,2);
+  assert.equal(towerLoss(p,33).event,'xp');
+});
+
+test('floor 19 uses a level target the wallet can cover and does not touch a completed receipt',()=>{
+  const p=retryPlayer(19);
+  p.coins=0;p.xp=levelXP(p);
+  const j=towerLoss(p,7);
+  assert.equal(j.goal,161);
+  assert.match(guideCopy(p,j,'levelUp')[0],/19층.*161/);
+  assert.ok(levelUp(p));
+  migrateOrders(p);
+  assert.equal(claim(p,'main',0).event,'level');
+  assert.equal(mainJob(p).goal,19);
+  assert.equal(towerLoss(p,11).event,'xp');
+  assert.ok(complete(p,'xp',19));migrateOrders(p);
+  assert.equal(mainJob(p).count,19);
+  coachTower(p,dungeon('xp',19),{floor:19,left:50,won:false});
+  assert.equal(claim(p,'main',0).goal,19);
+  assert.equal(mainJob(p).goal,166);
+});
+
+test('tower coaching stays affordable and manual victories skip unfinished lessons without paying twice',()=>{
+  for(const floor of [18,19]){
+    const p=retryPlayer(floor),a=p.activities,keys=a.keys.xp,stones=p.stones;
+    p.coins=fee(p,1);
+    const j=towerLoss(p,3,'체력 소진');
+    assert.deepEqual([j.event,j.slot,j.goal-j.count],['train',1,1]);
+    const gold=p.coins;
+    p.coins=0;
+    assert.equal(mainJob(p).event,'xp');
+    p.coins=gold;
+    assert.equal(mainJob(p).name,'체력 수련');
+    assert.ok(complete(p,'xp',floor));
+    assert.equal(resultOrder(p,'xp').goal,floor);
+    migrateOrders(p);
+    assert.equal(claim(p,'main',0).event,'xp');
+    assert.equal(claim(p,'main',0),false);
+    assert.deepEqual([p.coins,p.stones,a.keys.xp],[gold,stones+500,keys]);
+  }
+});
+
+test('a floor retry has a finite number of rewards and ignores losses from other floors',()=>{
+  const p=retryPlayer(19),d=dungeon('xp',19);
+  const st=p.stones;
+  for(const report of [{floor:18,left:10},{won:true,left:0}]){
+    coachTower(p,d,report);
+    assert.equal(mainJob(p).retry,undefined);
+  }
+  for(const event of ['train','level','train']){
+    const job=towerLoss(p,15);
+    assert.equal(job.event,event);
+    for(let i=job.count;i<job.goal;i++)assert.ok(event==='train'?train(p,job.slot):levelUp(p));
+    assert.equal(claim(p,'main',0).event,event);
+  }
+  for(let i=0;i<3;i++){
+    assert.equal(towerLoss(p,14).event,'xp');
+    assert.equal(claim(p,'main',0),false);
+    migrateOrders(p);
+  }
+  assert.equal(p.stones,st+1500);
+});
+
+function finalPrep(t){
+  const original=globalThis.localStorage;
+  let data;
+  globalThis.localStorage={setItem:(_,v)=>{data=v},getItem:()=>data};
+  t.after(()=>{globalThis.localStorage=original});
+  const p=afterFloor19();
+  p.level=166;p.forge[2]=22;
+  p.wear=[21,10,21,10];
+  for(const [slot,id] of p.wear.entries())p.bag[slot][id]=1;
+  // One missing ring needs two rare copies plus three uncommon copies.
+  for(const row of p.bag)row[20]=3;
+  p.bag[3][21]=0;p.bag[3][20]=2;p.bag[3][19]=3;
+  p.owned[30]=1;p.pages[30]=1;p.insight=1;
+  return p;
+}
+
+test('10-10 uses only missing pieces, itemizes the final manual and persists each lesson once',t=>{
+  const p=finalPrep(t),stones=p.stones;
+  migrateOrders(p);
+  const set=mainJob(p);
+  assert.equal(set.name,'월영 세트 맞추기');
+  assert.equal(campaignGate(p).locked,false);
+  assert.equal(tip(p,'gear','bossSet','0',{requested:true}),'[data-menu="useBossPlan:'+set.n+'"]');
+  assert.equal(claim(p,'main',0),false);
+  assert.deepEqual(set.plan.cost,[{slot:1,id:20,count:3},{slot:3,id:20,count:2},{slot:3,id:19,count:3}]);
+  const before=stats(p).strength;
+  assert.ok(applyBossPlan(p,set));
+  assert.ok(stats(p).strength>=before);
+  assert.deepEqual(p.wear,[21,21,21,21]);
+  assert.deepEqual(p.bag.map(row=>row[20]),[3,0,3,0]);
+  assert.equal(p.bag[3][19],0);
+  assert.equal(p.bag[1][22],1);
+  assert.equal(applyBossPlan(p,set),false);
+  assert.equal(mainJob(restore()).count,1);
+  assert.equal(claim(p,'main',0).event,'bossSet');
+  const pair=mainJob(p);
+  assert.equal(pair.name,'설화검우 조합');
+  assert.deepEqual(pair.plan.upgrade,{art:30,level:1,have:1,left:1,fund:'insight'});
+  assert.equal(applyBossPlan(p,set),false);
+  assert.ok(applyBossPlan(p,pair));
+  assert.deepEqual([p.pages[30],p.insight,p.owned[30]],[0,0,3]);
+  const next=restore();
+  assert.deepEqual(activePairs(next).map(q=>q.id),[22,24,30]);
+  assert.equal(claim(next,'main',0).event,'bossPair');
+  assert.equal(next.stones,stones+1000);
+  assert.equal(mainJob(next).name,'10-10 돌파');
+  assert.equal(claim(next,'main',0),false);
+  assert.ok(changePair(next,pairs.find(q=>q.id===30),false,[],()=>true));
+  migrateOrders(next);
+  assert.equal(mainJob(next).name,'10-10 돌파');
+});
+
+test('boss lessons follow a pinned boss preset without switching tabs or breaking links',t=>{
+  const p=finalPrep(t);
+  p.routes.boss=2;p.decks[2]=p.decks[0].slice();p.linkedArts[2]=[22,24];
+  p.presetGear[2]=p.wear.slice();
+  p.owned[43]=28;p.owned[32]=36;
+  const wear=p.wear.slice(),deck=p.decks[0].slice();
+  migrateOrders(p);
+  const j=mainJob(p);
+  assert.equal(j.plan.fixed,true);
+  assert.ok(applyBossPlan(p,j));
+  assert.deepEqual(p.wear,wear);
+  assert.deepEqual(p.presetGear[2],[21,21,21,21]);
+  assert.ok(claim(p,'main',0));
+  const pair=mainJob(p);
+  assert.equal(pair.name,'빙화쇄성 조합');
+  assert.deepEqual(pair.plan.removed,[30]);
+  assert.equal(lossChoices(p,{kind:'gate',reason:'시간 초과',boss:true})[0][2],'book');
+  assert.ok(applyBossPlan(p,pair));
+  assert.deepEqual(activePairs({...p,preset:2}).map(q=>q.id),[22,24,26]);
+  assert.deepEqual(p.decks[0],deck);
+  assert.equal(p.preset,0);
+  assert.equal(p.insight,1);
+  assert.ok(claim(p,'main',0));
+  assert.equal(mainJob(p).name,'10-10 돌파');
+});
+
+test('10-10 respects reserved copies, low inventory, changed offers and storage failure',t=>{
+  const p=finalPrep(t);
+  migrateOrders(p);
+  const offer=mainJob(p);
+  p.bag[0][19]=1;p.bag[1][19]=1;p.bag[2][19]=1;
+  p.presetGear[1]=[19,19,19,19];
+  const bag=structuredClone(p.bag);
+  assert.equal(applyBossPlan(p,offer),false);
+  migrateOrders(p);
+  assert.deepEqual(p.bag,bag);
+  const j=mainJob(p);
+  assert.equal(j.event,'bossPair');
+  const before=structuredClone(p);
+  globalThis.localStorage.setItem=()=>{throw Error('full')};
+  assert.equal(applyBossPlan(p,j),false);
+  assert.deepEqual(p,before);
+  p.insight=0;
+  assert.equal(applyBossPlan(p,j),false);
+  migrateOrders(p);
+  assert.equal(mainJob(p).name,'10-10 돌파');
+  assert.deepEqual(p.decks,before.decks);
+  assert.deepEqual(p.pages,before.pages);
+  const q=structuredClone(before);
+  q.presetGear[1]=null;delete q.activities.practice;
+  migrateOrders(q);
+  const s=mainJob(q),snap=structuredClone(q);
+  globalThis.localStorage.setItem=()=>{throw Error('full')};
+  assert.equal(applyBossPlan(q,s),false);
+  assert.deepEqual(q,snap);
+});
+
+test('a manual 10-10 victory bypasses unclaimed preparations and keeps the stage reward',t=>{
+  const p=finalPrep(t),stones=p.stones;
+  migrateOrders(p);
+  assert.equal(mainJob(p).event,'bossSet');
+  const original=p.activities.journey.stones;
+  p.won=true;
+  assert.equal(mainJob(p).event,'stage');
+  assert.equal(claim(p,'main',0).goal,100);
+  assert.equal(p.stones,stones+original);
+  assert.equal(p.activities.practice,undefined);
+});
+
+function bossRetry(gate){
+  const p=atGate(gate);
+  Object.assign(p,{level:101,stones:135000,draws:1278,coins:450000,training:[61,46,20,18,4,3]});
+  p.activities.seals=7;p.activities.best.xp=16;p.growthBreaks=1;p.growth=[20,10,19,20,10,10];
+  p.activities.coach={goal:gate,used:['forge','attack']};
+  return p;
+}
+
+test('6-10 and 8-10 respond to the third loss and keep the original stage receipt',t=>{
+  const previous=globalThis.localStorage;
+  globalThis.localStorage={setItem(){}};
+  t.after(()=>{globalThis.localStorage=previous});
+  t.mock.method(Math,'random',()=>0);
+  for(const gate of [60,80]){
+    const p=bossRetry(gate),initial=structuredClone(p.activities.journey);
+    const mode={requested:true};
+    coachGate(p,'시간 초과');
+    const j=mainJob(p);
+    assert.deepEqual([j.event,j.slot,j.count,j.goal,j.retryGate],['train',2,20,26,gate/10+'-10']);
+    assert.equal(tip(p,'character','','0',mode),'[data-menu="train:2"]');
+    assert.match(guideCopy(p,j,'train:2')[1],/총 .*냥/);
+    assert.match(lossChoices(p,{kind:'gate',reason:'시간 초과'})[0][1],/치명타 피해 수련 Lv.26/);
+    const gold=p.coins;
+    for(let k=0;k<6;k++){
+      assert.equal(claim(p,'main',0),false);
+      assert.ok(train(p,2));
+      migrateOrders(p);coachGate(p,'체력 소진');
+      assert.equal(mainJob(p).goal,26);
+    }
+    assert.ok(gold>p.coins&&p.coins>=gold*.6);
+    assert.ok(claim(p,'main',0));
+    assert.equal(mainJob(p).event,'stage');
+    coachGate(p,'시간 초과');
+    const job=mainJob(p),total=gate===60?60:100;
+    assert.deepEqual([job.event,job.count,job.goal],['draw',0,total]);
+    assert.equal(tip(p,'shop','','0',mode),'[data-menu="autoDraw"]');
+    assert.match(guideCopy(p,job,'autoDraw')[1],/자동으로 멈춰요/);
+    assert.equal(lossChoices(p,{kind:'gate'})[0][1],'장비 '+total+'회 소환');
+    const stones=p.stones;
+    p.summon.batch=6;
+    const auto=createAutoSummon(p);
+    assert.ok(auto.start(total));
+    auto.step();auto.stop();
+    migrateOrders(p);
+    assert.equal(mainJob(p).count,6);
+    assert.equal(claim(p,'main',0),false);
+    assert.ok(auto.start(total-6));
+    while(auto.run.active)auto.step();
+    assert.equal(p.draws,1278+total);
+    assert.equal(p.stones,stones-total*drawCost);
+    assert.ok(claim(p,'main',0));
+    assert.equal(claim(p,'main',0),false);
+    assert.deepEqual(p.activities.journey,initial);
+    p.step++;
+    assert.equal(claim(p,'main',0).stones,initial.stones);
+    assert.equal(p.activities.coach,undefined);
+  }
+});
+
+test('retry lessons stay optional when funds change, training caps out or the gate is cleared by hand',()=>{
+  const p=bossRetry(60),a=p.activities;
+  coachGate(p,'체력 소진');
+  assert.equal(mainJob(p).slot,1);
+  assert.equal(mainJob(p).goal,p.training[1]+5);
+  p.coins=0;
+  migrateOrders(p);
+  assert.equal(mainJob(p).event,'stage');
+  assert.equal(claim(p,'main',0),false);
+  p.stones=11999;
+  coachGate(p,'시간 초과');
+  const j=mainJob(p);
+  assert.equal(j.event,'draw');
+  assert.equal(j.goal,20);
+  p.stones=0;
+  assert.equal(mainJob(p).event,'stage');
+  assert.equal(claim(p,'main',0),false);
+  p.stones=10000;
+  assert.equal(mainJob(p).goal,20);
+  p.step++;
+  assert.equal(mainJob(p).name,'6-10 돌파');
+  assert.equal(claim(p,'main',0).stones,1000);
+  assert.equal(a.coach,undefined);
+  const q=bossRetry(80);
+  q.training=trainingMax.slice();q.stones=0;
+  coachGate(q,'체력 소진');
+  assert.equal(mainJob(q).event,'stage');
+  assert.equal(claim(q,'main',0),false);
+});
+
+test('only repeated losses on the two first-round bosses offer bounded training and draw receipts',()=>{
+  const p=bossRetry(80);
+  delete p.activities.coach;
+  p.coins=2500000;
+  const sequence=[];
+  for(let i=0;i<14;i++){
+    coachGate(p,'시간 초과');
+    const task=mainJob(p);
+    if(i<2)assert.equal(task.retryGate,undefined);
+    if(task.event==='stage')break;
+    if(task.retryGate)sequence.push(task.event);
+    if(task.event==='draw')p.draws+=task.goal-task.count;
+    else p.training[task.slot]=task.goal;
+    assert.ok(claim(p,'main',0));
+  }
+  assert.deepEqual(sequence,['train','draw','train','draw','train']);
+  assert.equal(mainJob(p).name,'8-10 돌파');
+  for(const gate of [59,70,81,160,180]){
+    const q=bossRetry(gate);
+    q.round=Math.ceil(gate/100);
+    q.step=(gate-1)%100;
+    coachGate(q,'체력 소진');
+    assert.equal(mainJob(q).retryGate,undefined);
+  }
+});
+
+function earlyTower17(){
+  const p=atGate(85),a=p.activities;
+  Object.assign(p,{level:107,xp:25103020,rank:4,coins:210000,stones:421000});
+  a.seals=6;
+  a.best.xp=16;
+  a.coach={goal:85,used:['attack','draw','health']};
+  return p;
+}
+test('9-5 presents Lv.125 before the floor 17 counter lesson and pays each order once',()=>{
+  const p=earlyTower17(),a=p.activities;
+  const gate=structuredClone(a.journey),keys=a.keys.xp,xp=p.xp,manual={requested:true};
+  coachGate(p,'체력 소진');
+  const start=mainJob(p);
+  assert.deepEqual([start.event,start.goal,start.count,start.towerFloor],['level',125,107,17]);
+  assert.equal(tip(p,'character','','0',manual),'[data-menu="levelUp"]');
+  const speech=guideCopy(p,start,'levelUp');
+  assert.match(speech[0],/17층.*125/);
+  assert.match(speech[1],/18회.*\n.*24,738,500/);
+  assert.equal(lossChoices(p,{kind:'gate'})[0][0],'coach');
+  for(let n=0;n<18;n++){
+    assert.equal(claim(p,'main',0),false);
+    assert.ok(levelUp(p));
+    migrateOrders(p);
+    assert.equal(mainJob(p).goal,125);
+  }
+  assert.equal(xp-p.xp,24738500);
+  assert.match(guideCopy(p,mainJob(p),'close')[0],/17층 준비 완료/);
+  assert.equal(claim(p,'main',0).event,'level');
+  migrateOrders(p);
+  assert.equal(claim(p,'main',0),false);
+  const floor=mainJob(p);
+  assert.deepEqual([floor.event,floor.goal,floor.count,floor.coach],['xp',17,16,true]);
+  assert.equal(tip(p,'dungeons','','0',manual),'[data-do="trial:xp"]');
+  assert.match(guideCopy(p,floor,'trial:xp')[1],/곧!.*지금!.*한 번.*\n.*돌아올/);
+  assert.match(guideCopy(p,floor,'trial:xp')[2],/2.25초.*135%/);
+  assert.equal(resultOrder(p,'xp'),null);
+  assert.ok(complete(p,'xp',17));
+  const ready=resultOrder(p,'xp');
+  assert.match(orderButton(ready),/전장 복귀/);
+  assert.equal(ready.n,start.n+1);
+  assert.equal(claim(p,'main',0).gold,500);
+  assert.equal(claim(p,'main',0),false);
+  assert.equal(resultOrder(p,'xp'),null);
+  assert.equal(a.keys.xp,keys);
+  assert.deepEqual(a.journey,gate);
+  assert.ok(mainJob(p).dailyReminder);
+  assert.ok(claim(p,'daily',mainJob(p).daily));
+  record(p,'kill',100);
+  assert.ok(claim(p,'daily',mainJob(p).daily));
+  assert.equal(a.seals,7);
+  assert.equal(mainJob(p).name,'9-5 돌파');
+  coachGate(p,'시간 초과');
+  assert.notEqual(mainJob(p).event,'xp');
+});
+test('floor 17 preparation covers old coaching saves and the chapter entrance without blocking either victory',()=>{
+  for(const late of [false,true]){
+    const p=late?beforeTower18():earlyTower17(),a=p.activities;
+    p.level=124;p.xp=levelXP(p);
+    a.seals=7;
+    if(late)a.practice={event:'xp',goal:17,practice:true,stones:500};
+    else a.coach.task={event:'xp',goal:17,coach:true,stones:500,gold:500};
+    migrateOrders(p);migrateOrders(p);
+    assert.equal(mainJob(p).goal,125);
+    assert.ok(complete(p,'xp',17));
+    migrateOrders(p);
+    const earned=resultOrder(p,'xp');
+    assert.equal(earned.goal,17);
+    assert.equal(claim(p,'main',0).event,'xp');
+    assert.equal(mainJob(p).name,late?'캐릭터 Lv.133':'9-5 돌파');
+    assert.equal(claim(p,'main',0),false);
+  }
+  const p=earlyTower17();
+  coachGate(p);
+  p.step++;
+  migrateOrders(p);
+  assert.equal(mainJob(p).event,'stage');
+  assert.equal(claim(p,'main',0).stones,1000);
+});
+test('floor 17 keeps the tower accessible on low XP and skips an already earned level',()=>{
+  for(const level of [124,125,131]){
+    const p=earlyTower17();
+    p.level=level;
+    p.xp=level===124?levelXP(p)-1:26000000;
+    coachGate(p);
+    migrateOrders(p);
+    assert.equal(mainJob(p).name,'연무탑 17층');
+    if(level===124){
+      const before=p.activities.keys.xp;
+      assert.ok(complete(p,'xp',16,true));
+      assert.equal(mainJob(p).goal,125);
+      assert.equal(p.activities.keys.xp,before-1);
+    }
+  }
+  const p=beforeTower18();
+  p.level=124;p.xp=levelXP(p);
+  migrateOrders(p);
+  assert.equal(mainJob(p).event,'level');
+  assert.ok(levelUp(p));assert.ok(claim(p,'main',0));
+  assert.equal(mainJob(p).name,'연무탑 17층');
+  assert.equal(dungeon('xp',17).goal,'Lv.125 권장 · 금빛 반격');
+  assert.match(dungeon('xp',17).help,/곧!.*지금!.*돌아와/);
+});
+
+function lateTraining(t,coins=68563){
+  const previous=globalThis.localStorage;
+  let data;
+  globalThis.localStorage={setItem:(_,v)=>{data=v},getItem:()=>data};
+  t.after(()=>{globalThis.localStorage=previous});
+  t.mock.method(Math,'random',()=>0);
+  const p=fresh();
+  Object.assign(p,{step:97,level:143,coins,stones:479764,draws:1605});
+  p.activities.index=504;
+  p.activities.seals=7;
+  p.activities.best.gold=10;
+  p.activities.best.xp=18;
+  p.activities.journey={event:'train',slot:0,goal:73,cursor:380,stones:500,gold:0,xp:0};
+  p.training[0]=71;
+  p.summon.batch=6;
+  p.bag[0][0]=8;
+  return p;
+}
+
+test('10-7 checks the whole training bill and returns to the original unpaid order after finding enough gold',t=>{
+  const p=lateTraining(t,180000),mode={requested:true};
+  assert.ok(fee(p,0)<p.coins);
+  p.step=96;
+  assert.equal(mainJob(p).event,'train');
+  p.step=97;p.round=2;
+  assert.equal(mainJob(p).event,'train');
+  p.round=1;migrateOrders(p);
+  const j=mainJob(p);
+  assert.deepEqual([j.name,j.shortage,j.amount],['황금전 10층 소탕',88516,71610]);
+  assert.equal(tip(p,'dungeons','','0',mode),'[data-do="sweep:gold"]');
+  assert.match(guideCopy(p,j,'sweep:gold')[1],/88,516냥.*\n.*71,610냥/);
+  assert.equal(claim(p,'main',0),false);
+  const keys=p.activities.keys.gold;
+  assert.equal(complete(p,'mine',1)>0,true);
+  assert.deepEqual(mainJob(p),j);
+  assert.ok(complete(p,'gold',11));
+  assert.equal(p.activities.keys.gold,keys);
+  assert.equal(resultOrder(p,'gold').floor,11);
+  assert.ok(claim(p,'main',0));
+  assert.equal(claim(p,'main',0),false);
+  assert.deepEqual([mainJob(p).name,mainJob(p).goal],['공격력 수련',73]);
+  assert.ok(train(p,0));
+  assert.equal(mainJob(p).count,72);
+  assert.ok(train(p,0));
+  assert.equal(claim(p,'main',0).cursor,380);
+  assert.ok(p.activities.journey.cursor>380);
+});
+
+test('a sweep, saved sale progress and the next first clear each pay once before 10-8',t=>{
+  let p=lateTraining(t);
+  const mode={requested:true};
+  assert.equal(complete(p,'gold',10,true),71610);
+  assert.equal(p.activities.keys.gold,1);
+  assert.equal(tip(p,'dungeons','','0',mode),'[data-do="claimOrder:505:gold"]');
+  assert.ok(save(p));p=restore();
+  assert.equal(claim(p,'main',0).amount,71610);
+  assert.equal(claim(p,'main',0),false);
+  const j=mainJob(p);
+  assert.deepEqual([j.event,j.goal,j.drawsLeft,j.shortage],['draw',50,100,128343]);
+  assert.equal(tip(p,'shop','','0',mode),'[data-menu="autoDraw"]');
+  assert.match(guideCopy(p,j,'autoDraw')[2],/100회.*10,000개/);
+  let auto=createAutoSummon(p);
+  assert.ok(auto.startOrder());
+  auto.step();auto.stop();
+  p=restore();
+  assert.equal(mainJob(p).count,6);
+  assert.equal(mainJob(p).drawsLeft,94);
+  auto=createAutoSummon(p);
+  assert.ok(auto.startOrder());
+  while(auto.run.active)auto.step();
+  assert.equal(p.draws,1655);
+  assert.equal(p.bag[0][0],8);
+  assert.equal(p.coins,68563+71610+1000);
+  assert.equal(claim(p,'main',0).amount,1000);
+  assert.equal(mainJob(p).floor,11);
+  assert.equal(tip(p,'dungeons','','0',mode),'[data-do="trial:gold"]');
+  assert.equal(complete(p,'gold',11),213000);
+  assert.equal(p.activities.keys.gold,1);
+  assert.equal(claim(p,'main',0).amount,213000);
+  assert.equal(mainJob(p).goal,73);
+  assert.equal(mainJob(p).count,71);
+  assert.equal(claim(p,'main',0),false);
+});
+
+test('a funded training stops a sale order mid-batch, ordinary summons remain unlimited',t=>{
+  const p=lateTraining(t,268516-71610-1000);
+  assert.ok(complete(p,'gold',10,true));claim(p,'main',0);
+  assert.equal(mainJob(p).goal,50);
+  const auto=createAutoSummon(p);
+  assert.ok(auto.startOrder());
+  p.coins+=980;
+  assert.equal(auto.step(),'end');
+  assert.equal(auto.run.sold,1);
+  assert.equal(auto.run.count,1);
+  assert.equal(claim(p,'main',0).amount,20);
+  assert.equal(mainJob(p).event,'train');
+  assert.equal(auto.startOrder(),false);
+  assert.ok(auto.start());
+  assert.equal(auto.step(),'running');
+  assert.equal(auto.run.count,6);
+  auto.stop();
+});
+
+test('no forced sales, no paid rerolls and no dead end on an empty key ring or protected drops',t=>{
+  const p=lateTraining(t);
+  p.activities.keys.gold=0;
+  assert.equal(mainJob(p).sweep,false);
+  assert.equal(mainJob(p).floor,11);
+  assert.equal(complete(p,'gold',10,true),0);
+  assert.equal(claim(p,'main',0),false);
+  p.activities.keys.gold=2;p.summon.sell=false;
+  complete(p,'gold',10,true);
+  const q=structuredClone(p);
+  assert.ok(claim(p,'main',0));
+  assert.equal(mainJob(p).event,'gold');
+  assert.equal(createAutoSummon(p).startOrder(),false);
+  q.summon.sell=true;q.stones=300;q.bag[0][0]=1;
+  claim(q,'main',0);
+  const auto=createAutoSummon(q);
+  assert.equal(mainJob(q).drawsLeft,2);
+  assert.ok(auto.startOrder());
+  assert.equal(auto.step(),'end');
+  assert.equal(auto.run.sold,0);
+  assert.equal(q.bag[0][0],3);
+  assert.equal(q.stones,600);
+  assert.equal(mainJob(q).event,'gold');
+  assert.equal(claim(q,'main',0),false);
+  q.coins=268516;
+  assert.equal(mainJob(q).event,'train');
+});
+
+test('a sale order accepts the alternative vault clear without spending stones or double paying',t=>{
+  const p=lateTraining(t);
+  complete(p,'gold',10,true);
+  claim(p,'main',0);
+  assert.equal(mainJob(p).event,'draw');
+  const {stones,draws}=p;
+  assert.equal(complete(p,'gold',11),213000);
+  assert.equal(resultOrder(p,'gold').floor,11);
+  assert.equal(createAutoSummon(p).startOrder(),false);
+  assert.ok(claim(p,'main',0));
+  assert.equal(claim(p,'main',0),false);
+  assert.deepEqual([p.stones,p.draws],[stones+500,draws]);
+  assert.equal(mainJob(p).event,'train');
+});
+
+test('a comparison pays the sale order only on a successful sale and cannot resume after the target',t=>{
+  const p=lateTraining(t,268516-71610-15);
+  complete(p,'gold',10,true);
+  claim(p,'main',0);
+  // Watch a common sword for the comparison even though a better one is equipped.
+  p.wear[0]=1;p.bag[0][1]=1;p.summon.watch=0;
+  const auto=createAutoSummon(p);
+  assert.ok(auto.startOrder());
+  assert.equal(auto.step(),'compare');
+  assert.ok(auto.decide('keep'));
+  assert.equal(mainJob(p).count,0);
+  assert.equal(auto.step(),'compare');
+  const before=structuredClone(p);
+  const saveItem=localStorage.setItem;
+  localStorage.setItem=()=>{throw Error('full')};
+  assert.equal(auto.decide('sell'),false);
+  assert.deepEqual(p,before);
+  localStorage.setItem=saveItem;
+  assert.ok(auto.decide('sell'));
+  assert.equal(auto.run.active,false);
+  assert.equal(auto.run.sold,1);
+  assert.equal(mainJob(p).amount,20);
+  assert.ok(claim(p,'main',0));
+  assert.equal(mainJob(p).event,'train');
 });

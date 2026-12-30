@@ -3,7 +3,7 @@
 import {cleared} from './career.js';
 import {accessible} from './chapter-unlocks.js';
 import {hasFortune,fortuneBookOpen} from './fortunes.js';
-import {challengeStats} from './challenge.js';
+import {chapterStats} from './challenge.js';
 import {masterArts} from './duel.js';
 export const volumes=['꽃비 내리는 길','등불 나루','안개 협곡','연화루','천등사','청죽림','철벽관','적운봉','금월궁','천외천'];
 const roster=[
@@ -90,7 +90,7 @@ export function hermitLesson(p){
   const run=rivalRun(28);
   // Scale to a fraction of the last completed chapter, never to equipped gear.
   const previous=Math.min(99,Math.floor(cleared(p)/10)*10-1);
-  const stats=challengeStats(previous);
+  const stats=chapterStats(previous);
   return {...run,fortune:'hermit',name:'기연 · 구름 위의 비무',target:'무허',level:8,rank:3,
     hp:Math.round(stats.boss*.42)/640,attack:stats.attack*.92,span:45,arts:[run.arts[0],run.arts.at(-1)]};
 }

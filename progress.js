@@ -4,46 +4,30 @@ import {accessible} from './chapter-unlocks.js';
 import {worldAlert} from './village.js';
 import {readBounty} from './bounty.js';
 import {readJourney} from './journey.js';
-import {readGearPlans,reserved,spareCount,gearFor} from './gear-plans.js';
+import {bossPlan} from './boss-loadout.js';
+import {towerWeapon,towerWeaponChange} from './tower-loadout.js';
+import {setPieces,readGearPlans,reserved,spareCount,gearFor} from './gear-plans.js';
 import {readRoutes,readHistory,presetFor} from './tactics.js';
 import {restoreForms} from './awakening.js';
 import {friends,friendAvailable,partners,partnerNotice,restoreBonds} from './companions.js';
 export {friends,friendAvailable};
-import {readEncounters,fieldFortune,spiritFriend} from './fortunes.js';
+import {readEncounters,fieldFortune} from './fortunes.js';
 import {learnedSignature,rivals,canUseForm} from './rivals.js';
-import {pairs,newPair,activePairs,maintainPairs} from './links.js';
-import {emptyCareer,restoreCareer,paths,examState,careerRun,careerBonus,cleared} from './career.js';
+import {pairs,newPair,activePairs,maintainPairs,changePair} from './links.js';
+import {emptyCareer,restoreCareer,paths,examState,careerRun,cleared} from './career.js';
 export {paths,cleared};
 export {nextHuntGate} from './codex.js';
-import {trainingCost,ledger,resetPeriods,record,drawCost,forgeFee,levelXP,gateXP,convertLegacyXP,migrateOrders} from './economy.js';
-import {grades,gearGrade,gearSeries,variantOffset,gearLine,forgeIndex,openSlots,deck,assigned,syllabus,studyOrder,teachings,lessonGear,combatLevel,awakeningLevel,requirements,huntLevel,
-  acts,books,techniques,isSupport,parts,powerNames,trainingMax,growthCap,forgeMax,forgeNames,forgeState,forgeStep,forgeStages} from './codex.js';
+import {mainJob,recordTrainingSale,trainingCost,ledger,resetPeriods,record,drawCost,forgeFee,levelXP,gateXP,convertLegacyXP,migrateOrders} from './economy.js';
+import {canFuse,grades,gearGrade,variantOffset,gearLine,forgeIndex,openSlots,deck,syllabus,studyOrder,teachings,lessonGear,awakeningLevel,requirements,huntLevel,
+  acts,books,techniques,parts,powerNames,trainingMax,growthCap,forgeMax,forgeNames,forgeState,forgeStep,forgeStages} from './codex.js';
 export {grades,gearGrade,gearSeries,variantOffset,gearLine,forgeIndex,slotLevels,openSlots,deck,activeDeck,assigned,bookProgress,bookGroups,syllabus,teachings,studyOrder,artGrade,rankedArts,requirements,nextLesson,huntLevel} from './codex.js';
 import {tier,bookProgress} from './masters.js';
 export {parts,powerNames,trainingMax,growthCap,forgeMax,forgeNames,forgeState,forgeStep,drawCost,forgeFee,tier};
 
-// IDs 0–5 are the original items. Each additional family occupies six IDs
-// in the same order, so saved equipment never changes its meaning.
-// Append after the original 18 IDs so inventory and pending draws stay valid.
-const extraNames=(...suffix)=>gearArts.slice(18,firstRelic).map(({set},i)=>set+suffix[gearSeries(i)]);
-export const gear=[
-  ['목검','청강검','금사검','현철검','의천검','천룡검',
-    '환도','청월도','빙하도','귀영도','용아도','홍련도',
-    '가죽권갑','비취권갑','서리권갑','흑옥권갑','금룡권갑','적호권갑',...extraNames('검','도','권갑')],
-  ['수련복','청운포','연위갑','묵룡갑','천잠의','불멸갑',
-    '철편갑','청린갑','은하갑','야차갑','황금갑','염제갑',
-    '행자포','죽림포','설화포','자련포','금익포','천봉포',...extraNames('도포','전갑','법의')],
-  ['동환','백옥패','비취환','용린패','봉황옥','천명주',
-    '죽문패','청화패','쌍어패','백호패','일륜패','홍봉패',
-    '석영주','취옥주','빙심주','자운주','금룡주','적염주',...extraNames('옥패','호패','연주')],
-  ['동가락지','청옥지환','창해지환','자하금환','금봉지환','염룡지환',
-    '철인환','죽인환','해인환','월인환','제왕인환','봉인환',
-    '깃털반지','연화반지','파도반지','월광반지','천익반지','불새반지',...extraNames('지환','인환','반지')]
-];
-// Draws, gate drops and fusion use the original 36 IDs. The workshop
-// appends its unique, non-consumable pieces only to the equipment catalog.
-export const equipment=gear.map((row,s)=>row.concat(relics.map(r=>r[s+1])));
-export const forgePart=i=>i<4?i:0;
+import {gear,equipment,forgePart,gearBonus,growthRate,growthBonus,stats} from './battle-stats.js';
+export {gear,equipment,forgePart,gearBonus,growthRate,growthBonus,stats};
+export {trainingRate,growthNames,forgeValue,gearPercent,setName,setSkill,sets} from './battle-stats.js';
+
 export function forgeDisplay(p,i){
   const s=forgePart(i),worn=forgeIndex(s,p.wear[s])===i;
   const match=id=>forgeIndex(s,id)===i;
@@ -53,14 +37,7 @@ export function forgeDisplay(p,i){
 export const gearOrder=gear[0].map((_,id)=>id).sort((a,b)=>gearGrade(a)-gearGrade(b));
 const equipmentOrder=gearOrder.concat(relics.map((_,i)=>i+firstRelic));
 export const inventoryOrder=p=>accessible(p,'asura')?equipmentOrder:gearOrder;
-export const mythicFusionLevel=140;
-export const canFuse=(id,count,level)=>count>=3&&gearGrade(id)<grades.length-1&&
-  (gearGrade(id)!==grades.length-2||level>=mythicFusionLevel);
-export function gearBonus(id){
-  const grade=gearGrade(id);
-  return [{stat:2,value:grade*2},{stat:4,value:Math.ceil(grade/2)},{stat:5,value:grade*2},
-    {stat:3,value:Math.ceil(grade/2)},{stat:0,value:grade},{stat:1,value:grade*2}][gearSeries(id)];
-}
+export {canFuse,mythicFusionLevel} from './codex.js';
 export const saveKey='gangho-journey-v1';
 const empty=n=>Array(n).fill(0);
 const bagRow=()=>[1,...empty(gear[0].length-1)];
@@ -219,11 +196,8 @@ export const stageOf=p=>({map:Math.floor(p.step/10),stage:p.step%10+1,act:acts[M
 export const xpPerArt=2;
 export const xpBonus=p=>p.owned.filter(Boolean).length*xpPerArt;
 export {levelXP};
-export const trainingRate=[4,5,6,1,1,2];
 export const fee=(p,i)=>trainingCost(p.training[i],i);
 export const spare=p=>p.level-1-p.growth.reduce((a,b)=>a+b,0);
-export const growthRate=[3,4,5,1,1,2],growthBonus=10;
-export const growthNames=['힘','근골','내력','감각','호신','신법'];
 // growth[] is lifetime investment, also used by quests. Each rank exposes a new
 // ten-point band. Rank-up never clears the totals or returns spent points.
 export function growthState(p){
@@ -389,21 +363,6 @@ export function enhance(p,i){
   p.miss[i]++;return '강화 실패 · 단계 유지';
 }
 export const gearNames=['공격력','최대 체력','재사용 가속','치명타 피해'];
-export const forgeValue=(p,i,level=p.forge[i])=>[3,4,2,5][forgePart(i)]*level*(10+p.forgeBreaks)/10;
-export const gearPercent=(i,id,p)=>[18,16,6,10][i]*gearGrade(id)+(p?forgeValue(p,forgeIndex(i,id)):0);
-// One matching piece in each slot. Set membership is independent of slot enhancement.
-export const setName=id=>gearArts[id].set;
-export function setSkill(id,wear){
-  const {set:name,stat}=gearArts[id],grade=gearGrade(id);
-  const count=wear.filter(piece=>piece===id).length;
-  const steps=[1,2,4,6].map(n=>Math.round((grade+1)*n*[6,10,9,2,2.5,5][stat])/10);
-  return {id,name,stat,steps,count,value:steps[count-1]||0};
-}
-// Keep the existing two/four-piece grade bonuses separate from named sets.
-export function sets(wear){
-  const sorted=wear.map(gearGrade).sort((a,b)=>b-a);
-  return {pair:sorted[1],full:sorted[3]};
-}
 export function put(p,i,index){
   const count=openSlots(p);
   if(!(index>=0&&index<count)||!Number.isInteger(index)||!p.owned[i])return false;
@@ -429,41 +388,6 @@ export function learn(p,i,fund=''){
   p.pages[i]=have+left-need;
   p.owned[i]=need*(need+1)/2;
   return true;
-}
-export function stats(p){
-  // Collection XP is separate. Only an open slot in the current preset
-  // enables a support art, even when its automatic cast is switched off.
-  const points=books.map((_,i)=>{
-    const rank=combatLevel(p,i,tier(p,i));
-    if(!isSupport(i))return rank;
-    return rank&&assigned(p,i)?rank+1:0;
-  });
-  const plus=p.training.map((n,i)=>n*trainingRate[i]+p.growth[i]*growthRate[i]+(p.options[i]||0)+
-    (i<2?p.growthBreaks*growthBonus:0));
-  for(const id of p.wear){
-    const {stat,value}=gearBonus(id);
-    plus[stat]+=value;
-  }
-  for(const id of new Set(p.wear)){
-    const {stat,value}=setSkill(id,p.wear);
-    plus[stat]+=value;
-  }
-  const boost=careerBonus(p,gearLine(p.wear[0])).total;
-  plus[0]+=boost;plus[1]+=boost;
-  const [atk,hp,haste,critBonus]=p.wear.map((g,i)=>gearPercent(i,g,p));
-  const {pair,full}=sets(p.wear);
-  const spirit=p.friend===spiritFriend&&friendAvailable(p,p.friend);
-  const attack=(1+(p.level-1)*.047)*(1+atk/100)*(1+Math.max(0,p.round-1)*.23)*
-    (1+(plus[0]+pair*4+p.rank*4+(p.path===1?12:0)+(p.friend===1?5:spirit?2:0))/100);
-  const max=Math.round((246+p.level*6)*(1+hp/100)*(1+(plus[1]+full*8+p.rank*4+(p.friend===3?15:spirit?5:0))/100));
-  const crit=Math.min(.85,(15+plus[3]+(p.friend===6&&friendAvailable(p,6)?4:0)+(p.path===2?10:0))/100),critPower=(163+critBonus+plus[2])/100;
-  const resist=(1-Math.min(75,plus[4]+(p.friend===4?8:0))/100)/(1+.18*points[8]);
-  const speed=227*(1+.16*Math.min(6,points[7])+plus[5]/100);
-  const cooldown=1/(1+.115*points[9]+(haste+(p.path===3?20:0)+(p.friend===2?8:0))/100);
-  const strength=Math.round(attack*161*(1+crit*(critPower-1))/1.0945+points.reduce((a,b)=>a+b,0)*19+
-    (max/resist-252)*.65+390*(1/cooldown-1)+p.level*7+(speed-227)*.45);
-  return {points,attack,max,resist,speed,crit,critPower,cooldown,heal:2*points[5],strength,
-    dash:Math.max(1.35,3.1-.4*points[7])};
 }
 function highest(row,current){
   // Keep a current piece if it ties for first. For new upgrades use the catalog order.
@@ -502,6 +426,59 @@ export function equipSet(p,id){
 export function equip(p,i,id){
   if(!p.bag[i]?.[id]||isRelic(id)&&!accessible(p,'asura'))return false;
   p.wear[i]=id;storeObsoleteDrop(p);return true;
+}
+export function equipTowerWeapon(p,plan){
+  const change=towerWeaponChange(p,plan);
+  if(!change||change.done)return false;
+  // An automatic summon can improve the bag between the order and the tap.
+  // Refresh the comparison without equipping a different weapon unseen.
+  const best=towerWeapon(p);
+  if(best?.weapon!==change.weapon){
+    const task=p.activities.practice;
+    if(task?.weaponPlan?.weapon===change.weapon)task.weaponPlan=best;
+    return false;
+  }
+  if(!change.fixed)return equip(p,0,change.weapon);
+  p.presetGear[change.preset]=[change.weapon,...p.presetGear[change.preset].slice(1)];
+  return true;
+}
+// Commit exactly the materials and replacements shown on the confirmation
+// sheet. A failed save, a new summon or a changed preset cannot spend them.
+export function applyBossPlan(p,preview){
+  const job=mainJob(p),{event,plan}=job;
+  if(!preview||!plan||!job.finalBoss||job.count||preview.n!==job.n||preview.event!==event)return false;
+  const current=bossPlan(p,event);
+  if(!current||JSON.stringify(current)!==JSON.stringify(preview.plan)||current.id!==plan.id){
+    // Refresh an outdated offer (e.g. another item has since been forged).
+    // Never silently substitute a different recipe in a paid action.
+    delete p.activities.practice;
+    migrateOrders(p);
+    return false;
+  }
+  const {preset,id}=current;
+  const next={...p};
+  if(event==='bossSet'){
+    next.bag=p.bag.map(row=>row.slice());
+    next.summon={...p.summon};
+    for(const c of current.cost)next.bag[c.slot][c.id]-=c.count;
+    for(const row of next.bag)if(!row[id])row[id]=1;
+    if(current.fixed){
+      next.presetGear=p.presetGear.slice();
+      next.presetGear[preset]=setPieces(id);
+    }else if(!equipSet(next,id))return false;
+  }else{
+    const {upgrade,removed}=current;
+    if(upgrade){
+      next.owned=p.owned.slice();next.pages=p.pages.slice();
+      if(!learn(next,upgrade.art,upgrade.fund))return false;
+    }
+    next.preset=preset;
+    if(!changePair(next,pairs.find(q=>q.id===id),true,removed,()=>true))return false;
+    next.preset=p.preset;
+  }
+  if(!save(next))return false;
+  Object.assign(p,next);
+  return true;
 }
 export function fusionPlan(p){
   const bag=p.bag.map(items=>items.slice());
@@ -635,6 +612,7 @@ export function saleValue(p,{id}){
 }
 function sellDraw(p,r){
   const value=saleValue(p,r);
+  recordTrainingSale(p,value.gold);
   p.coins+=value.gold;p.xp+=value.xp;
   return value;
 }
@@ -690,10 +668,14 @@ export function draw(p,n,mode='keep'){
   return commitDraws(p,n,mode);
 }
 // Commit a batch as one save, stopping the random rolls at the first match.
-function commitDraws(p,n,mode){
+function commitDraws(p,n,mode,saleOrder=false){
   const next=stagedDraw(p),results=[];
   next.activities=structuredClone(p.activities);
-  for(let i=0;i<n&&!next.summon.pending;i++)results.push(rollEquipment(next,mode));
+  for(let i=0;i<n&&!next.summon.pending;i++){
+    const drop=rollEquipment(next,mode);
+    results.push(drop);
+    if(saleOrder&&drop.action==='sell'&&!saleDrawsLeft(next))break;
+  }
   next.stones-=drawCost*results.length;
   record(next,'draw',results.length);
   if(!save(next))return [];
@@ -705,7 +687,10 @@ export function resolveDraw(p,action){
   if(!r||!['keep','sell','equip'].includes(action))return false;
   const next=stagedDraw(p),{slot,id}=r;
   next.summon.pending=null;
-  if(action==='sell')sellDraw(next,r);
+  if(action==='sell'){
+    if(next.activities.journey?.funding?.sale)next.activities=structuredClone(p.activities);
+    sellDraw(next,r);
+  }
   else{
     next.bag[slot][id]++;
     if(action==='equip')equip(next,slot,id);
@@ -714,24 +699,41 @@ export function resolveDraw(p,action){
   Object.assign(p,next);
   return true;
 }
+function saleDrawsLeft(p){
+  const j=mainJob(p);
+  return j.fundTraining&&j.event==='draw'?j.drawsLeft:0;
+}
 // Only a comparison from this live run can restart it after a decision.
-// Check each item before spending for the next one, even in a fast batch.
 export function createAutoSummon(p){
-  let run=null,comparison=null;
+  let run=null,comparison=null,limit=Infinity;
   function stop(){
     comparison=null;
     if(run)run.active=false;
   }
   function remaining(){
-    return run?Math.floor(p.stones/drawCost):0;
+    if(!run)return 0;
+    const left=Math.min(limit-run.count,Math.floor(p.stones/drawCost));
+    return run.saleOrder?Math.min(left,saleDrawsLeft(p)):left;
   }
-  function start(){
+  // Only a run explicitly started from an order has a stopping point.
+  // A comparison can interrupt even the last draw of the last batch.
+  function start(count=Infinity){
     if(run?.active||!canDraw(p))return false;
+    if(count!==Infinity&&(!Number.isSafeInteger(count)||count<=0))return false;
+    limit=count;
     run={active:true,count:0,sold:0,kept:0,gold:0,xp:0,drops:[]};
     return true;
   }
+  function startOrder(){
+    const job=mainJob(p);
+    if(job.event!=='draw')return false;
+    if(job.retryGate)return start(job.goal-job.count);
+    if(!job.fundTraining||!start(job.drawsLeft))return false;
+    run.saleOrder=true;
+    return true;
+  }
   function resume(){
-    if(!run||run.active||!canDraw(p))return false;
+    if(!run||run.active||!remaining()||!canDraw(p))return false;
     run.active=true;
     return true;
   }
@@ -740,7 +742,7 @@ export function createAutoSummon(p){
     run.drops=[];
     const count=Math.min(p.summon.batch,remaining());
     if(!canDraw(p)||count<=0){stop();return 'end'}
-    const results=commitDraws(p,count,'auto');
+    const results=commitDraws(p,count,'auto',run.saleOrder);
     if(!results.length){stop();return 'error'}
     run.drops=results;
     run.count+=results.length;
@@ -752,7 +754,7 @@ export function createAutoSummon(p){
       }
       tally(r.action,r);
     }
-    if(!canDraw(p)){stop();return 'end'}
+    if(!remaining()||!canDraw(p)){stop();return 'end'}
     return 'running';
   }
   function tally(action,reward){
@@ -775,7 +777,7 @@ export function createAutoSummon(p){
     get run(){return run},
     get remaining(){return remaining()},
     get afterComparison(){return comparison&&comparison===p.summon.pending?remaining():0},
-    start,resume,step,stop,decide,clear(){stop();run=null}
+    start,startOrder,resume,step,stop,decide,clear(){stop();run=null}
   };
 }
 // Count unspent XP and the unclaimed time bonus too. Neither banking XP

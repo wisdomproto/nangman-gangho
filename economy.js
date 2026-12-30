@@ -1,9 +1,13 @@
 import {parts,forgeNames,powerNames,trainingMax,growthCap,forgeState,
-  artGrade,grades,books,requirements,activeDeck,openSlots,slotLevels,seekerId,syllabus,nextLesson,huntLevel,forgeIndex,gearGrade} from './codex.js';
+  artGrade,grades,books,requirements,activeDeck,presetFor,openSlots,slotLevels,seekerId,syllabus,nextLesson,huntLevel,forgeIndex,gearGrade} from './codex.js';
 import {tier,bookProgress,artRole} from './masters.js';
 import {cleared,exams} from './career.js';
 import {pairs,activePairs,unlocked} from './links.js';
 import {chapterOrder} from './chapter-unlocks.js';
+import {equipment,growthNames} from './battle-stats.js';
+import {bossPreparation,bossState} from './boss-loadout.js';
+import {gearArts} from './gear-arts.js';
+import {towerArt,towerFormation,towerWeapon,towerWeaponChange} from './tower-loadout.js';
 
 export function trainingCost(rank,i){
   const base=(35+5*i)*(1+rank*.36)**1.45;
@@ -11,10 +15,13 @@ export function trainingCost(rank,i){
   const late=Math.max(0,100*rank/Math.min(100,trainingMax[i])-21);
   return Math.floor(base+late**4/50);
 }
+function trainingCostTo(p,i,goal){
+  let price=0;
+  for(let rank=p.training[i];rank<goal;rank++)price+=trainingCost(rank,i);
+  return price;
+}
 function affordable(p,i,goal){
-  let gold=p.coins;
-  for(let rank=p.training[i];rank<goal;rank++)gold-=trainingCost(rank,i);
-  return gold>=0;
+  return p.coins>=trainingCostTo(p,i,goal);
 }
 export const drawCost=100;
 const adStones=10*drawCost;
@@ -319,11 +326,16 @@ function accessoryPractice(p){
     if(p.ore>=total(goal))return {event:'forge',slot:p.forge[3]<goal?3:2,goal};
   }
 }
-function needsXP(p,goal){
-  let cost=0;
-  for(let level=p.level;level<goal;level++)cost+=levelXP({level});
-  return p.xp<cost;
+function affordableLevel(p,limit){
+  let level=p.level,xp=p.xp;
+  while(level<limit){
+    const cost=levelXP({level});
+    if(xp<cost)break;
+    xp-=cost;level++;
+  }
+  return level;
 }
+const needsXP=(p,goal)=>affordableLevel(p,goal)<goal;
 const finger=26,thunder=pairs.find(q=>q.id===24);
 // An older save may be missing a prerequisite further down the chain.
 function missingArtLesson(p,art){
@@ -439,16 +451,27 @@ function bossPractice(p,{level,stage,targets}){
 }
 // The four equipped parts at +18 guarantee the third breakthrough. A ready
 // breakthrough is always offered before the next strike in the forge.
+function nextForgeCap(p){
+  const state=forgeState(p);
+  return state.ready?forgeState({...p,forgeBreaks:p.forgeBreaks+1}).cap:state.cap;
+}
 function ninthBossForge(p){
   const weapon=forgeIndex(0,p.wear[0]);
-  const state=forgeState(p);
-  const cap=state.ready?forgeState({...p,forgeBreaks:p.forgeBreaks+1}).cap:state.cap;
+  const cap=nextForgeCap(p);
   for(const [slot,target] of [[3,18],[2,18],[1,18],[weapon,18],[weapon,22],[3,22]]){
     const goal=Math.min(target,cap);
     if(p.forge[slot]>=goal)continue;
     // A fourth attempt is guaranteed, even on an unlucky streak.
     if(p.ore>=4*oreFor(p,slot,goal))return {event:'forge',slot,goal,equippedWeapon:slot===weapon};
   }
+}
+// Keep the floor as the actual order. Its optional level-up has its own
+// receipt, whether the order came from a lost gate or the chapter entrance.
+const tower17Level=125;
+function prepareTower17(p,task){
+  if(p.round!==1||task?.event!=='xp'||task.goal!==17||p.activities.best.xp!==16)return;
+  task.towerFloor=17;
+  if(p.level<tower17Level&&!needsXP(p,tower17Level))task.before17=true;
 }
 // The 17th floor's first-clear XP helps fund the last two levels.
 function towerPractice(p,tower){
@@ -457,6 +480,17 @@ function towerPractice(p,tower){
   if(focus)return focus;
   if(p.training[3]<21&&affordable(p,3,21))return {event:'train',slot:3,goal:21};
   return {event:'xp',goal:18};
+}
+// Use the first-clear XP from floor 19. Keep the gate playable if the
+// player spent their ore on another slot or hasn't unlocked +22 yet.
+function finalBossPractice(p){
+  const slot=2,goal=22;
+  // Misses on the current rank count toward the guaranteed fourth strike.
+  const budget=4*oreFor(p,slot,goal)-p.miss[slot]*forgeFee(p,slot);
+  if(p.forge[slot]<goal&&nextForgeCap(p)>=goal&&p.ore>=budget)
+    return {event:'forge',slot,goal,finalBoss:true};
+  if(p.level<166)return {event:'level',goal:166,finalBoss:true};
+  return bossPreparation(p);
 }
 function practiceTask(p,stage){
   if(stage>=40){
@@ -472,6 +506,21 @@ function practiceTask(p,stage){
       if(prep)return prep;
     }
     if(gate.seals<gate.need)return {event:'seal',goal:gate.need};
+    if((stage===100||p.activities.journey.prepare19)&&gate.tower===18){
+      // A loss at 10-5 can suggest floor 19 before later gates have paid
+      // their XP. Offer one affordable boost and return to the same gate.
+      if(stage<100&&p.level<160){
+        const goal=affordableLevel(p,160);
+        if(goal<160){
+          if(goal>p.level&&!p.activities.journey.earlyLevelDone)
+            return {event:'level',goal,towerFloor:19,earlyTower:true};
+          return;
+        }
+      }
+      const focus=bossPractice(p,{level:160,stage:3,targets:[[3,growthCap],[2,growthCap]]});
+      return {...(focus??{event:'xp',goal:19}),towerFloor:19,earlyTower:stage!==100};
+    }
+    if(stage===100&&p.round===1)return finalBossPractice(p);
     if(stage===64)return crowdPractice(p);
     if(stage===65)return armorPractice(p);
     if(bossGrowth[stage])return bossPractice(p,bossGrowth[stage])??(stage===90?ninthBossForge(p):undefined);
@@ -527,9 +576,21 @@ function planPractice(p){
   if(j?.event!=='stage'||j.cursor==null||a.practice||a.coach?.task||
       j.goal!==cleared(p)+1)return;
   const task=practiceTask(p,j.goal);
-  if(task)a.practice={...task,practice:true,stones:500,gold:0,xp:0};
+  if(!task)return;
+  a.practice={...task,practice:true,stones:500,gold:0,xp:0};
+  prepareTower17(p,a.practice);
+  if(task.event==='xp'&&task.towerFloor===19){
+    // Scan the bag once, not on every HUD update. The floor itself remains
+    // the payable task even if the player clears it without changing gear.
+    const weapon=towerWeapon(p),art=towerArt(p,19);
+    if(weapon)a.practice.weaponPlan=weapon;
+    if(art!=null)a.practice.towerPick=art;
+  }
 }
 function orderJob(p,n,j=p.activities.journey){
+  if(j.before17&&p.activities.best.xp<17)
+    return {event:'level',goal:tower17Level,count:Math.min(tower17Level,p.level),route:'char',
+      name:'캐릭터 Lv.'+tower17Level,n,practice:true,before17:true,towerFloor:17,stones:500,gold:0,xp:0};
   const {progress}=p.activities,{event,goal,slot}=j;
   const job=(name,route,value=progress)=>({...j,n,name,route,count:Math.min(goal,value)});
   if(Object.hasOwn(trials,event))return job(trials[event].name+' '+goal+'층','dungeons',p.activities.best[event]??0);
@@ -545,12 +606,14 @@ function orderJob(p,n,j=p.activities.journey){
     const track=p.forge[current]>=goal?current:([0,4,5].find(i=>p.forge[i]>=goal)??current);
     return job(forgeNames[track]+' 강화 +'+goal,'forge',p.forge[track]);
   }
-  if(event==='draw'&&j.manuals)return job('장비 소환','shop',p.draws-j.startDraws);
+  if(event==='draw'&&j.startDraws!=null)return job('장비 소환','shop',p.draws-j.startDraws);
   if(event==='draw')return job('장비 '+goal+'회 소환','shop',j.lifetime?p.draws:progress);
   if(event==='stage'){
     const stage=(goal-1)%100+1;
     return job(Math.ceil(stage/10)+'-'+(stage%10||10)+' 돌파','stage',cleared(p));
   }
+  if(event==='bossSet')return job(gearArts[j.plan.id].set+' 세트 맞추기',event,j.count);
+  if(event==='bossPair')return job(pairs.find(q=>q.id===j.plan.id).name+' 조합',event,j.count);
   if(event==='wear')return job(parts[slot]+' 등급 올리기','gear',gearGrade(p.wear[slot]));
   if(event==='loadout')return job('무공 '+goal+'개 편성','loadout',equipped(p));
   if(event==='arts')return job('무공 '+goal+'종 습득','arts',p.owned.filter(Boolean).length);
@@ -574,7 +637,7 @@ function orderJob(p,n,j=p.activities.journey){
   if(event==='level')return job('캐릭터 Lv.'+goal,'char',p.level);
   if(event==='points'&&j.promotion)return job('성장 '+goal+'단계 승급','points',p.growthBreaks+1);
   if(event==='points'&&j.attribute!=null)
-    return job(powerNames[j.attribute]+' 성장','points',Math.max(0,p.growth[j.attribute]-growthBase(j)));
+    return job((j.towerFloor?growthNames:powerNames)[j.attribute]+' 성장','points',Math.max(0,p.growth[j.attribute]-growthBase(j)));
   if(event==='points')return job('능력치 성장','points',invested(p));
   if(event==='forge')return job(forgeNames[slot]+' 강화 +'+goal,'forge',p.forge[slot]);
   if(event==='kill')return job('적 '+goal+'명 처치','field');
@@ -681,11 +744,37 @@ export function migrateOrders(p){
   const a=p.activities;
   delete a.guideAfterKills;
   if(a.journey?.cursor!=null){
+    if(isPreparation(a.practice)&&!activePractice(p))delete a.practice;
+    // Retire the old floor 20 detour. A completed task still has a reward.
+    if(p.round===1&&a.best.xp<20&&a.journey.event==='stage'&&a.journey.goal===cleared(p)+1&&
+       a.coach?.goal===a.journey.goal&&a.coach.task?.event==='xp'&&a.coach.task.goal===20)
+      delete a.coach.task;
+    // Preserve completed floor receipts and partially finished new lessons.
+    if(a.best.xp===18&&a.journey.event==='stage'&&a.journey.goal===cleared(p)+1&&p.round===1){
+      const pending=t=>t?.event==='xp'&&t.goal===19&&!t.towerFloor;
+      if(pending(a.coach?.task)){delete a.coach.task;a.journey.prepare19=true}
+      if(pending(a.practice)){delete a.practice;a.journey.prepare19=true}
+      const early=a.practice;
+      if(early?.earlyTower&&early.event==='level'&&early.goal===160&&needsXP(p,160)){
+        delete a.practice;
+        a.journey.prepare19=true;
+      }
+    }
+    if(a.journey.event==='stage'&&a.journey.goal===cleared(p)+1){
+      prepareTower17(p,a.practice);
+      if(a.coach?.goal===a.journey.goal)prepareTower17(p,a.coach.task);
+    }
     // Old saves could already be waiting on 18. Keep a completed reward.
-    if(a.practice?.event==='xp'&&a.practice.goal===18&&a.best.xp<18&&
+    if(a.practice?.event==='xp'&&a.practice.goal===18&&!a.practice.retry&&a.best.xp<18&&
        a.journey.event==='stage'&&a.journey.goal===cleared(p)+1&&requiredSeals(p)===7)
       delete a.practice;
     planPractice(p);
+    const floor=a.practice?.goal;
+    if(a.practice?.event==='xp'&&[18,19].includes(floor)&&a.best.xp===floor-1&&!a.practice.retry){
+      const last=p.battleLog?.find(r=>r.route==='xp');
+      if(last&&!last.won&&(!last.title||last.title==='연무탑 '+floor+'층'))
+        coachTower(p,{kind:'xp',level:floor},last);
+    }
     return;
   }
   if(!a.index)return;
@@ -725,28 +814,103 @@ function resetPeriods(p,time=Date.now()){
   if(p.endlessSeason&&week>p.endlessSeason.week)Object.assign(p.endlessSeason,{week,best:null,claimed:[]});
   return a;
 }
+function isPreparation(task){
+  return task?.event==='bossSet'||task?.event==='bossPair';
+}
 function activePractice(p){
   const j=p.activities.practice;
+  if(isPreparation(j)){
+    const count=bossState(p,j);
+    return count<0?undefined:{...j,count};
+  }
   // A player who spent the remaining points elsewhere can keep challenging
   // the gate without resetting their build or claiming an unearned reward.
-  if(j?.attribute!=null&&invested(p)>=p.level-1&&p.growth[j.attribute]<growthBase(j)+j.goal)return;
-  return j;
+  const spent=j?.attribute!=null&&invested(p)>=p.level-1&&p.growth[j.attribute]<growthBase(j)+j.goal;
+  // A manual clear takes priority over unfinished preparations. If the
+  // player invested elsewhere, they can still follow the floor order.
+  if(j?.towerFloor===19&&j.event!=='xp'&&(spent||p.activities.best.xp>=19)){
+    const task=orderJob(p,0,j);
+    if(task.count<task.goal)return {event:'xp',goal:19,practice:true,towerFloor:19,earlyTower:j.earlyTower,
+      stones:j.stones,gold:j.gold,xp:j.xp};
+  }
+  if(!spent)return j;
+}
+// Alternate short, optional orders at the two chapter bosses. Compute the
+// target once, so loot and the proceeds of automatic sales never move it.
+function retryTraining(p,c,hurt){
+  const rounds=c.used.filter(step=>step==='retryTrain').length;
+  if(rounds>=3)return;
+  // HP / damage reduction for deaths, critical damage / attack for timeouts.
+  const choices=hurt?[[1,5],[4,5]]:[[2,6],[0,3]];
+  if(rounds===1)choices.reverse();
+  for(const [slot,ranks] of choices){
+    const limit=Math.min(trainingMax[slot],p.training[slot]+ranks);
+    let goal=p.training[slot],budget=Math.floor(p.coins*.4);
+    while(goal<limit){
+      const price=trainingCost(goal,slot);
+      if(price>budget)break;
+      budget-=price;
+      goal++;
+    }
+    if(goal>p.training[slot])return {event:'train',slot,goal,step:'retryTrain'};
+  }
+}
+function gateRetry(p,c,reason){
+  const draws=c.used.filter(step=>step==='retryDraw').length;
+  const budget=Math.floor(p.stones/4);
+  const goal=Math.min(c.goal===60?60:100,Math.floor(budget/(10*drawCost))*10);
+  const draw=draws<2&&goal>=10&&{event:'draw',startDraws:p.draws,goal,step:'retryDraw'};
+  const train=retryTraining(p,c,reason==='체력 소진');
+  const next=c.used.at(-1)==='retryTrain'?draw||train:train||draw;
+  if(next)return {...next,retryGate:c.goal===60?'6-10':'8-10'};
+}
+// Other purchases can make a once-affordable detour unaffordable. Always
+// leave the original gate playable, and keep a completed receipt claimable.
+function availableCoach(p,task){
+  if(!task?.retryGate)return !!task;
+  return task.event==='draw'?p.stones>=(task.goal-(p.draws-task.startDraws))*drawCost:
+    affordable(p,task.slot,task.goal);
 }
 // A failed gate keeps its original payout. Offer short, affordable steps
 // between retries and remove them immediately if the player clears the gate.
-export function coachGate(p){
+export function coachGate(p,reason){
   const a=p.activities,j=a.journey;
   if(!j||j.event!=='stage'||activePractice(p)||j.goal!==cleared(p)+1||j.cursor==null)return;
   if(a.coach?.goal!==j.goal)a.coach={goal:j.goal,used:[]};
   const c=a.coach;
-  if(c.task)return;
+  if(availableCoach(p,c.task))return;
+  delete c.task;
+  if(p.round===1&&(j.goal===60||j.goal===80)){
+    c.losses=(c.losses??c.used.length)+1;
+    const next=c.losses>=3&&gateRetry(p,c,reason);
+    if(next){
+      c.task={...next,coach:true,cursor:j.cursor,stones:500,gold:500,xp:0};
+      return;
+    }
+  }
+  if(j.goal===100&&p.round===1){
+    if(isPreparation(a.practice)&&!activePractice(p))delete a.practice;
+    planPractice(p);
+    if(a.practice)return;
+    // Two short, affordable lessons per failure type, then just retry.
+    const slot=reason==='체력 소진'?1:2;
+    const attempts=c.used.filter(step=>step==='final'+slot).length;
+    if(attempts>=2)return;
+    const limit=Math.min(trainingMax[slot],p.training[slot]+(attempts?2:3));
+    for(let goal=limit;goal>p.training[slot];goal--){
+      if(!affordable(p,slot,goal))continue;
+      c.task={event:'train',slot,goal,step:'final'+slot,coach:true,finalBoss:true,cursor:j.cursor,stones:500,gold:500,xp:0};
+      break;
+    }
+    return;
+  }
   const slot=forgeIndex(0,p.wear[0]),cap=forgeState(p).cap;
   const options=[
     p.forge[slot]<cap&&p.ore>=forgeFee(p,slot)&&{event:'forge',slot,goal:p.forge[slot]+1},
     p.training[0]<trainingMax[0]&&p.coins>=trainingCost(p.training[0],0)&&{event:'attack',slot:0,goal:p.training[0]+1},
-    p.stones>=2000&&{event:'draw',goal:p.draws+20,lifetime:true},
+    !c.used.includes('retryDraw')&&p.stones>=2000&&{event:'draw',goal:p.draws+20,lifetime:true},
     p.training[1]<trainingMax[1]&&p.coins>=trainingCost(p.training[1],1)&&{event:'health',slot:1,goal:p.training[1]+1},
-    p.activities.best.xp<Math.ceil(j.goal/5)&&{event:'xp',goal:p.activities.best.xp+1}
+    (p.round!==1||a.best.xp<19)&&a.best.xp<Math.ceil(j.goal/5)&&{event:'xp',goal:a.best.xp+1}
   ];
   // Extra retries after the initial coaching sequence should lead to a
   // meaningful equipment upgrade, not another single rank of training.
@@ -760,7 +924,80 @@ export function coachGate(p){
     if(p.training[2]<16&&affordable(p,2,16))options.push({event:'train',slot:2,goal:16});
   }
   const task=options.find(t=>t&&!c.used.includes(t.event));
-  if(task)c.task={...task,coach:true,cursor:j.cursor,stones:500,gold:500,xp:0};
+  if(task?.event==='xp'&&task.goal===19&&p.round===1){
+    j.prepare19=true;
+    planPractice(p);
+    return;
+  }
+  if(task){
+    c.task={...task,coach:true,cursor:j.cursor,stones:500,gold:500,xp:0};
+    prepareTower17(p,c.task);
+  }
+}
+// A loss can suggest a short detour, but the floor stays the payable
+// objective. A manual win before the detour is done takes precedence.
+function towerGrowth(p,floor,retry){
+  const slot=retry.hurt?1:2;
+  // Save one more training lesson for after a level-up. Never require
+  // the player to buy resources or grind out an unaffordable rank.
+  const train=()=>{
+    if(retry.trained>=2)return;
+    const limit=Math.min(trainingMax[slot],p.training[slot]+3);
+    for(let goal=limit;goal>p.training[slot];goal--)
+      if(affordable(p,slot,goal))return {event:'train',slot,goal};
+  };
+  if(!retry.trained){
+    const task=train();
+    if(task)return task;
+  }
+  const limit=Math.min(floor===18?136:163,p.level+3);
+  if(!retry.leveled){
+    for(let goal=limit;goal>p.level;goal--)
+      if(!needsXP(p,goal))return {event:'level',goal};
+  }
+  return train();
+}
+function towerFocus(p,retry){
+  const attribute=retry.hurt?1:2;
+  const free=p.level-1-invested(p),base=2*growthCap;
+  if(p.growthBreaks!==2||free<=0||p.growth[attribute]<base)return;
+  const current=p.growth[attribute]-base;
+  const goal=Math.min(growthCap,current+Math.min(3,free));
+  if(goal>current)return {event:'points',attribute,growthStage:3,goal};
+}
+export function coachTower(p,trial,report){
+  const {journey:j,practice,best}=p.activities,floor=trial?.level;
+  if(trial?.kind!=='xp'||![18,19].includes(floor)||best.xp!==floor-1||practice?.event!=='xp'||practice.goal!==floor||
+     j?.event!=='stage'||j.goal!==cleared(p)+1||report?.won||report?.floor!=null&&report.floor!==floor)return;
+  if(floor===18&&j.towerPick==null&&!j.towerDone){
+    const art=towerArt(p,18);
+    if(art!=null)j.towerPick=art;
+  }
+  if(!Number.isFinite(report?.left))return;
+  const retry=practice.retry??={trained:0,leveled:false};
+  Object.assign(retry,{left:report.left,hurt:report.reason==='체력 소진',
+    perfect:report.perfect||0,missed:report.missed||0,counters:report.counters||0});
+  // Preserve an in-progress (or already earned) lesson across manual retries.
+  const pending=regularOrder(p);
+  if(pending.towerLesson)return;
+  // A preset or a balance may have changed since the last attempt.
+  delete retry.task;
+  const swap=pending.towerSwap||pending.event==='towerWeapon';
+  const close=!retry.hurt&&retry.left<=5&&!retry.closeTried;
+  if(close)retry.closeTried=true;
+  if(!swap&&!close)retry.task=towerGrowth(p,floor,retry);
+  retry.suggest=!!(swap||close||retry.task);
+}
+function towerLesson(p,order){
+  const next=order.retry.task;
+  if(!next)return;
+  const job=orderJob(p,order.n,{...next,towerFloor:order.goal,towerLesson:true,practice:true,stones:order.stones,gold:0,xp:0});
+  if(job.count>=job.goal)return job;
+  // Spending a resource elsewhere must not strand the retry behind a disabled button.
+  if(next.event==='train'&&!affordable(p,next.slot,next.goal))return;
+  if(next.event==='level'&&needsXP(p,next.goal))return;
+  if(next.event==='points'&&p.level-1-invested(p)<job.goal-job.count)return;
+  return job;
 }
 // A failed challenge can span several days. Point to today's seal without
 // replacing the saved objective, spending a key or paying an extra order.
@@ -775,15 +1012,74 @@ function mainJob(p){
   if(reminder.route==='entry'||(reminder.route==='sealDungeon'&&!reminder.sweep))return j;
   return reminder;
 }
+// Finance the pending training order without consuming its progress or cursor.
+// Only paid dungeon clears and real sales can create a claimable receipt.
+function trainingFunds(p,n,j){
+  if(p.round!==1||p.step<97||p.won||!['train','attack','health'].includes(j.event))return;
+  const fund=j.funding;
+  const shortage=trainingCostTo(p,j.slot,j.goal)-p.coins;
+  const task={n,fundTraining:true,stat:j.slot,rank:j.goal,shortage,stones:500,gold:0,xp:0};
+  if(fund?.receipt){
+    const {floor,sweep,amount}=fund.receipt;
+    return {...task,event:'gold',route:'dungeons',name:'황금전 '+floor+'층 '+(sweep?'소탕':'돌파'),
+      floor,sweep,amount,goal:1,count:1};
+  }
+  const sale=fund?.sale;
+  if(sale){
+    const drawsLeft=Math.min(sale.limit-(p.draws-sale.start),Math.floor(p.stones/drawCost));
+    // Stopping early never credits an unsold item. A dry run or a change in
+    // settings leaves the gold dungeon accessible without another purchase.
+    const done=sale.sold>=sale.goal||shortage<=0||drawsLeft<=0;
+    if(done?sale.sold>0:p.summon.sell)
+      return {...task,event:'draw',route:'shop',name:'장비 소환·판매',drawsLeft:done?0:drawsLeft,
+        goal:done?sale.sold:sale.goal,count:sale.sold,amount:sale.amount};
+  }
+  if(shortage<=0)return;
+  const best=p.activities.best.gold,amount=best?dungeon('gold',best).amount:0;
+  // One quick sweep first. Save the next key when the gap needs a new floor.
+  const sweep=best>0&&p.activities.keys.gold>0&&(!fund||shortage<=amount);
+  const floor=sweep?best:best+1;
+  return {...task,event:'gold',route:'dungeons',name:'황금전 '+floor+'층 '+(sweep?'소탕':'돌파'),
+    floor,sweep,amount:sweep?amount:dungeon('gold',floor).first,goal:1,count:0};
+}
+function paidTrainingFunds(p,job){
+  const j=p.activities.journey;
+  const first=!j.funding.started;
+  j.funding={started:true};
+  if(!first||job.shortage<=0||!p.summon.sell)return;
+  // One optional sale run per training target. Reserve at least 75% of stones.
+  const limit=Math.min(100,Math.floor(p.stones/(4*drawCost)));
+  if(limit>0)j.funding.sale={start:p.draws,limit,goal:Math.min(50,limit,Math.ceil(job.shortage/20)),sold:0,amount:0};
+}
+export function recordTrainingSale(p,gold){
+  const sale=p.activities.journey?.funding?.sale;
+  if(!sale||p.draws<=sale.start||p.draws>sale.start+sale.limit||sale.sold>=sale.goal)return;
+  sale.sold++;
+  sale.amount+=gold;
+}
 function regularOrder(p){
   const a=p.activities,lesson=a.lesson||0,n=a.index+lesson+1;
-  if(a.coach?.task&&a.journey?.event==='stage'&&a.coach.goal===a.journey.goal&&a.coach.goal===cleared(p)+1)
+  if(availableCoach(p,a.coach?.task)&&a.journey?.event==='stage'&&a.coach.goal===a.journey.goal&&a.coach.goal===cleared(p)+1)
     return orderJob(p,n,a.coach.task);
-  if(activePractice(p)&&a.journey?.event==='stage'){
-    const task=orderJob(p,n,a.practice);
+  const practice=activePractice(p);
+  if(practice&&a.journey?.event==='stage'){
+    const task=orderJob(p,n,practice),art=task.towerPick??a.journey.towerPick;
+    const preparing=task.event==='xp'&&task.count<task.goal&&cleared(p)<a.journey.goal;
+    if(preparing&&task.weaponPlan){
+      const plan=towerWeaponChange(p,task.weaponPlan);
+      if(plan)return {...task,...plan,event:'towerWeapon',name:equipment[0][plan.weapon]+' 장착',
+        route:'towerWeapon',goal:1,count:Number(plan.done)};
+    }
+    if(preparing&&art!=null&&[18,19].includes(task.goal)&&p.owned[art]){
+      const {preset,deck,replace}=towerFormation(p),done=deck.includes(art);
+      if(done||replace>=0&&p.autoArts[art])return {...task,event:'slotArt',art,towerSwap:true,towerFloor:task.goal,preset,replace,
+        name:books[art].name+' 장착',route:'artLevel',goal:1,count:Number(done)};
+    }
+    if(preparing&&task.retry)
+      return towerLesson(p,task)??{...task,towerFloor:task.goal,name:'연무탑 '+task.goal+'층 재도전'};
     if(cleared(p)<a.journey.goal||task.count>=task.goal)return task;
   }
-  if(a.journey)return a.journey.cursor!=null?orderJob(p,n):continuingJob(p,n);
+  if(a.journey)return trainingFunds(p,n,a.journey)??(a.journey.cursor!=null?orderJob(p,n):continuingJob(p,n));
   // Let a partially completed old guide pay out before switching to milestones.
   const introduction=a.index===1&&lesson<beforeFirstDraw;
   if((introduction||a.index>=2)&&!a.progress&&lesson<milestones.length){
@@ -854,13 +1150,40 @@ function payJob(p,key,job,times){
     delete a.lesson;
     delete a.guideAfterKills;
     p.coins+=job.gold||0;p.xp+=job.xp||0;p.stones+=job.stones;
+    if(job.fundTraining){paidTrainingFunds(p,job);return}
     if(job.practice){
+      if(job.before17&&job.event==='level'){
+        const floor=a.coach?.task?.before17?a.coach.task:a.practice;
+        delete floor.before17;
+        return;
+      }
+      if(job.towerLesson){
+        const retry=a.practice.retry;
+        delete retry.task;
+        if(job.event==='train')retry.trained++;
+        if(job.event==='level'){
+          retry.leveled=true;
+          if(job.towerFloor===18)retry.task=towerFocus(p,retry);
+        }
+        return;
+      }
+      if(job.event==='bossSet'||job.event==='bossPair')a.journey[job.event+'Done']=true;
+      if(job.event==='towerWeapon'){delete a.practice.weaponPlan;return}
+      if(job.towerSwap){
+        if(job.towerFloor===19)delete a.practice.towerPick;
+        else{
+          a.journey.towerDone=true;
+          delete a.journey.towerPick;
+        }
+        return;
+      }
       if(job.event==='slotArt'){
         if(job.art===finger)a.journey.fingerDone=true;
         else if(job.art===sweepArt)a.journey.sweepDone=true;
         else if(job.art===seekerId)a.journey.seekerDone=true;
         else a.slotLesson=true;
       }
+      if(job.earlyTower&&job.event==='level')a.journey.earlyLevelDone=true;
       if(job.growthStep)a.journey.growthStep=job.growthStep;
       if(job.event==='draw'&&job.manuals)a.journey.manualsDone=true;
       if(job.event==='pair'){
@@ -959,7 +1282,14 @@ function dungeon(kind,level){
   const late=Math.max(0,level-11);
   const amount=[475,1050,2200,4700,10500,22000,43000,72000,106000][n]??
     106000+36500*(level-9)+1200*(level-10)**3+14000*late**2+5000*late**3+12000*Math.max(0,level-13)**2;
-  return {...t,kind,level,amount,first:amount*2,hp:.54*(1+n*.72)**3.6*1.5**Math.min(18,Math.max(0,level-14)),attack:.62*(1+.45*n)**2.26};
+  const hp=.54*(1+n*.72)**3.6*1.5**Math.min(18,Math.max(0,level-14));
+  // Narrow the jump after 18 without relaxing the timing or missed-counter heal.
+  const floor={...t,kind,level,amount,first:amount*2,hp:level===19?hp*.9:hp,attack:.62*(1+.45*n)**2.26};
+  if(level===17){
+    floor.goal='Lv.'+tower17Level+' 권장 · 금빛 반격';
+    floor.help='‘곧!’에 준비하고 ‘지금!’에 받아치기를 한 번 눌러요. 바늘을 놓쳤다면 돌아와 금빛에 닿을 때 눌러요. 완벽한 반격은 2.25초간 피해 +135%, 실패하면 고수가 체력을 5% 회복해요.';
+  }
+  return floor;
 }
 // Only repeating a cleared floor spends a key. First clears must be in order.
 function complete(p,kind,level,sweep=false,time=Date.now()){
@@ -967,9 +1297,23 @@ function complete(p,kind,level,sweep=false,time=Date.now()){
   if(!Object.hasOwn(trials,kind)||!Number.isSafeInteger(level)||level<1)return 0;
   if(sweep?level>a.best[kind]||!(a.keys[kind]>0):level!==a.best[kind]+1)return 0;
   const floor=dungeon(kind,level),amount=sweep?floor.amount:floor.first;
+  if(kind==='gold'&&p.step>=97){
+    const job=mainJob(p);
+    // A player may choose the vault in place of unfinished sale orders.
+    // Never overwrite a finished receipt or grant both for the same action.
+    if(job.fundTraining&&!claimable(job)){
+      const fund=p.activities.journey.funding??={};
+      delete fund.sale;
+      fund.receipt={floor:level,sweep,amount};
+    }
+  }
   if(sweep)a.keys[kind]--;
   else a.best[kind]=level;
   p[floor.currency]+=amount;
+  if(kind==='xp'&&level===16){
+    prepareTower17(p,a.practice);
+    prepareTower17(p,a.coach?.task);
+  }
   record(p,kind,1,time);record(p,'dungeon',1,time);
   return amount;
 }

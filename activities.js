@@ -31,9 +31,14 @@ const prize=j=>[j.gold?icon('gold')+fmt(j.gold)+'냥':'',j.xp?icon('xp')+fmt(j.x
 // Only animate a saved receipt. Fast consecutive taps share one total.
 // Pay only the matching cleared gate or floor, including the last tower lesson.
 export function resultOrder(p,event='stage'){
-  if(p.round===1&&p.step===90&&event==='xp'&&p.activities.best.xp===17){
+  if(p.round===1&&event==='xp'&&p.activities.best.xp>=17){
     const j=mainJob(p);
-    return j.practice&&j.event===event&&j.goal===17&&j.count>=17?j:null;
+    const guided=(j.practice&&p.step>=90)||(j.coach&&j.goal===17);
+    return guided&&j.event===event&&j.goal===p.activities.best.xp&&j.count>=j.goal?j:null;
+  }
+  if(event==='gold'&&p.step>=97){
+    const j=mainJob(p);
+    return j.event==='gold'&&j.fundTraining&&claimable(j)?j:null;
   }
   if(p.round!==1||p.step<1||p.step>10)return null;
   const gate=event==='stage';
@@ -61,9 +66,11 @@ export function levelHint(p,first){
     '경험치 '+fmt(need)+' 더 필요';
 }
 export function orderButton(j){
+  const next=j.event==='xp'&&j.goal===19&&!j.earlyTower?'받고 10-10 준비':
+    j.event==='xp'&&j.goal===17?(j.coach?'받고 전장 복귀':'받고 18층 준비'):j.event==='stage'&&j.goal===10?'받고 2장으로':'받고 복귀';
   return `<button class="gateClaim" data-do="claimOrder:${j.n}:${j.event}">
     <span>지령 ${j.n} 완료</span><span class="gatePay">${prize(j)}</span>
-    <strong>${j.event==='xp'&&j.goal===17?'받고 18층 준비':j.event==='stage'&&j.goal===10?'받고 2장으로':'받고 복귀'} ›</strong></button>`;
+    <strong>${next} ›</strong></button>`;
 }
 function showPayout(view,reward,all,order){
   const old=view.querySelector('.questPrize');
@@ -239,7 +246,10 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       aria-label="${d.name} ${best}층 소탕 · 열쇠 1개 · ${trialLoot(d,amount)}">
       ${best}층 소탕<small>${keys?keyIcon+'1개 · +'+fmt(amount):'열쇠 부족'}</small></button>`:'';
     const order=guided&&mainJob(p);
-    const afterSweep=order?.route==='daily'?
+    const paid=kind==='gold'&&resultOrder(p,kind);
+    const afterSweep=paid?
+      btn('claimOrder:'+paid.n+':gold','지령 보상 받기<small>'+icon('crystal')+' +'+paid.stones+'</small>',true,'sweep'):
+      order?.route==='daily'?
       `<button class="go sweep" data-do="claim:daily:${order.daily}">일일 보상<small>바로 받기 ›</small></button>`:sweep;
     const status=message?`<div class="trialToast" role="status">${message}</div>`:'';
     return `<section class="chamber chamber-${kind}" aria-label="${d.name}">
@@ -500,7 +510,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     const v=arena.vault,record=v?'금고 내구도 '+Math.ceil(v.hp/v.max*100)+'%':
       (arena.mine?'낙석 격파 ':arena.chase?'포박 ':'받아치기 ')+arena.counters+'회';
     const left=p.activities.keys[d.kind];
-    const lesson=saved&&d.level===17&&d.kind==='xp'&&resultOrder(p,d.kind);
+    const lesson=saved&&((d.level>=17&&d.kind==='xp')||(d.kind==='gold'&&p.step>=97))&&resultOrder(p,d.kind);
     const auto=!lesson&&climbKind===d.kind&&saved;
     const order=lesson||(saved&&!auto&&d.level===1&&resultOrder(p,d.kind));
     const next=btn((auto?'climb:':'trial:')+d.kind,auto?(d.level+1)+'층 시작 · 3초':'도전');
@@ -546,7 +556,7 @@ const nav=name=>'#nav [data-pane="'+name+'"]';
 const command=name=>'[data-menu="'+name+'"]';
 const section={draw:'shop',level:'character',attack:'character',health:'character',train:'character',points:'character',
   realm:'character',career:'character',seal:'entry',artLevel:'book',slotArt:'book',pair:'book',
-  stage:'',forge:'gear',wear:'gear',arts:'book',loadout:'book',mastery:'book',gold:'world',xp:'world',chase:'world',mine:'world'};
+  stage:'',forge:'gear',wear:'gear',towerWeapon:'gear',bossSet:'gear',bossPair:'book',arts:'book',loadout:'book',mastery:'book',gold:'world',xp:'world',chase:'world',mine:'world'};
 export const forgeTarget=(p,job)=>!job?.lesson&&job?.slot!=null?job.slot:forgeIndex(0,p.wear[0]);
 
 // Only point at actions the player can take. All taps still go through the
@@ -559,6 +569,7 @@ export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,w
   const done=count>=goal,trial=Object.hasOwn(trials,event);
   if(done){
     if(!modal)return !job.tutorial||walked?'#taskPay':'';
+    if(modal==='dungeons'&&job.fundTraining&&event==='gold')return '[data-do="claimOrder:'+job.n+':gold"]';
     if(modal!==home&&!(trial&&modal==='dungeons'))return '';
     if(detail)return ['forge','art','learnable'].includes(detail)?'.popupClose':'';
     return '#close';
@@ -580,7 +591,7 @@ export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,w
   if(event==='stage')return !modal&&!p.challengeTaught?'#challenge':'';
   if(trial){
     if(modal==='world')return '[data-do="dungeons"]';
-    if(modal==='dungeons')return '[data-do="trial:'+event+'"]';
+    if(modal==='dungeons')return '[data-do="'+(job.sweep?'sweep:':'trial:')+event+'"]';
   }
   if(slot!=null&&home==='character'&&p.coins<fee(p,slot)){
     if(!canCollect(p.huntLoot))return '';
@@ -589,6 +600,9 @@ export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,w
   }
   // During a run the same field control stops summoning or opens a comparison.
   if(event==='draw'&&(summoning||p.summon.pending||p.stones<drawCost))return '';
+  if(job.towerSwap&&modal==='book'&&!detail){
+    return command(job.preset===p.preset?'detail:'+job.art:'preset:'+job.preset);
+  }
   if(event==='loadout'&&modal==='book'&&!detail){
     const id=rankedArts(p).find(i=>!assigned(p,i));
     return id===undefined?'':command('equip:'+id);
@@ -604,13 +618,15 @@ export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,w
   if(!modal)return event==='draw'?'#shop':home?nav(home):'';
   if(modal!==home)return '';
   if(detail){
+    if((event==='bossSet'||event==='bossPair')&&detail===event)return command('useBossPlan:'+job.n);
+    if(event==='towerWeapon'&&detail==='towerWeapon')return command('useTowerWeapon:'+job.weapon);
     if(event==='forge'&&detail==='forge')return command(forgeState(p).ready?'breakForge':'strike');
     if(event==='realm'&&detail==='ascended')return '.popupClose';
     if(event==='career'&&detail==='exam')return command('beginExam');
     if(event==='artLevel'&&detail==='art')return command((count?'upgrade:':'learnNow:')+job.art);
     if(event==='slotArt'&&detail==='art')return command('equip:'+job.art);
     if(event==='slotArt'&&detail==='place'){
-      const index=artPracticeSlot(p);
+      const index=job.towerSwap?job.replace:artPracticeSlot(p);
       return index<0?'':command('put:'+job.art+':'+index);
     }
     if(event==='pair'&&detail==='links')return command('pairEquip:'+pairs.findIndex(q=>q.id===job.art));
@@ -644,6 +660,77 @@ export function guideCopy(p,job,key){
   const stat=powerNames[job.slot??0];
   const trial=trials[event];
   const tower=job.practice&&p.activities.journey?.goal===91;
+  const lastTower=job.towerFloor===19;
+  if(job.fundTraining){
+    const target=powerNames[job.stat]+' Lv.'+job.rank;
+    const need=target+'까지 '+fmt(job.shortage)+'냥 부족';
+    if((action==='close'||action==='claimOrder')&&count>=goal)
+      return [fmt(job.amount)+'냥 획득',job.shortage>0?'수련까지 '+fmt(job.shortage)+'냥 남았어요.\n보상을 받고 다음 지령을 확인해요.':'수련비를 다 모았어요.\n지령 보상을 받고 수련을 이어가요.'];
+    if(action==='sweep')return [job.name,need+'\n열쇠 1개로 '+fmt(job.amount)+'냥을 받아요.','다음 층 도전은 열쇠 소모 없음'];
+    if(action==='trial')return [job.name,need+'\n금빛 구간에서 금종을 울려요.','첫 돌파 보상 '+fmt(job.amount)+'냥'];
+    if(event==='draw'&&(action==='shop'||action==='autoDraw'))
+      return ['중복 장비 '+(goal-count)+'개 판매',need+'\n황금전으로 대신 채워도 돼요.',
+        '최대 '+job.drawsLeft+'회 · 소환석 '+fmt(job.drawsLeft*drawCost)+'개'];
+  }
+  if(job.towerFloor===17&&event==='level'){
+    if(action==='levelUp'){
+      let cost=0;
+      for(let level=p.level;level<goal;level++)cost+=levelXP({level});
+      return ['연무탑 17층 준비 · Lv.'+goal,'레벨업 '+(goal-count)+'회 남았어요.\n필요 경험치 '+fmt(cost)];
+    }
+    if(action==='close'&&count>=goal)return ['17층 준비 완료','창을 닫고 지령 보상을 받은 뒤\n연무탑에 도전해요.'];
+  }
+  if(job.earlyTower&&event==='level'&&goal<160){
+    const gate='10-'+(p.step%10+1);
+    if(action==='levelUp')return [gate+' 재도전 · Lv.'+goal,'모은 경험치로 레벨을 올리고\n관문에 다시 도전해요.'];
+    if(action==='close'&&count>=goal)return [gate+' 준비 완료','창을 닫고 지령 보상을 받아요.'];
+  }
+  if(job.towerLesson){
+    const floor=job.towerFloor+'층 준비 · ';
+    if(action==='levelUp')return [floor+'Lv.'+goal,'공격력과 체력을 높여요.\n필요 경험치 '+fmt(levelXP(p))];
+    if(event==='points'&&['character','char','attribute'].includes(action))
+      return [floor+growthNames[job.attribute]+' 성장',powerNames[job.attribute]+' 보너스를 높여요.\n성장 포인트 '+(goal-count)+'점을 투자해요.'];
+    if(action==='close'&&count>=goal)return [job.towerFloor+'층 준비 완료','창을 닫고 지령 보상을 받아요.'];
+  }
+  if(event==='xp'&&job.retry&&action==='trial'){
+    const r=job.retry;
+    const hint=r.missed?'놓친 반격 '+r.missed+'회 · 고수가 회복해요.':
+      r.perfect?'완벽한 반격 '+r.perfect+'회 · 직후 피해 +135%':'바늘이 돌아올 때도 받아칠 수 있어요.';
+    return ['연무탑 '+goal+'층 재도전','‘곧!’에 준비, ‘지금!’에 한 번!\n'+hint,'지난 도전 · 고수 체력 '+r.left+'% 남음'];
+  }
+  if(job.finalBoss){
+    if(action==='useBossPlan'){
+      if(event==='bossSet'){
+        const count=job.plan.cost.reduce((n,c)=>n+c.count,0);
+        return [job.name,count?'여분 장비 '+count+'개로 부족한 부위를 합성해요.':'네 부위를 맞춰 고유 무공을 발동해요.'];
+      }
+      const up=job.plan.upgrade;
+      return [job.name,up?books[up.art].name+' 강화 후 연결해요.':'두목에게 쓸 무공을 나란히 연결해요.'];
+    }
+    if(action==='close'&&count>=goal&&(event==='bossSet'||event==='bossPair'))
+      return [event==='bossSet'?'세트 장착 완료':'무공 조합 완료','창을 닫고 지령 보상을 받아요.'];
+    if(action==='levelUp')return ['10-10 준비 · Lv.'+goal,'공격력과 체력을 높여요.\n필요 경험치 '+fmt(levelXP(p))];
+    if(['gear','forge','forgeSlot','strike'].includes(action)){
+      const step=action==='strike'?'강화석 '+forgeFee(p,part)+'개 · 성공 확률 '+forgeOdds(p,part)+'%':'강화할 옥패를 선택해요.';
+      return ['10-10 준비 · 옥패 +'+goal,'옥패를 강화해 무공을 더 자주 써요.\n'+step];
+    }
+  }
+  if(event==='towerWeapon'&&action==='useTowerWeapon')
+    return ['19층 준비 · '+job.name,job.fixed?'편성 '+(job.preset+1)+'의 무기만 바꿔요.\n기본 장비는 그대로 유지돼요.':'가방에서 더 강한 무기를 찾았어요.\n이전 무기는 가방에 남아요.'];
+  if(job.towerSwap){
+    const floor=job.towerFloor+'층';
+    const name=books[job.art].name;
+    if(action==='preset')return ['연무탑 편성 '+(job.preset+1)+' 선택','연무탑에서 쓰는 편성에\n'+name+' 장착을 준비해요.'];
+    if(action==='detail')return [floor+' 준비 · '+name,'고수 한 명에게 피해를 집중해요.'];
+    if(action==='equip'||action==='put'){
+      const before=activeDeck(p)[job.replace];
+      const slot=(job.replace+1)+'번 '+(before==null?'빈칸':books[before].name);
+      const focus=job.art===30?'비검 네 자루가 고수 한 명을 노려요.':'고수에게 피해를 30% 더 줘요.';
+      return [action==='put'?slot+' → '+name:floor+' 준비 · '+name,focus+'\n'+
+        (action==='put'?'연결된 무공은 그대로 유지해요.':before==null?slot+'에 장착해요.':'교체할 무공 · '+slot)];
+    }
+    if(action==='close'&&count>=goal)return [floor+' 편성 완료',lastTower?'지령 보상을 받고 연무탑에 도전해요.':'지령 보상을 받고 다시 도전해요.'];
+  }
   if(event==='points'&&job.promotion){
     const {stage,levels,total,filled}=growthState(p);
     if(action==='character'||action==='char')return [job.name,'여섯 능력치를 모두 채우고 승급해요.\n공격력과 체력이 함께 올라요.'];
@@ -654,15 +741,21 @@ export function guideCopy(p,job,key){
   if(event==='points'&&job.attribute!=null){
     const name=growthNames[job.attribute],statName=powerNames[job.attribute];
     if(action==='character'||action==='char'){
+      if(lastTower)return ['19층 준비 · '+name+' 성장',job.attribute===3?'감각을 올려 치명타가 터질\n확률을 높여요.':'내력을 올려 반격 직후에 주는\n치명타 피해를 키워요.'];
       const purpose=tower?'18층 고수에게 치명타를 더 자주 내요.':job.growthStage===3?'9-10 두목에게 치명타를 더 자주 내요.':job.attribute===3?'8-10 두목에게 치명타를 더 자주 내요.':'7-10 두목을 더 빨리 쓰러뜨릴 수 있어요.';
       return ['성장 · '+statName,'성장 탭에서 '+name+'에 투자해요.\n'+purpose];
     }
+    if(lastTower&&action==='attribute')return ['19층 준비 · '+name+' 선택',name+'에 '+(goal-count)+'점을 더 투자해요.\n'+statName+' 보너스가 올라요.'];
     if(action==='attribute'&&p.growthBreaks)return [name+' 선택',statName+'을 높일 수 있는 칸이에요.'];
     if(action==='point'&&p.growthBreaks&&i===job.attribute){
       const left=goal-count,unit=i===3?'%p':'%';
       return [name+' · '+statName+' 성장','성장 보너스 +'+p.growth[i]*growthRate[i]+unit+' → +'+(p.growth[i]+left)*growthRate[i]+unit+'\n'+
         (left===1?'1점 더 투자하면 완료예요.':'길게 누르면 '+left+'점 투자 후 멈춰요.')];
     }
+  }
+  if(job.retryGate&&event==='draw'&&(action==='shop'||action==='autoDraw')){
+    const left=goal-count;
+    return [job.retryGate+' 재도전 · 장비 소환','소환석 '+fmt(left*drawCost)+'개 · '+left+'회 남음\n목표를 채우면 자동으로 멈춰요.'];
   }
   if(event==='draw'&&job.manuals&&(action==='shop'||action==='autoDraw')){
     const left=goal-count;
@@ -723,6 +816,7 @@ export function guideCopy(p,job,key){
       if(event==='points')return ['성장 포인트가 생겼어요','레벨을 올릴 때마다 성장 포인트를 받아요.\n캐릭터에서 능력치를 키워 봐요.'];
       return [stat+' 수련','캐릭터에서 금화를 쓰면\n'+stat+'을 높일 수 있어요.'];
     case 'levelUp':{
+      if(lastTower)return ['연무탑 19층 준비 · Lv.160','감각과 내력에 쓸 점수를 모아요.\n다음 레벨에 필요한 경험치 '+fmt(levelXP(p))];
       if(tower&&goal===133)return ['연무탑 18층 준비 · Lv.133','감각에 쓸 성장 포인트를 모아요.\n필요 경험치 '+fmt(levelXP(p))];
       if(job.practice&&goal===128)return ['9-10 준비 · 목표 Lv.128','성장 3단계와 감각에 쓸 점수를 모아요.\n필요 경험치 '+fmt(levelXP(p))];
       if(job.practice&&goal===101)return ['8-10 준비 · 목표 Lv.101','치명타 확률을 높일 포인트를 모아요.\n필요 경험치 '+fmt(levelXP(p))];
@@ -741,9 +835,19 @@ export function guideCopy(p,job,key){
       :i===1?['성장 탭','여기서 성장 포인트를 투자해요.\n이번엔 힘을 키워 볼까요?']
       :['수련 탭','여기에서 금화로 '+stat+'을 높여요.'];
     case 'train':{
-      if(job.slot===i&&goal-count>1&&!firstMission(p,job)){
+      if(job.slot===i&&(job.retryGate||job.towerLesson||job.finalBoss||goal-count>1&&!firstMission(p,job))){
         let cost=0;
         for(let rank=p.training[i];rank<goal;rank++)cost+=trainingCost(rank,i);
+        if(job.retryGate){
+          const goalText=i===1||i===4?'두목의 공격을 더 버텨요.':'시간 안에 두목을 쓰러뜨려요.';
+          return [job.retryGate+' · '+stat+' Lv.'+goal,goalText+'\n총 '+fmt(cost)+'냥 · '+(goal-count>1?'길게 누르세요':'한 번 더 눌러요')];
+        }
+        if(job.towerLesson)return [job.towerFloor+'층 · '+stat+' Lv.'+goal,
+          (i===1?'고수의 공격을 더 버텨요.':'반격 직후 치명타를 키워요.')+'\n'+
+          '총 '+fmt(cost)+'냥 · '+(goal-count>1?'길게 누르세요':'한 번 더 눌러요')];
+        if(job.finalBoss)return [stat+' 수련 · Lv.'+goal,
+          (i===1?'두목의 공격을 더 버텨요.':'치명타로 시간을 줄여요.')+'\n'+
+          '총 '+fmt(cost)+'냥 · '+(goal-count>1?'길게 누르세요':'한 번 더 눌러요')];
         if(tower&&i===3)return ['18층 준비 · 치명타 확률 Lv.'+goal,
           '반격 직후 치명타를 노려요.\n총 '+fmt(cost)+'냥 · 길게 누르세요'];
         if(job.practice&&job.event==='health')return ['체력 수련   Lv.'+p.training[i]+' → Lv.'+goal,
@@ -817,6 +921,11 @@ export function guideCopy(p,job,key){
     case 'trial':{
       if(arg==='archive')return ['장경각','배운 무공을 골라 전용 비급을 얻어요.'];
       const run=dungeon(arg,p.activities.best[arg]+1);
+      if(arg==='xp'&&run.level===17)
+        return ['연무탑 17층 · 반격 타이밍','‘곧!’에 준비, ‘지금!’에 한 번 눌러요.\n지나쳤다면 돌아올 때 눌러요.','금빛 반격 · 2.25초간 피해 +135%'];
+      if(arg==='xp'&&run.level===19)
+        return [p.activities.journey?.goal===100?'10-10 준비 · 연무탑 19층':'연무탑 19층 · 받아치기',
+          '‘곧!’에 준비, ‘지금!’에 한 번!\n놓치면 돌아올 때 눌러요.','완벽 반격 · 2.25초간 피해 +135%'];
       if(arg==='xp'&&run.level===18)return ['연무탑 18층 · 받아치기','‘곧!’에 준비하고 ‘지금!’에 눌러요.\n지나쳤다면 돌아올 때 눌러요.'];
       const prize=arg==='gold'?'금화 '+fmt(run.first)+'냥':trialLoot(run,run.first);
       const tactic={gold:'중앙 금빛 칸에서 금종을 울려 금고를 회복해요.',xp:'바늘이 중앙 금빛 칸에 올 때 받아쳐요.',
@@ -962,7 +1071,7 @@ export function createOnboarding(view,p,state,stopInput){
     if(!canExplain)capRequested=false;
     if(!active||(!p.showHints&&!capRequested)){requested=0;hint.hidden=true;stop();return}
     const job=mainJob(p),dialog=view.querySelector('.itemVeil');
-    const guideFinish=job.attribute!=null||job.promotion||(job.practice&&[90,91].includes(p.activities.journey?.goal));
+    const guideFinish=job.fundTraining||job.retryGate||job.towerLesson||job.finalBoss||job.attribute!=null||job.promotion||job.towerFloor===17||job.towerFloor===19||(job.practice&&[90,91].includes(p.activities.journey?.goal));
     if(!modal||requested!==job.n||(job.count>=job.goal&&!guideFinish))requested=0;
     const waiting=p.showHints&&job.event==='level'&&job.count<job.goal&&p.xp<levelXP(p)&&route.hidden;
     hint.hidden=!waiting;

@@ -25,7 +25,7 @@ import {setupFeedback} from './feedback.js';
 import {fieldResolution,fieldPixels} from './field-resolution.js';
 import {returnToField} from './gifts.js';
 import {adSource} from './rewarded.js';
-import {coachGate,campaignGate,mainJob,offers,available,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
+import {coachGate,coachTower,campaignGate,mainJob,offers,available,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
 import {adIcon,activities,createOnboarding,forgeTarget,resultOrder,orderButton,levelSource} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards} from './menus.js';
@@ -405,7 +405,7 @@ function meterHud(g){
     (a.vault?'완벽! 금고 회복 · 피해 +140%':'완벽! 피해 +135%')):
     cue==='now'?'지금 받아치기!':cue==='soon'?'곧 중앙에 닿아요':cue==='return'?'돌아올 때 금빛을 노리세요':
     cue==='late'?(m.grade==='good'?'초록도 반격 가능':'금빛 구간을 지났어요'):
-    m?'금빛 중앙에 맞춰 누르세요':a.vault?'금종 충전 중':'금빛을 지날 때 한 번 누르세요';
+    m?'금빛 중앙에 맞춰 누르세요':a.vault?'금종 충전 중':g.trial?.kind==='xp'&&g.trial.level>=17?'곧! 준비 → 지금! 받아치기':'금빛을 지날 때 한 번 누르세요';
   write(rail.querySelector('b'),msg);
 }
 function arenaHud(g,intro){
@@ -476,7 +476,7 @@ function roadHud(g){
     const title=g.endless?g.trial.name:g.bounty?'잔당 추적 · '+g.trial.name:g.travel?'강호행 · '+g.trial.level+'번째 길':exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관';
     write($('missionTitle'),title+(p.routes[g.route]!=null?' · 편성 '+(g.loadout.preset+1):''));
     write($('missionGoal'),g.endless?(g.endless.rule.name||'사방에서 몰려오는 적을 쓸어버리세요!'):g.bounty?'45초 · '+remnants[g.bounty.id].cue:g.travel?g.trial.name+' · '+(g.elite?'일대일 대결':'적 '+g.total+'명 처치'):g.arena?(g.arena.archive?'떠다니는 비급을 1번부터 순서대로 누르세요':g.arena.chase?'도적 셋 추격 · 질주할 때 포박':g.arena.mine?'광맥 4개 채굴 · 낙석 쳐내기':
-      g.arena.vault?'중앙에 맞춰 금종 울리기':'중앙에 맞춰 받아치기'):
+      g.arena.vault?'중앙에 맞춰 금종 울리기':g.trial.kind==='xp'&&g.trial.level>=17?'곧! 준비 → 지금! 받아치기':'중앙에 맞춰 받아치기'):
       l.span+'초 안에 '+(exam?exam.target+' 격파':g.elite?'부하 '+(g.total-1)+'명과 '+g.name+' 격파':
         (l.stats?.guard?'정예 포함 ':'')+'적 '+g.total+'명 처치'));
     $('mission').style.opacity=clamp((l.entry-g.time)*3.8,0,1);
@@ -609,9 +609,17 @@ function hud(){
     }
   }
   const status=ready?'완료':job.unlock?'안내 ›':job.event==='seal'?(job.status||'›'):job.count+'/'+job.goal;
-  if(job.n!==shownJob||job.count!==shownCount||$('taskName').textContent!==job.name||$('taskCount').textContent!==status){
+  const heading=job.unlock?'개방 지령':
+    job.event==='xp'&&job.retry&&!ready?'지난 대련 · '+job.retry.left+'% 남음':
+    job.finalBoss?(job.coach?'10-10 재도전':'10-10 준비'):
+    job.earlyTower&&job.event==='level'&&job.goal<160?'10-'+(p.step%10+1)+' 재도전':
+    job.towerFloor?job.towerFloor+'층 준비':
+    job.fundTraining?'수련비 마련':
+    job.retryGate?job.retryGate+' 재도전':
+    job.event==='seal'?'강호패 '+job.count+'/'+job.goal:job.coach?'돌파 준비':'지령 '+job.n;
+  if(job.n!==shownJob||job.count!==shownCount||$('taskName').textContent!==job.name||
+      $('taskCount').textContent!==status||$('orderNumber').textContent!==heading){
     shownJob=job.n;shownCount=job.count;
-    const heading=job.unlock?'개방 지령':job.event==='seal'?'강호패 '+job.count+'/'+job.goal:job.coach?'돌파 준비':'지령 '+job.n;
     write($('orderNumber'),heading);
     write($('taskName'),job.name);
     write($('taskCount'),status);
@@ -1134,7 +1142,8 @@ function lost(){
   if(battle.bounty)return bountyResult(false);
   if(battle.travel)return journeyResult(false);
   const {trial,boss,reason}=battle;
-  if(!trial)coachGate(p);
+  if(!trial)coachGate(p,reason);
+  else coachTower(p,trial,p.battleLog[0]);
   save(p);
   if(trial?.kind==='rival'){
     const message=reason+' · 상대 체력 '+Math.ceil(100*boss.hp/boss.max)+'% 남음';
@@ -1255,7 +1264,7 @@ function command(key){
     case 'claimOrder':{
       const event=key.split(':')[2];
       if(passage||resultOrder(p,event)?.n!==i)return;
-      if(modal==='trialClear'&&event!=='stage'){
+      if((modal==='trialClear'&&event!=='stage')||(modal==='dungeons'&&event==='gold')){
         events.claimMain(present=>{close();present()});
       }else if(event==='stage'&&(modal==='victory'||modal==='story')&&battle?.state==='settled'){
         // Save on tap. Show the payout after the gate transition and any chapter intro.
@@ -1452,15 +1461,20 @@ function followGuide(route){
   if(route?.startsWith('dungeons:'))return events.command(route);
   if(route==='daily')return events.jobs('daily');
   if(route==='jobs')return events.jobs();
-  if(route==='shop')return menus.home('shop');
+  if(route==='shop')return menus.home('shop',mission&&(job.retryGate||job.fundTraining)?'order':'');
   if(route==='char'){
     if(mission&&job.slot!=null&&p.coins<fee(p,job.slot)&&canCollect(p.huntLoot))return openChest();
     return menus.home('character');
   }
+  if(route==='bossSet'||route==='bossPair')return menus.home(route==='bossSet'?'gear':'book',route);
+  if(route==='towerWeapon')return menus.home('gear','towerWeapon');
   if(route==='gear')return menus.home('gear');
   if(route==='realm'){menus.home('character');menus.command('char:2');return}
   if(route==='career'){menus.home('character');menus.command('char:3');return}
-  if(route==='artLevel')return menus.direct(job.art);
+  if(route==='artLevel'){
+    if(job.towerSwap&&job.preset!==p.preset)return menus.home('book');
+    return menus.direct(job.art);
+  }
   if(route==='pair'){
     menus.home('book');
     menus.command('links:'+pairs.findIndex(q=>q.id===job.art));

@@ -37,13 +37,20 @@ const guards={
   52:205000,53:283000,56:495000,64:795000
 };
 export const hasGuard=step=>!!guards[step+1];
-export function challengeStats(step,round=1){
+export function chapterStats(step,round=1){
   const chapter=Math.floor(step/10),stage=step%10+1;
   const current=chapterTargets[chapter],prev=chapterTargets[chapter-1]||[25,0,0,.54];
   const blend=i=>prev[i]+(current[i]-prev[i])*stage/10;
   const hpFactor=1.56**(round-1);
   return {common:blend(0)*hpFactor,boss:current[stage===5?1:2]*hpFactor,guard:(guards[step+1]||0)*hpFactor,
     attack:blend(3)*1.29**(round-1)};
+}
+export function challengeStats(step,round=1){
+  const stats=chapterStats(step,round);
+  // Keep the 30-second race. Leave later rounds and the hermit duel
+  // on the chapter curve, even when the last cleared gate was 7-10.
+  if(round===1&&step===69)stats.boss*=.88;
+  return stats;
 }
 // Four encounters per campaign gate. A boss takes the fourth slot.
 // Split the existing population evenly, with spare enemies in the first packs.
@@ -193,6 +200,7 @@ function resolve(g){
       const e=g.boss;
       e.hp=Math.min(e.max,e.hp+Math.ceil(e.max*.05));
       g.arena.healAt=t;
+      g.arena.missed=(g.arena.missed||0)+1;
     }
     if(z.raider){
       if(!g.reducedMotion)g.shake=Math.max(g.shake,z.boss.boss?5:2);

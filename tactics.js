@@ -2,7 +2,8 @@ import {validGear,sameGear,readGearPlans} from './gear-plans.js';
 import {gearArts} from './gear-arts.js';
 import {scrolls,paths as journeyModes} from './journey.js';
 import {artForm} from './awakening.js';
-import {activeDeck,books} from './codex.js';
+import {activeDeck,books,presetId} from './codex.js';
+export {usable,presetFor} from './codex.js';
 import {pairs} from './links.js';
 import {source} from './damage-source.js';
 import {partnerKeys} from './companions.js';
@@ -13,20 +14,9 @@ export const routes={
   journey:'강호행',bounty:'마교 잔당 추적전',career:'전직 시험',rival:'비무첩',hermit:'은둔 고수'
 };
 export const routeOf=(challenge,trial)=>trial?.fortune==='hermit'?'hermit':trial?.kind??(challenge?'gate':'hunt');
-const presetId=n=>Number.isInteger(n)&&n>=0&&n<3;
 export function readRoutes(input){
   return Object.fromEntries(Object.keys(routes).filter(k=>presetId(input?.[k])).map(k=>[k,input[k]]));
 }
-export function usable(p,n){
-  return presetId(n)&&activeDeck({...p,preset:n}).some(id=>id!=null&&p.owned[id]);
-}
-// Never move the selected tab. Only the combat view follows this rule.
-export function presetFor(p,route){
-  const id=p.routes?.[route];
-  if(usable(p,id))return id;
-  return route==='boss'?presetFor(p,'gate'):p.preset;
-}
-
 // Routes and their equipment are applied together or not at all.
 export function applyPlans(p,routes,gear,save){
   if(!Array.isArray(gear)||gear.length!==3)return false;
@@ -98,6 +88,7 @@ export function battleReport(g,won=false){
   const time=g.elapsed(),hunt=!g.lane;
   const phases=[...g.phases,finishPhase(g,time)];
   return {title:hunt?'기본 사냥':title(g),route:hunt?'hunt':g.trial?g.route:'gate',
+    ...(g.trial?.kind==='xp'?{floor:g.trial.level,perfect:g.arena?.perfect||0,missed:g.arena?.missed||0}:{}),
     ...(g.travel?{enhanced:g.trial.picks.filter(i=>scrolls[i].id!=null).map(i=>'art:'+scrolls[i].id)}:{}),
     round:g.p.round,revived:!!g.lane?.revived,signature:g.p.signature,path:g.p.path,reason:g.reason,won,time:time-(hunt?g.phase.at:0),
     kills:phases.reduce((v,s)=>v+s.kills,0),total:hunt?0:g.total,counters:g.endless?.bursts??g.bounty?.breaks??g.arena?.counters??0,

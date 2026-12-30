@@ -149,6 +149,9 @@ export const enemies=[
 export const grades=['일반','고급','희귀','영웅','전설','신화'];
 
 export const gearGrade=id=>isRelic(id)?grades.length-1:id%grades.length;
+export const mythicFusionLevel=140;
+export const canFuse=(id,count,level)=>count>=3&&gearGrade(id)<grades.length-1&&
+  (gearGrade(id)!==grades.length-2||level>=mythicFusionLevel);
 export const gearSeries=id=>relicSeries(id)??Math.floor(id/grades.length);
 export const gearLine=id=>gearSeries(id)%3;
 export const variantOffset=3*grades.length;
@@ -163,6 +166,16 @@ export function openSlots(p){
 }
 export const deck=p=>p.decks[p.preset];
 export const activeDeck=p=>deck(p).slice(0,openSlots(p));
+export const presetId=n=>Number.isInteger(n)&&n>=0&&n<3;
+export function usable(p,n){
+  return presetId(n)&&activeDeck({...p,preset:n}).some(id=>id!=null&&p.owned[id]);
+}
+// Never move the selected tab. Only the combat view follows this rule.
+export function presetFor(p,route){
+  const id=p.routes?.[route];
+  if(usable(p,id))return id;
+  return route==='boss'?presetFor(p,'gate'):p.preset;
+}
 export function assigned(p,id){
   const index=deck(p).indexOf(id);
   return index>=0&&index<openSlots(p);

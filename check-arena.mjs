@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {fresh} from './progress.js';
 import {Battle} from './combat.js';
 import {archiveRun,dungeon,complete} from './economy.js';
-import {remaining} from './challenge.js';
+import {remaining,laneClear,challengeStats} from './challenge.js';
 import {arenaReady,arenaAction,arenaMeter,flyingBooks,touchBook} from './arena.js';
 import {timingBand,timingKick} from './arena-art.js';
 import {raidPreview} from './foe-preview.js';
@@ -26,6 +26,39 @@ function until(g,predicate){
   }
   assert.fail(`Condition missed at ${g.time}s (${g.state}, ${g.reason})`);
 }
+test('Only the first 7-10 boss gets the campaign adjustment, with four waves and a 30-second limit',()=>{
+  for(const [round,expected] of [[1,6230400],[2,11044800]]){
+    const g=new Battle({...fresh(),step:69,round},undefined,undefined,true);
+    assert.equal(g.lane.span,30);
+    assert.equal(g.lane.groups.length,4);
+    assert.equal(g.lane.stats.common,34000*1.56**(round-1));
+    assert.equal(g.lane.stats.attack,45*1.29**(round-1));
+    for(let i=0;i<3;i++){
+      assert.ok(!g.boss);
+      g.mobs.length=0;
+      assert.equal(laneClear(g),false);
+    }
+    assert.equal(g.boss.max,expected);
+    assert.equal(g.boss.hp,g.boss.max);
+  }
+  assert.equal(challengeStats(64).boss,4220000);
+  assert.equal(challengeStats(79).boss,12000000);
+});
+
+test('Floor 19 retains the first-clear reward, counter window and neighbouring tower masters',()=>{
+  const g=enter('xp',19);
+  assert.equal(g.boss.max,93752163);
+  assert.equal(remaining(g),30);
+  assert.equal(g.trial.first,10467600);
+  assert.equal(g.trial.amount,5233800);
+  assert.equal(enter('xp',18).boss.max,57392715);
+  assert.equal(enter('xp',20).boss.max,187264884);
+  until(g,()=>arenaMeter(g)?.grade==='perfect');
+  assert.ok(arenaAction(g));
+  assert.equal(g.arena.exposed,2.35);
+  assert.equal(g.arena.counters,1);
+});
+
 test('Vault raids approach from four sides, ring interrupts and repels them, then recharges',()=>{
   const g=enter('gold'),a=g.arena,v=a.vault,before=structuredClone(g.p);
   assert.equal(remaining(g),30);

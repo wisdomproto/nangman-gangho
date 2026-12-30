@@ -451,3 +451,32 @@ test('failed persistence cannot spend stones, duplicate a reward or discard a pe
     assert.equal(resolveDraw(p,command),false);assert.deepEqual(p,pending);
   }
 });
+
+test('order summons stop inside a batch, preserve the comparison and leave the next ordinary run unlimited',t=>{
+  const p=fresh();
+  p.level=125;p.stones=50000;p.summon.batch=6;p.summon.grade=5;p.summon.fusion=false;
+  // An upgrade at 3, and another exactly on the eighth and final order draw.
+  let k=0;
+  t.mock.method(Math,'random',()=>[7,22].includes(k++)?.8:0);
+  const auto=createAutoSummon(p);
+  for(const invalid of [0,-1,.5,NaN])assert.equal(auto.start(invalid),false);
+  assert.ok(auto.start(8));
+  assert.equal(auto.step(),'compare');
+  assert.equal(auto.afterComparison,5);
+  assert.ok(auto.decide('sell'));
+  assert.ok(auto.run.active);
+  assert.equal(auto.step(),'compare');
+  assert.equal(auto.afterComparison,0);
+  assert.ok(auto.decide('keep'));
+  assert.equal(auto.resume(),false);
+  assert.equal(p.draws,8);
+  assert.equal(p.stones,49200);
+  assert.ok(auto.start(3));
+  assert.equal(auto.step(),'end');
+  assert.equal(auto.run.count,3);
+  assert.ok(auto.start());
+  assert.equal(auto.remaining,489);
+  for(let i=0;i<4;i++)assert.equal(auto.step(),'running');
+  assert.equal(auto.run.count,24);
+  assert.ok(auto.run.active);
+});

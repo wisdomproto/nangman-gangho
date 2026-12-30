@@ -1,4 +1,4 @@
-import {sameGear,gearFor} from './gear-plans.js';
+import {sameGear,gearFor,setPieces} from './gear-plans.js';
 import {presetFor} from './tactics.js';
 import {jewel,gearIcon,wearName} from './gear-plans-ui.js';
 import {bountyOpen} from './bounty.js';
@@ -15,7 +15,7 @@ import {pairs,activePairs,pairBadge,pairLevel,newPair,unlocked,changePair,mainta
 import {awakened,canAwaken,awakeningLevel,combatLevel,books,techniques,skins,steeds,isSupport,seekerId,fingerRay,sixSwords,sunStats} from './codex.js';
 import {artRole,specialty,studyPaths,schoolNames,artScale,artRate} from './masters.js';
 import {statusText} from './elements.js';
-import {mainJob} from './economy.js';
+import {mainJob,dungeon} from './economy.js';
 import {growthCap,growthRate,growthNames,growthBonus,growthState,investGrowth,advanceGrowth,refundGrowth,characterAlerts} from './progress.js';
 import {prepareExam,trialWeapon,commitCareer} from './progress.js';
 import {examState,currentRank,lastRank,schoolRank,licensed,pathTitle,careerWin,careerBonus} from './career.js';
@@ -29,7 +29,7 @@ import {loadDuel} from './duel-art.js';
 import {playExamResult} from './exam-art.js';
 import {prepareSpirits} from './render.js';
 import {save,stats,tier,deck,activeDeck,openSlots,slotLevels,assigned,put,learn,levelXP,levelUp,huntLevel,nextHuntGate,huntRoom,xpBonus,xpPerArt,studyOrder,syllabus,bookGroups,artGrade,rankedArts,requirements,nextLesson,
- parts,equipment as gear,inventoryOrder,craftRelic,variantOffset,gearLine,gearGrade,gearBonus,mythicFusionLevel,gearNames,gearPercent,setName,setSkill,sets,grades,equip,equipSet,best,recommended,combine,fusionPlan,salvage,salvageValue,
+ parts,equipment as gear,inventoryOrder,craftRelic,variantOffset,gearLine,gearGrade,gearBonus,mythicFusionLevel,gearNames,gearPercent,setName,setSkill,sets,grades,equip,equipSet,equipTowerWeapon,applyBossPlan,best,recommended,combine,fusionPlan,salvage,salvageValue,
  forgeFee,forgeOdds,enhance,optionFee,optionTargets,optionPlan,startOptionRoll,optionTables,optionLevel,optionGrade,paths,ranks,titles,friends,friendAvailable,cleared,fee,spare,train,roll,selectOptions,
  forgeIndex,forgeStep,forgeNames,forgeState,forgeDisplay,forgeValue,advanceForge,forgeAlerts,gearAlert,
  powerNames,trainingRate,trainingMax,canDraw,drawProgress,drawLevel,summonLevels,maxDrawLevel,drawCost,drawOdds,gradeOpensAt,
@@ -127,9 +127,9 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let newLessons=[],replacing=[];
   let jobPath=1,jobTier=1,report=null;
-  let fused=null,attribute=-1,beforeAscent=null;
+  let bossPreview=null,fused=null,attribute=-1,beforeAscent=null;
   let branch=0,bookView=0,portraitAt=-1,mount=p.ride,skin=p.skin,ally=p.friend||1,duetMode=0,viewing=false;
-  const dialogs=new Set(['gear','autoWear','setStats','sets','art','source','rates','drawOptions','compare','forge','forgeHelp','merge',
+  const dialogs=new Set(['gear','bossSet','bossPair','towerWeapon','autoWear','setStats','sets','art','source','rates','drawOptions','compare','forge','forgeHelp','merge',
     'guideInfo','ascended','exam','examEnd','examHelp','optionRates','autoOptions','fused','salvage','salvaged','collection','legacy','place','choose','learnable','links','pairPick']);
   const isDialog=key=>dialogs.has(key.split(':')[0]);
   const view=document.getElementById('view');
@@ -321,10 +321,13 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       workshop=shortcut==='craft'&&bountyOpen(p);
       setView=workshop||shortcut==='sets';slot=0;ally=p.friend||1;duetMode=0;mount=p.ride;
     }
-    navigate(({character:'char:0',gear:'armory',book:'library',shop:'market',profile:'profile'})[section]);
+    const marketPage=shortcut==='order'?'market:order':'market';
+    navigate(({character:'char:0',gear:'armory',book:'library',shop:marketPage,profile:'profile'})[section]);
     // Field shortcuts return directly to the field without resolving a pending drop.
     if(section==='gear'&&shortcut==='spirit'){ally=spiritFriend;navigate('friend',true)}
-    else if(section==='shop'&&shortcut)navigate(shortcut,true);
+    else if(shortcut==='bossSet'||shortcut==='bossPair')navigate(shortcut);
+    else if(section==='gear'&&shortcut==='towerWeapon')navigate('towerWeapon');
+    else if(section==='shop'&&shortcut&&shortcut!=='order')navigate(shortcut,true);
     else if(section==='shop'&&p.summon.pending)navigate('compare');
   }
   function previous(){
@@ -387,6 +390,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       case 'friend':partner();break;
       case 'armory':armory();break;
       case 'autoWear':autoWear();break;
+      case 'bossSet':case 'bossPair':bossDialog();break;
+      case 'towerWeapon':towerWeaponDialog();break;
       case 'forge':forge();break;
       case 'forgeHelp':forgeHelp();break;
       case 'merge':merge();break;
@@ -1381,6 +1386,14 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     say(r?gear[r.slot][r.id]+' 등장!  아래에서 비교하세요':
       '소환 '+run.count+'회 · 보관 '+run.kept+'개 · 판매 '+fmt(run.gold)+'냥',2.4);
   }
+  function orderMarket(){
+    return route==='market:order'||stack.some(entry=>entry.route==='market:order');
+  }
+  function orderDraws(job=mainJob(p)){
+    if(job.event!=='draw')return 0;
+    if(job.fundTraining)return job.drawsLeft;
+    return job.retryGate?job.goal-job.count:0;
+  }
   function market(){
     const {level,next,untilStudy}=drawProgress(p);
     const target=stack.findLast(entry=>entry.route.startsWith('source:'));
@@ -1399,9 +1412,19 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const meter=`<div class="summonSummary"><div><strong>장비 소환</strong>${detail}</div>
       <div class="summonMeter"><b>연우 Lv.${p.level}</b>${next?bar(p.level,next):bar(1,1)}<span>${next?'Lv.'+next+'에 소환 Lv.'+(level+1)+' 자동 승급':'최고 레벨'}</span></div>
       <small>${untilStudy}회 뒤 공용 비급 +1권</small>${status}</div>`;
-    const autoLabel=run?.active?'자동 소환 중지':canDraw(p)?'자동 소환 시작':'소환석 부족';
+    const job=orderMarket()?mainJob(p):null,left=job?orderDraws(job):0;
+    const autoLabel=run?.active?'자동 소환 중지':left?'지령 소환 '+left+'회':canDraw(p)?'자동 소환 시작':'소환석 부족';
+    const terms=left&&!run?.active?'지령 비용 '+stone(left*drawCost)+'<span>목표 달성 시 자동 중지</span>':
+      '장비 1개당 '+stone(drawCost)+'<span>소환석이 떨어질 때까지 계속 소환</span>';
     const buttons=r?row(go('compare','장비 비교  ›',true,'green notify')):
-      `<div class="drawTerms">장비 1개당 ${stone(drawCost)}<span>소환석이 떨어질 때까지 계속 소환</span></div>`+
+      job&&!left&&!run?.active?row(go('back','전장에서 지령 확인')):
+      job?.fundTraining&&!run?.active?
+      `<div class="drawTerms">최대 ${stone(left*drawCost)}<span>수련비 또는 판매 목표 달성 시 중지</span></div>
+      <div class="barActions fundingChoices">
+        ${go('autoDraw','중복 판매<small>최대 '+left+'회 소환</small>',canDraw(p),'autoStart')}
+        <button data-do="dungeons:gold" class="go">황금전 가기<small>첫 돌파 +${fmt(dungeon('gold',p.activities.best.gold+1).first)}냥</small></button>
+      </div>`:
+      `<div class="drawTerms">${terms}</div>`+
       row(go(run?.active?'stopDraw':'autoDraw',`<strong>${autoLabel}</strong>
         <small>한 번에 ${p.summon.batch}개 · ${grades[p.summon.grade]} 이상 비교 · ${p.summon.sell?'자동 판매 켬':'자동 판매 끔'}</small>`,run?.active||canDraw(p),'autoStart'));
     screen('shop','장비 소환',top,scene+meter,buttons,'market');
@@ -1432,7 +1455,62 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         s.fusion?'같은 장비는 4개째부터 자동 판매해요. 편성에 고정한 장비는 1개 더 남겨요.':'첫 장비와 필요한 무공 재료만 남기고 중복 장비를 자동 판매해요.')+
         '<br>등급이나 전투력이 오르거나 관심 조건에 맞으면 먼저 비교해요. 착용 중인 장비와 같으면 비교를 건너뛰어요.'),
       row(go('back','설정 완료',true,'secondary')+(s.pending?go('compare','장비 비교',true,'green notify'):
-        auto.run?.active?go('stopDraw','자동 소환 중지'):go('autoDraw','자동 소환 시작',canDraw(p)))),'drawOptions');
+        auto.run?.active?go('stopDraw','자동 소환 중지'):go('autoDraw',orderMarket()?'지령 소환 · 최대 '+orderDraws()+'회':'자동 소환 시작',canDraw(p)&&(!orderMarket()||orderDraws()>0)))),'drawOptions');
+  }
+  function gearComparison(s,worn,id,current,wear,label){
+    const card=(item,newItem)=>{
+      const {stat,value}=gearBonus(item);
+      return `<div class="drawCard${newItem?' found':''}"><b>${newItem?label:'착용 중'}</b>${equipBox(s,item)}
+        <strong>${gear[s][item]}</strong><small>${grades[gearGrade(item)]} · ${setName(item)} 세트</small>
+        <div>${quality(s,item,p)}</div><small>${value?'추가 '+powerNames[stat]+' '+powerText(stat,value):'추가 능력 없음'}</small></div>`;
+    };
+    const change=`<div class="drawPair">${card(worn,false)}${card(id,true)}</div>`;
+    const setChanges=[...new Set([worn,id])].map(piece=>{
+      const a=setSkill(piece,current),b=setSkill(piece,wear);
+      return line(a.name+' 세트　'+a.count+' → '+b.count+'개',powerNames[a.stat]+' '+powerText(a.stat,a.value)+' → '+powerText(a.stat,b.value));
+    }).join('');
+    return {change,setChanges};
+  }
+  function bossDialog(){
+    const job=mainJob(p);
+    if(job.event!==route||job.count>=job.goal)return previous();
+    bossPreview=job;
+    const {id,preset,from,fixed,cost,upgrade,removed}=job.plan;
+    const actions=text=>row(go('back','돌아가기',true,'secondary')+go('useBossPlan:'+job.n,text));
+    if(route==='bossSet'){
+      const art=gearArts[id],power=wear=>fmt(stats({...p,preset,wear}).strength);
+      const title=head('10-10 · '+art.set+' 세트',fixed?'편성 '+(preset+1)+' 고정 장비':'기본 장비');
+      const items=parts.map((name,s)=>`<span class="previewEquip">${equipBox(s,id)}${name}</span>`).join('');
+      const effect=block(line('전투력',power(from)+' → '+power(setPieces(id)))+
+        line(art.name,art.condition)+note(art.description));
+      const materials=cost.length?block(head('합성에 쓸 여분 장비',fmt(cost.reduce((n,c)=>n+c.count,0))+'개')+
+        '<div class="bossCost">'+cost.map(c=>`<span>${gearIcon(c.slot,c.id)}${gear[c.slot][c.id]} ×${c.count}</span>`).join('')+'</div>'):'';
+      screen('gear',job.name,title,'<div class="wearSlots">'+items+'</div>'+effect+materials+
+        note('교체한 장비는 가방에 남아요.'),actions(cost.length?'합성 후 장착':'세트 장착'),'autoWear bossPrep');
+      return;
+    }
+    const q=pairs.find(link=>link.id===id);
+    const title=head('10-10 · 두목용 조합','편성 '+(preset+1));
+    const members=[id,q.partner].map(i=>`<div class="linkMember">${artIcon(i)}<span>${books[i].name}<small>Lv.${tier(p,i)}${upgrade?.art===i?' → '+(upgrade.level+1):''}</small></span></div>`);
+    const effect='<div class="linkDesc"><b>'+books[id].name+' 사용 시 '+q.name+' 발동</b><br>'+q.effect+'</div>';
+    const swap=removed.length?line('교체',books[removed[0]].name+' → '+books[from.includes(id)?q.partner:id].name):'';
+    const spend=upgrade?line(books[upgrade.art].name+' 강화',artCost(requirements(p,upgrade.art))):line('조합 비용','재료 소모 없음');
+    screen('book',job.name,title,'<div class="linkPair">'+members.join('<b>+</b>')+'</div>'+effect+
+      block(swap+spend)+note('두 무공을 나란히 놓고 기존 조합은 유지해요.'),
+      actions(upgrade?'강화 후 조합':removed.length?'교체 후 조합':'조합하기'),'linkBook bossPrep');
+  }
+  function towerWeaponDialog(){
+    const job=mainJob(p);
+    if(job.event!=='towerWeapon'||job.count>=job.goal)return previous();
+    const {preset,from,weapon,fixed}=job;
+    const current=gearFor(p,preset),wear=[weapon,...current.slice(1)];
+    const {change,setChanges}=gearComparison(0,from,weapon,current,wear,'추천 무기');
+    const before=stats({...p,preset,wear:current}).strength,after=stats({...p,preset,wear}).strength;
+    const scope=fixed?'편성 '+(preset+1)+' 고정 장비':'기본 장비';
+    const top=head('연무탑 19층 · 무기 교체',scope);
+    const detail=block(line('전투력',fmt(before)+' → '+fmt(after)+'　<span class="drawDelta">'+signed(after-before)+'</span>')+setChanges);
+    const action=go('back','돌아가기',true,'secondary')+go('useTowerWeapon:'+weapon,fixed?'편성 '+(preset+1)+'에 장착':'장착',true,'green');
+    screen('gear','연무탑 무기 교체',top,change+detail,row(action),'drawCompare');
   }
   function compare(){
     const r=p.summon.pending;
@@ -1440,17 +1518,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const status=auto.afterComparison?btn('stopDraw','선택 후 계속 소환 · 중지','stopAfterCompare'):parts[s]+' · 착용 장비';
     const top=head('장비 비교',status)+
       `<div class="wornStrip">${parts.map((part,i)=>`<div class="${s===i?'match':''}">${equipBox(i,p.wear[i])}${part}</div>`).join('')}</div>`;
-    const card=(item,newItem)=>{
-      const {stat,value}=gearBonus(item);
-      return `<div class="drawCard${newItem?' found':''}"><b>${newItem?'새 장비':'착용 중'}</b>${equipBox(s,item)}
-        <strong>${gear[s][item]}</strong><small>${grades[gearGrade(item)]} · ${setName(item)} 세트</small>
-        <div>${quality(s,item,p)}</div><small>${value?'추가 '+powerNames[stat]+' '+powerText(stat,value):'추가 능력 없음'}</small></div>`;
-    };
-    const change=`<div class="drawPair">${card(worn,false)}${card(id,true)}</div>`;
-    const setChanges=[...new Set([worn,id])].map(piece=>{
-      const a=setSkill(piece,p.wear),b=setSkill(piece,wear);
-      return line(a.name+' 세트　'+a.count+' → '+b.count+'개',powerNames[a.stat]+' '+powerText(a.stat,a.value)+' → '+powerText(a.stat,b.value));
-    }).join('');
+    const {change,setChanges}=gearComparison(s,worn,id,p.wear,wear,'새 장비');
     const delta=`<span class="drawDelta ${difference<0?'lower':''}">${signed(difference)}</span>`;
     const gold=saleValue(p,r);
     const detail=block(line('전투력',fmt(before)+' → '+fmt(after)+'　'+delta)+setChanges)+changeNotice(wear);
@@ -1669,6 +1737,35 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         if(count)wornNotice(before,count+'부위 자동 장착 완료');
         return;
       }
+      case 'useBossPlan':{
+        if(!bossPreview||bossPreview.n!==i||route!==bossPreview.event)return;
+        const {plan,event}=bossPreview;
+        const starts=[...dialog.querySelectorAll('.linkMember .glyph')].map(el=>el.getBoundingClientRect());
+        const ok=applyBossPlan(p,bossPreview);
+        bossPreview=null;
+        previous();
+        if(!ok){info('편성이나 재료가 바뀌었는지, 저장 공간이 충분한지 확인해 주세요.');return}
+        refresh();
+        if(event==='bossSet'){
+          const art=gearArts[plan.id];
+          info(art.set+' 세트 완성 · '+art.name+' 발동');
+          playMenuEffect(active(),'fusion',sound,gearIcon(0,plan.id));
+        }else{
+          const q=pairs.find(link=>link.id===plan.id);
+          if(plan.preset===p.preset)joinAnimation(body,plan.from,activeDeck(p),q,true,starts);
+          info('편성 '+(plan.preset+1)+' · '+q.name+' 조합 완료');
+          sound('learn');
+        }
+        return;
+      }
+      case 'useTowerWeapon':{
+        const job=mainJob(p);
+        const ok=job.event==='towerWeapon'&&job.weapon===i&&equipTowerWeapon(p,job);
+        previous();
+        if(ok)commit(gear[0][i]+' 장착 완료');
+        else info('장비가 바뀌었어요. 지령을 다시 확인해 주세요.');
+        return;
+      }
       case 'wear':{
         const before=fullSet(p.wear);
         if(equip(p,i,j))wornNotice(before,gear[i][j]+' 장착');
@@ -1719,7 +1816,12 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       case 'buddyMode':duetMode=i;render(0);return;
       case 'allySet':if(choosePartner(p,ally))commit(friends[ally][0]+' 동행 시작');return;
       case 'allyOff':if(choosePartner(p,0))commit('홀로 여행을 떠나요');return;
-      case 'preset':p.preset=i;save(p);refresh();render();return;
+      case 'preset':{
+        const guide=body.querySelector('[data-menu="'+key+'"][aria-describedby="guideSpeech"]')&&mainJob(p);
+        p.preset=i;save(p);refresh();
+        if(guide?.towerSwap&&guide.preset===i&&guide.count<guide.goal)return direct(guide.art);
+        render();return;
+      }
       case 'bookView':bookView=i;render(0);return;
       case 'detail':
         if(route==='learnable')return direct(i);
@@ -1789,8 +1891,13 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       case 'stopDraw':
         auto.stop();summonBadge();render();info('자동 소환 중지');return;
       case 'autoDraw':{
-        if(!auto.start())return;
-        elapsed=0;exit();summonBadge();say('자동 소환 시작 · 구슬을 누르면 멈춰요');
+        const order=orderMarket(),count=order&&orderDraws();
+        if(!(order?auto.startOrder():auto.start())){
+          if(order&&!count){exit();say('지령이 바뀌었어요. 전장에서 확인해 주세요.')}
+          return;
+        }
+        elapsed=0;exit();summonBadge();
+        say(auto.run.saleOrder?'중복 장비 판매 · 최대 '+count+'회 소환':count?'장비 '+count+'회 소환 후 자동 중지':'자동 소환 시작 · 구슬을 누르면 멈춰요');
         return;
       }
       case 'compare':if(p.summon.pending)navigate('compare',route==='drawOptions');return;

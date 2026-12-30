@@ -84,6 +84,8 @@ test('Hermit lesson is free, replayable until won, separate from the roster and 
   const before=structuredClone(p);
   const g=new Battle(p);
   const run=hermitLesson(p);
+  // The hermit uses chapter strength, independent of first-run boss tuning.
+  assert.equal(run.hp*640,Math.round(7080000*.42));
   g.begin(true,true,run,0);
   assert.equal(g.mobs.length,1);assert.equal(g.boss.rival,28);
   assert.equal(receiveFortune(p,'hermit',ok),false);

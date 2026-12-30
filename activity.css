@@ -270,6 +270,9 @@
 .lossRecord{font-size:18px;color:#e0cedb}
 .lossRecord span{color:#91efd7}
 .lossHelp{margin:11px 0;font-size:19px;line-height:1.25;color:#ffebba}
+.towerAdvice{border:2px solid #cc9b624d;border-radius:16px;background:#4729408c;padding:14px 18px;line-height:1.45;word-break:keep-all}
+.towerAdvice strong{display:block;font-size:22px;font-weight:400;color:#ffe28c;margin-bottom:5px}
+.towerAdvice+.lossChoices button{border-color:#ffc14c;box-shadow:inset 0 2px #fff9e6,0 3px #50251a,0 0 14px #ffce533d}
 .lossChoices{display:grid;gap:9px;margin:15px auto 12px}
 .lossChoices button{display:grid;grid-template-columns:44px 1fr 34px;gap:13px;align-items:center;
  min-height:63px;text-align:left;font-size:21px;padding:7px 14px;border:2px solid #a9673e;border-radius:16px;
@@ -1231,6 +1234,8 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 .drawCompare .stopAfterCompare{font-size:17px;padding:9px 13px;color:#ffeed3;background:#804024;border-radius:12px}
 #view:is(.compact,:not(.portrait)) #panel .market .rail .go.autoStart{gap:14px}
 #view:is(.compact,:not(.portrait)) #panel .market .autoStart small{font-size:16px}
+#view #panel .market .rail .fundingChoices .go{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1.1;padding:6px 2px 9px}
+#view #panel .market .rail .fundingChoices .go small{display:block;font-size:16px;white-space:nowrap}
 #view .itemVeil .drawOptions .paper+.paper{margin-top:10px}
 .drawOptions .drawChoices{display:flex;gap:6px;align-items:stretch;padding:4px 0}
 .drawOptions .drawChoices:has(>button:nth-child(7)){display:grid;grid-template-columns:repeat(4,1fr)}
@@ -2264,3 +2269,8 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 .trainingHall .hpOption[aria-pressed=true]{background:#923a30;border-color:#682316;color:#fff1c7}
 #view #panel[data-page=armory] #back:not([hidden]) ~ #gearStrategy{display:none}
 #view.portrait.compact.menuOpen:has(#panel[data-school]) #stage{width:max-content;white-space:nowrap}
+
+.bossPrep .paper+.paper{margin-top:10px}
+.bossCost{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px}
+.bossCost span{display:flex;align-items:center;gap:7px;font-size:17px;color:#6d3922}
+.bossCost .glyph{flex:none;width:34px;height:34px}

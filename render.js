@@ -32,7 +32,7 @@ import {raidContact,raidStrike,vaultWind} from './raid-effects.js';
 import {foeArt} from './keepers.js';
 import {foeWindup,foeStrike,keeperStrike,heroVisibility} from './foe-effects.js';
 import {masterBody,masterPose,duelStrike,duelContact,windMaster,chiefSheets} from './duel-art.js';
-import {arenaView,court,treasure,arenaFlare,arenaMotes} from './arena-art.js';
+import {arenaView,court,treasure,arenaFlare,arenaMotes,timingBand} from './arena-art.js';
 import {recoilPose,strikeAge} from './reactions.js';
 import {refract,prepareRefraction} from './shockwave.js';
 import {lamps,illuminate,figure,lightPool} from './lighting.js';
@@ -41,7 +41,10 @@ import {strikeHeight} from './combat.js';
 import {W,H,terrain,clamp,overview} from './terrain.js';
 
 const tau=Math.PI*2;
-const gateScale=4/3;
+// Scale the camera lead and world-space labels with the gate view. The road,
+// attack distances and other game modes keep their own dimensions.
+const gateZoom=1.2;
+const gateScale=(4/3)/gateZoom;
 const unit=t=>clamp(t,0,1);
 const ease=t=>1-(1-unit(t))**3;
 const lit={},noLights=[];
@@ -1649,12 +1652,15 @@ export function viewRect(g,w,h){
   if(g.endless)return endlessView(g,w,h,shake);
   if(g.arena)return arenaView(g,w,h,shake);
   if(g.lane){
-    const portrait=h>w,run=ease((t-g.lane.opened)/(g.lane.entry-g.lane.opened));
+    const portrait=h>w,duration=g.lane.entry-g.lane.opened;
+    const progress=duration?unit((t-g.lane.opened)/duration):1,run=ease(progress);
     const gate=!!g.lane.stats;
     const scale=gate?gateScale:1;
     const vw=scale*(portrait?453+(177+g.info.crowd*6)*run:Math.max(940,w/h*496)),vh=h/w*vw;
     // A blink or a knockback can outrun camera smoothing for several frames.
-    const cx=gate?clamp(g.camera.x,g.hero.x-vw*.38,g.hero.x+vw*.38):g.camera.x;
+    // Pan a little ahead while running in so the approaching back row fits.
+    const lead=(g.camera.x-g.hero.x)/gateZoom+vw*.31*progress*(1-progress);
+    const cx=gate?g.hero.x+clamp(lead,-vw*.35,vw*.35):g.camera.x;
     const x=cx-vw*.5+shake*Math.sin(t*172);
     const y=g.lane.midY-vh*(portrait?(gate?.505:.477):.56)+shake*Math.cos(t*148);
     return {x,y,vw,vh};
@@ -1861,8 +1867,9 @@ export function paint(canvas,map,g,w,h,view=null){
   if(visibility>.01)hero(c,g,lights,visibility);
   if(g.bounty)vulnerabilityFx(c,g);
   if(g.arena)arenaFlare(c,g,decal,line,lettering);
-  numbers(c,g,view,{x,y,vw,vh});
-  if(g.arena)arenaMotes(c,g,x,y,vw,vh);
+  const band=g.arena&&timingBand(g,vw,vh);
+  numbers(c,g,view,{x,y,vw,vh,band});
+  if(g.arena)arenaMotes(c,g,x,y,vw,vh,band);
   else for(let i=0;i<19;i++){
     const px=(i*233.49+t*(13+i%6)*2)%vw,py=(i*84.43+t*(31+3*i%8))%vh;
     c.save();c.translate(x+px,y+py);c.rotate(i*6+t*2);c.fillStyle=['#ff7898bf','#5ba529bd','#fff9c2cd','#fa8257a1','#66d7ffb1','#fffbcad4','#cd6bdfd2','#ffffffcf','#d2a1ffbb','#ffb834cf'][g.info.map];

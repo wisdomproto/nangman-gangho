@@ -17,10 +17,10 @@ export {paths,cleared};
 export {nextHuntGate} from './codex.js';
 import {trainingCost,ledger,resetPeriods,record,drawCost,forgeFee,levelXP,gateXP,convertLegacyXP,migrateOrders} from './economy.js';
 import {grades,gearGrade,gearSeries,variantOffset,gearLine,forgeIndex,openSlots,deck,assigned,syllabus,studyOrder,teachings,lessonGear,combatLevel,awakeningLevel,requirements,huntLevel,
-  acts,books,techniques,isSupport,parts,powerNames,trainingMax,forgeMax,forgeNames,forgeState,forgeStep,forgeStages} from './codex.js';
+  acts,books,techniques,isSupport,parts,powerNames,trainingMax,growthCap,forgeMax,forgeNames,forgeState,forgeStep,forgeStages} from './codex.js';
 export {grades,gearGrade,gearSeries,variantOffset,gearLine,forgeIndex,slotLevels,openSlots,deck,activeDeck,assigned,bookProgress,bookGroups,syllabus,teachings,studyOrder,artGrade,rankedArts,requirements,nextLesson,huntLevel} from './codex.js';
 import {tier,bookProgress} from './masters.js';
-export {parts,powerNames,trainingMax,forgeMax,forgeNames,forgeState,forgeStep,drawCost,forgeFee,tier};
+export {parts,powerNames,trainingMax,growthCap,forgeMax,forgeNames,forgeState,forgeStep,drawCost,forgeFee,tier};
 
 // IDs 0–5 are the original items. Each additional family occupies six IDs
 // in the same order, so saved equipment never changes its meaning.
@@ -222,7 +222,7 @@ export {levelXP};
 export const trainingRate=[4,5,6,1,1,2];
 export const fee=(p,i)=>trainingCost(p.training[i],i);
 export const spare=p=>p.level-1-p.growth.reduce((a,b)=>a+b,0);
-export const growthCap=10,growthRate=[3,4,5,1,1,2],growthBonus=10;
+export const growthRate=[3,4,5,1,1,2],growthBonus=10;
 export const growthNames=['힘','근골','내력','감각','호신','신법'];
 // growth[] is lifetime investment, also used by quests. Each rank exposes a new
 // ten-point band. Rank-up never clears the totals or returns spent points.

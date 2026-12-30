@@ -96,7 +96,17 @@ for(const id of ids){
   }
   assert.equal(prepareExam(hero,id),null);
 }
-// Balanced sample builds at each unlock, with a separately equipped weapon per school.
+// An open exam is no longer a guaranteed victory with starter gear.
+{
+  const p=Object.assign(fresh(),{level:12,step:5,path:1});
+  p.career.levels[0]=1;
+  const run=prepareExam(p,1),g=fight(p,run);
+  assert.equal(g.state,'lost');
+  assert.ok(g.boss.hp>0);
+  assert.deepEqual(prepareExam(p,1),run);
+}
+// Progression samples from daily training, with a separately equipped weapon per school.
+// Test minimum requirements first, then fight with earned gear and upgraded skills.
 // Carry every real victory forward into the next fight.
 let cleared=0;
 const p=fresh();
@@ -107,13 +117,21 @@ for(let rank=1;rank<=lastRank;rank++){
   assert.equal(prepareExam(p,1),null);
   p.level=level;
   if(step){p.step--;assert.equal(prepareExam(p,1),null);p.step++}
-  p.rank=[0,2,3,3,4,4,5,5,5][i];
-  const grade=[0,1,2,2,3,3,3,4,4][i];
-  p.wear.fill(grade);p.forge.fill(2*i);p.training=[4,3,2,2,1,1].map(n=>n*i);
-  p.growth.fill(Math.min(18,Math.floor((level-1)/6)));
+  p.level=[2,14,27,44,60,109,145,175,190][i];
+  p.step=[0,20,35,40,40,55,70,85,95][i];
+  p.rank=[0,3,4,4,4,4,5,5,5][i];
+  const grade=[0,2,3,4,4,4,5,5,5][i];
+  p.wear.fill(grade);p.forge.fill([0,5,8,11,13,18,24,29,30][i]);
+  p.forgeBreaks=[0,0,1,1,2,4,5,5,5][i];
+  const attack=[0,32,40,49,71,82,86,97,98][i];
+  p.training=[1,.8,.4,.28,.23,0].map(f=>Math.round(attack*f));
+  p.growth.fill(Math.floor((p.level-1)/6));
+  p.growthBreaks=Math.floor(p.growth[0]/10);
+  if(i){p.options.fill(i<5?10:12);p.optionLevels.fill(2);p.friend=1}
   for(const slot of p.bag)for(let f=0;f<3;f++)slot[6*f+grade]=1;
-  const known=studyOrder.filter(id=>syllabus[id][1]<=level&&syllabus[id][4]<=step&&!isSupport(id));
-  known.slice(-8).reverse().forEach((id,j)=>{p.owned[id]=1;put(p,id,j)});
+  const known=studyOrder.filter(id=>syllabus[id][1]<=p.level&&syllabus[id][4]<=p.step&&!isSupport(id));
+  const skillLevel=[1,4,4,5,5,5,6,6,6][i];
+  known.slice(-8).reverse().forEach((id,j)=>{p.owned[id]=skillLevel*(skillLevel+1)/2;put(p,id,j)});
   for(const path of ids){
     p.level=Math.max(p.level,path*2);
 
@@ -124,6 +142,7 @@ for(let rank=1;rank<=lastRank;rank++){
     const g=fight(p,run);
     assert.equal(g.state,'won',run.name+' '+g.reason);
     times.push(Math.round(g.lane.span-remaining(g)));
+    if(i>0)assert.ok(g.lane.turn>=2,run.name+' should allow multiple attacks');
     const before=careerBonus(p,family).total;
     assert.ok(commitCareer(p,careerWin(p,run)));
     assert.equal(careerBonus(p,family).total-before,run.bonus);

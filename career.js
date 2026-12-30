@@ -16,18 +16,19 @@ export const schools=[null,
     advice:'그림자에 속지 마라. 칼끝을 따라가면 길이 보여.',
     titles:['도사', '도사', '진인', '진인', '진인', '천사', '천사', '천사', '신선']}
 ];
-// Minimum level, last cleared gate, instructor HP and attack scale.
-// These are tuned for Gangho. Nothing scales up in response to player strength.
+// Fixed requirements and [HP, attack] per instructor (sword, fist, dao).
+// Combos land a different number of hits, especially in the second phase.
+// These values never scale with the player's equipment or combat power.
 export const exams=[
-  [2,0,1400,.78],
-  [12,5,15000,1.6],
-  [26,14,72000,2.8],
-  [41,25,246000,5.2],
-  [58,40,920000,9],
-  [78,54,2680000,18],
-  [104,68,6600000,34],
-  [140,82,17300000,51],
-  [180,95,41000000,85]
+  [  2, 0, [      1550,.78], [      1550,.78], [      1550,.78]],
+  [ 12, 5, [     91000,7.5], [     91000,7.5], [     91000,7.5]],
+  [ 26,14, [    395000, 16], [    395000, 16], [    395000, 16]],
+  [ 41,25, [   2010000, 30], [   2140000, 32], [   1670000, 21]],
+  [ 58,40, [   5600000, 56], [   5600000, 56], [   5600000, 46]],
+  [ 78,54, [  46700000,147], [  46700000,147], [  46700000,147]],
+  [104,68, [  85800000,183], [  85800000,227], [  76100000,144]],
+  [140,82, [ 235000000,414], [ 240000000,419], [ 167000000,288]],
+  [180,95, [ 701000000,507], [ 671000000,398], [ 647000000,404]]
 ];
 export const lastRank=exams.length;
 export const cleared=p=>(p.round-1)*100+p.step+Number(p.won);
@@ -73,7 +74,7 @@ export function careerRun(p,path,weapon){
   const state=examState(p,path);
   if(!state?.open)return null;
   const {rank,school,name,title,common,bonus}=state;
-  const [,,instructor,scale]=exams[rank-1];
+  const [instructor,scale]=exams[rank-1][path+1];
   return {kind:'career',path,rank,weapon,boss:true,name,title,target:school.mentor,bonus,common,
     hp:instructor/640,span:60,attack:scale,groups:[1],arts:masterArts(path,rank),
     portrait:school.portrait,condition:school.condition};

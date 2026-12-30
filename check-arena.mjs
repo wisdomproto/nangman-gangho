@@ -6,6 +6,7 @@ import {Battle} from './combat.js';
 import {archiveRun,dungeon,complete} from './economy.js';
 import {remaining} from './challenge.js';
 import {arenaReady,arenaAction,arenaMeter,flyingBooks,touchBook} from './arena.js';
+import {timingBand,timingKick} from './arena-art.js';
 import {raidPreview} from './foe-preview.js';
 import {raiders,raidFiles} from './raiders.js';
 import {drawFoe,foeFrame,release} from './foes.js';
@@ -262,9 +263,17 @@ test('All first floors can be cleared on auto, with one payout and no campaign p
 
 test('Tower meter crosses centre twice and a missed tap cannot be retried',()=>{
   const g=enter('xp',5),e=g.boss;
-  until(g,()=>arenaMeter(g)?.grade==='perfect');
-  until(g,()=>arenaMeter(g)?.position>.95);
-  until(g,()=>arenaMeter(g)?.grade==='perfect');
+  for(const pass of [0,1]){
+    until(g,()=>arenaMeter(g)?.cue==='soon');
+    const notice=g.time;
+    until(g,()=>arenaMeter(g)?.grade==='perfect');
+    assert.equal(arenaMeter(g).cue,'now');
+    assert.ok(g.time-notice>.08&&g.time-notice<.2);
+    if(!pass){
+      until(g,()=>arenaMeter(g)?.position>.95);
+      assert.equal(arenaMeter(g).cue,'return');
+    }
+  }
   assert.ok(arenaAction(g));
   assert.equal(g.arena.exposed,2.35);
   assert.equal(g.arena.perfect,1);
@@ -346,4 +355,33 @@ test('Archive auto combat cannot solve the seals or pay out books on timeout',()
   for(let i=0;i<120*34&&g.state==='fight';i++)g.tick(1/120);
   assert.equal(g.state,'lost');assert.equal(g.arena.counters,0);
   assert.equal(p.pages[12],0);
+});
+
+test('the held needle, label and camera kick agree for counter and bell, with unchanged perfect rewards',()=>{
+  for(const kind of ['xp','gold']){
+    const kicks=[];
+    const view={style:{transform:'scale(0.8)'},animate(frames,opts){
+      assert.equal(frames[0].transform,frames.at(-1).transform);
+      assert.ok(frames.every(frame=>frame.transform.startsWith('scale(0.8) ')));
+      kicks.push(opts.duration);
+    }};
+    for(const [target,grade,center] of [[.1,'miss',false],[.33,'good',false],[.43,'perfect',false],[.49,'perfect',true]]){
+      const g=enter(kind,18),a=g.arena;
+      g.p.screenShake=true;
+      until(g,()=>arenaMeter(g)?.position>=target);
+      const m=arenaMeter(g);
+      assert.ok(arenaAction(g));
+      assert.equal(arenaMeter(g),null);
+      assert.deepEqual([a.verdict.grade,a.verdict.center,a.verdict.position],[grade,center,m.position]);
+      if(grade==='perfect')assert.equal(kind==='xp'?a.exposed:a.boost,kind==='xp'?2.35:2.4);
+      assert.equal(timingBand(g,572,1238).u,0);
+      timingKick(view,g);
+      g.p.screenShake=false;timingKick(view,g);
+      g.p.screenShake=true;g.reducedMotion=true;timingKick(view,g);
+      until(g,()=>g.time-a.verdict.at>=1);
+      assert.equal(timingBand(g,572,1238),undefined);
+    }
+    assert.equal(kicks.length,3);
+    assert.ok(kicks[0]<kicks[1]&&kicks[1]<kicks[2]);
+  }
 });

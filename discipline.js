@@ -66,13 +66,15 @@ export function fistContact(g,e,crit){
 export function followArt(g,a){
   const s=g.style;
   if(!s||g.preview||s.path===2||a.id<0||isSupport(a.id))return;
-  const wave=g.lane?.group,repeated=s.repeating;
+  const wave=g.lane?.group,repeated=s.repeating,original=a.target;
   g.event(a.wind+.025,()=>{
     if(!valid(g,s,wave)||a.cancelled)return;
     if(s.path===1)return blade(g,s,a);
     if(repeated||++s.count<s.period)return;
     s.count=0;s.echo={id:a.id,until:g.time+3.5};
-    const point={x:a.target.x,y:a.target.y},radius=92+5*s.rank;
+    // A sword combo can lose its last target before the echo is released.
+    const center=a.target??original??g.hero;
+    const point={x:center.x,y:center.y},radius=92+5*s.rank;
     for(let i=0;i<s.pulses;i++)g.event(i*.46,()=>{
       if(!valid(g,s,wave))return;
       const element=['ice','fire','violet'][i%3];

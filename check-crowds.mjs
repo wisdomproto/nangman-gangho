@@ -30,15 +30,16 @@ test('an elite replaces one enemy at each pass without changing the wave or fiel
   }
 });
 
-test('wide campaign gates show the back row, keep the hero in frame and allow sidesteps',t=>{
+test('closer campaign camera still shows the back row, keeps the hero in frame and allows sidesteps',t=>{
   seed(t);
-  for(const step of [0,9,31,47,97,99]){
+  for(let step=0;step<100;step++){
     const p=fresh();p.step=step;
     const g=new Battle(p,undefined,undefined,true);
     while(g.time+1/120<g.lane.entry)g.tick(1/120);
     assert.equal(remaining(g),30);
     const {x,vw,y,vh}=viewRect(g,390,844);
-    assert.ok(vw>839&&vw<=912);
+    // 20% closer across all ten chapters, with the same room for lateral movement.
+    assert.ok(Math.abs(vw-(840+8*Math.floor(step/10))/1.2)<.1);
     const start=(g.hero.x-x)/vw;
     assert.ok(start>.15&&start<.22);
     assert.ok(g.mobs.every(e=>e.x+e.r<x+vw&&e.x-e.r>x));

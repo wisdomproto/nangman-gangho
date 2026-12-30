@@ -26,6 +26,7 @@ import {partnerPortrait} from './companion-sprites.js';
 import {partners,bondGoals,bondLevel,maxBond,choosePartner,partnerNotice} from './companions.js';
 import {duetDelay} from './companion-combat.js';
 import {loadDuel} from './duel-art.js';
+import {playExamResult} from './exam-art.js';
 import {prepareSpirits} from './render.js';
 import {save,stats,tier,deck,activeDeck,openSlots,slotLevels,assigned,put,learn,levelXP,levelUp,huntLevel,nextHuntGate,huntRoom,xpBonus,xpPerArt,studyOrder,syllabus,bookGroups,artGrade,rankedArts,requirements,nextLesson,
  parts,equipment as gear,inventoryOrder,craftRelic,variantOffset,gearLine,gearGrade,gearBonus,mythicFusionLevel,gearNames,gearPercent,setName,setSkill,sets,grades,equip,equipSet,best,recommended,combine,fusionPlan,salvage,salvageValue,
@@ -157,7 +158,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     if(growth?index!==attribute||!investGrowth(p,index):!train(p,index))return stopDrill();
     press.count++;
     commit(growth?growthNames[index]+' +'+press.count:powerNames[index]+' Lv.'+p.training[index]+'  ·  연속 수련 '+press.count+'회');
-    if(!press||(!growth&&p.training[index]>=press.limit)||!insideDrill())return stopDrill();
+    if(!press||(growth?p.growth[index]:p.training[index])>=press.limit||!insideDrill())return stopDrill();
     body.querySelector('[data-menu="'+press.key+'"]').classList.add('trainingHeld');
     press.timeout=setTimeout(repeatDrill,press.count<5?175:93);
   }
@@ -168,8 +169,13 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const key=button.dataset.menu,index=Number(key.slice(6));
     const order=button.getAttribute('aria-describedby')==='guideSpeech'?mainJob(p):null;
     // Only a hold started on the guided button stops at the requested rank.
-    const limit=order?.slot===index&&key.startsWith('train:')&&order.count<order.goal?order.goal:Infinity;
-    press={key,growth:key.startsWith('point:'),index,limit,id:e.pointerId,x:e.clientX,y:e.clientY,count:0,timeout:setTimeout(repeatDrill,380)};
+    const growth=key.startsWith('point:');
+    let limit=Infinity;
+    if(order&&order.count<order.goal){
+      if(growth&&order.attribute===index)limit=p.growth[index]+order.goal-order.count;
+      if(!growth&&order.slot===index)limit=order.goal;
+    }
+    press={key,growth,index,limit,id:e.pointerId,x:e.clientX,y:e.clientY,count:0,timeout:setTimeout(repeatDrill,380)};
   });
   window.addEventListener('pointermove',e=>{
     if(e.pointerId!==press?.id)return;
@@ -500,7 +506,9 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   }
   function growth(){
     const {stage,levels,filled,total,carry,ready,bonus}=growthState(p);
-    if(attribute<0)attribute=Math.max(0,levels.findIndex(n=>n<growthCap));
+    const job=mainJob(p);
+    const target=stage===(job.growthStage??2)&&job.event==='points'&&job.count<job.goal?job.attribute:null;
+    if(attribute<0)attribute=target??Math.max(0,levels.findIndex(n=>n<growthCap));
     const selected=attribute,left=spare(p),limit=growthCap-levels[selected],amount=Math.min(limit,left);
     const point=(i,r)=>[150+Math.sin(i*Math.PI/3)*r,150-Math.cos(i*Math.PI/3)*r];
     const shape=values=>values.map((r,i)=>point(i,r).join(',')).join(' ');
@@ -525,7 +533,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       `<strong>육각형 완성</strong><small>성장 ${stage} → ${stage+1}단계</small>
         <span>공격력 · 체력</span><b>+${bonus}% → +${bonus+growthBonus}%</b>
         ${go('advanceGrowth','성장 승급',true,'notify')}<small>포인트 소모 없음</small>`:
-      `<strong>${growthNames[selected]} Lv.${levels[selected]}</strong>
+      `<strong>${growthNames[selected]} Lv.${levels[selected]}${selected===target?' / '+job.goal:''}</strong>
         <span>${powerNames[selected]} · 누적</span><b>${value(0)}${limit?' → '+value(1):''}</b>
         <small>${!limit?'이번 단계 최대치':left?'1포인트당 '+powerText(selected,growthRate[selected]):'레벨업 시 +1'}</small>
         ${amountButtons}`;
@@ -736,24 +744,31 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     report={run,reason,seconds,old,before};
     reset();chooseExam(run.path);refresh();
     navigate('char:3');navigate('examEnd');
-    if(!reason)sound('up');
   }
   function examEnd(){
     const {run,reason,seconds,old,before}=report,now=stats(p);
     const s=examState(p,run.path,run.rank),win=!reason;
     const title=win?(run.rank>1?'승급 완료':before?'직업 개방':'전직 완료'):reason==='시험 중단'?'시험 중단':'시험 실패';
-    const result=`<div class="examVerdict art${run.path}">${face('teacher',run.portrait)}
-      <div><small>${run.name}</small><b>${title}</b>${win?seconds+'초 · '+run.target+' 격파':reason===title?'전장으로 복귀했어요':reason}</div></div>`;
-    const equipped=gearLine(p.wear[0])===s.school.family;
-    const change=!equipped
-      ?line(s.school.weapon+' 계열 누적','공격력 · 체력 +'+careerBonus(p,s.school.family).weapon+'%')
-      :line('전투력',fmt(old.strength)+' › '+fmt(now.strength));
-    const gains=line('획득',examReward({...s,common:run.common}))+
-      line(!before?'전직 완료':run.rank>1?'승급 완료':'전직 개방',run.title+' '+run.rank+'단계')+
-      change;
-    const message=(p.path===run.path?'현재 직업 · '+pathTitle(p):'현재 '+pathTitle(p)+' · 시험 목록에서 '+run.title+' 전직 가능')+'<br>'+discipline(run.path,run.rank).detail;
-    screen('character',title,'',result+(win?block(gains)+note(message):note('이전 시험 기록은 유지돼요. 다시 도전할 수 있어요.')),
-      row(win?go('back','시험 목록'):go('back','시험 목록',true,'secondary')+go('retryExam','다시 도전')),'examDialog');
+    const previous=run.rank>1?s.school.titles[run.rank-2]+' '+(run.rank-1)+'단':'견습';
+    const stopped=reason==='시험 중단';
+    const result=`<div class="examScene art${run.path}${win?' passed':''}">
+      <canvas width="900" height="430" aria-hidden="true"></canvas>
+      <strong>${title}</strong>
+      <div>${win?`${previous} <i>›</i> <b>${run.title} ${run.rank}단</b>`:run.name+' · '+run.target}</div>
+    </div>`;
+    const change=now.strength!==old.strength?
+      line('전투력',`${fmt(old.strength)} › <span data-from="${old.strength}" data-strength="${now.strength}">${fmt(now.strength)}</span>`):
+      line(s.school.weapon+' 계열 누적','공격력 · 체력 +'+careerBonus(p,s.school.family).weapon+'%');
+    const gains=line(run.target+' 격파',seconds+'초')+change+
+      line('공격력 · 체력',(run.common?'공통 +'+run.common+'% · ':'')+s.school.weapon+' +10%');
+    const style=discipline(run.path,run.rank);
+    const message=(p.path===run.path?'현재 직업 · '+pathTitle(p):'현재 '+pathTitle(p)+' · 시험 목록에서 '+run.title+' 전직 가능')+'<br>'+style.name+' · '+style.detail;
+    const failure=win?'':stopped?'이전 단계는 유지돼요. 언제든 다시 도전하세요.':
+      reason.startsWith('체력')?'사부가 무공을 준비하면 경공으로 피하세요.':
+      reason.startsWith('시간')?'두목에게 강한 무공을 편성하고 시험 무기를 강화해 보세요.':'다시 도전할 수 있어요.';
+    screen('character',title,'',result+(win?block(gains)+note(message):block(reason)+note(failure)),
+      row(win?go('back','시험 목록'):go('back','시험 목록',true,'secondary')+go('retryExam','다시 도전')),'examDialog verdict');
+    playExamResult(active().querySelector('.examScene canvas'),run,p.skin,win,sound);
   }
 
   function gearTabs(i){

@@ -37,6 +37,16 @@ test('Daoist echoes the real art once without restarting the cooldown or looping
   assert.equal(g.cds[13],ready);assert.equal(g.style.count,0);
   assert.deepEqual(fx('pathRune').map(f=>f.element),['ice','fire','violet','ice','fire','violet']);
 });
+test('Daoist keeps the last position if a sword strike lost its target before the echo',()=>{
+  const {g,step,fx}=setup(3);
+  g.style.count=g.style.period-1;
+  const foe=g.spawn({x:437,y:g.hero.y},0,false);
+  const action=g.stance(0,foe,0,.12,.19);
+  foe.hp=0;g.boss.x=790;
+  assert.equal(g.aimSword(action),undefined);
+  step(.24);
+  assert.equal(fx('pathRune')[0].x,437);
+});
 test('Each thousand equally spaced draws yields one S at option Lv.1 and two at Lv.2',t=>{
   let ticket=0;
   t.mock.method(Math,'random',()=>(ticket+.5)/1000);

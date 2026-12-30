@@ -88,8 +88,15 @@ function glint(c,x,y,r,alpha){
   c.lineTo(r*.18,r*.14);c.lineTo(0,r);c.lineTo(-r*.18,r*.14);c.lineTo(-r*.78,0);c.lineTo(-r*.18,-r*.16);
   c.fill();c.restore();
 }
-export function arenaMotes(c,g,x,y,w,h){
+export function timingBand(g,w,h){
+  const u=timingProgress(g);
+  if(u>=1)return;
+  const y=h>w?Math.max(.23*h,.46*w):.2*h,span=Math.min(w,h*(h>w?.48:.66));
+  return {u,y,span,bottom:y+span*.089};
+}
+export function arenaMotes(c,g,x,y,w,h,band){
   if(g.arena.archive)paintBooks(c,g);
+  if(band)timingBanner(c,g,x+w/2,y+band.y,band.span,band.u);
   if(g.reducedMotion)return;
   const a=g.arena,t=g.time;
   for(let i=0;i<17;i++){
@@ -130,6 +137,23 @@ export function arenaFlare(c,g,decal,line,lettering){
   const a=g.arena,t=g.time,v=a.vault;
   if(a.archive)return;
   c.save();
+  if(a.verdict?.grade==='perfect'&&!g.reducedMotion){
+    const hit=a.verdict,age=t-hit.at,focus=v||g.boss;
+    if(age<.62&&focus){
+      c.save();c.translate(focus.x,focus.y-38);
+      const width=hit.center?335:247;
+      burstArt(c,'gold',0,0,width,age/.5,.94);
+      if(hit.center){
+        c.rotate(v?0:Math.atan2(focus.y-g.hero.y,focus.x-g.hero.x));
+        for(const side of [-1,1]){
+          c.save();c.rotate(side*.55);
+          frames(c,'edge-flow',0,Math.min(5,age*11),0,0,width*1.16,128,Math.min(.92,(.62-age)*3.8));
+          c.restore();
+        }
+      }
+      c.restore();
+    }
+  }
   if(a.chase)ropeFx(c,g);
   else if(a.mine){
     mineFx(c,g);
@@ -301,4 +325,84 @@ function paintLibrary(c,w,h){
     c.restore();
   }
   halo(0,0,Math.max(w,h),'#16143500','#110b26ef');
+}
+
+// Shake the scene and its HUD together on impact. Keep the viewport's
+// original fit and crop each kick inside its frame, even on a narrow phone.
+export function timingKick(view,g){
+  const hit=g.arena?.verdict;
+  if(!hit||hit.grade==='miss'||g.reducedMotion||g.p.screenShake===false)return;
+  const power=hit.center?1:hit.grade==='perfect'?.65:.26;
+  const pose=(x,y,zoom)=>{
+    const z=zoom*power;
+    return {transform:`${view.style.transform} translate(${(x-.5)*z}%,${(y-.5)*z}%) scale(${1+z/100})`};
+  };
+  view.animate?.([
+    pose(0,0,0),pose(-.42,.22,3.8),pose(.39,-.26,3.3),pose(-.32,.24,2.5),
+    pose(.21,-.24,1.95),pose(-.14,.18,1.4),pose(.12,-.12,.78),pose(0,0,0)
+  ],{duration:116+power*158,easing:'ease-out'});
+}
+
+// Make room for the grade in the warning strip for exactly its lifetime.
+export function timingProgress(g){
+  const hit=g.arena.verdict;
+  if(!hit||g.showcase)return 1;
+  const span=hit.center?.94:hit.grade==='perfect'?.8:hit.grade==='miss'?.46:.62;
+  return (g.time-hit.at)/span;
+}
+function timingBanner(c,g,x,y,span,u){
+  const hit=g.arena.verdict;
+  const perfect=hit.grade==='perfect',miss=hit.grade==='miss',center=hit.center;
+  const still=g.reducedMotion,fade=Math.min(1,(1-u)*4);
+  const size=center?74:perfect?66:miss?38:53;
+  const label=center?'정중앙!':perfect?'완벽!':miss?'빗나감':'성공!';
+  const accent=perfect?'#ffe466':miss?'#ffc2b4':'#82ffe4';
+  const ink=perfect?'#571904':miss?'#59192c':'#073654';
+  const k=span/572;
+  c.save();c.translate(x,y);c.scale(k,k);
+  if(!still&&center){
+    // A second pair of flares opens above the first at the very centre.
+    for(const side of [-1,1]){
+      c.save();c.scale(side,1);c.rotate(-.19);
+      frames(c,'impact-wisp',0,Math.min(5,u*6),132*(1-(1-u)**3),0,166,102,fade*.8);
+      c.restore();
+    }
+  }
+  if(!still&&perfect){
+    // Painted sparks bloom behind the letters and split into two tails.
+    c.save();c.scale(1,.53);
+    burstArt(c,'gold',0,0,center?452:347,u,.92);
+    c.restore();
+    for(const side of [-1,1]){
+      c.save();c.scale(side,1);
+      const open=1-(1-u)**4;
+      const reach=(center?174:131)*open;
+      frames(c,'impact-wisp',3,u*5,reach,-7,205,99,.86*fade);
+      for(let i=0;i<(center?9:5);i++){
+        const a=(i-4)*.21,travel=(90+i%4*21)*open;
+        glint(c,reach*.66+Math.cos(a)*travel,Math.sin(a)*travel*.68,
+          (6+i%3*3)*Math.sin(Math.PI*u)**.6,fade);
+      }
+      c.restore();
+    }
+  }
+  if(!still){
+    const pop=miss?1:1+.34*Math.exp(-12*u)*Math.sin(21*u-.84);
+    c.translate(0,-19*u);c.rotate(miss?0:-.065);c.scale(pop,pop);
+  }
+  c.globalAlpha=fade;c.textAlign='center';c.textBaseline='middle';
+  c.font=size+'px Jua, sans-serif';c.lineJoin='round';
+  c.transform(1,0,-.125,1,0,0);
+  const fill=c.createLinearGradient(0,-size*.45,0,size*.45);
+  fill.addColorStop(0,'#fff');fill.addColorStop(.46,'#fff8dc');
+  fill.addColorStop(.51,accent);fill.addColorStop(1,perfect?'#ff921d':miss?'#e67164':'#11dbac');
+  c.strokeStyle=ink;c.lineWidth=size*.21;c.strokeText(label,0,size*.075);
+  c.strokeStyle=accent;c.lineWidth=size*.225;c.strokeText(label,0,0);
+  c.strokeStyle=ink;c.lineWidth=size*.155;c.strokeText(label,0,0);
+  c.fillStyle=fill;c.fillText(label,0,0);
+  if(center&&!still){
+    const sweep=Math.min(1,u*2.8);
+    glint(c,-130+260*sweep,-27,19,Math.sin(sweep*Math.PI)*fade);
+  }
+  c.restore();
 }

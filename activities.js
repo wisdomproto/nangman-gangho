@@ -1,10 +1,11 @@
 import {requirement} from './chapter-unlocks.js';
 import {village} from './village.js';
 import {archiveRun,awardManual,campaignGate,trainingCost,resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claim,claimAll,offers,available,rewardTicket,trials,dungeon,complete,dailyKeys} from './economy.js';
-import {save,canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarget,
-  forgeNames,forgeOdds,forgeState,growthNames,growthRate,growthState,powerNames,rankedArts,assigned,requirements,drawProgress} from './progress.js';
-import {books,grades,artGrade,activeDeck,huntLevel,nextHuntRaise} from './codex.js';
+import {save,titles,canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarget,
+  forgeNames,forgeOdds,forgeState,growthCap,growthBonus,growthNames,growthRate,growthState,powerNames,rankedArts,assigned,requirements,drawProgress} from './progress.js';
+import {books,grades,artGrade,activeDeck,huntLevel,nextHuntRaise,seekerId} from './codex.js';
 import {timeLimit} from './challenge.js';
+import {pairs,activePairs,pairSpareSlots,artPracticeSlot,neededSlots} from './links.js';
 import {adSource,presentRewarded} from './rewarded.js';
 import {playReveal} from './menu-effects.js';
 
@@ -28,8 +29,12 @@ const keyIcon=`<svg class="trialKey" viewBox="0 0 36 36" aria-hidden="true">
 </svg>`;
 const prize=j=>[j.gold?icon('gold')+fmt(j.gold)+'냥':'',j.xp?icon('xp')+fmt(j.xp):'',j.stones?icon('crystal')+fmt(j.stones):''].filter(Boolean).map(part=>'<span>'+part+'</span>').join('');
 // Only animate a saved receipt. Fast consecutive taps share one total.
-// Keep the opening shortcuts tied to the gate or first floor just cleared.
+// Pay only the matching cleared gate or floor, including the last tower lesson.
 export function resultOrder(p,event='stage'){
+  if(p.round===1&&p.step===90&&event==='xp'&&p.activities.best.xp===17){
+    const j=mainJob(p);
+    return j.practice&&j.event===event&&j.goal===17&&j.count>=17?j:null;
+  }
   if(p.round!==1||p.step<1||p.step>10)return null;
   const gate=event==='stage';
   if(gate?p.continuous:!Object.hasOwn(trials,event)||p.activities.best[event]!==1)return null;
@@ -58,7 +63,7 @@ export function levelHint(p,first){
 export function orderButton(j){
   return `<button class="gateClaim" data-do="claimOrder:${j.n}:${j.event}">
     <span>지령 ${j.n} 완료</span><span class="gatePay">${prize(j)}</span>
-    <strong>${j.event==='stage'&&j.goal===10?'받고 2장으로':'받고 복귀'} ›</strong></button>`;
+    <strong>${j.event==='xp'&&j.goal===17?'받고 18층 준비':j.event==='stage'&&j.goal===10?'받고 2장으로':'받고 복귀'} ›</strong></button>`;
 }
 function showPayout(view,reward,all,order){
   const old=view.querySelector('.questPrize');
@@ -125,18 +130,72 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     const text=g.seals===7?'수련 완료':g.today?'오늘 수련 완료':('일일 임무 수령 '+g.missions+'/2 · 던전 '+(g.dungeon?'완료':'0/1'));
     return '<button class="sealRow" data-do="entry"><b>강호패 '+g.seals+'/7</b><span>'+text+' ›</span></button>';
   }
+  function sealTasks(g,tower=false){
+    if(g.today||g.seals>=7)return '';
+    const jobs=listJobs(p,'daily');
+    const payable=jobs.map((j,i)=>({...j,i})).filter(claimable).slice(0,2-g.missions);
+    const lines=payable.map(j=>btn('sealClaim:'+j.i,j.name+' 보상 받기',true,'green'));
+    // Show a concrete alternative that does not require the locked stage or an ad.
+    if(g.missions+lines.length<2){
+      const options={
+        train:['능력치 수련','회','sealTrain','수련 가기'],
+        kill:['적 처치','명','sealHunt','사냥 가기'],
+        draw:['장비 소환','회','shop','소환 가기'],
+        gold:['황금전 완료','회','dungeons:gold','황금전 가기'],
+        xp:['연무탑 완료','회','dungeons:xp','연무탑 가기']
+      };
+      const todo=jobs.filter(j=>!j.paid&&!claimable(j)&&options[j.event])
+        .sort((a,b)=>b.count/b.goal-a.count/a.goal);
+      for(const j of todo.slice(0,2-g.missions-lines.length)){
+        const [name,unit,action,label]=options[j.event];
+        lines.push(`<div class="sealTask"><span>${name} ${j.count}/${j.goal}${unit}</span>${btn(action,label,true,'')}</div>`);
+      }
+    }
+    return `<div class="sealChecks"><span class="${g.dungeon?'met':''}">던전 클리어 또는 소탕 ${g.dungeon?'✓':'0/1'}</span>
+      <span class="${g.missions===2?'met':''}">일일 보상 ${g.missions===2?'2/2 ✓':g.missions+'/2'}</span></div>
+      ${!tower&&!g.dungeon?btn('dungeons','던전 가기',true,''):''}
+      ${lines.length?`<div class="sealDaily">일일 임무 보상 ${2-g.missions}개를 더 받으세요${lines.join('')}</div>`:''}`;
+  }
+  function gateRequirements(g,canAd,message){
+    const stage=Math.floor(p.step/10)+1+'-'+(p.step%10+1);
+    const tower=g.tower<g.goal,missing=g.need-g.seals;
+    const towerStep=tower?`<div class="chamber-xp">
+      <div class="gate"><strong>연무탑 ${g.goal}층을 먼저 돌파하세요</strong>
+        <span>${g.tower?g.tower+'층까지 돌파':'1층부터 시작'} · ${g.goal-g.tower}개 층 남음</span>
+        <div class="taskBar"><span style="width:${100*g.tower/g.goal}%"></span></div>
+      </div>
+      ${btn('dungeons:xp','연무탑 가기 <small>다음 '+(g.tower+1)+'층 ›</small>')}
+    </div>`:'<div class="gateDone">✓ 연무탑 '+g.goal+'층 돌파 완료</div>';
+    let sealStep='<div class="gateDone">✓ 강호패 '+g.need+'개 준비 완료</div>';
+    if(missing>0){
+      sealStep=`<div class="sealSteps">
+        <div><strong>강호패 ${missing}개가 더 필요해요</strong><span>강호패 ${g.seals} / ${g.need}</span></div>
+        ${g.today?'오늘 강호패를 받았어요. 자정부터 다시 모을 수 있어요.':
+          '두 가지를 마치면 하루 한 번 강호패 1개를 받아요.'+sealTasks(g,tower)}
+        ${canAd?btn('offer:seal',adIcon+'광고로 강호패 1개 더 받기',true,''):''}
+        <small>강호패는 관문에 도전해도 줄지 않아요.</small>
+      </div>`;
+    }
+    show('entry',stage+' 도전 조건',`<div class="gateRequirements">
+      ${message?'<div class="payout" role="status">'+message+'</div>':''}
+      ${tower?towerStep+sealStep:sealStep+towerStep}
+    </div>`);
+  }
   function entry(message=''){
     resetPeriods(p);
     const g=campaignGate(p),canAd=available(p,'seal')&&adSource('seal')!=='off';
-    const tower=g.goal?'연무탑 '+g.goal+'층 돌파 '+(g.tower>=g.goal?'✓':'· 현재 '+g.tower+'층'):'4장 두목부터 연무탑 돌파가 필요해요.';
-    show('entry',g.locked?'다음 관문 준비':'오늘의 강호 수련',`<div class="activity">
+    if(g.locked)return gateRequirements(g,canAd,message);
+    const tower=g.goal?'연무탑 '+g.goal+'층 돌파 ✓':'4-10부터 강호패와 연무탑 돌파가 필요해요.';
+    show('entry','오늘의 강호 수련',`<div class="gateRequirements">
       ${message?'<div class="payout" role="status">'+message+'</div>':''}
       <div class="jobScene"><span>강호패 ${g.seals} / 7</span></div>
-      <p>${g.need?'이번 관문에 강호패 '+g.need+'개가 필요해요.<br>':''}${tower}</p>
-      <p>일일 임무 보상 2개와 던전 1회 완료 시<br>하루 한 번 강호패를 자동으로 받아요.<br>소탕도 인정돼요. 강호패는 소모되지 않아요.</p>
-      <div class="travel">${btn('jobs:daily','임무 수령 '+g.missions+'/2',true,'')}${btn('dungeons:xp','던전 '+(g.dungeon?'✓':'0/1'))}</div>
-      <p>${g.seals===7?'강호패를 모두 모았어요.':g.today?'오늘 수련 완료 · 자정에 다음 수련이 열려요.':'매일 자정에 수련 목표가 초기화돼요.'}</p>
-      ${canAd?btn('offer:seal',adIcon+'광고로 강호패 1개 더 받기'):''}
+      ${g.need?btn('challenge',Math.floor(p.step/10)+1+'-'+(p.step%10+1)+' 도전하기'):''}
+      <div class="sealSteps">
+        ${g.seals===7?'강호패를 모두 모았어요.':g.today?'오늘 강호패를 받았어요. 자정부터 다시 모을 수 있어요.':
+          '두 가지를 마치면 하루 한 번 강호패 1개를 받아요.'+sealTasks(g)}
+        ${canAd?btn('offer:seal',adIcon+'광고로 강호패 1개 더 받기'):''}
+      </div>
+      <div class="gateDone">${tower}<br>강호패는 관문에 도전해도 줄지 않아요.</div>
     </div>`);
   }
   function jobs(key,message=''){
@@ -162,16 +221,16 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       ${btn('claimAll:'+key,'모두 받기',ready.length)}</div>`;
     book('jobs',(key==='daily'?sealRow():'')+rows+`<p>${holidays[key]}</p>`,message,{key,tabs,footer});
   }
-  function dungeons(message='',focus=''){
+  function dungeons(message='',focus='',guided=false){
     stopClimb();
     const a=resetPeriods(p);
     if(!p.owned[chosen])chosen=rankedArts(p)[0]??12;
-    const detail=focus==='archive'?archiveCard(message):Object.hasOwn(trials,focus)?chamber(a,focus,message):'';
+    const detail=focus==='archive'?archiveCard(message):Object.hasOwn(trials,focus)?chamber(a,focus,message,guided):'';
     show('dungeons','강호',village(p,detail));
     const toast=view.querySelector('.trialToast');
     if(toast)setTimeout(()=>toast.remove(),2600);
   }
-  function chamber(a,kind,message){
+  function chamber(a,kind,message,guided){
     const best=a.best[kind],keys=a.keys[kind],d=dungeon(kind,best+1);
     const ready=available(p,kind),off=adSource(kind)==='off';
     const ad=!ready?'오늘 완료':off?'준비 중':'열쇠 +1';
@@ -179,6 +238,9 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     const sweep=best?`<button class="go sweep" data-do="sweep:${kind}" ${keys?'':'disabled'}
       aria-label="${d.name} ${best}층 소탕 · 열쇠 1개 · ${trialLoot(d,amount)}">
       ${best}층 소탕<small>${keys?keyIcon+'1개 · +'+fmt(amount):'열쇠 부족'}</small></button>`:'';
+    const order=guided&&mainJob(p);
+    const afterSweep=order?.route==='daily'?
+      `<button class="go sweep" data-do="claim:daily:${order.daily}">일일 보상<small>바로 받기 ›</small></button>`:sweep;
     const status=message?`<div class="trialToast" role="status">${message}</div>`:'';
     return `<section class="chamber chamber-${kind}" aria-label="${d.name}">
       <div class="gate">
@@ -192,7 +254,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       </div>
       <div class="trialBar">
         <span class="trialPrize">${icon(d.icon)}<span><small>${d.hard?'강적 ':''}첫 돌파 · ${d.reward}</small>${fmt(d.first)}${kind==='gold'?'냥':''}</span></span>
-        ${sweep}${btn('trial:'+kind,'도전',true,'green tryFloor')}
+        ${afterSweep}${btn('trial:'+kind,'도전',true,'green tryFloor')}
       </div>${status}</section>`;
   }
   let chosen=p.activities.manual??12;
@@ -341,23 +403,24 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     });
     if(document.getElementById('adClock'))cancel=stop;
   }
-  function receive(key,index,field=false,onClaim){
+  function receive(key,index,field=false,onClaim,fromGate=false){
+    const redraw=msg=>fromGate?entry(msg):jobs(key,msg);
     const all=index===undefined;
     const next={...p,activities:structuredClone(p.activities)};
     const receipt=all?claimAll(next):claim(next,key,index);
     if(all?!receipt.count:!receipt){
-      if(!field)jobs(key);
+      if(!field)redraw();
       return false;
     }
     if(!save(next)){
       const warning='기기에 저장하지 못했어요. 저장 공간을 확인해 주세요.';
-      if(field)say(warning);else jobs(key,warning);
+      if(field)say(warning);else redraw(warning);
       return true;
     }
     if(next.activities.seals>p.activities.seals)receipt.seal=true;
     Object.assign(p,next);
     refresh();
-    if(!field)jobs(key);
+    if(!field)redraw();
     const present=()=>{sound('quest');showPayout(view,receipt,all,field)};
     if(onClaim)onClaim(present);else present();
     return true;
@@ -382,6 +445,12 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       return;
     }
     if(op==='entry')return entry();
+    if(op==='sealClaim'){
+      resetPeriods(p);
+      const g=campaignGate(p);
+      if(g.missions>=2||g.seals>=7)return entry();
+      return receive('daily',Number(key),false,null,true);
+    }
     if(op==='jobs')jobs(key);
     if(op==='locked'){
       const note=view.querySelector('.townHint');
@@ -412,13 +481,14 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       launch(dungeon(key,a.best[key]+1));
     }
     if(op==='sweep'&&Object.hasOwn(trials,key)){
+      const order=mainJob(p);
       const next={...p,activities:structuredClone(p.activities)};
       const amount=complete(next,key,p.activities.best[key],true);
       if(!amount)return dungeons('',key);
       if(!save(next))return dungeons('저장 공간이 부족해 열쇠를 사용하지 않았어요.',key);
       const earned=next.activities.seals>p.activities.seals;
       Object.assign(p,next);refresh();sound('up');
-      dungeons((earned?'강호패 +1 · ':'')+'소탕 완료 · '+trialLoot(dungeon(key,next.activities.best[key]),amount)+' 획득 · 열쇠 −1',key);
+      dungeons((earned?'강호패 +1 · ':'')+'소탕 완료 · '+trialLoot(dungeon(key,next.activities.best[key]),amount)+' 획득 · 열쇠 −1',key,order.route==='sealDungeon'&&order.kind===key);
     }
   }
   function result(d,arena,elapsed){
@@ -430,8 +500,9 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     const v=arena.vault,record=v?'금고 내구도 '+Math.ceil(v.hp/v.max*100)+'%':
       (arena.mine?'낙석 격파 ':arena.chase?'포박 ':'받아치기 ')+arena.counters+'회';
     const left=p.activities.keys[d.kind];
-    const auto=climbKind===d.kind&&saved;
-    const order=saved&&!auto&&d.level===1&&resultOrder(p,d.kind);
+    const lesson=saved&&d.level===17&&d.kind==='xp'&&resultOrder(p,d.kind);
+    const auto=!lesson&&climbKind===d.kind&&saved;
+    const order=lesson||(saved&&!auto&&d.level===1&&resultOrder(p,d.kind));
     const next=btn((auto?'climb:':'trial:')+d.kind,auto?(d.level+1)+'층 시작 · 3초':'도전');
     const continuous=!auto&&saved?btn('climb:'+d.kind,'연속 도전',true,''):'';
     const reward=(p.activities.seals>seals?'강호패 +1 · ':'')+d.reward+' +'+fmt(amount)+(v?'냥':'');
@@ -474,6 +545,7 @@ export {activities};
 const nav=name=>'#nav [data-pane="'+name+'"]';
 const command=name=>'[data-menu="'+name+'"]';
 const section={draw:'shop',level:'character',attack:'character',health:'character',train:'character',points:'character',
+  realm:'character',career:'character',seal:'entry',artLevel:'book',slotArt:'book',pair:'book',
   stage:'',forge:'gear',wear:'gear',arts:'book',loadout:'book',mastery:'book',gold:'world',xp:'world',chase:'world',mine:'world'};
 export const forgeTarget=(p,job)=>!job?.lesson&&job?.slot!=null?job.slot:forgeIndex(0,p.wear[0]);
 
@@ -491,6 +563,14 @@ export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,w
     if(detail)return ['forge','art','learnable'].includes(detail)?'.popupClose':'';
     return '#close';
   }
+  if(event==='seal'){
+    if(modal==='dungeons'&&job.route==='sealDungeon')return '[data-do="'+(job.sweep?'sweep:':'trial:')+job.kind+'"]';
+    if((modal==='jobs'||modal==='dungeons')&&job.route==='daily')return '[data-do="claim:daily:'+job.daily+'"]';
+    if(modal==='character'&&job.route==='char')return command(branch==='0'?'train:'+slot:'char:0');
+    if(['dungeons','jobs','character'].includes(modal)&&!detail)return '#close';
+    return '';
+  }
+  if(event==='level'&&detail==='learnable')return command('back');
   if(event==='level'&&p.xp<levelXP(p)&&!huntRoom(p)&&canCollect(p.huntLoot)&&p.huntLoot.xp){
     if(!modal)return '#huntChest';
     return modal==='hunt'?'#takeHunt':modal===home&&!detail?'#close':'';
@@ -525,16 +605,30 @@ export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,w
   if(modal!==home)return '';
   if(detail){
     if(event==='forge'&&detail==='forge')return command(forgeState(p).ready?'breakForge':'strike');
+    if(event==='realm'&&detail==='ascended')return '.popupClose';
+    if(event==='career'&&detail==='exam')return command('beginExam');
+    if(event==='artLevel'&&detail==='art')return command((count?'upgrade:':'learnNow:')+job.art);
+    if(event==='slotArt'&&detail==='art')return command('equip:'+job.art);
+    if(event==='slotArt'&&detail==='place'){
+      const index=artPracticeSlot(p);
+      return index<0?'':command('put:'+job.art+':'+index);
+    }
+    if(event==='pair'&&detail==='links')return command('pairEquip:'+pairs.findIndex(q=>q.id===job.art));
+    if(event==='pair'&&detail==='pairPick')return command('pairConfirm:'+pairs.findIndex(q=>q.id===job.art));
     if(event==='mastery'&&detail==='art')return '[data-menu^="upgrade:"]';
     return '';
   }
   switch(event){
+    case 'realm':return command(branch==='2'?'ascend':'char:2');
+    case 'career':return command(branch==='3'?'exam':'char:3');
     case 'draw':return command('autoDraw');
     case 'level':return command(branch==='3'?'char:0':'levelUp');
     case 'attack':case 'health':case 'train':return command(branch==='0'?'train:'+slot:'char:0');
     case 'points':
       if(branch!=='1')return command('char:1');
-      return growthState(p).ready?command('advanceGrowth'):'[data-menu^="point:"]';
+      if(growthState(p).ready)return command('advanceGrowth');
+      if(job.attribute!=null&&p.growthBreaks+1===(job.growthStage??2))return command('point:'+job.attribute);
+      return '[data-menu^="point:"]';
     case 'forge':return command('forge:'+forgeTarget(p,job));
     case 'wear':return command('best');
     default:return '';
@@ -549,6 +643,40 @@ export function guideCopy(p,job,key){
   const part=forgeTarget(p,job);
   const stat=powerNames[job.slot??0];
   const trial=trials[event];
+  const tower=job.practice&&p.activities.journey?.goal===91;
+  if(event==='points'&&job.promotion){
+    const {stage,levels,total,filled}=growthState(p);
+    if(action==='character'||action==='char')return [job.name,'여섯 능력치를 모두 채우고 승급해요.\n공격력과 체력이 함께 올라요.'];
+    if(action==='point')return [growthNames[i]+' 채우기 · 성장 '+stage+'단계',
+      '길게 눌러 '+(growthCap-levels[i])+'점을 투자해요.\n승급까지 '+(total-filled)+'점 남았어요.'];
+    if(action==='advanceGrowth')return ['성장 '+(stage+1)+'단계 승급','육각형을 다 채웠어요. 승급하면\n공격력과 체력이 각각 +'+growthBonus+'% 올라요.'];
+  }
+  if(event==='points'&&job.attribute!=null){
+    const name=growthNames[job.attribute],statName=powerNames[job.attribute];
+    if(action==='character'||action==='char'){
+      const purpose=tower?'18층 고수에게 치명타를 더 자주 내요.':job.growthStage===3?'9-10 두목에게 치명타를 더 자주 내요.':job.attribute===3?'8-10 두목에게 치명타를 더 자주 내요.':'7-10 두목을 더 빨리 쓰러뜨릴 수 있어요.';
+      return ['성장 · '+statName,'성장 탭에서 '+name+'에 투자해요.\n'+purpose];
+    }
+    if(action==='attribute'&&p.growthBreaks)return [name+' 선택',statName+'을 높일 수 있는 칸이에요.'];
+    if(action==='point'&&p.growthBreaks&&i===job.attribute){
+      const left=goal-count,unit=i===3?'%p':'%';
+      return [name+' · '+statName+' 성장','성장 보너스 +'+p.growth[i]*growthRate[i]+unit+' → +'+(p.growth[i]+left)*growthRate[i]+unit+'\n'+
+        (left===1?'1점 더 투자하면 완료예요.':'길게 누르면 '+left+'점 투자 후 멈춰요.')];
+    }
+  }
+  if(event==='draw'&&job.manuals&&(action==='shop'||action==='autoDraw')){
+    const left=goal-count;
+    return ['무공 강화용 공용 비급 '+job.manuals+'권','장비 소환 10회마다 1권을 받아요.\n'+left+'회 남음 · 소환석 '+fmt(left*drawCost)+'개'];
+  }
+  if(event==='seal'){
+    const g=campaignGate(p);
+    const progress='던전 '+(g.dungeon?'완료':'0/1')+' · 일일 보상 '+g.missions+'/2';
+    if(action==='sweep')return [trials[arg].name+' 소탕 · 열쇠 1개','던전 한 번과 일일 보상 두 건으로\n오늘의 강호패를 받아요.',progress];
+    if(action==='trial')return [trials[arg].name+' 도전','다음 층을 깨면 던전 조건을 채워요.\n첫 도전에는 열쇠를 쓰지 않아요.',progress];
+    if(action==='claim')return ['일일 임무 보상 받기',g.missions===1?'이 보상을 받으면 강호패가 생겨요.':'두 종류의 일일 보상을 받으면\n강호패 한 개가 자동 지급돼요.',progress];
+    if(action==='train')return ['일일 수련 1회',stat+' 수련 후 임무 보상을 받아요.\n금화 '+fmt(fee(p,i))+'냥을 써요.',progress];
+    if(action==='close')return ['다음 단계 · '+job.name,'전장으로 돌아가 강호패 지령을 눌러요.',progress];
+  }
   switch(action){
     case 'huntCap':{
       const {gate,remaining,level}=nextHuntRaise(p);
@@ -573,13 +701,41 @@ export function guideCopy(p,job,key){
       const {level,next}=drawProgress(p);
       return ['장비 소환 Lv.'+level,(next?'연우 Lv.'+next+'에 자동 승급해요.':'최고 소환 레벨이에요.')+'\n톱니에서 비교 조건을 정해요.'];
     }
+    case 'ascend':return ['경지 돌파','이미 깬 관문으로 경지를 올려요.\n돌파마다 공격력과 체력이 4% 올라요.'];
+    case 'exam':return goal===1?['첫 직업을 선택해요','검객·권사·도사 중 하나를 골라요.\n사부를 이기면 그 직업으로 전직해요.']:
+      [goal+'단 승급 시험','직업 하나만 '+goal+'단이 되면 돼요.\n승급하면 공격력과 체력이 올라요.'];
+    case 'beginExam':return ['사부와 일대일 대련','60초 안에 사부를 이겨요.\n위험한 공격은 경공으로 피하세요.'];
+    case 'pairEquip':{
+      const q=pairs[i];
+      return [q.name+' 조합 추천',books[q.id].name+' + '+books[q.partner].name+'\n'+
+        (neededSlots(p,q)?'교체할 칸을 고르면 두 무공이 연결돼요.':'연결하면 '+books[q.id].name+'을 쓸 때 발동해요.')];
+    }
+    case 'pairSwap':{
+      const id=activeDeck(p)[Number(key.split(':')[2])];
+      const link=activePairs(p).find(q=>q.id===id||q.partner===id);
+      if(link)return [books[id].name+' 교체',link.name+' 조합이 풀려요.\n마지막에 조합하기를 눌러 확정해요.'];
+      return ['교체할 무공을 골라요', (count?'기존 조합을 살릴 칸을 골랐어요.':'이 칸에 새 조합을 넣어 봐요.')+'\n뺀 무공은 다시 장착할 수 있어요.'];
+    }
+    case 'pairConfirm':return [pairs[i].name+' 조합 완성','두 무공이 나란히 배치돼요.\n불꽃 테두리로 연결을 확인해요.'];
     case 'autoDraw':return ['자동 소환','장비마다 소환석 '+fmt(drawCost)+'개를 써요.\n전장에서 소환 중지를 눌러 멈춰요.'];
     case 'character':
       if(event==='level')return ['레벨을 올릴 시간이에요','적을 잡으면 경험치가 바로 쌓여요.\n캐릭터에서 직접 레벨을 올려요.'];
       if(event==='points')return ['성장 포인트가 생겼어요','레벨을 올릴 때마다 성장 포인트를 받아요.\n캐릭터에서 능력치를 키워 봐요.'];
       return [stat+' 수련','캐릭터에서 금화를 쓰면\n'+stat+'을 높일 수 있어요.'];
-    case 'levelUp':return ['레벨업   Lv.'+p.level+' → Lv.'+(p.level+1),
-      '레벨을 올리면 성장 포인트를 받아요.\n경험치 '+fmt(levelXP(p))+' 소모  ·  성장 포인트 +1'];
+    case 'levelUp':{
+      if(tower&&goal===133)return ['연무탑 18층 준비 · Lv.133','감각에 쓸 성장 포인트를 모아요.\n필요 경험치 '+fmt(levelXP(p))];
+      if(job.practice&&goal===128)return ['9-10 준비 · 목표 Lv.128','성장 3단계와 감각에 쓸 점수를 모아요.\n필요 경험치 '+fmt(levelXP(p))];
+      if(job.practice&&goal===101)return ['8-10 준비 · 목표 Lv.101','치명타 확률을 높일 포인트를 모아요.\n필요 경험치 '+fmt(levelXP(p))];
+      if(job.practice&&goal===80)return ['7-10 준비 · 목표 Lv.80','힘과 내력에 쓸 포인트를 모아요.\n필요 경험치 '+fmt(levelXP(p))];
+      if(job.practice&&(goal===60||goal===68)){
+        const reason=goal===60?'일곱 번째 무공 칸을 열어요.':'7-4의 네 무리를 빠르게 정리해요.';
+        return ['레벨업 · 목표 Lv.'+goal,reason+'\n필요 경험치 '+fmt(levelXP(p))];
+      }
+      const reason=job.practice&&goal===30?'Lv.30에 여섯 번째 무공 칸이 열려요.':
+        job.practice&&goal===31?'Lv.31부터 탄지신통을 배울 수 있어요.':
+        job.practice&&goal===47?'Lv.47부터 태극검법을 배울 수 있어요.':'레벨을 올리면 성장 포인트를 받아요.';
+      return ['레벨업   Lv.'+p.level+' → Lv.'+(p.level+1),reason+'\n경험치 '+fmt(levelXP(p))+' 소모  ·  성장 포인트 +1'];
+    }
     case 'claimAll':return ['경험치 받기','완료한 임무의 보상을 모아 받아요.\n경험치는 레벨업에 쓸 수 있어요.'];
     case 'char':return event==='level'?['수련 탭','수련 탭에서 모은 경험치로\n레벨을 올릴 수 있어요.']
       :i===1?['성장 탭','여기서 성장 포인트를 투자해요.\n이번엔 힘을 키워 볼까요?']
@@ -588,12 +744,17 @@ export function guideCopy(p,job,key){
       if(job.slot===i&&goal-count>1&&!firstMission(p,job)){
         let cost=0;
         for(let rank=p.training[i];rank<goal;rank++)cost+=trainingCost(rank,i);
+        if(tower&&i===3)return ['18층 준비 · 치명타 확률 Lv.'+goal,
+          '반격 직후 치명타를 노려요.\n총 '+fmt(cost)+'냥 · 길게 누르세요'];
+        if(job.practice&&job.event==='health')return ['체력 수련   Lv.'+p.training[i]+' → Lv.'+goal,
+          '7-5 두목의 공격에 대비해요.\n목표까지 '+fmt(cost)+'냥 · 길게 눌러 수련'];
         return [powerNames[i]+' 수련   Lv.'+p.training[i]+' → Lv.'+goal,
           '목표까지 금화 '+fmt(cost)+'냥\n길게 누르면 목표에서 멈춰요.'];
       }
       return [powerNames[i]+' 수련   Lv.'+p.training[i]+' → Lv.'+(p.training[i]+1),
         '금화 '+fmt(fee(p,i))+'냥으로 한 단계 올려요.\n'+(goal-count===1?'이번 수련으로 지령이 끝나요.':'이번 목표는 수련 Lv.'+goal+'이에요.')];
     }
+    case 'attribute':return [growthNames[i]+' 선택','다음 칸에 성장 포인트를 투자해요.'];
     case 'point':{
       const bonus=n=>'+'+n*growthRate[i]+([3,4].includes(i)?'%p':'%');
       return [growthNames[i]+'에 1점 투자',powerNames[i]+' 보너스 '+bonus(p.growth[i])+' → '+bonus(p.growth[i]+1)+'\n'+
@@ -601,16 +762,38 @@ export function guideCopy(p,job,key){
     }
     case 'advanceGrowth':return ['성장 승급','육각형을 다 채웠어요. 무료로 승급하면\n성장 포인트를 더 투자할 수 있어요.'];
     case 'challenge':return ['관문 돌파 · 제한 시간 '+timeLimit+'초','적을 모두 잡으면 다음 관문이 열려요.\n관문에서는 경험치를 바로 얻어요.'];
-    case 'gear':return ['무기 강화','관문에서 얻은 강화석으로\n무기의 공격력을 높여 봐요.'];
+    case 'gear':return event==='forge'&&part!==0?
+      [forgeNames[part]+' 강화','장비에서 '+forgeNames[part]+' 강화 단계를 올려요.']:
+      ['무기 강화','관문에서 얻은 강화석으로\n무기의 공격력을 높여 봐요.'];
     case 'best':return ['자동 장착','추천 장비를 한꺼번에 장착해요.\n기존 장비는 가방에 남아요.'];
     case 'forge':case 'forgeSlot':return [forgeNames[part]+' 강화','지령에 표시된 종류를 골라요.\n같은 종류로 바꿔도 강화는 유지돼요.'];
-    case 'strike':return [forgeNames[part]+' 강화   +'+p.forge[part]+' → +'+(p.forge[part]+1),
-      '강화석 '+forgeFee(p,part)+'개를 써요.\n이번 강화 성공 확률은 '+forgeOdds(p,part)+'%예요.'];
+    case 'strike':{
+      const cost='강화석 '+forgeFee(p,part)+'개';
+      if(job.practice&&p.activities.journey?.goal===90){
+        const effect=job.equippedWeapon?'착용한 무기의 공격력을 높여요.':
+          ['','방어구로 최대 체력을 높여요.','옥패로 무공을 더 자주 써요.','반지로 치명타 피해를 높여요.'][part];
+        return [forgeNames[part]+' 강화 · 목표 +'+goal,effect+'\n'+cost+' 소모  ·  성공 확률 '+forgeOdds(p,part)+'%'];
+      }
+      if(job.practice&&part===1)return ['방어구 강화 · 목표 +'+goal,
+        '7-5 두목에 대비해 최대 체력을 높여요.\n'+cost+' 소모  ·  성공 확률 '+forgeOdds(p,part)+'%'];
+      if(job.practice&&(part===2||part===3))return [forgeNames[part]+' 강화 · 목표 +'+goal,
+        (part===2?'무공을 더 자주 쓸 수 있어요.':'치명타 피해가 올라요.')+'\n'+cost+' 소모  ·  성공 확률 '+forgeOdds(p,part)+'%'];
+      return [forgeNames[part]+' 강화   +'+p.forge[part]+' → +'+(p.forge[part]+1),
+        cost+'를 써요.\n이번 강화 성공 확률은 '+forgeOdds(p,part)+'%예요.'];
+    }
     case 'breakForge':return ['장비 강화 돌파','재료 없이 돌파할 수 있어요.\n모든 부위의 강화 한도가 올라요.'];
     case 'book':return event==='loadout'?['무공 편성','방금 배운 무공을 빈칸에 넣으면\n전투에서 쓸 수 있어요.']:
       ['새 무공을 배워요','레벨과 장비 등 조건을 갖추면\n여기서 새 무공을 익힐 수 있어요.'];
+    case 'put':{
+      const id=activeDeck(p)[Number(key.split(':')[2])];
+      const link=activePairs(p).find(q=>q.id===id||q.partner===id);
+      return [books[i].name+' 장착',(link?link.name+' 조합이 풀려요.':'이 칸을 바꾸면 현재 조합을 유지해요.')+
+        '\n뺀 무공은 다시 장착할 수 있어요.'];
+    }
     case 'equip':{
       const slot=activeDeck(p).indexOf(null);
+      if(job.practice&&i===seekerId&&slot>=0)return ['설영비검 장착',(slot+1)+'번 칸에 추적 무공을 넣어요.\n멀리 남은 적도 비검이 쫓아가요.'];
+      if(job.practice&&i===0)return ['태극검법 장착','회전 검기로 주변 적을 함께 베어요.\n'+(slot<0?'바꿀 무공을 직접 골라요.':(slot+1)+'번 빈칸에 넣어 봐요.')];
       return [books[i].name+' 장착',slot<0?'바꿀 무공을 고르면 교체돼요.':
         (slot+1)+'번 빈칸에 넣으면 다음 전투부터\n'+books[i].name+'도 사용할 수 있어요.'];
     }
@@ -619,6 +802,14 @@ export function guideCopy(p,job,key){
     case 'upgrade':{
       const {need,left}=requirements(p,i);
       const cost=[need>left?'전용 비급 '+(need-left)+'권':'',left?'공용 비급 '+left+'권':''].filter(Boolean).join(' · ');
+      if(event==='artLevel'){
+        if(job.practice&&(i===0||i===seekerId)){
+          const reason=i===0?'회전 검기로 주변 적을 함께 베어요.':'비검 다섯 자루로 흩어진 적을 노려요.';
+          return [books[i].name+' 강화 · 목표 Lv.'+goal,reason+'\n'+cost+' 소모'];
+        }
+        const pair=pairs.find(q=>q.id===i||q.partner===i);
+        return [books[i].name+' 강화 · 목표 Lv.'+goal,cost+' 소모\n'+(pair?pair.name+'에 쓰는 무공을 키워요.':'위력이 한 단계 올라요.')];
+      }
       return [books[i].name+' 강화',cost+' 소모\n무공을 한 단계 강화해요.'];
     }
     case 'world':return [trial.name+' 도전','강호에서 '+trial.name+'에 도전해요.\n'+trial.goal+' · 보상은 '+trial.reward+'예요.'];
@@ -626,6 +817,7 @@ export function guideCopy(p,job,key){
     case 'trial':{
       if(arg==='archive')return ['장경각','배운 무공을 골라 전용 비급을 얻어요.'];
       const run=dungeon(arg,p.activities.best[arg]+1);
+      if(arg==='xp'&&run.level===18)return ['연무탑 18층 · 받아치기','‘곧!’에 준비하고 ‘지금!’에 눌러요.\n지나쳤다면 돌아올 때 눌러요.'];
       const prize=arg==='gold'?'금화 '+fmt(run.first)+'냥':trialLoot(run,run.first);
       const tactic={gold:'중앙 금빛 칸에서 금종을 울려 금고를 회복해요.',xp:'바늘이 중앙 금빛 칸에 올 때 받아쳐요.',
         chase:'포승줄로 도적 세 명을 붙잡아 쓰러뜨려요.',mine:'낙석을 쳐내고 광맥 네 개를 깨요.'};
@@ -633,7 +825,9 @@ export function guideCopy(p,job,key){
     }
     case 'close':case 'back':
       if(count<goal){
+        if(event==='realm')return ['다음 경지로','결과를 닫고 경지 돌파를 다시 눌러요.\n'+titles[goal]+'까지 '+(goal-count)+'번 남았어요.'];
         if(event==='arts')return ['무공을 배웠어요','창을 닫고 다음 무공도 살펴봐요.'];
+        if(event==='level'&&action==='back')return ['무공을 배웠어요','확인을 누르고 Lv.'+goal+'까지 키워 봐요.'];
         if(event==='level')return ['경험치가 도착했어요','창을 닫고 전리품 상자에서\n보너스 경험치를 받아요.'];
         return ['전리품이 왔어요','창을 닫고 전리품 상자에서\n수련에 쓸 금화를 꺼내요.'];
       }
@@ -768,7 +962,8 @@ export function createOnboarding(view,p,state,stopInput){
     if(!canExplain)capRequested=false;
     if(!active||(!p.showHints&&!capRequested)){requested=0;hint.hidden=true;stop();return}
     const job=mainJob(p),dialog=view.querySelector('.itemVeil');
-    if(!modal||requested!==job.n||job.count>=job.goal)requested=0;
+    const guideFinish=job.attribute!=null||job.promotion||(job.practice&&[90,91].includes(p.activities.journey?.goal));
+    if(!modal||requested!==job.n||(job.count>=job.goal&&!guideFinish))requested=0;
     const waiting=p.showHints&&job.event==='level'&&job.count<job.goal&&p.xp<levelXP(p)&&route.hidden;
     hint.hidden=!waiting;
     if(waiting)hint.textContent=levelHint(p,firstMission(p,job));
@@ -783,6 +978,16 @@ export function createOnboarding(view,p,state,stopInput){
     let el=selector&&root.querySelector(selector);
     if(modal==='dungeons'&&!el&&selector&&Object.hasOwn(trials,job.event))
       el=root.querySelector('[data-do="dungeons:'+job.event+'"]');
+    if(job.event==='pair'&&dialog?.dataset.detail==='pairPick'&&el?.disabled){
+      const index=pairs.findIndex(q=>q.id===job.art);
+      const suggestion=pairSpareSlots(p,pairs[index]).find(n=>
+        root.querySelector(command('pairSwap:'+index+':'+n))?.getAttribute('aria-pressed')==='false');
+      el=suggestion==null?null:root.querySelector(command('pairSwap:'+index+':'+suggestion));
+    }
+    if(!el&&job.event==='points'&&selector?.includes('point:')){
+      const i=job.attribute!=null&&p.growthBreaks+1===(job.growthStage??2)?job.attribute:growthState(p).levels.findIndex(n=>n<growthCap);
+      el=root.querySelector('.growthNode'+command('attribute:'+i));
+    }
     if(selector===command('strike')){
       const part=root.querySelector(command('forgeSlot:'+forgeTarget(p,job)));
       if(part?.getAttribute('aria-pressed')==='false')el=part;
@@ -856,12 +1061,12 @@ export function createOnboarding(view,p,state,stopInput){
     const blocked=job.event==='draw'?summoning||!!p.summon.pending||p.stones<drawCost:
       job.event==='forge'?p.ore<forgeFee(p,forgeTarget(p,job)):
       job.route==='char'&&job.slot!=null&&p.coins<fee(p,job.slot)&&!canCollect(p.huntLoot);
-    const key=[active,summoning,blocked,job.n,job.count>=job.goal,p.auto,canCollect(p.huntLoot),p.xp>=levelXP(p),p.showHints,p.showMap,
+    const key=[active,summoning,blocked,job.n,job.route,job.daily,job.count>=job.goal,p.auto,canCollect(p.huntLoot),p.xp>=levelXP(p),p.showHints,p.showMap,
       cap.hidden,p.step,route.hidden,hint.hidden?0:p.xp,hint.hidden||!p.huntLoot.xp?0:p.huntLoot.kills].join('/');
     if(key!==last){
       last=key;
       order.classList.toggle('withHint',p.showHints&&!!section[job.event]&&job.count<job.goal&&!blocked&&
-        (job.event!=='level'||p.xp>=levelXP(p)));
+        (job.event!=='level'||p.xp>=levelXP(p))&&job.route!=='entry');
       schedule();
     }
   }

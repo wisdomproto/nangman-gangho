@@ -11,7 +11,7 @@ function board(saved=true){
   const p=fresh(),screen={},runs=[],button={isConnected:true};
   const ui=activities({p,save:()=>saved,sound(){},refresh(){},
     show:(mode,title,html)=>Object.assign(screen,{mode,title,html}),
-    view:{querySelector:selector=>selector.includes('climb:')?button:null},
+    view:{append(){},querySelector:selector=>selector.includes('climb:')?button:null},
     launch:d=>runs.push(d)});
   return {p,screen,runs,ui};
 }
@@ -104,17 +104,101 @@ test('a blocked chapter links to both requirements and shows the optional ad aft
   p.step=40;
   ui.command('entry');
   assert.match(screen.html,/연무탑 6층/);
-  assert.match(screen.html,/data-do="jobs:daily"/);
+  assert.match(screen.html,/data-do="sealTrain"/);
   assert.match(screen.html,/data-do="dungeons:xp"/);
   assert.doesNotMatch(screen.html,/offer:seal/);
   p.activities.daily.claimed={kill:1,draw:1};
   complete(p,'xp',1);
   ui.command('entry');
-  assert.match(screen.html,/강호패 1 \/ 7/);
+  assert.match(screen.html,/강호패 1 \/ 2/);
   assert.match(screen.html,/data-do="offer:seal"/);
   ui.command('offer:seal');
   assert.match(screen.html,/data-do="watch:seal"/);
   assert.match(screen.html,/data-do="entry"/);
+});
+
+test('The 4-10 prompt opens the next playable tower floor without spending a key',()=>{
+  const {p,ui,screen,runs}=board();
+  p.step=39;
+  p.activities.seals=1;
+  p.activities.best.xp=2;
+  ui.command('entry');
+  assert.equal(screen.title,'4-10 도전 조건');
+  assert.match(screen.html,/연무탑 4층을 먼저 돌파하세요/);
+  assert.match(screen.html,/2층까지 돌파/);
+  assert.match(screen.html,/연무탑 가기.*다음 3층/);
+  assert.doesNotMatch(screen.html,/offer:seal|jobs:daily|임무 수령/);
+  ui.command('dungeons:xp');
+  assert.match(screen.html,/연무탑 · 3층/);
+  assert.equal(runs.length,0);
+  assert.equal(p.activities.keys.xp,2);
+  ui.command('trial:xp');
+  assert.equal(runs[0].level,3);
+  assert.equal(runs[0].kind,'xp');
+  p.activities.best.xp=4;
+  ui.command('entry');
+  assert.doesNotMatch(screen.html,/연무탑 가기/);
+});
+
+test('Gate prompt prioritizes missing seals only once the tower goal is met',()=>{
+  const {p,ui,screen}=board();
+  p.step=90;
+  p.activities.seals=6;
+  p.activities.best.xp=18;
+  p.activities.daily.counts.dungeon=1;
+  ui.command('entry');
+  assert.equal(screen.title,'10-1 도전 조건');
+  assert.match(screen.html,/강호패 1개가 더 필요/);
+  assert.match(screen.html,/강호패 6 \/ 7/);
+  assert.match(screen.html,/일일 임무 보상/);
+  assert.doesNotMatch(screen.html,/연무탑 가기|던전 가기|offer:seal/);
+  p.activities.daily={...p.activities.daily,counts:{},claimed:{kill:1,train:1}};
+  ui.command('entry');
+  assert.match(screen.html,/던전 가기/);
+  assert.doesNotMatch(screen.html,/일일 임무 보상/);
+});
+
+test('Daily rewards are claimed in the gate without consuming a third job or weekly rewards',t=>{
+  const {p,ui,screen}=board();
+  t.mock.method(globalThis,'setTimeout',()=>0);
+  const layer={setAttribute(){},remove(){}};
+  const doc={createElement:()=>layer};
+  const before=[globalThis.document,globalThis.matchMedia];
+  globalThis.document=doc;globalThis.matchMedia=()=>({matches:true});
+  t.after(()=>{[globalThis.document,globalThis.matchMedia]=before});
+  p.step=39;p.activities.best.xp=4;
+  Object.assign(p.activities.daily.counts,{dungeon:1,kill:102,train:1,draw:3});
+  p.activities.weekly.counts.stage=10;
+  ui.command('entry');
+  assert.match(screen.html,/적 처치 보상 받기/);
+  assert.match(screen.html,/수련 보상 받기/);
+  ui.command('sealClaim:0');
+  assert.equal(screen.mode,'entry');assert.equal(p.activities.seals,0);
+  assert.match(screen.html,/일일 임무 보상 1개/);
+  assert.doesNotMatch(screen.html,/적 처치 보상 받기/);
+  ui.command('sealClaim:1');
+  assert.match(screen.html,/4-10 도전하기/);
+  assert.doesNotMatch(screen.html,/sealClaim:|jobs:daily/);
+  assert.match(layer.innerHTML,/강호패 \+1/);
+  const w=structuredClone(p);
+  ui.command('sealClaim:2');
+  assert.deepEqual(p,w);assert.equal(p.activities.seals,1);
+  assert.equal(p.activities.daily.claimed.draw,undefined);
+  assert.equal(p.activities.weekly.claimed.stage,undefined);
+});
+
+test('Missing daily rewards show specific goals and a failed save does not mark them claimed',()=>{
+  const {p,ui,screen}=board(false);
+  p.step=39;p.activities.daily.counts.kill=76;
+  ui.command('entry');
+  assert.match(screen.html,/적 처치 76\/100명/);
+  assert.match(screen.html,/수련 가기/);
+  p.activities.daily.counts.kill=101;
+  const before=structuredClone(p);
+  ui.command('sealClaim:0');
+  assert.deepEqual(p,before);
+  assert.match(screen.html,/저장 공간/);
+  assert.match(screen.html,/적 처치 보상 받기/);
 });
 
 test('Archive first win and sweeps pay only the chosen learned art and share a daily key pool',()=>{

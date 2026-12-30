@@ -18,7 +18,7 @@ export function lossReport(g){
   switch(kind){
     case 'gold':record='금고 내구도 '+percent(arena.vault)+'%';break;
     case 'archive':record='봉인 해제 '+arena.counters+' / '+trial.groups.length+'회';break;
-    case 'xp':record='받아치기 '+arena.counters+'회';break;
+    case 'xp':record='받아치기 '+arena.counters+'회 · 완벽 '+(arena.perfect||0)+'회';break;
     case 'chase':record='포박 '+arena.counters+'회';break;
     case 'mine':record='낙석 격파 '+arena.counters+'회';break;
     default:record=boss?'부하 '+kills+'명 처치':(lane.group+1)+' / '+lane.groups.length+'차 공세';
@@ -26,7 +26,10 @@ export function lossReport(g){
   // A boss who hasn't entered yet doesn't have an HP bar.
   const meter=boss?{label:g.name+' 남은 체력',value:percent(boss)+'%',fill:percent(boss)}
     :{label,value:kills+' / '+total+(kind==='mine'?'개':'명'),fill:100*kills/total};
-  return {heading,kind,map,title,reason,elapsed,meter,record,boss:!!boss,tip:trial?.help};
+  const tip=kind==='xp'&&trial.level>=18
+    ?'‘곧!’에 준비하고 ‘지금!’에 한 번 눌러요. 금빛 반격은 2.25초간 피해 +135%! 놓치면 고수가 체력 5%를 회복해요.'
+    :trial?.help;
+  return {heading,kind,map,title,reason,elapsed,meter,record,boss:!!boss,tip};
 }
 
 // No global popularity data. Offer three actions using only this save.
@@ -55,9 +58,11 @@ export function lossChoices(p,report){
     smith.available[key]?[hurt?'armor':'forge',hurt?'방어구 강화하기':'무기 강화하기']:
     report.kind!=='mine'&&p.forge[key]<smith.cap?['dungeons:mine','천철광산에서 강화석 얻기','world']:
     ['gear','장비와 세트 효과 확인'];
-  const prep=report.kind==='gate'&&mainJob(p);
-  if(prep?.coach&&prep.count<prep.goal){
-    const icon=prep.event==='xp'?'world':prep.route==='char'?'character':'gear';
+  const prep=(report.kind==='gate'||report.kind==='xp')&&mainJob(p);
+  if(prep?.dailyReminder)return [['coach','오늘 강호패 · '+prep.name,'world'],character,gear];
+  if(report.kind==='gate'&&(prep?.coach||prep?.practice)&&prep.count<prep.goal){
+    const icon=prep.route==='dungeons'?'world':prep.art!=null?'book':
+      ['char','career','realm'].includes(prep.route)?'character':'gear';
     const direct=['coach','돌파 준비 · '+prep.name,icon];
     if(prep.route==='char'&&!level)return [direct,art,gear];
     return [direct,[character[0],character[1],character[2]??'character'],prep.event==='forge'?art:gear];

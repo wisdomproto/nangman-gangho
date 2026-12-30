@@ -240,14 +240,22 @@ export function arenaMeter(g){
   const sweep=a.vault ? .82 : (cast.impact-cast.parry)/2;
   const position=1-Math.abs(elapsed/sweep%2-1);
   const delta=Math.abs(position-.5);
-  return {position,grade:delta<=.09?'perfect':delta<=.22?'good':'miss'};
+  const grade=delta<=.09?'perfect':delta<=.22?'good':'miss';
+  if(a.vault)return {position,grade};
+  // One sweep out and one back. Use the combat clock and the same perfect
+  // window as arenaAction, including the second pass on a faster boss.
+  const toCentre=(elapsed<sweep ? .5 : 1.5)*sweep-elapsed;
+  const cue=grade==='perfect'?'now':toCentre>0&&toCentre<=.2?'soon':
+    position>.5?'return':elapsed<sweep?'ready':'late';
+  return {position,grade,cue};
 }
 export function arenaAction(g){
   if(!arenaReady(g))return false;
   const a=g.arena,t=g.time;
   const meter=arenaMeter(g),perfect=meter?.grade==='perfect';
   if(meter){
-    a.verdict={...meter,at:t};
+    // A bullseye changes the presentation only. It pays the same perfect hit.
+    a.verdict={...meter,at:t,center:Math.abs(meter.position-.5)<=.025};
     if(a.vault)a.ready=t+bellCooldown;
     else g.boss.cast.attempted=true;
     if(meter.grade==='miss')return true;
@@ -284,14 +292,14 @@ export function arenaAction(g){
       g.mobs=g.mobs.filter(e=>e.hp>0);
       if(!g.mobs.length&&a.wave===g.lane.groups.length)g.finishLane();
     }
-    g.sound('bell');g.shake=4;
+    g.sound('bell');g.shake=perfect?4:2;
   }else{
     const e=g.boss;
     g.lane.hazards=g.lane.hazards.filter(z=>z!==e.cast.zone);
     g.lane.bannerUntil=0;
     e.cast=null;a.counterAt=t;a.broken=t+(perfect?2.25:1.8);a.exposed=perfect?2.35:1.65;e.next=a.broken+.24;
     a.counters++;g.hero.guard=Math.max(g.hero.guard,t+.5);
-    g.sound('counter');g.shake=5;
+    g.sound('counter');g.shake=perfect?5:2;
     g.damage(e,perfect?220:110,-1,{credit:'counter'});
     // A tap can land between simulation ticks, even on the last frame.
     if(e.hp<=0){g.mobs.length=0;g.finishLane()}

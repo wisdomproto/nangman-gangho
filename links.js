@@ -1,5 +1,5 @@
 import {tier} from './masters.js';
-import {activeDeck,deck} from './codex.js';
+import {activeDeck,deck,rankedArts} from './codex.js';
 
 // First art is the trigger. The partner remains independently usable.
 export const pairs=[
@@ -25,6 +25,36 @@ export const newPair=(p,q)=>unlocked(p,q)&&!p.seenPairs?.[q.id];
 // Eligibility is permanent. The player's explicit connections belong to a preset.
 const inRow=i=>i>=0&&i%4!==3;
 const member=(q,id)=>id===q.id||id===q.partner;
+// Do not disturb connected arts during the introductory pair lessons.
+function spareArts(p,slots){
+  const linked=activePairs(p);
+  return rankedArts(p).reverse().filter(id=>slots.includes(id)&&!linked.some(link=>member(link,id)));
+}
+// If there is no free slot, suggest the same older pair for both lessons.
+function replaceablePairs(p){
+  const priority=link=>link.id===17?0:link.id===22?2:1;
+  return activePairs(p).filter(link=>!member(link,26)).sort((a,b)=>priority(a)-priority(b));
+}
+export function artPracticeSlot(p){
+  const slots=activeDeck(p),empty=slots.indexOf(null);
+  if(empty>=0)return empty;
+  const spare=spareArts(p,slots).find(id=>id!==26)??replaceablePairs(p).find(q=>q.id!==24)?.id;
+  return spare==null?-1:slots.indexOf(spare);
+}
+export function pairSpareSlots(p,q){
+  const slots=activeDeck(p);
+  const spare=spareArts(p,slots).filter(id=>!member(q,id));
+  if(q.id!==24)return spare.map(id=>slots.indexOf(id));
+  // For 뇌광십자 keep 탄지신통 and prefer 귀영살. With a full deck
+  // suggest dissolving just one older pair. The player must confirm.
+  const ids=spare.filter(id=>id!==26);
+  for(const link of replaceablePairs(p)){
+    if(link===q)continue;
+    if(ids.length>=neededSlots(p,q))break;
+    ids.push(link.id,link.partner);
+  }
+  return ids.map(id=>slots.indexOf(id));
+}
 function chosenPairs(p,slots){
   const ids=p.linkedArts?.[p.preset];
   if(!Array.isArray(ids))return [];

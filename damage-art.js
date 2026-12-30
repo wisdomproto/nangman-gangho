@@ -175,7 +175,7 @@ function draw(c,f,run,t,x,y,size,reduced,dense){
 }
 
 const priority=f=>(f.boss?8:0)+(f.critical?4:0)+(f.finishAt!=null?2:0)+(f.style==='burn'?0:1);
-export function drawDamage(c,hits,g,{x,y,vw,vh},scale){
+export function drawDamage(c,hits,g,{x,y,vw,vh,band},scale){
   const {time:t,hero,reducedMotion:reduced}=g,crowd=g.info.crowd&&!g.preview;
   const dense=hits.length>=8;
   hits.sort((a,b)=>priority(b)-priority(a)||b.recent-a.recent);
@@ -202,7 +202,9 @@ export function drawDamage(c,hits,g,{x,y,vw,vh},scale){
       if(dy<=-32&&dy>-(g.p.ride===4?73:100)&&Math.abs(dx)<half+22)run.row??=1;
     }
     const cx=Math.max(x+half,Math.min(x+vw-half,f.x+run.offset+(reduced?0:f.dx*ease(base/.5)*2)));
-    const spacing=Math.max(35*scale,h+4),top=y+h*.82;
+    // Keep critical numbers below the grade, including on short phones.
+    const underGrade=band&&Math.abs(cx-x-vw/2)<half+band.span*.22;
+    const spacing=Math.max(35*scale,h+4),top=y+(underGrade?band.bottom+h*.64:h*.82);
     let row=run.row??0,cy=Math.max(top,anchor-row*spacing-rise);
     if(cy-h/2>y+vh||anchor<y-h/2)continue;
     // Pick a lane once per impact. Never jump to another row or reappear

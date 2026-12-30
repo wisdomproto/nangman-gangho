@@ -36,6 +36,7 @@ import {formSheets} from './forms.js';
 import {viewRect,paint,paintMap,prepareEffects,prepareSpirits,laneScenery} from './render.js';
 import {damageScale} from './damage-art.js';
 import {loadChief} from './duel-art.js';
+import {examOpening} from './exam-art.js';
 import {foeSheet} from './foes.js';
 import {chiefStance,keeperStance} from './stances.js';
 import {foeArt} from './keepers.js';
@@ -43,6 +44,7 @@ import {lossReport,lossChoices,defeatBody} from './defeat.js';
 import {drawPassage} from './passage.js';
 import {reviveGate,remaining,timeLimit,hasGuard} from './challenge.js';
 import {touchBook,arenaAction,arenaReady,arenaMeter} from './arena.js';
+import {timingKick,timingProgress} from './arena-art.js';
 import {raidFiles,raiders} from './raiders.js';
 import {Battle} from './combat.js';
 import {switchAudio,sound,silenceArts,scoreFor} from './sound.js';
@@ -55,7 +57,7 @@ import {rivals,signaturesOpen} from './rivals.js';
 import {loadRival,portraitRival} from './rival-art.js';
 import {castSignature} from './signature.js';
 import {mountFlames,paintFlames} from './link-flame.js';
-import {pairBadge} from './links.js';
+import {pairs,pairBadge} from './links.js';
 import {trainingHall} from './training-ui.js';
 import {fortuneMenu} from './fortune-ui.js';
 import {nextFortune,hasFortune} from './fortunes.js';
@@ -385,8 +387,15 @@ function orderSpells(){
 function meterHud(g){
   const rail=$('timingRail'),a=g.arena;
   rail.hidden=!a||a.archive||a.mine||a.chase||g.state!=='fight';
-  if(rail.hidden)return;
+  if(rail.hidden){delete rail.dataset.cue;return}
   const m=arenaMeter(g),hit=a.verdict;
+  const cue=m?.cue||'';
+  if(rail.dataset.cue!==cue)rail.dataset.cue=cue;
+  if(cue){
+    const button=$('arenaSkill');
+    button.disabled=false;
+    write(button.querySelector('small'),cue==='now'?'지금!':cue==='soon'?'곧!':cue==='return'?'다시 준비':cue==='ready'?'준비':m.grade==='good'?'반격':'늦음');
+  }
   const hold=!m&&hit&&g.time-hit.at<1.15;
   const result=hold?hit.grade:m?'active':'waiting';
   if(rail.dataset.state!==result)rail.dataset.state=result;
@@ -394,7 +403,9 @@ function meterHud(g){
   rail.style.setProperty('--needle',(pos*100)+'%');
   const msg=!m&&a.healAt!=null&&g.time-a.healAt<.8?'반격 실패 · 고수 회복 +5%':hold?(result==='miss'?'빗나감':result==='good'?(a.vault?'성공 · 밀치기 · 피해 +95%':'성공 · 피해 +65%'):
     (a.vault?'완벽! 금고 회복 · 피해 +140%':'완벽! 피해 +135%')):
-    m?'금빛 중앙에 맞춰 누르세요':a.vault?'금종 충전 중':'다음 공격 대기';
+    cue==='now'?'지금 받아치기!':cue==='soon'?'곧 중앙에 닿아요':cue==='return'?'돌아올 때 금빛을 노리세요':
+    cue==='late'?(m.grade==='good'?'초록도 반격 가능':'금빛 구간을 지났어요'):
+    m?'금빛 중앙에 맞춰 누르세요':a.vault?'금종 충전 중':'금빛을 지날 때 한 번 누르세요';
   write(rail.querySelector('b'),msg);
 }
 function arenaHud(g,intro){
@@ -421,11 +432,11 @@ function arenaHud(g,intro){
   const casting=!gold&&g.boss.cast&&!g.boss.cast.done;
   const seconds=gold?a.ready-t:casting?g.boss.cast.parry-t:g.boss.next-t;
   const exposed=a.broken>t;
-  b.classList.toggle('timed',can);
+  b.classList.toggle('timed',gold&&can);
   write(b.querySelector('span'),gold?'금종 울리기':'받아치기');
-  write(b.querySelector('small'),intro?'준비':can?'누르기':exposed?'반격 성공':casting&&g.boss.cast.attempted?'실패':
+  if(gold||!can)write(b.querySelector('small'),intro?'준비':can?'누르기':exposed?'반격 성공':casting&&g.boss.cast.attempted?'실패':
     gold||casting?Math.max(.1,seconds).toFixed(1)+'초':'대기');
-  bar.hidden=intro||g.state!=='fight'||(gold?a.vault.hp>a.vault.max*.3:!casting&&!exposed);
+  bar.hidden=intro||g.state!=='fight'||timingProgress(g)<1||(gold?a.vault.hp>a.vault.max*.3:!casting&&!exposed);
   bar.classList.toggle('counter',!gold&&(can||exposed));
   if(!bar.hidden)write(bar,gold?'금고가 위험해요!':exposed?'빈틈을 노리세요!':casting&&g.boss.cast.attempted?'반격 실패':g.lane.spell+' 준비 중');
 }
@@ -446,6 +457,9 @@ function roadHud(g){
   $('bossWarning').classList.toggle('exposed',g.bounty?.exposed>g.time);
   if(!g.arena)$('bossWarning').classList.remove('counter');
   $('profile').disabled=!!l;
+  const entrance=g.trial?.kind==='career'&&g.time<l.entry;
+  if(entrance)examOpening($('examOpening'),g);
+  else $('examOpening').hidden=true;
   if(!l)return;
   const seconds=remaining(g),intro=g.time<l.entry,warning=g.time<l.bannerUntil&&g.boss?.hp>0&&!(g.boss.seal>g.time);
   $('countdown').classList.toggle('critical',seconds<=5);
@@ -456,8 +470,8 @@ function roadHud(g){
   $('chain').hidden=!!g.trial;
   write($('leaveLane'),g.endless?'기록 종료':g.bounty?'‹  추적전':g.travel?'‹  여정 중단':'‹  기본 전장');
   $('chain').setAttribute('aria-pressed',String(p.continuous));
-  $('mission').hidden=!intro;
-  if(intro){
+  $('mission').hidden=!intro||entrance;
+  if(intro&&!entrance){
     const exam=['career','rival'].includes(g.trial?.kind)?g.trial:null;
     const title=g.endless?g.trial.name:g.bounty?'잔당 추적 · '+g.trial.name:g.travel?'강호행 · '+g.trial.level+'번째 길':exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관';
     write($('missionTitle'),title+(p.routes[g.route]!=null?' · 편성 '+(g.loadout.preset+1):''));
@@ -594,27 +608,31 @@ function hud(){
       if(source)write(help,xpLabel);
     }
   }
-  if(job.n!==shownJob||job.count!==shownCount||$('taskName').textContent!==job.name){
+  const status=ready?'완료':job.unlock?'안내 ›':job.event==='seal'?(job.status||'›'):job.count+'/'+job.goal;
+  if(job.n!==shownJob||job.count!==shownCount||$('taskName').textContent!==job.name||$('taskCount').textContent!==status){
     shownJob=job.n;shownCount=job.count;
-    write($('orderNumber'),job.unlock?'개방 지령':job.coach?'돌파 준비':'지령 '+job.n);
+    const heading=job.unlock?'개방 지령':job.event==='seal'?'강호패 '+job.count+'/'+job.goal:job.coach?'돌파 준비':'지령 '+job.n;
+    write($('orderNumber'),heading);
     write($('taskName'),job.name);
-    write($('taskCount'),ready?'완료':job.unlock?'안내 ›':job.count+'/'+job.goal);
+    write($('taskCount'),status);
     $('taskPay').hidden=!ready;
     $('taskFill').style.width=Math.min(100,job.count/job.goal*100)+'%';
     $('taskGold').hidden=!job.gold;
     write($('taskGold').lastElementChild,(job.gold||0).toLocaleString('ko-KR'));
     $('taskXP').hidden=!job.xp;
     write($('taskXP').lastElementChild,(job.xp||0).toLocaleString('ko-KR'));
+    $('taskStones').parentElement.hidden=!!job.dailyReminder;
+    $('taskSeal').hidden=!job.dailyReminder;
     write($('taskStones'),job.stones.toLocaleString('ko-KR'));
     $('guide').classList.toggle('pay',ready);
-    $('guide').setAttribute('aria-label',(job.unlock?'개방 지령':'지령 '+job.n)+' · '+job.name+' '+job.count+'/'+job.goal+
-      (job.gold?' 금화 '+job.gold:'')+(job.xp?' 경험치 '+job.xp:'')+' 소환석 '+job.stones+(ready?' 보상 받기':''));
+    $('guide').setAttribute('aria-label',heading+' · '+job.name+' '+status+
+      (job.gold?' 금화 '+job.gold:'')+(job.xp?' 경험치 '+job.xp:'')+(job.dailyReminder?' 오늘 강호패 1개':' 소환석 '+job.stones)+(ready?' 보상 받기':''));
   }
   const lane=g.lane,stageNum=(map+1)+'-'+stage;
   const danger=!!boss&&boss.hp>0;
   roadHud(g);
   const entry=campaignGate(p);
-  write($('targetStage'),entry.locked?(entry.tower<entry.goal?'연무탑 '+entry.goal+'층':'강호패 '+entry.seals+'/'+entry.need):stageNum+'  ·  '+timeLimit+'초');
+  write($('targetStage'),entry.locked?(entry.tower<entry.goal?'연무탑 '+entry.goal+'층 필요':'강호패 '+entry.seals+'/'+entry.need):stageNum+'  ·  '+timeLimit+'초');
   $('chapter').classList.toggle('danger',danger);
   if(!lane){updateChest();presents.tick()}
   onboarding.sync(job);
@@ -1214,7 +1232,7 @@ function command(key){
       close();
       if(route==='coach'){
         const order=mainJob(p);
-        if(order.coach&&order.count<order.goal){
+        if((order.coach||order.practice||order.dailyReminder)&&order.count<order.goal){
           onboarding.request(order);
           followGuide();
         }
@@ -1314,7 +1332,9 @@ function command(key){
     case 'dungeons':
       if(modal==='defeat')close();
       events.command(key);break;
-    case 'entry':case 'jobs':case 'supply':case 'claim':case 'claimAll':case 'trial':case 'sweep':
+    case 'sealTrain':menus.home('character');break;
+    case 'sealHunt':close();break;
+    case 'sealClaim':case 'entry':case 'jobs':case 'supply':case 'claim':case 'claimAll':case 'trial':case 'sweep':
     case 'archive':case 'archiveFight':case 'archiveSweep':
     case 'offer':case 'extraKey':case 'watch':case 'adMute':case 'skip':case 'climb':case 'trialInfo':events.command(key);break;
     case 'map':openMap();break;
@@ -1425,6 +1445,9 @@ function followGuide(route){
     if(p.gifts?.away?.xp)return presents.command('gift:open:away');
   }
   route??=job.route;
+  if(route==='entry')return events.command('entry');
+  if(route==='sealDungeon')return events.dungeons('',job.kind);
+  if(route==='sealHunt')return say((p.auto?'자동 사냥 중':'왼쪽 아래 자동을 켜 보세요')+' · '+job.left+'명 더 처치하면 일일 임무 완료',2);
   if(route==='dungeons')return events.dungeons('',job.event);
   if(route?.startsWith('dungeons:'))return events.command(route);
   if(route==='daily')return events.jobs('daily');
@@ -1435,6 +1458,14 @@ function followGuide(route){
     return menus.home('character');
   }
   if(route==='gear')return menus.home('gear');
+  if(route==='realm'){menus.home('character');menus.command('char:2');return}
+  if(route==='career'){menus.home('character');menus.command('char:3');return}
+  if(route==='artLevel')return menus.direct(job.art);
+  if(route==='pair'){
+    menus.home('book');
+    menus.command('links:'+pairs.findIndex(q=>q.id===job.art));
+    return;
+  }
   if(route==='loadout')return menus.home('book');
   if(route==='points'){menus.home('character');menus.command('char:1');return}
   if(route==='arts')return menus.direct((mission?nextLesson(p,true):undefined)??nextLesson(p));
@@ -1448,7 +1479,9 @@ function followGuide(route){
 }
 $('challenge').onclick=()=>{if(!modal){sound('ui');challenge()}};
 function tapArena(){
-  if(!modal&&battle&&arenaAction(battle))hud();
+  if(modal||!battle||!arenaAction(battle))return;
+  timingKick(view,battle);
+  hud();
 }
 $('arenaSkill').onpointerdown=e=>{if(e.isPrimary&&e.button===0)tapArena()};
 $('arenaSkill').onclick=e=>{if(!e.detail)tapArena()};

@@ -226,3 +226,46 @@
 #view.short .endlessBoard .moonStand canvas{height:156px;object-fit:cover}
 #view.short .standRules{gap:4px 10px;margin-top:11px}
 #view.short .arenaTitles button{min-height:54px}
+
+/* The thin gold segment marks the actual end of each incoming strike.
+   Keep the timing cue in the sight line between the warning and the boss. */
+#view:not(.onRoad) #dodgeCue,#dodgeCue[hidden]{display:none}
+#dodgeCue{
+  --tone:#ffdb88;--position:0%;--gold:83%;
+  position:absolute;top:calc(26% + 52px);left:50%;transform:translateX(-50%);pointer-events:none;
+  display:grid;justify-items:center;gap:6px;min-width:225px;padding:7px 19px 11px;
+  background:linear-gradient(#341b21ed,#201429f5);border:2px solid #e8ab6e;
+  box-shadow:0 3px 0 #461a17aa,inset 0 0 0 2px #3d1b27;border-radius:24px;
+  font-size:21px;line-height:1.14;color:var(--tone);text-shadow:0 2px #401126;
+}
+#dodgeCue strong{font-weight:400}
+#dodgeCue span{display:none;font-size:17px;color:#ffedc2}
+#dodgeCue i{
+  position:relative;width:100%;height:10px;border:1px solid #ffdaa874;
+  border-radius:8px;background:linear-gradient(90deg,#1f7f93 0 var(--position),#130d1d var(--position) var(--gold),#ffdc39 var(--gold),#ff992c);
+}
+#dodgeCue i:before{
+  content:'';position:absolute;left:var(--position);top:50%;width:11px;height:11px;transform:translate(-50%,-50%) rotate(45deg);
+  border:2px solid #b7622e;border-radius:3px;background:#fffde7;box-shadow:0 0 7px 1px #ffde79;
+}
+#dodgeCue[data-cue=now],#dodgeCue[data-cue=evade]{
+  color:#fffce8;border-color:#fffa99;background:linear-gradient(#e87517,#a73c0d);box-shadow:0 0 14px #ffb323;
+}
+#dodgeCue[data-cue=now] i,#dodgeCue[data-cue=evade] i{background:#ffdc40}
+#dodgeCue[data-cue=evade] i:before,#dodgeCue[data-cue=success] i:before{display:none}
+#dodgeCue[data-cue=success]{
+  top:26%;--tone:#fff6b8;gap:4px;border-color:#ffda79;
+  background:linear-gradient(110deg,#14223aef,#075250fa 60%,#1c2639f7);min-width:258px;
+}
+#dodgeCue[data-cue=success] span{display:block}
+#dodgeCue[data-cue=success] i{height:6px;background:linear-gradient(90deg,#62fff0,#fff7aa var(--position),#150f24 var(--position))}
+#view.onRoad #dash{touch-action:none}
+#view #dash[data-timing=ready] .pic{border-color:#77ffed;box-shadow:0 0 0 3px #0c4651,0 0 13px 4px #51e9f5}
+#view #dash[data-timing=now] .pic{
+  border-color:#fffbc0;box-shadow:0 0 0 4px #ffad00,0 0 0 6px #fffdac,0 0 22px 11px #ffb800;
+}
+#view #dash[data-timing=now] .caption{font-size:20px;color:#fff693}
+#view.short #dodgeCue{top:calc(26% + 37px);font-size:19px}
+#view.short #dodgeCue[data-cue=success]{top:26%}
+#view:not(.portrait) #dodgeCue{left:15.5%;top:calc(25% + 53px);font-size:18px;min-width:185px}
+#view:not(.portrait) #dodgeCue[data-cue=success]{top:25%}

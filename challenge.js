@@ -7,6 +7,7 @@ import {castDuel,advanceDuel} from './duel.js';
 import {castKeeper,advanceKeeper} from './keepers.js';
 import {bountyCast} from './bounty-combat.js';
 import {chapterBoss} from './chiefs.js';
+import {damageZone,resolveDodge} from './riposte.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const midY=1000;
@@ -155,7 +156,7 @@ function laneClear(g){
 function bossStep(g,e,dt){
   const t=g.time,h=g.hero;
   e.moving=false;
-  if(g.bounty?.exposed>t)return;
+  if(g.bounty?.exposed>t||e.openUntil>t)return;
   if(e.cast){
     if(e.master||e.chief)advanceDuel(g,e);
     else advanceKeeper(g,e);
@@ -173,10 +174,6 @@ function bossStep(g,e,dt){
     }
   }
   constrain(g,e);
-}
-function damageZone(z,h){
-  const nearest=clamp(h.x,Math.min(z.x,z.ex),Math.max(z.x,z.ex));
-  return Math.hypot(h.x-nearest,h.y-z.y)<=z.r+h.r*.32;
 }
 function resolve(g){
   const l=g.lane,t=g.time,h=g.hero;
@@ -224,6 +221,7 @@ function resolve(g){
     if(damageZone(z,h))g.hurtHero(28*z.power,z.boss);
     return true;
   });
+  if(l.dodge)resolveDodge(g);
 }
 export function reviveGate(g){
   if(!g.lane||g.trial||g.state!=='lost'||g.lane.revived)return false;

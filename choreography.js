@@ -143,3 +143,17 @@ export function danceTurns(age){
   const beat=age/.2;
   return (beat-.095*Math.sin(beat*2*Math.PI))*.5;
 }
+
+// Poses change on the same beats as the gate counter. The body and
+// its trailing images sample this track at different instants.
+const ripostes=[
+  [[0,'draw',-4,0,-.12],[.078,'rise',0,5,-.12],[.165,'thrust',12,3,.14],[.22,'chop',5],[.29,'draw']],
+  [[0,'draw',-5,1,-.13],[.062,'chop',6,11,.19],[.126,'draw',-6,6,-.13],[.17,'rise',-3,2,-.19],[.203,'chop',14,1,.23],[.28,'thrust',5],[.34,'draw']],
+  [[0,'block',-4],[.07,'guard',0,3],[.126,'jab',10,1,.14],[.18,'hook',-3,2,-.07],[.224,'smash',9,2,.14],[.285,'guard',-5,0,-.13],[.342,'drive',15,4,.18],[.42,'block',6],[.48,'guard']],
+  [[0,'seal',-2],[.09,'open',-5,9,-.11],[.155,'wings',-2,14],[.238,'chamber',-4,8,-.07],[.286,'double',10,6,.13],[.37,'open',4,3],[.43,'seal']]
+];
+export function riposteMotion(a,t){
+  const age=Math.max(0,t-a.at);
+  const dir=a.path===1&&age<.118?Math.atan2(a.end.y-a.from.y,a.end.x-a.from.x):a.face;
+  return track(ripostes[a.path],dir,age);
+}

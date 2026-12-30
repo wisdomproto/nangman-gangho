@@ -17,6 +17,7 @@ import {scrolls,journeyWeek} from './journey.js';
 import {tacticsMenu} from './tactics-ui.js';
 import {presetFor,rememberBattle} from './tactics.js';
 import {equipHD,previewHD,encounterHD} from './hd-effects.js';
+import {threat,onBeat,windowSeconds,counters,opening,exposure,counterRatio} from './riposte.js';
 import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
 import {friends,ranks,save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,reward,menuAlerts,fee} from './progress.js';
 import {createScreenWake} from './screen-wake.js';
@@ -303,7 +304,15 @@ const controls=Array.from({length:9},(_,i)=>{
     el.innerHTML='<span class="pic glyph"></span><span class="shade"></span><b></b><span class="caption"></span>';
     $('skills').append(el);
   }
-  el.onclick=()=>trigger(i);
+  if(i===8){
+    // Judge the press, not the release. Allow a second finger while the
+    // first is steering, and keep click activation for keyboard/assistive input.
+    el.onpointerdown=ev=>{
+      if(ev.button!==0)return;
+      ev.preventDefault();trigger(i);
+    };
+    el.onclick=ev=>{if(!ev.detail)trigger(i)};
+  }else el.onclick=()=>trigger(i);
   return {el,shade:el.querySelector('.shade'),number:el.querySelector('b'),id:i===8?dashId:null};
 });
 function trigger(index){
@@ -447,7 +456,40 @@ function arenaHud(g,intro){
   bar.classList.toggle('counter',!gold&&(can||exposed));
   if(!bar.hidden)write(bar,gold?'금고가 위험해요!':exposed?'빈틈을 노리세요!':casting&&g.boss.cast.attempted?'반격 실패':g.lane.spell+' 준비 중');
 }
+const dodgeCue=$('dodgeCue'),dashButton=$('dash');
+const exposurePercent=Math.round((exposure-1)*100);
+const dodgeTitle=dodgeCue.querySelector('strong'),dodgeHint=dodgeCue.querySelector('span');
+function dodgeHud(g){
+  const boss=g.boss,now=g.time;
+  const open=!g.trial&&g.state==='fight'&&boss?.hp>0&&boss.openUntil>now&&!(boss.seal>now);
+  const zone=threat(g),armed=g.lane?.dodge;
+  if(!zone&&!open&&!armed){
+    if(!dodgeCue.hidden){
+      dodgeCue.hidden=true;delete dashButton.dataset.timing;
+    }
+    return;
+  }
+  const cue=open?'success':armed?'evade':onBeat(g,zone)?'now':'ready';
+  if(dodgeCue.dataset.cue!==cue||dodgeCue.hidden){
+    dodgeCue.dataset.cue=cue;
+    dashButton.dataset.timing=cue;
+    dodgeCue.hidden=false;
+    write(dodgeTitle,open?'완벽 회피 · '+counters[g.p.path||0].name:
+      armed?'경공!':cue==='now'?'지금 경공!':'금빛에 경공 누르기');
+  }
+  const delay=zone?zone.impact-now:0;
+  const span=zone?Math.max(windowSeconds,zone.impact-zone.at):1;
+  if(open){
+    const left=Math.min(opening,boss.openUntil-now);
+    write(dodgeHint,'추가 피해 +'+exposurePercent+'%  ·  '+(Math.ceil(left*10)/10).toFixed(1)+'초');
+    dodgeCue.style.setProperty('--position',100*left/opening+'%');
+  }else if(zone){
+    dodgeCue.style.setProperty('--gold',100*(1-windowSeconds/span)+'%');
+    dodgeCue.style.setProperty('--position',100*clamp(1-delay/span,0,1)+'%');
+  }
+}
 function roadHud(g){
+  dodgeHud(g);
   encounterHD(g.trial,g);
   scoreFor(g);
   const l=g.lane;
@@ -894,7 +936,8 @@ function pause(){
     foot(action('audio:music','배경음악 '+(p.sound&&p.music?'켬':'끔'),p.sound&&p.music?'green':'secondary')+
       action('audio:effects','효과음 '+(p.sound&&p.effects?'켬':'끔'),p.sound&&p.effects?'green':'secondary'))+
     hint('전장을 드래그해 이동해요. 자동 모드에선 손을 떼면 다시 적을 찾아가요.<br>수동 모드에서는 기본 공격만 자동으로 나가요.')+
-    (battle.endless?arenaHint(battle.endless):battle.bounty?hint(remnants[battle.bounty.id].tip+'<br>약점을 공략하면 3.2초간 2.4배 피해를 줘요.'):battle.travel?hint('이번 여정에만 적용되는 효과예요.<br>'+battle.trial.picks.map(i=>scrolls[i].name+' · '+scrolls[i].text).join('<br>')):
+    (battle.lane&&!battle.trial&&battle.elite?hint('완벽 회피 · '+counters[p.path||0].name+'<br>공격 범위 안에서 게이지가 금빛이 될 때 경공을 누르세요. 자동 전투 중에도 직접 눌러야 해요.<br>마지막 '+windowSeconds+'초에 피하면 반격으로 보스 최대 체력의 '+Math.round(counterRatio*100)+'%를 깎고, '+opening+'초 동안 보스가 받는 피해가 '+exposurePercent+'% 늘어요.'):
+    battle.endless?arenaHint(battle.endless):battle.bounty?hint(remnants[battle.bounty.id].tip+'<br>약점을 공략하면 3.2초간 2.4배 피해를 줘요.'):battle.travel?hint('이번 여정에만 적용되는 효과예요.<br>'+battle.trial.picks.map(i=>scrolls[i].name+' · '+scrolls[i].text).join('<br>')):
     hint('현재 사냥 한도는 Lv.'+huntLevel(p)+'예요. 모아 둔 경험치와 전리품 경험치도 포함해요. '+nextHuntGate(p)+' 돌파 시 한도가 올라요.<br>임무와 연무탑에서는 한도를 넘어 경험치를 얻을 수 있어요.')+
     hint('적을 잡으면 경험치가 바로 쌓여요. 캐릭터에서 직접 레벨업을 눌러요.<br>기본 전장 전리품은 적 '+huntTarget(p).toLocaleString('ko-KR')+'명을 처치하면 열려요.')+
     hint('도전하기를 눌러 30초 안에 모든 적을 잡으면 다음 관이 열려요.'))+
@@ -1677,6 +1720,7 @@ function loop(now){
       if(battle.arena)meterHud(battle);
       if(now-hudAt>44||!live){hud();hudAt=now}
       else if(battle.bounty&&advanced)bountyHud.draw(battle);
+      else if(advanced&&battle.lane&&!battle.trial)dodgeHud(battle);
     }
   }
   requestAnimationFrame(loop);

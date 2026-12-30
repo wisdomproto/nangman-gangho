@@ -15,7 +15,8 @@ import {preparePrism,prismCharge,prismHit,paintShaft} from './prism.js';
 import {drawWind} from './whirlwind.js';
 import {fingertip,drawRay} from './rays.js';
 import {handForm} from './forms.js';
-import {castMotion} from './choreography.js';
+import {castMotion,riposteMotion} from './choreography.js';
+import {drawRiposte,drawRiposteHit,drawOpening} from './riposte-art.js';
 import {electric} from './elements.js';
 import {drawTranscend,drawVisage} from './transcendent-art.js';
 import {sheets,spiritSheet,flightLift,whiteTiger,drawSpirit,wake,cutMotion} from './technique-effects.js';
@@ -322,7 +323,9 @@ function hero(c,g,lights,visibility=0,solo=false){
   const t=g.time,h=g.hero,act=h.state;
   const counter=t-(g.arena?.counterAt??-1);
   let m=castMotion(h,t),face=m?.facing??h.angle;
-  if(counter<.26){
+  if(g.lane?.riposte){
+    m=riposteMotion(g.lane.riposte,t);face=m.facing;
+  }else if(counter<.26){
     face=Math.atan2(g.boss.y-h.y,g.boss.x-h.x);
     const reach=Math.sin(Math.PI*ease(counter/.26));
     m={frame:counter<.043?4:5,x:Math.cos(face)*reach*17,y:Math.sin(face)*reach*12-4*reach,tilt:.2*reach};
@@ -1081,6 +1084,7 @@ function drawFx(c,f,t,g){
   const stamp=(row,w,h,frame,x=0,y=0,alpha=fade)=>decal(c,x,y,w,h,'forces',4,row,frame,alpha);
   c.save();c.translate(f.x,f.y);
   switch(f.type){
+    case 'riposteHit':drawRiposteHit(c,f,u,g.reducedMotion,decal);break;
     case 'visage':drawVisage(c,f,a,u,g,decal,fingertip);break;
     case 'transcend':drawTranscend(c,f,a,u,g,decal);break;
     case 'rage':case 'ascend':case 'starCut':drawPower(c,f,u,g.reducedMotion,decal);break;
@@ -1819,7 +1823,7 @@ export function paint(canvas,map,g,w,h,view=null){
   const backdrop=g.fx.filter(f=>!f.done&&(f.type==='dragon'||f.behindCaster));
   // Keep the wind-up and its timing bar visible through multi-dragon attacks.
   const winding=g.bounty?.window&&g.boss?.hp>0?g.boss:null;
-  const jumping=g.hero.state?.id===44;
+  const jumping=g.hero.state?.id===44||!!g.lane?.riposte;
   const breathing=g.pet?.play?.id===5&&!g.preview;
   if(!breathing&&!backdrop.length&&!jumping&&!g.endless)queue.push(g.hero);
   const vault=g.arena?.vault;
@@ -1875,6 +1879,8 @@ export function paint(canvas,map,g,w,h,view=null){
     else if(z.keeper&&atlas[foeArt(z.keeper.map)])keeperStrike(c,z,t,g.reducedMotion);
     else signature(c,z,t,g.reducedMotion);
   }
+  if(g.lane?.riposte)drawRiposte(c,g,g.lane.riposte);
+  if(!g.reducedMotion)drawOpening(c,g.boss,t);
   // Keep the diving keeper visible through the ice / feather burst at landing.
   const boss=g.boss,dive=boss?.cast;
   if(boss?.hp>0&&dive?.signature==='keeper'&&dive.legs[0]?.height){

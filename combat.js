@@ -8,6 +8,7 @@ import {aidFromCave,doctorPulse} from './fortune-combat.js';
 import {stepSignature} from './signature.js';
 import {resetStyle,followArt,fistContact,replayArt} from './discipline.js';
 import {activePairs,openingLink} from './links.js';
+import {armDodge,advanceRiposte,counterSpeed,exposure} from './riposte.js';
 import {makeLane,constrain,entrance,laneClear,bossStep,resolve,remaining} from './challenge.js';
 import {createBounty,bountyDodge,vulnerability,stepBounty} from './bounty-combat.js';
 import {ascendedCast,stepIntruder} from './endless-powers.js';
@@ -326,14 +327,16 @@ export class Battle{
     else if(e.boss&&this.trial?.kind==='xp'&&this.trial.level>=5)power*=.72;
     if(e.bound>this.time)power*=1.45;
     if(!dot&&this.trial?.kind==='career'&&this.trial.path===1&&techniques[type]?.category==='검법')power*=1.5;
-    const crit=!dot&&(this.trial?.critRoll?.()??Math.random())<this.status.crit;
+    if(e.openUntil>this.time)power*=exposure;
+    const crit=!dot&&impact?.riposte==null&&(this.trial?.critRoll?.()??Math.random())<this.status.crit;
     const shock=!dot&&e.shocked>this.time;
     if(e.eliteKind===0&&e.hp>e.max*.6)power*=.55;
     if(this.p.round>=2&&!this.trial){
       if(this.p.talisman===1&&!e.boss)power*=1.18;
       if(this.p.talisman===2&&e.boss)power*=1.14;
     }
-    let raw=Math.max(1,Math.round(power*this.status.attack*(crit?this.status.critPower:1)*(shock?1.12:1)));
+    // A counter shares one 5% budget across its blows, independent of buffs and critical hits.
+    let raw=impact?.riposte??Math.max(1,Math.round(power*this.status.attack*(crit?this.status.critPower:1)*(shock?1.12:1)));
     if(this.arena?.archive&&!this.arena.open){
       raw=Math.min(raw,e.hp-Math.ceil(e.max*.45));
       if(raw<=0)return;
@@ -379,7 +382,7 @@ export class Battle{
       }else if(!this.arena)this.notify(this.name+' 격노!',.9);
     }
     if(this.travel&&impact?.setArt==null&&!impact?.partner)travelContact(this,e,type,power,impact);
-    if(this.outfit)setContact(this,e,crit,impact);
+    if(this.outfit&&impact?.riposte==null)setContact(this,e,crit,impact);
     if(e.hp>0)return;
     // A phase change can rescue a boss. Celebrate only a confirmed defeat,
     // keeping the running total when a flurry lands the last hit.
@@ -597,17 +600,24 @@ export class Battle{
         this.fx=this.fx.filter(f=>f.action!==h.state);
         h.state=null;this.cooldown=this.time+.18;
       }
+      const armed=armDodge(this);
       this.cds[dashId]=this.time+this.status.dash;
       if(h.combo)h.combo.cancelled=true;
       h.followThrough=null;
-      h.dash={x:h.x,y:h.y,at:this.time,a,manual:true};h.guard=Math.max(h.guard,this.time+.45);
+      h.dash={x:h.x,y:h.y,at:this.time,a,manual:true};
+      if(armed){
+        h.dash.reach=57;
+        if(this.lane.dodge.path===3&&!stick.x&&!stick.y)h.dash.a=angle(this.boss,h);
+      }
+      h.guard=Math.max(h.guard,this.time+.45);
       if(this.bounty)bountyDodge(this);
-      this.visual('wind',h,.31,{dir:a});this.sound('dash');return;
+      this.visual('wind',h,armed?.14:.31,{dir:h.dash.a});this.sound('dash');return;
     }
     if(!assigned(this.loadout,i)){this.notify('무공 메뉴에서 먼저 편성해 주세요',1.35);return}
     this.pending=i;this.until=this.time+1.8;
   }
   moveHero(dt){
+    if(this.lane?.riposte&&advanceRiposte(this))return;
     const h=this.hero,old={x:h.x,y:h.y};
     const aim=this.input,controlled=!!(aim.x||aim.y);
     const roaming=this.hunt&&this.p.auto&&!controlled&&!this.preview;
@@ -754,7 +764,11 @@ export class Battle{
       if(grid)neighbors(grid,a,i,near);
       for(let n=-1;n<(grid?near.length:i);n++){
         const j=grid&&n>=0?near[n]:n;
-        if(j<0&&this.hero.state?.leap&&!this.hero.state.landedAt)continue;
+        if(j<0){
+          if(this.hero.state?.leap&&!this.hero.state.landedAt)continue;
+          // Pass through the striker without dragging it across the road.
+          if(this.lane?.dodge?.zone.boss===a||this.lane?.riposte?.boss===a)continue;
+        }
         const b=j<0?this.hero:bodies[j];
         const dx=a.x-b.x,dy=a.y-b.y,r=a.r+b.r;
         if(Math.abs(dx)>r||Math.abs(dy)>r)continue;
@@ -779,6 +793,7 @@ export class Battle{
       this.bounty.window=null;
       this.bounty.attempts--;
     }
+    this.lane.riposte=null;this.lane.dodge=null;
     this.state='clear';this.lane.stop=this.time;this.finish=this.time+.75;this.sound('up');
     if(this.boss?.hp<=0&&!this.reducedMotion){
       const e=this.boss;
@@ -802,6 +817,7 @@ export class Battle{
       }
       return;
     }
+    if(this.lane?.riposte&&this.state==='fight')dt*=counterSpeed(this);
     // The winning tick has already locked the score and stopped the deadline.
     // Slow only the first part of the boss defeat, then ease back to full speed.
     if(this.state==='clear'&&this.boss?.hp<=0&&!this.reducedMotion){

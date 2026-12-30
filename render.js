@@ -18,6 +18,7 @@ import {handForm} from './forms.js';
 import {castMotion,riposteMotion} from './choreography.js';
 import {kneel} from './stances.js';
 import {drawCounter} from './counter-art.js';
+import {defeatView,drawDefeat} from './defeat-art.js';
 import {drawFinish,finishView,brokenArt,stoop} from './guard-art.js';
 import {drawRiposte,drawRiposteHit,drawOpening} from './riposte-art.js';
 import {electric} from './elements.js';
@@ -1705,6 +1706,7 @@ export function viewRect(g,w,h){
     const x=cx-vw*.5+shake*Math.sin(t*172);
     const y=g.lane.midY-vh*(portrait?(gate?.505:.477):.56)+shake*Math.cos(t*148);
     const rect={x,y,vw,vh};
+    if(g.lane.defeat)return defeatView(g,rect);
     return g.lane.finishing?finishView(g.lane.finishing,rect):rect;
   }
   const reach=1+(g.hunt?.extra||0)/160;
@@ -1779,6 +1781,11 @@ export function paint(canvas,map,g,w,h,view=null){
   else if(g.lane)laneScenery(c,g,x,y,vw,vh);
   else terrain(c,g.info.map,x,y,vw,vh);
   c.translate(-x,-y);
+  if(g.lane?.defeat){
+    c.imageSmoothingQuality='medium';
+    drawDefeat(c,g,{x,y,vw,vh},decal,lettering,lit['gold-dragon'],lit['dragon-hunt']?.sheet);
+    return;
+  }
   if(g.lane?.parry){
     c.imageSmoothingQuality='medium';
     drawCounter(c,g,{x,y,vw,vh});return;

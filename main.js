@@ -19,7 +19,8 @@ import {presetFor,rememberBattle} from './tactics.js';
 import {equipHD,previewHD,encounterHD} from './hd-effects.js';
 import {parryControls} from './counter-hud.js';
 import {patterns,bonus} from './chief-counter.js';
-import {canFinish,breakSeconds,perfectBonus,finishRatio,finishers} from './guard-break.js';
+import {skipDefeat} from './boss-defeat.js';
+import {canFinish,perfectOpening,breakSeconds,perfectBonus,finishRatio,finishers} from './guard-break.js';
 import {threat,onBeat,windowSeconds,counters,opening,exposure,counterRatio} from './riposte.js';
 import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
 import {friends,ranks,save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,reward,menuAlerts,fee} from './progress.js';
@@ -493,13 +494,24 @@ function breakHud(g){
     dodgeCue.dataset.cue=mode;
     delete dashButton.dataset.timing;
     dodgeCue.hidden=false;
-    write(dodgeTitle,ready?'무력화! 마무리 일격':finishers[f.path].name);
-    write(dodgeHint,ready?'오른쪽 마무리 버튼을 누르세요':'');
+    if(active){write(dodgeTitle,finishers[f.path].name);write(dodgeHint,'')}
   }
-  if(ready)dodgeCue.style.setProperty('--position',ratio*100+'%');
+  if(ready){
+    // Incoming attacks can cross the lethal threshold during the same break.
+    const perfect=perfectOpening(g);
+    dodgeCue.classList.toggle('perfect',perfect);
+    write(dodgeTitle,perfect?'완벽 격파 기회!':'무력화! 마무리 일격');
+    write(dodgeHint,perfect?'지금 마무리를 누르세요':'오른쪽 마무리 버튼을 누르세요');
+    dodgeCue.style.setProperty('--position',ratio*100+'%');
+  }
   return true;
 }
+const victorySkip=$('victorySkip');
+victorySkip.onclick=()=>{if(!modal)skipDefeat(battle)};
 function dodgeHud(g){
+  const cut=g.state==='clear'&&g.lane?.defeat;
+  view.classList.toggle('chiefDown',!!cut);
+  setHidden(victorySkip,!cut||cut.quiet||cut.age<.32);
   const special=parryHud.draw(g);
   if(breakHud(g))return;
   if(special){
@@ -987,7 +999,7 @@ function pause(){
     foot(action('audio:music','배경음악 '+(p.sound&&p.music?'켬':'끔'),p.sound&&p.music?'green':'secondary')+
       action('audio:effects','효과음 '+(p.sound&&p.effects?'켬':'끔'),p.sound&&p.effects?'green':'secondary'))+
     hint('전장을 드래그해 이동해요. 자동 모드에선 손을 떼면 다시 적을 찾아가요.<br>수동 모드에서는 기본 공격만 자동으로 나가요.')+
-    (battle.lane&&!battle.trial&&battle.elite?hint((battle.info.stage===10?'필살기 파훼 · '+patterns[battle.info.map].name+'<br>'+patterns[battle.info.map].hint+'. 첫 필살기를 끊으면 무력화 게이지가 '+Math.round(100*bonus)+'% 차요. 파훼 중에는 전투 시간이 멈춰요.<br><br>':'')+'완벽 회피 · '+counters[p.path||0].name+'<br>공격 범위 안에서 게이지가 금빛이 될 때 경공을 누르세요. 자동 전투 중에도 직접 눌러야 해요.<br>마지막 '+windowSeconds+'초에 피하면 반격으로 보스 최대 체력의 '+Math.round(counterRatio*100)+'%를 깎고, '+opening+'초 동안 보스가 받는 피해가 '+exposurePercent+'% 늘어요.<br><br>무력화 · '+finishers[p.path||0].name+'<br>보스에게 피해를 주면 무력화가 쌓이고 완벽 회피로 '+Math.round(perfectBonus*100)+'%가 더 차요. 가득 차면 '+breakSeconds+'초간 경공 자리에 마무리 버튼이 나타나요. 누르면 보스 최대 체력의 '+Math.round(finishRatio*100)+'%만큼 피해를 줘요.'):
+    (battle.lane&&!battle.trial&&battle.elite?hint((battle.info.stage===10?'필살기 파훼 · '+patterns[battle.info.map].name+'<br>'+patterns[battle.info.map].hint+'. 첫 필살기를 끊으면 무력화 게이지가 '+Math.round(100*bonus)+'% 차요. 파훼 중에는 전투 시간이 멈춰요. 파훼에 성공한 뒤 마무리 일격으로 두목을 쓰러뜨리면 완벽 격파가 돼요.<br><br>':'')+'완벽 회피 · '+counters[p.path||0].name+'<br>공격 범위 안에서 게이지가 금빛이 될 때 경공을 누르세요. 자동 전투 중에도 직접 눌러야 해요.<br>마지막 '+windowSeconds+'초에 피하면 반격으로 보스 최대 체력의 '+Math.round(counterRatio*100)+'%를 깎고, '+opening+'초 동안 보스가 받는 피해가 '+exposurePercent+'% 늘어요.<br><br>무력화 · '+finishers[p.path||0].name+'<br>보스에게 피해를 주면 무력화가 쌓이고 완벽 회피로 '+Math.round(perfectBonus*100)+'%가 더 차요. 가득 차면 '+breakSeconds+'초간 경공 자리에 마무리 버튼이 나타나요. 누르면 보스 최대 체력의 '+Math.round(finishRatio*100)+'%만큼 피해를 줘요.'):
     battle.endless?arenaHint(battle.endless):battle.bounty?hint(remnants[battle.bounty.id].tip+'<br>약점을 공략하면 3.2초간 2.4배 피해를 줘요.'):battle.travel?hint('이번 여정에만 적용되는 효과예요.<br>'+battle.trial.picks.map(i=>scrolls[i].name+' · '+scrolls[i].text).join('<br>')):
     hint('현재 사냥 한도는 Lv.'+huntLevel(p)+'예요. 모아 둔 경험치와 전리품 경험치도 포함해요. '+nextHuntGate(p)+' 돌파 시 한도가 올라요.<br>임무와 연무탑에서는 한도를 넘어 경험치를 얻을 수 있어요.')+
     hint('적을 잡으면 경험치가 바로 쌓여요. 캐릭터에서 직접 레벨업을 눌러요.<br>기본 전장 전리품은 적 '+huntTarget(p).toLocaleString('ko-KR')+'명을 처치하면 열려요.')+
@@ -1119,7 +1131,7 @@ function challenge(viaGate=false){
   const {stage,map}=stageOf(p);
   if(stage===10){
     const next=(map+1)%acts.length;
-    loadArt([foeSheet(next),foeArt(next)]).catch(()=>{});
+    loadArt([foeSheet(next),foeArt(next),map%2?'armory-fist':'armory-blade']).catch(()=>{});
   }
   if(stage===10)loadChief(map).then(prepareSpirits).catch(()=>say('두목 그림을 불러오지 못해 기본 모습으로 진행해요.'));
   if(stage===5)loadArt(map===7?[keeperStance(map),'gate-beasts']:[keeperStance(map)]).catch(()=>{});
@@ -1209,7 +1221,8 @@ function next(){
     return;
   }
   const {map,act,stage}=battle.info;
-  const loot=reward(p),time=(battle.lane.span-remaining(battle)).toFixed(1);
+  const cut=battle.lane.defeat;
+  const loot=reward(p,cut?.drop),time=(battle.lane.span-remaining(battle)).toFixed(1);
   const clearedNow=map*10+stage;
   const ally=p.round===1?friends.findIndex(([, ,gate])=>gate===clearedNow):-1;
   const unlocks=[
@@ -1235,7 +1248,7 @@ function next(){
     const clearedText=amulet?talismans[amulet.id-1].name+' 획득! '+(p.talisman===amulet.id?'첫 법보를 장착했어요. ':'')+'장비 → 법보에서 바꿀 수 있어요.':
       stage===5?'검은 불씨 하나가 보랏빛 각성석으로 굳었다. Lv.5에 각성한 무공을 각성석 3개로 진각성할 수 있어요.':
         act.boss+'의 '+invasions[map][0]+'이 무너지고 '+act.name+'을 뒤덮었던 마기가 걷혔다.';
-    scene((map+1)+'-'+stage+' · '+battle.name+' 격파',p.round>=2?'연우':who,p.round>=2?clearedText:stage===5?act.clue:act.end,
+    scene((map+1)+'-'+stage+' · '+battle.name+(cut?.perfect?' 완벽 격파':' 격파'),p.round>=2?'연우':who,p.round>=2?clearedText:stage===5?act.clue:act.end,
       p.won?'마지막 이야기':'계속하기',proceed,time+'초 · 획득 보상'+(unlocks?'<br>'+unlocks:''),loot,p.continuous&&!p.won);
   }else if(p.continuous){
     proceed();
@@ -1653,7 +1666,7 @@ view.addEventListener('pointerdown',e=>{
   if(p.haptics&&navigator.vibrate)navigator.vibrate(9);
 },{capture:true,passive:true});
 canvas.addEventListener('pointerdown',e=>{
-  if(!battle||modal||pointer||battle.lane?.parry)return;
+  if(!battle||modal||pointer||battle.lane?.parry||battle.lane?.defeat)return;
   if(battle.arena?.archive){
     const rect=canvas.getBoundingClientRect(),box=viewRect(battle,w,h);
     if(touchBook(battle,box.x+(e.clientX-rect.left)*box.vw/rect.width,box.y+(e.clientY-rect.top)*box.vh/rect.height)){
@@ -1691,6 +1704,13 @@ window.addEventListener('keydown',e=>{
   }
   if(modal==='prologue'){
     if(e.code==='Escape')$('prologue').querySelector('button').click();
+    return;
+  }
+  if(!modal&&battle?.lane?.defeat&&battle.state==='clear'){
+    if(['Escape','Space','Enter'].includes(e.code)){
+      e.preventDefault();
+      if(!e.repeat)skipDefeat(battle);
+    }
     return;
   }
   if(e.repeat||!$('loading').hidden)return;

@@ -283,6 +283,11 @@
   top:26%;min-width:280px;background:linear-gradient(115deg,#5f1527fa,#982819f7 60%,#641e25fc);
   border-color:#ffe794;color:#ffeb93;box-shadow:0 0 19px #ff9e1e91;padding:9px 18px;gap:5px;
 }
+#dodgeCue[data-cue=finish].perfect{
+  background:linear-gradient(112deg,#551034,#b94b12 48%,#63112e);
+  border-color:#fff3b4;box-shadow:0 0 24px #ffb52acc,inset 0 0 12px #ffcb4b8a
+}
+#dodgeCue[data-cue=finish].perfect strong{color:#fffba6;text-shadow:0 2px #731e0f,0 0 7px #ff9829}
 #dodgeCue[data-cue=finish] strong{font-size:24px}
 #dodgeCue[data-cue=finish] span{display:block;color:#fff9dd}
 #dodgeCue[data-cue=finish] i{height:6px;background:linear-gradient(90deg,#ffae32,#fff9ae var(--position),#481b22 var(--position))}
@@ -393,3 +398,10 @@
 #view.short .readMove strong{font-size:24px}
 #view.short .answerMove:not(:has(.moonSteps)){margin-top:7px}
 #view.short #parry .skipMove{bottom:4%}
+
+#view.chiefDown :is(#battle,#feedback,#system){visibility:hidden}
+#victorySkip{
+  position:absolute;left:50%;bottom:max(6%,calc(var(--edge-bottom,0px) + 14px));
+  transform:translateX(-50%);background:#1d1327ce;color:#ffe5b3;border:1.5px solid #ffe3a883;
+  min-height:var(--tap);border-radius:28px;padding:11px 26px;font:18px Jua,sans-serif;
+}

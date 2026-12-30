@@ -1,10 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Battle} from './combat.js';
-import {fresh} from './progress.js';
+import {fresh,reward} from './progress.js';
 import {dashId} from './codex.js';
 import {laneClear,remaining} from './challenge.js';
-import {canFinish} from './guard-break.js';
+import {canFinish,perfectOpening} from './guard-break.js';
+import {skipDefeat} from './boss-defeat.js';
 import {threat} from './riposte.js';
 import {counterInput,patterns,bonus,impactAt,beats,gold,offerCounter,showTime} from './chief-counter.js';
 
@@ -132,5 +133,96 @@ test('only live story bosses get this opportunity, and it cannot cross an encoun
     assert.ok(!offline.lane.parry);
     offline.live=true;offline.trial={kind:'bounty'};
     offerCounter(offline,offline.boss);assert.ok(!offline.lane.parry);
+  }
+});
+
+function breakChief(g,parry=true){
+  if(parry)solve(g);else counterInput(g,'skip');
+  while(g.lane.parry)g.tick(1/120);
+  g.damage(g.boss,660000,-1,{discipline:true});
+  advance(g,.1);
+  if(g.info.map===9&&g.p.round===1){
+    assert.ok(g.ally&&g.boss.seal>g.time);
+    assert.ok(!g.lane.defeat&&!perfectOpening(g));
+    advance(g,2.13);
+  }
+  assert.ok(canFinish(g)&&!perfectOpening(g));
+  g.damage(g.boss,220000,-1,{discipline:true});
+}
+
+test('all ten chiefs can fall to a perfect finisher; each cut preserves its clock, credit and rolled gear',()=>{
+  for(const id of patterns.keys()){
+    const g=gate(id),sounds=[];
+    g.sound=s=>sounds.push(s);
+    g.p.path=id%4;
+    breakChief(g);
+    assert.ok(perfectOpening(g));
+    const bag=structuredClone(g.p.bag),time=remaining(g);
+    g.request(dashId);
+    advance(g,1.65);
+    const cut=g.lane.defeat;
+    assert.equal(cut.id,id);assert.ok(cut.perfect);
+    assert.equal(cut.amount,120000);assert.equal(g.kills,1);
+    assert.equal(g.state,'clear');
+    assert.equal(g.phase.rows.get('finisher')[1],120000);
+    advance(g,3);
+    assert.equal(g.state,'won');assert.equal(remaining(g),time);
+    assert.equal(sounds.filter(s=>s==='up').length,1);
+    assert.deepEqual(g.p.bag,bag);
+    const {slot,id:item}=cut.drop;
+    const loot=reward(g.p,cut.drop);
+    assert.deepEqual(loot[0],cut.drop);
+    assert.equal(g.p.bag[slot][item],bag[slot][item]+1);
+    assert.equal(loot.find(e=>e.kind==='coins').qty,150);
+    g.begin(true,true);
+    assert.ok(!g.lane.defeat&&!g.lane.counteredBoss);
+  }
+});
+
+test('winning the prompt alone, skipping it, or a nonlethal finisher cannot award a perfect defeat',()=>{
+  for(const method of ['ordinary','skip','survived']){
+    const g=gate(4),b=g.boss;
+    breakChief(g,method!=='skip');
+    if(method==='skip'){
+      assert.ok(!perfectOpening(g));g.request(dashId);
+    }else{
+      if(method==='survived'){
+        b.hp++;assert.ok(!perfectOpening(g));
+        g.request(dashId);advance(g,1.57);
+        assert.equal(b.hp,1);assert.ok(!g.lane.defeat);
+      }
+      g.damage(b,120000,-1,{discipline:true});
+    }
+    advance(g,1.6);
+    assert.equal(g.lane.defeat.perfect,false);
+    assert.equal(g.kills,1);
+  }
+});
+
+test('skipping the celebration hands the same item to settlement and never repeats the victory sound',()=>{
+  const g=gate(1,2),sounds=[];
+  g.sound=s=>sounds.push(s);
+  breakChief(g);
+  g.request(dashId);advance(g,1.52);
+  const cut=g.lane.defeat;
+  assert.ok(cut.perfect&&!skipDefeat(g));
+  advance(g,.55);
+  assert.ok(skipDefeat(g));advance(g,.03);
+  assert.equal(g.state,'won');assert.equal(g.kills,1);
+  assert.ok(!skipDefeat(g));advance(g,4);
+  assert.equal(sounds.filter(s=>s==='up').length,1);
+  assert.deepEqual(reward(g.p,cut.drop)[0],cut.drop);
+});
+
+test('reduced motion keeps the result; midboss and simulation clears keep their original timing',()=>{
+  const g=gate(2);
+  g.reducedMotion=true;breakChief(g);g.request(dashId);
+  advance(g,.87);
+  assert.ok(g.lane.defeat.quiet&&g.lane.defeat.perfect);
+  advance(g,.82);assert.equal(g.state,'won');
+  for(const h of [gate(0,1,5),gate(0,1,10,false)]){
+    h.damage(h.boss,1e8,-1,{discipline:true});advance(h,.12);
+    assert.ok(!h.lane.defeat);
+    assert.equal(h.finish,h.lane.stop+.75);
   }
 });

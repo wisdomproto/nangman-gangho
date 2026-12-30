@@ -55,6 +55,7 @@ function miss(g,q){
 }
 function win(g,q){
   const l=g.lane,b=q.boss;
+  l.counteredBoss=b;
   q.result='win';q.held=false;q.out=0;q.last=q.age;
   l.hazards=l.hazards.filter(z=>z.duel!==q.cast);
   b.cast=null;b.moving=false;b.next=g.time+1.2;

@@ -1,3 +1,5 @@
+import {chapterDefeated} from './boss-defeat.js';
+
 // One ordinary life bar builds 1.6 breaks. Bonus charge is per perfect
 // dodge, never per projectile or per hit in a multi-strike counter.
 export const breakSeconds=3;
@@ -40,6 +42,12 @@ export function canFinish(g){
     g.boss.brokenUntil>g.time&&!(g.boss.seal>g.time)&&!g.lane.poise.spent);
 }
 
+export function perfectOpening(g){
+  return canFinish(g)&&g.lane.counteredBoss===g.boss&&
+    g.boss.hp<=Math.round(g.boss.max*finishRatio)&&
+    !(g.info.map===9&&g.p.round===1&&!g.second);
+}
+
 export function startFinish(g){
   if(!canFinish(g))return false;
   const l=g.lane,h=g.hero,b=g.boss,path=g.p.path||0;
@@ -72,6 +80,7 @@ export function stepFinish(g,dt){
       f.total+=before-b.hp;
     }
     if(last){
+      f.lethal=amount>0&&chapterDefeated(g);
       g.sound('impact',[12,48,44,42][f.path],0);
       g.sound(['swordEnd','swordEnd','rupture','shatter'][f.path]);
     }else g.sound('impact',skill,0);
@@ -86,6 +95,6 @@ export function stepFinish(g,dt){
   l.finishing=null;
   if(b.hp<=0){
     g.mobs=g.mobs.filter(e=>e.hp>0);
-    if(!g.mobs.length)g.finishLane();
+    if(!g.mobs.length)g.finishLane(f);
   }
 }

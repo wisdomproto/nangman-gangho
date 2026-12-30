@@ -879,15 +879,19 @@ export function levelUp(p,learned=[]){
   }
   return true;
 }
-export function reward(p){
+// A chapter cut can show the rolled gear before the normal settlement.
+export function rollGateGear(p){
   const {stage,map}=stageOf(p);
-  const bonus=stage%5===0,id=(map+stage)%4;
+  const bonus=stage%5===0;
   const grade=Math.min(4,(bonus?1:0)+Math.floor((map+Math.random()*3)/5));
   // Keep boss rewards and rotate the new sets through regular gates.
   const series=bonus?1+map%2:stage%3===0?3+(map+stage/3-1)%3:0;
-  const item=grade+series*grades.length;
-  p.bag[id][item]++;
-  const loot=[{kind:'gear',slot:id,id:item,qty:1}];
+  return {kind:'gear',slot:(map+stage)%4,id:grade+series*grades.length,qty:1};
+}
+export function reward(p,drop=rollGateGear(p)){
+  const {stage}=stageOf(p),bonus=stage%5===0;
+  p.bag[drop.slot][drop.id]++;
+  const loot=[drop];
   const give=(kind,qty)=>{p[kind]+=qty;loot.push({kind,qty})};
   const step=cleared(p)+1,lesson=teachings.indexOf(step);
   const xp=!p.won&&step>(p.lastGateXP||0)?gateXP(step):0;

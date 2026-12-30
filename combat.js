@@ -1,3 +1,4 @@
+import {chapterDefeated,beginDefeat,stepDefeat} from './boss-defeat.js';
 import {stepCounter} from './chief-counter.js';
 import {gearFor,sameGear} from './gear-plans.js';
 import {syncSet,setCast,setContact,stepSpirit} from './set-combat.js';
@@ -28,7 +29,7 @@ import {startBlink,stepBlink} from './blink.js';
 import {hitMark,onContact,shatter,updateElements} from './elements.js';
 import {castArt,stepArt,canPursue} from './technique-effects.js';
 import {artScale,specialty,tier} from './masters.js';
-import {stats,examProfile,gain,stageOf,assigned,activeDeck} from './progress.js';
+import {stats,examProfile,gain,rollGateGear,stageOf,assigned,activeDeck} from './progress.js';
 import {react,contact,playerRecoil,displace} from './reactions.js';
 import {openField,replenish,patrol,navigate,recover} from './hunt.js';
 import {W,H,limit,clamp} from './terrain.js';
@@ -795,7 +796,7 @@ export class Battle{
       this.contain(a);
     }
   }
-  finishLane(){
+  finishLane(finishing=null){
     if(this.state!=='fight')return;
     if(this.bounty?.window){
       // A lethal blow during a wind-up ends the encounter without a failed input.
@@ -803,8 +804,11 @@ export class Battle{
       this.bounty.attempts--;
     }
     this.lane.riposte=null;this.lane.dodge=null;
-    this.state='clear';this.lane.stop=this.time;this.finish=this.time+.75;this.sound('up');
-    if(this.boss?.hp<=0&&!this.reducedMotion){
+    this.state='clear';this.lane.stop=this.time;
+    const cut=chapterDefeated(this)?beginDefeat(this,finishing,rollGateGear(this.p)):null;
+    this.finish=this.time+(cut?.span??.75);
+    if(!cut)this.sound('up');
+    if(!cut?.struck&&this.boss?.hp<=0&&!this.reducedMotion){
       const e=this.boss;
       this.visual('finisher',e,.58,{y:e.y-strikeHeight(e),dir:e.recoil?.dir??angle(this.hero,e)});
       this.hold=Math.max(this.hold,.042);
@@ -841,6 +845,7 @@ export class Battle{
     this.fx=this.fx.filter(f=>f.at+f.duration>t&&!f.done);
     if(this.state==='clear'){
       for(const f of this.fx)if(f.type==='dragon'&&f.impactAt!==undefined&&f.progress!==undefined)stepDragon(this,f,dt,strikeHeight);
+      if(this.lane.defeat)stepDefeat(this);
       if(t>=this.finish)this.state='won';
       return;
     }

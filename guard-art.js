@@ -12,7 +12,7 @@ const arch=(t,start,end)=>Math.sin(Math.PI*unit((t-start)/(end-start)));
 const hue=['#40dcca','#26eee3','#ff6e26','#985bff'];
 const lastBeat=move=>finishers[move.path].beats.at(-1)[0];
 const tail=f=>ramp(f.age,finishers[f.path].span-.23,finishers[f.path].span);
-const weight=f=>ramp(f.age,0,.225)*(1-tail(f));
+const weight=f=>ramp(f.age,0,.225)*(f.lethal?1:1-tail(f));
 
 export function stoop(e,t){
   const left=e.brokenUntil-t;
@@ -36,11 +36,14 @@ export function finishView(f,rect){
   const {x,y,vw,vh}=rect,b=f.target,t=f.age,u=t-lastBeat(f),k=weight(f);
   const pulse=unit(1-Math.abs(u-.035)/.16);
   const width=mix(vw,Math.max(414,vw/vh*402)-23*pulse,k),height=width*vh/vw;
-  const pan=[-47,-39+94*ramp(t,.22,.49),-42,-69][f.path]*f.dir;
+  // Stay on the defeated chief as the hero lands. A surviving boss
+  // still hands the camera back to the regular battlefield.
+  const end=f.lethal?tail(f):0;
+  const pan=mix([-47,-39+94*ramp(t,.22,.49),-42,-69][f.path],-16,end)*f.dir;
   const shake=f.shake?unit(1-u/.22)*(u>=0?7:0):0;
   return {vw:width,vh:height,
     x:mix(x+vw*.5,b.x+pan,k)-width*.5+shake*Math.sin(u*143),
-    y:mix(y+vh*.5,b.y-(f.path===3?60:30),k)-height*.5+shake*Math.cos(u*113)};
+    y:mix(y+vh*.5,b.y-mix(f.path===3?60:30,22,end),k)-height*.5+shake*Math.cos(u*113)};
 }
 
 // Motion keys sample the skin's attack drawings. Movement and afterimages
@@ -83,7 +86,7 @@ function step(f,t){
     air=72*arch(t,.8,1.06);
   }else x=f.path===3?-154:-115+44*ramp(t,.137,.31);
   const k=ramp(t,0,.166)*(1-back);
-  return {x:mix(d,x,k),y:(f.origin.y-f.target.y)*(1-k),
+  return {x:mix(f.lethal?-106:d,x,k),y:(f.lethal?6:f.origin.y-f.target.y)*(1-k),
     air:air+(f.path===1?64:19)*Math.sin(Math.PI*back)};
 }
 function actor(c,g,f,t,opacity=1,ghost=false){

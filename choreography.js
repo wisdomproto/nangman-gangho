@@ -69,6 +69,7 @@ const tracks={
   53:[[-1,'seal'],[-.64,'aim',-1,1],[-.28,'sky',0,4],[0,'sky',0,7],[.101,'wings',0,5],[.205,'block',0,2],[.284,'press',3],[.349,'floor',4],[.425,'land']]
 };
 
+export {track as poseTrack};
 function track(keys,a,time){
   let i=0;
   while(i+1<keys.length&&time>=keys[i+1][0])i++;

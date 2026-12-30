@@ -8,6 +8,7 @@ import {aidFromCave,doctorPulse} from './fortune-combat.js';
 import {stepSignature} from './signature.js';
 import {resetStyle,followArt,fistContact,replayArt} from './discipline.js';
 import {activePairs,openingLink} from './links.js';
+import {chargeBreak,stepBreak,startFinish,stepFinish} from './guard-break.js';
 import {armDodge,advanceRiposte,counterSpeed,exposure} from './riposte.js';
 import {makeLane,constrain,entrance,laneClear,bossStep,resolve,remaining} from './challenge.js';
 import {createBounty,bountyDodge,vulnerability,stepBounty} from './bounty-combat.js';
@@ -328,15 +329,16 @@ export class Battle{
     if(e.bound>this.time)power*=1.45;
     if(!dot&&this.trial?.kind==='career'&&this.trial.path===1&&techniques[type]?.category==='검법')power*=1.5;
     if(e.openUntil>this.time)power*=exposure;
-    const crit=!dot&&impact?.riposte==null&&(this.trial?.critRoll?.()??Math.random())<this.status.crit;
+    const fixed=impact?.finishDamage??impact?.riposte;
+    const crit=!dot&&fixed==null&&(this.trial?.critRoll?.()??Math.random())<this.status.crit;
     const shock=!dot&&e.shocked>this.time;
     if(e.eliteKind===0&&e.hp>e.max*.6)power*=.55;
     if(this.p.round>=2&&!this.trial){
       if(this.p.talisman===1&&!e.boss)power*=1.18;
       if(this.p.talisman===2&&e.boss)power*=1.14;
     }
-    // A counter shares one 5% budget across its blows, independent of buffs and critical hits.
-    let raw=impact?.riposte??Math.max(1,Math.round(power*this.status.attack*(crit?this.status.critPower:1)*(shock?1.12:1)));
+    // A manual counter or finisher shares a fixed budget across all its blows.
+    let raw=fixed??Math.max(1,Math.round(power*this.status.attack*(crit?this.status.critPower:1)*(shock?1.12:1)));
     if(this.arena?.archive&&!this.arena.open){
       raw=Math.min(raw,e.hp-Math.ceil(e.max*.45));
       if(raw<=0)return;
@@ -349,8 +351,9 @@ export class Battle{
       trackDamage(this.phase,type,Math.min(e.hp-floor,raw),impact,crit);
     }
     e.hp-=raw;e.hurt=this.time+.088;
+    if(e.boss&&fixed==null)chargeBreak(this,e,raw);
     if(e.camp)e.camp.awake=true;
-    if(!dot){
+    if(!dot&&impact?.finishDamage==null){
       react(this,e,type,crit,impact,strikeHeight(e));
       if(!impact?.iceBreak&&!impact?.discipline)onContact(this,e,impact?.element??type,power,impact?.link);
       if(impact?.setArt==null&&!impact?.discipline&&!impact?.iceBreak)fistContact(this,e,crit);
@@ -374,6 +377,8 @@ export class Battle{
       }else if(!this.trial&&this.p.round===1&&this.info.map===9&&this.info.stage===10){
         // Keep the second phase playable even if the first strike was a critical hit.
         e.hp=Math.max(e.hp,e.max*.34);e.cast=null;e.rush=null;e.next=this.time+2.4;e.seal=this.time+2.05;e.burn=null;e.shocked=0;
+        // The story seal replaces any break already in progress.
+        e.brokenUntil=0;
         this.ally=true;this.hero.guard=this.time+2.6;this.hero.hp=this.status.max;
         this.cds[4]=0;
         this.notify('사저 소하  ·  지금이야, 연우야!',2.65);
@@ -382,7 +387,7 @@ export class Battle{
       }else if(!this.arena)this.notify(this.name+' 격노!',.9);
     }
     if(this.travel&&impact?.setArt==null&&!impact?.partner)travelContact(this,e,type,power,impact);
-    if(this.outfit&&impact?.riposte==null)setContact(this,e,crit,impact);
+    if(this.outfit&&fixed==null)setContact(this,e,crit,impact);
     if(e.hp>0)return;
     // A phase change can rescue a boss. Celebrate only a confirmed defeat,
     // keeping the running total when a flurry lands the last hit.
@@ -589,6 +594,8 @@ export class Battle{
   }
   request(i){
     if(this.state!=='fight'||(this.lane&&this.time<this.lane.entry))return;
+    if(this.lane?.finishing)return;
+    if(i===dashId&&startFinish(this))return;
     if(this.cds[i]>this.time){this.notify('아직 운기 중이에요',.65);return}
     if(i===dashId){
       const h=this.hero,stick=this.input;
@@ -808,6 +815,7 @@ export class Battle{
   }
   tick(dt){
     if(this.state!=='fight'&&this.state!=='clear')return;
+    if(this.lane?.finishing){stepFinish(this,dt);return}
     // Stop the poses on impact, but count elapsed time toward the active trial deadline.
     if(this.hold>1e-6){
       this.hold=Math.max(0,this.hold-dt);
@@ -871,6 +879,7 @@ export class Battle{
     }
     for(const e of this.mobs)if(e.hp>0&&(e.burn||e.frozen))updateElements(this,e);
     this.mobs=this.mobs.filter(e=>e.hp>0);
+    if(this.lane?.poise)stepBreak(this);
     for(const e of this.mobs){
       // Stagger the patrol steps of distant sleeping groups. Aggro, active
       // movement, damage and ability timers still run on the combat clock.

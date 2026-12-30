@@ -107,6 +107,7 @@ function release(g){
     e.camp=camp;e.next=g.time+.65;
     if(!g.trial&&g.p.round>=2)invade(g,e);
     g.second=false;g.boss=e;g.haveBoss=true;
+    if(!g.trial)l.poise={value:0,spent:false};
   }else{
     const regular=g.elite?(l.group===2?6:7):15;
     const cols=n<=10?4:Math.max(6,Math.ceil(n/6)),rows=Math.ceil(n/cols);
@@ -156,7 +157,7 @@ function laneClear(g){
 function bossStep(g,e,dt){
   const t=g.time,h=g.hero;
   e.moving=false;
-  if(g.bounty?.exposed>t||e.openUntil>t)return;
+  if(g.bounty?.exposed>t||e.openUntil>t||e.brokenUntil>t)return;
   if(e.cast){
     if(e.master||e.chief)advanceDuel(g,e);
     else advanceKeeper(g,e);

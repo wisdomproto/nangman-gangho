@@ -76,6 +76,8 @@
 #view:not(.portrait).onRoad #mission span{font-size:17px;word-break:keep-all}
 #view:not(.portrait).onRoad #chapter{top:8px}
 #view.short.onRoad #callout{top:189px;font-size:18px}
+#view.portrait.onRoad:has(#poise:not([hidden])) #callout{top:auto;bottom:311px}
+#view.short.onRoad:has(#poise:not([hidden])) #callout{bottom:264px}
 #view.short.onRoad #mission,#view.short.onRoad #bossWarning{top:26%;font-size:23px;padding:2px}
 #view.short.onRoad #mission strong{font-size:22px}
 #view.short.onRoad #skills{--icon:61px;gap:25px 10px}
@@ -269,3 +271,44 @@
 #view.short #dodgeCue[data-cue=success]{top:26%}
 #view:not(.portrait) #dodgeCue{left:15.5%;top:calc(25% + 53px);font-size:18px;min-width:185px}
 #view:not(.portrait) #dodgeCue[data-cue=success]{top:25%}
+
+/* Keep the countdown, HP and break progress in the same column. */
+#poise{margin:4px auto 0;width:210px;height:19px;border-color:#281932;background:#281932}
+#poise[hidden]{display:none}
+#poise i{transition:none;background:linear-gradient(#dbbbff,#9458e9 40%,#6330a7)}
+#poise b{font-size:15px;line-height:16px;color:#fff2ff;-webkit-text-stroke-color:#261131}
+#poise.broken{border-color:#68231a;box-shadow:0 0 8px #ffdf6f}
+#poise.broken i{background:linear-gradient(#fff9aa,#ffad22 45%,#f65516)}
+#dodgeCue[data-cue=finish]{
+  top:26%;min-width:280px;background:linear-gradient(115deg,#5f1527fa,#982819f7 60%,#641e25fc);
+  border-color:#ffe794;color:#ffeb93;box-shadow:0 0 19px #ff9e1e91;padding:9px 18px;gap:5px;
+}
+#dodgeCue[data-cue=finish] strong{font-size:24px}
+#dodgeCue[data-cue=finish] span{display:block;color:#fff9dd}
+#dodgeCue[data-cue=finish] i{height:6px;background:linear-gradient(90deg,#ffae32,#fff9ae var(--position),#481b22 var(--position))}
+#dodgeCue[data-cue=finish] i:before,#dodgeCue[data-cue=strike] i{display:none}
+#dodgeCue[data-cue=strike]{
+  top:26%;font-size:35px;letter-spacing:2px;white-space:nowrap;
+  padding:9px 32px;display:block;color:#fff2be;border:0;border-radius:0;box-shadow:none;
+  text-shadow:0 3px #2a122c,0 0 15px #ffa349;
+  background:linear-gradient(90deg,transparent,#160e24db 23% 77%,transparent);
+}
+#dodgeCue[data-cue=strike] strong:before,#dodgeCue[data-cue=strike] strong:after{
+  content:'◆';color:#ffcd69;font-size:14px;vertical-align:7px;margin:0 13px;
+}
+#view #dash[data-move] .pic{
+  border-color:#fffbbe;box-shadow:0 0 0 3px #f47812,0 0 0 5px #fff7aa,0 0 22px 10px #ff9a11;
+}
+#view #dash[data-move] :is(.shade,b){display:none}
+#view #dash[data-move] .caption{font-size:20px;color:#fff6a3;bottom:-16px;-webkit-text-stroke-color:#6b1b0a}
+#view #dash[data-move=finish]{transform:scale(1.14)}
+#view #dash[data-move=finish]:before{
+  content:'';position:absolute;inset:-8px;border:3px solid #fff6a2;border-radius:50%;pointer-events:none;
+}
+@media(prefers-reduced-motion:no-preference){
+  #view #dash[data-move=finish]:before{animation:finishReady .75s ease-out infinite}
+}
+@keyframes finishReady{from{opacity:1;transform:scale(.84)}to{opacity:0;transform:scale(1.28)}}
+#view.finishing :is(#roadControls,#combo,#actions,#callout){opacity:0;pointer-events:none}
+#view.short #dodgeCue:is([data-cue=finish],[data-cue=strike]){top:26%}
+#view:not(.portrait) #dodgeCue:is([data-cue=finish],[data-cue=strike]){left:50%;top:19%}

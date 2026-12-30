@@ -17,6 +17,7 @@ import {scrolls,journeyWeek} from './journey.js';
 import {tacticsMenu} from './tactics-ui.js';
 import {presetFor,rememberBattle} from './tactics.js';
 import {equipHD,previewHD,encounterHD} from './hd-effects.js';
+import {canFinish,breakSeconds,perfectBonus,finishRatio,finishers} from './guard-break.js';
 import {threat,onBeat,windowSeconds,counters,opening,exposure,counterRatio} from './riposte.js';
 import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
 import {friends,ranks,save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,reward,menuAlerts,fee} from './progress.js';
@@ -459,7 +460,44 @@ function arenaHud(g,intro){
 const dodgeCue=$('dodgeCue'),dashButton=$('dash');
 const exposurePercent=Math.round((exposure-1)*100);
 const dodgeTitle=dodgeCue.querySelector('strong'),dodgeHint=dodgeCue.querySelector('span');
+const poise=$('poise'),poiseBar=poise.querySelector('i'),poiseText=poise.querySelector('b');
+const dashPic=dashButton.querySelector('.pic'),dashCaption=dashButton.querySelector('.caption');
+function breakHud(g){
+  const meter=g.lane?.poise,f=g.lane?.finishing;
+  const visible=!!(meter&&g.state==='fight'&&(f||g.boss?.hp>0));
+  const ready=visible&&canFinish(g),active=!!f;
+  const mode=active?'strike':ready?'finish':'';
+  setHidden(poise,!visible);
+  if((dashButton.dataset.move||'')!==mode){
+    const move=finishers[g.p.path||0];
+    if(mode)dashButton.dataset.move=mode;
+    else delete dashButton.dataset.move;
+    dashPic.className='pic glyph g'+(mode?books[move.skill].icon:10);
+    write(dashCaption,mode?'마무리':'경공');
+    dashButton.title=mode?'마무리 일격 · '+move.name+' · Space':'경공 · Space';
+    dashButton.setAttribute('aria-label',dashButton.title);
+    view.classList.toggle('finishing',active);
+  }
+  if(!visible)return false;
+  const left=Math.max(0,(g.boss.brokenUntil??0)-g.time),open=left>0;
+  const seconds=(Math.ceil(left*10-1e-6)/10).toFixed(1)+'초';
+  const ratio=open?left/breakSeconds:meter.value;
+  poise.classList.toggle('broken',open);
+  poiseBar.style.width=(ratio*100)+'%';
+  write(poiseText,active?'마무리 일격':open?'무력화  '+seconds:'무력화  '+Math.floor(100*ratio)+'%');
+  if(!mode)return false;
+  if(dodgeCue.dataset.cue!==mode||dodgeCue.hidden){
+    dodgeCue.dataset.cue=mode;
+    delete dashButton.dataset.timing;
+    dodgeCue.hidden=false;
+    write(dodgeTitle,ready?'무력화! 마무리 일격':finishers[f.path].name);
+    write(dodgeHint,ready?'오른쪽 마무리 버튼을 누르세요':'');
+  }
+  if(ready)dodgeCue.style.setProperty('--position',ratio*100+'%');
+  return true;
+}
 function dodgeHud(g){
+  if(breakHud(g))return;
   const boss=g.boss,now=g.time;
   const open=!g.trial&&g.state==='fight'&&boss?.hp>0&&boss.openUntil>now&&!(boss.seal>now);
   const zone=threat(g),armed=g.lane?.dodge;
@@ -686,7 +724,7 @@ function hud(){
       (job.gold?' 금화 '+job.gold:'')+(job.xp?' 경험치 '+job.xp:'')+(job.dailyReminder?' 오늘 강호패 1개':' 소환석 '+job.stones)+(ready?' 보상 받기':''));
   }
   const lane=g.lane,stageNum=(map+1)+'-'+stage;
-  const danger=!!boss&&boss.hp>0;
+  const danger=!!boss&&(boss.hp>0||!!lane?.finishing);
   roadHud(g);
   const entry=campaignGate(p);
   write($('targetStage'),entry.locked?(entry.tower<entry.goal?'연무탑 '+entry.goal+'층 필요':'강호패 '+entry.seals+'/'+entry.need):stageNum+'  ·  '+timeLimit+'초');
@@ -707,9 +745,9 @@ function hud(){
     const left=g.total-g.kills;
     const held=p.huntLoot.kills,target=huntTarget(p);
     const done=task?g.kills+g.mobs.reduce((n,e)=>n+1-Math.max(0,e.hp/e.max),0):0;
-    $('progress').style.width=(task?done/g.total:vault?vault.hp/vault.max:danger?boss.hp/boss.max:lane?left/g.total:Math.min(1,held/target))*100+'%';
+    $('progress').style.width=(task?done/g.total:vault?vault.hp/vault.max:danger?Math.max(0,boss.hp)/boss.max:lane?left/g.total:Math.min(1,held/target))*100+'%';
     write($('objective'),task?(arena.mine?'채굴 ':'소탕 ')+g.kills+' / '+g.total:vault?'금고 '+Math.ceil(100*vault.hp/vault.max)+'% · 처치 '+g.kills+'/'+g.total:
-      arena?'고수 체력 '+Math.max(0,Math.ceil(100*boss.hp/boss.max))+'%':danger?Math.ceil(100*boss.hp/boss.max)+'%':lane?'남은 적  '+left+' / '+g.total:
+      arena?'고수 체력 '+Math.max(0,Math.ceil(100*boss.hp/boss.max))+'%':danger?Math.max(0,Math.ceil(100*boss.hp/boss.max))+'%':lane?'남은 적  '+left+' / '+g.total:
       canCollect(p.huntLoot)?'전리품 수령 가능':'전리품까지 '+(target-held).toLocaleString('ko-KR')+'명');
   }
   const combo=g.combo>1&&g.time-g.chain<=2.15?g.combo:0;
@@ -731,7 +769,7 @@ function hud(){
   controls.forEach(({el,shade,number,id:i,pair})=>{
     el.classList.toggle('linkFire',pair===pulse);
     if(i===-2)return;
-    const left=i<0?0:g.cds[i]-g.time,cool=left>0;
+    const left=i<0||i===dashId&&el.dataset.move?0:g.cds[i]-g.time,cool=left>0;
     const duration=i===dashId?s.dash:i<0?1:g.artDelay(i);
     el.classList.toggle('cool',cool);
     shade.style.setProperty('--s',clamp(1-left/duration,0,1)*360+'deg');
@@ -936,7 +974,7 @@ function pause(){
     foot(action('audio:music','배경음악 '+(p.sound&&p.music?'켬':'끔'),p.sound&&p.music?'green':'secondary')+
       action('audio:effects','효과음 '+(p.sound&&p.effects?'켬':'끔'),p.sound&&p.effects?'green':'secondary'))+
     hint('전장을 드래그해 이동해요. 자동 모드에선 손을 떼면 다시 적을 찾아가요.<br>수동 모드에서는 기본 공격만 자동으로 나가요.')+
-    (battle.lane&&!battle.trial&&battle.elite?hint('완벽 회피 · '+counters[p.path||0].name+'<br>공격 범위 안에서 게이지가 금빛이 될 때 경공을 누르세요. 자동 전투 중에도 직접 눌러야 해요.<br>마지막 '+windowSeconds+'초에 피하면 반격으로 보스 최대 체력의 '+Math.round(counterRatio*100)+'%를 깎고, '+opening+'초 동안 보스가 받는 피해가 '+exposurePercent+'% 늘어요.'):
+    (battle.lane&&!battle.trial&&battle.elite?hint('완벽 회피 · '+counters[p.path||0].name+'<br>공격 범위 안에서 게이지가 금빛이 될 때 경공을 누르세요. 자동 전투 중에도 직접 눌러야 해요.<br>마지막 '+windowSeconds+'초에 피하면 반격으로 보스 최대 체력의 '+Math.round(counterRatio*100)+'%를 깎고, '+opening+'초 동안 보스가 받는 피해가 '+exposurePercent+'% 늘어요.<br><br>무력화 · '+finishers[p.path||0].name+'<br>보스에게 피해를 주면 무력화가 쌓이고 완벽 회피로 '+Math.round(perfectBonus*100)+'%가 더 차요. 가득 차면 '+breakSeconds+'초간 경공 자리에 마무리 버튼이 나타나요. 누르면 보스 최대 체력의 '+Math.round(finishRatio*100)+'%만큼 피해를 줘요.'):
     battle.endless?arenaHint(battle.endless):battle.bounty?hint(remnants[battle.bounty.id].tip+'<br>약점을 공략하면 3.2초간 2.4배 피해를 줘요.'):battle.travel?hint('이번 여정에만 적용되는 효과예요.<br>'+battle.trial.picks.map(i=>scrolls[i].name+' · '+scrolls[i].text).join('<br>')):
     hint('현재 사냥 한도는 Lv.'+huntLevel(p)+'예요. 모아 둔 경험치와 전리품 경험치도 포함해요. '+nextHuntGate(p)+' 돌파 시 한도가 올라요.<br>임무와 연무탑에서는 한도를 넘어 경험치를 얻을 수 있어요.')+
     hint('적을 잡으면 경험치가 바로 쌓여요. 캐릭터에서 직접 레벨업을 눌러요.<br>기본 전장 전리품은 적 '+huntTarget(p).toLocaleString('ko-KR')+'명을 처치하면 열려요.')+

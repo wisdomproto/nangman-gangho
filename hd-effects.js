@@ -1,6 +1,8 @@
 import {atlas,loadArt,artUrl} from './actors.js';
 
 const packs={
+  finish0:['sweep'],finish1:['ink0','sweep'],
+  finish2:['crater','embers'],finish3:['bolt','blitz','nova'],
   ally1:['party-stream','curve','jade'],ally4:['party-stream','curve','petals','lotus'],
   ally5:['party-stream'],ally6:['party-lance','icebreak','sleet'],
   // Large set finishers and lessons use the same sheets in the menu and in battle.
@@ -57,7 +59,7 @@ const encounters={
   exam2:['inferno','wyrm','tiger','wildfire','meteor','jets'],
   exam3:['raven','blitz','bolt']
 };
-let equipped=[],preview=[],scene,region,companion,outfit,signature,opponent;
+let equipped=[],preview=[],scene,region,companion,outfit,signature,opponent,finisher;
 const requested=new Map();
 export function sheetColumns(name,count){
   if(name==='party-lance'||name==='party-stream'||name==='inferno'||name==='jets')return 2;
@@ -113,7 +115,7 @@ async function loadSheet(name,token){
 }
 function refresh(){
   if(typeof Image==='undefined')return;
-  const ids=[...equipped,...preview,companion,outfit,signature,opponent];
+  const ids=[...equipped,...preview,companion,outfit,signature,opponent,finisher];
   const wanted=new Set(ids.flatMap(id=>packs[id]||[]).concat(encounters[scene]||[],encounters[region]||[]));
   for(const name of requested.keys())if(!wanted.has(name)){
     requested.delete(name);
@@ -140,7 +142,9 @@ export function encounterHD(trial,g){
   let area=!trial&&g?.info?'region'+g.info.map:null;
   if(trial?.kind==='journey'&&trial.encounter==='raid')area='region'+trial.map;
   if(trial?.kind==='bounty'||(trial?.kind==='journey'&&trial.encounter==='chief'))area='chief'+trial.map;
-  if(key===scene&&area===region&&friend===companion&&gear===outfit&&secret===signature&&foe===opponent)return;
+  const last=!trial&&g?.lane?.stats&&g.info.stage%5===0?'finish'+(g.p.path||0):null;
+  if(key===scene&&area===region&&friend===companion&&gear===outfit&&secret===signature&&foe===opponent&&last===finisher)return;
+  finisher=last;
   companion=friend;outfit=gear;signature=secret;opponent=foe;
   scene=key;region=area;
   return refresh();

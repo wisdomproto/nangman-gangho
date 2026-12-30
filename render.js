@@ -16,6 +16,8 @@ import {drawWind} from './whirlwind.js';
 import {fingertip,drawRay} from './rays.js';
 import {handForm} from './forms.js';
 import {castMotion,riposteMotion} from './choreography.js';
+import {kneel} from './stances.js';
+import {drawFinish,finishView,brokenArt,stoop} from './guard-art.js';
 import {drawRiposte,drawRiposteHit,drawOpening} from './riposte-art.js';
 import {electric} from './elements.js';
 import {drawTranscend,drawVisage} from './transcendent-art.js';
@@ -443,6 +445,12 @@ function foe(c,e,t,lights){
     frames(c,'qi-currents',[2,0,1][e.eliteKind],phase*6,x,y-e.size*.42,e.size*1.48,e.size*1.4,.85,true);
   }
   figure(c,lights,x,base,e.size,e.size*.37,air,unit((e.hurt-t)/.088),ctx=>{
+    if(e.brokenUntil>t){
+      const tilt=stoop(e,t);
+      ctx.rotate(.147*tilt*side);
+      ctx.scale(1,1-.12*tilt);
+      if(tilt>.36&&kneel(ctx,atlas,e,side))return;
+    }
     if(e.master||e.chief){
       ctx.save();ctx.translate(pose.dx,-bob);ctx.rotate(pose.tilt);
       const painted=masterBody(ctx,e,side,special);
@@ -1695,7 +1703,8 @@ export function viewRect(g,w,h){
     const cx=gate?g.hero.x+clamp(lead,-vw*.35,vw*.35):g.camera.x;
     const x=cx-vw*.5+shake*Math.sin(t*172);
     const y=g.lane.midY-vh*(portrait?(gate?.505:.477):.56)+shake*Math.cos(t*148);
-    return {x,y,vw,vh};
+    const rect={x,y,vw,vh};
+    return g.lane.finishing?finishView(g.lane.finishing,rect):rect;
   }
   const reach=1+(g.hunt?.extra||0)/160;
   const zoom=Math.max(w/W,h/H,Math.min(w/530,h/615)/reach);
@@ -1769,6 +1778,11 @@ export function paint(canvas,map,g,w,h,view=null){
   else if(g.lane)laneScenery(c,g,x,y,vw,vh);
   else terrain(c,g.info.map,x,y,vw,vh);
   c.translate(-x,-y);
+  if(g.lane?.finishing){
+    c.imageSmoothingQuality='medium';
+    drawFinish(c,g,{x,y,vw,vh},foe,decal,lettering);
+    return;
+  }
   const lights=lamps(g);illuminate(c,lights);
   for(const f of g.fx){
     if(f.under&&!f.behindCaster)drawFx(c,f,t,g);
@@ -1880,7 +1894,8 @@ export function paint(canvas,map,g,w,h,view=null){
     else signature(c,z,t,g.reducedMotion);
   }
   if(g.lane?.riposte)drawRiposte(c,g,g.lane.riposte);
-  if(!g.reducedMotion)drawOpening(c,g.boss,t);
+  if(g.boss?.hp>0&&g.boss.brokenUntil>t)brokenArt(c,g.boss,t,g.reducedMotion);
+  else if(!g.reducedMotion)drawOpening(c,g.boss,t);
   // Keep the diving keeper visible through the ice / feather burst at landing.
   const boss=g.boss,dive=boss?.cast;
   if(boss?.hp>0&&dive?.signature==='keeper'&&dive.legs[0]?.height){

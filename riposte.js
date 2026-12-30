@@ -1,4 +1,5 @@
 import {clamp} from './terrain.js';
+import {chargeBreak} from './guard-break.js';
 import {dashId} from './codex.js';
 
 export const windowSeconds=.15;
@@ -23,7 +24,7 @@ export function damageZone(z,h){
 // The enemy may have several disjoint circles or a second, later stroke.
 export function threat(g){
   if(!g.lane||g.trial||g.state!=='fight'||!g.boss||g.boss.hp<=0||g.hero.hp<=0||
-    g.boss.seal>g.time||g.cds[dashId]>g.time||g.lane.dodge||g.boss.openUntil>g.time)return;
+    g.boss.seal>g.time||g.boss.brokenUntil>g.time||g.cds[dashId]>g.time||g.lane.dodge||g.boss.openUntil>g.time)return;
   let first;
   for(const z of g.lane.hazards){
     if(z.boss!==g.boss||z.hit||z.at>g.time||z.impact<=g.time||first&&first.impact<=z.impact)continue;
@@ -66,6 +67,7 @@ export function resolveDodge(g){
   if(e.cast===cast)e.cast=null;
   const h=g.hero,t=g.time,{path,origin}=d,{beats,cue}=counters[path];
   e.openUntil=t+opening;
+  chargeBreak(g,e,0,true);
   e.moving=false;
   e.next=Math.max(e.next,e.openUntil);
   l.bannerUntil=t;

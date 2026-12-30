@@ -232,6 +232,18 @@ export function regionalStance(e,t,atlas){
   return {...m,sheet,height,row:Math.floor(m.cell/6),frame:m.cell%6};
 }
 
+// Low recovery poses in each boss's own atlas. The last frame is not
+// always grounded (several keepers finish their last move in midair).
+const lowChief=[11,8,11,8,17,14,23,23,23,23],lowKeeper=[0,2,5,5,2,2,4,2,5,2];
+export function kneel(c,atlas,e,dir){
+  const chief=!!e.chief,i=chief?e.chief.map:e.region;
+  const sheet=chief?chiefStance(i):keeperStance(i);
+  if(!atlas[sheet])return false;
+  const n=(chief?lowChief:lowKeeper)[i];
+  drawStance(c,atlas,{sheet,height:(chief?chiefSize:keeperSize)[i],row:Math.floor(n/6),frame:n%6},e.size,dir);
+  return true;
+}
+
 // All sheets share the same sole anchor, including airborne cels.
 export function drawStance(c,atlas,m,size,dir){
   const img=atlas[m.sheet],w=img.width/6,h=w*288/352;

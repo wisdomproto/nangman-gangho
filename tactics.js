@@ -29,7 +29,7 @@ export function applyPlans(p,routes,gear,save){
 }
 
 const maxLogs=8;
-const validKey=new Set([...partnerKeys,...gearArts.map(a=>'set:'+a.id),...scrolls.flatMap((s,i)=>s.id==null?['journey:'+i]:[]),'basic','counter','riposte','tempest','ascend','moon','signature','career',
+const validKey=new Set([...partnerKeys,...gearArts.map(a=>'set:'+a.id),...scrolls.flatMap((s,i)=>s.id==null?['journey:'+i]:[]),'basic','counter','riposte','finisher','tempest','ascend','moon','signature','career',
   ...books.map((_,id)=>'art:'+id),...pairs.map(q=>'pair:'+q.id)]);
 const positive=v=>Number.isFinite(v)&&v>=0;
 function validPhase(s){

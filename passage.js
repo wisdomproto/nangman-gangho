@@ -80,7 +80,7 @@ export function drawPassage(canvas,profile,info,progress,reduced,scenery){
   c.globalAlpha=1-smooth((u-.77)/.12);
   shadow(c,0,0,37);c.translate(0,-jump);
   const turn=smooth((u-.47)/.17);
-  rider(c,profile.skin,profile.ride,u*1.54,-turn*Math.PI*.5,run*2.7+walk*1.25,!reduced);
+  rider(c,profile,profile.ride,u*1.54,-turn*Math.PI*.5,run*2.7+walk*1.25,!reduced);
   c.restore();
   for(let j=0;j<36;j++){
     const k=(u*1.46+j*.317)%1,drift=(j*83.45)%w;

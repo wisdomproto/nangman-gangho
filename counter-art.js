@@ -103,7 +103,7 @@ function body(c,s,v,alpha=1){
   if(alpha===1)shadow(c,p.x,p.y,33-p.air*.1);
   c.save();c.translate(p.x,p.y-p.air);c.globalAlpha*=alpha;
   c.scale(1.09,1.09);
-  rider(c,s.g.p.skin,4,s.t,p.face,0,false,p.m);c.restore();
+  rider(c,s.g.p,4,s.t,p.face,0,false,p.m);c.restore();
 }
 function enemy(c,s,x,y,phase,size,ghost=false){
   const {q,id,u}=s,b=q.boss,a=q.cast;

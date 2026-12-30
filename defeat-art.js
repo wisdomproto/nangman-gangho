@@ -256,7 +256,7 @@ function victor(c,g,q,p){
   shadow(c,x,y,31);
   c.save();c.translate(x,y-(far?28*arc(k):0));
   const motion=poseTrack(returns[q.path],0,q.quiet?2:p);
-  rider(c,g.p.skin,4,q.age,0,0,false,motion);c.restore();
+  rider(c,g.p,4,q.age,0,0,false,motion);c.restore();
 }
 function falling(c,b,q,m,alpha){
   c.save();c.globalAlpha*=alpha;

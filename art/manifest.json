@@ -338,6 +338,11 @@
     "sha256": "f2fbb60697c0edacd2662ef9447f7dc61e7ad446b055da319d3527d5af4dced7",
     "versioned": true
   },
+  "gauntlets.webp": {
+    "bytes": 641306,
+    "sha256": "4a91ce08e870af7967a3c13913b56f3724e712fc030a5a2c21936b230ae81e35",
+    "versioned": true
+  },
   "gear-crests.webp": {
     "bytes": 408032,
     "sha256": "4f2c9782d54636ea29e390fcbe9156260473014ebd1517d60a4dcbedd09bd4a6",
@@ -782,6 +787,11 @@
     "bytes": 677878,
     "sha256": "fe1dabe5605799c72cbae999361819f63932a637e951e73cd46a7d5e9c1bfae6"
   },
+  "mantles.webp": {
+    "bytes": 423182,
+    "sha256": "32deb5afbe0fb45d9b10ac356ccc7b0056426aaecdc303e36c0ccb0103417c00",
+    "versioned": true
+  },
   "master1.webp": {
     "bytes": 263956,
     "sha256": "b10a120a4c955c1b0e8ad81f3fe26f549e148ad163e76d15a78ff78356160e7d"
@@ -1010,6 +1020,11 @@
   "silk-bell.webp": {
     "bytes": 327776,
     "sha256": "7ad97d26bbae927de3471fb8fbb049ac060fa5798fe15a8c6203ad30d1a6c59c",
+    "versioned": true
+  },
+  "silk-flame.webp": {
+    "bytes": 490820,
+    "sha256": "8772372bf0fb7f9493a5c02d7d98f25064284a6a853c3e9e4701c2a1e23d07de",
     "versioned": true
   },
   "slam-jade.webp": {
@@ -1264,6 +1279,11 @@
   "vault.webp": {
     "bytes": 543084,
     "sha256": "96ce2bd4f6c0875117ee3eb429b746dbd792788f780b4856cf8b69c54a08f35b"
+  },
+  "vestments.webp": {
+    "bytes": 672004,
+    "sha256": "5f1d555fa0416f7bb96c3aca89423fe49936976a91f868209f1d5890f148442e",
+    "versioned": true
   },
   "whirlwind.webp": {
     "bytes": 119958,

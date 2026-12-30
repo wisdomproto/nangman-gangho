@@ -31,7 +31,7 @@ function paintBoard(content,p){
       c.save();c.translate(scene.width/2,scene.height*.86);c.scale(2.48,2.48);
       shadow(c,0,1,29);
       twinMantle(c,0,0,t,still);
-      rider(c,p.skin,4,t,Math.PI*.5);
+      rider(c,p,4,t,Math.PI*.5);
       c.restore();
     }
     if(!still)requestAnimationFrame(animate);

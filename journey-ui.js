@@ -158,7 +158,7 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back})
     const views=[...content.querySelectorAll('.trailChoice canvas')];
     const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const pose=document.createElement('canvas');pose.width=132;pose.height=134;
-    avatar(pose,p.skin,4,0,'skin');
+    avatar(pose,p,4,0,'skin');
     let last=-1;
     function animate(t){
       if(!views[0]?.isConnected||!views[0].getClientRects().length)return;

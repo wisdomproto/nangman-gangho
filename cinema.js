@@ -137,7 +137,7 @@ function paintShot(canvas,i,t,time,p){
     const a=time%2.1;
     c.save();c.translate(w/2-size*.47-pan*size*1.55,376);c.scale(size/80,size/80);
     shadow(c,0,0,29);
-    rider(c,p.skin,4,t,0,0,false,a<1.1&&time<4.4?{frame:a<.55?4:5,tilt:a<.55?-.12:.13}:null);
+    rider(c,p,4,t,0,0,false,a<1.1&&time<4.4?{frame:a<.55?4:5,tilt:a<.55?-.12:.13}:null);
     if(a>.42&&a<1.13)frames(c,'edge-flow',0,(a-.42)*7,36,-34,88,88,1);
     c.restore();
   }else if(i<5){
@@ -154,11 +154,11 @@ function paintShot(canvas,i,t,time,p){
       c.font='17px Jua';c.fillText('달이 뜨기 전에',0,14);
       c.fillStyle='#ac4029';c.fillText('소하',width*.32,46);c.restore();
     }
-  }else if(duel)encounter(c,time-22,p.skin);
+  }else if(duel)encounter(c,time-22,p);
   else if(i===8){
     c.save();c.translate(w/2,388);const k=Math.min(4,w/95);c.scale(k,k);
-    rider(c,p.skin,4,time,Math.PI/4);c.restore();
-  }else run(c,p.skin,4,w*(.18+.17*t),393,Math.min(3.1,w/110),t,Math.max(0,Math.sin((t-1.13)*3.1))*34);
+    rider(c,p,4,time,Math.PI/4);c.restore();
+  }else run(c,p,4,w*(.18+.17*t),393,Math.min(3.1,w/110),t,Math.max(0,Math.sin((t-1.13)*3.1))*34);
   petals(c,time);
   const fade=Math.max(0,1-3*Math.min(...[0,9,22,32.2,36.4,length].map(at=>Math.abs(time-at))));
   if(fade){

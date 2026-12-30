@@ -96,7 +96,7 @@ function actor(c,g,f,t,opacity=1,ghost=false){
   const m=poseTrack(tracks[f.path],face,t);
   if(!ghost)shadow(c,x,y,31-air*.125);
   c.save();c.translate(x,y-air);c.globalAlpha=opacity;
-  rider(c,g.p.skin,4,t,face,0,false,m);
+  rider(c,g.p,4,t,face,0,false,m);
   if(f.path===1&&!ghost&&t>.73&&t<.95){
     const v=(t-.73)/.22;
     streak(c,18-16*v,-29,.22,76,26,v);

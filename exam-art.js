@@ -53,8 +53,8 @@ export function examOpening(el,g){
   const x=161-244*(1-glide)+61*dash;
   aura(c,run,age,242,195,330);
   aura(c,run,age,718,195,330);
-  fighter(c,run,g.p.skin,age,x,291,3.06);
-  fighter(c,run,g.p.skin,age,960-x,291,3.06,true);
+  fighter(c,run,g.p,age,x,291,3.06);
+  fighter(c,run,g.p,age,960-x,291,3.06,true);
 }
 
 export function playExamResult(canvas,run,skin,win,sound){

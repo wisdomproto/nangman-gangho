@@ -23,7 +23,7 @@ function ascentLayers(){
     return tile;
   });
 }
-export function playAscension(canvas,skin,sound,manual=false){
+export function playAscension(canvas,skin,sound,manual=false,previous=skin){
   layers??=ascentLayers();
   const c=canvas.getContext('2d'),start=performance.now();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -46,7 +46,7 @@ export function playAscension(canvas,skin,sound,manual=false){
     stamp(2,292,625,180,.44+.35*gather,t*.04);
     c.save();c.translate(400,356-34*gather-18*flash+18*burst);
     const scale=2.76+.4*unfold;
-    c.scale(scale,scale);rider(c,skin,4,t,Math.PI/2);c.restore();
+    c.scale(scale,scale);rider(c,burst<.14?previous:skin,4,t,Math.PI/2);c.restore();
     stamp(3,231,220+576*unfold,210+410*unfold,flash);
     c.save();c.globalCompositeOperation='lighter';
     for(let i=0;i<52;i++){

@@ -1,3 +1,4 @@
+import {autoLook,restoreLook} from './attire.js';
 import {talismans,ownsTalisman,seedInvasion} from './invasion.js';
 import {readBest,seasonFor} from './endless-season.js';
 import {gearArts,setOwned,relics,isRelic,firstRelic} from './gear-arts.js';
@@ -53,7 +54,7 @@ export const nextHuntTarget=p=>huntTargets[Math.min(huntTargets.length-1,Math.fl
 export const huntTarget=p=>p.huntLoot.target??nextHuntTarget(p);
 const emptyHunt=()=>({kills:0,target:null,at:null,elapsed:0,carry:0,coins:0,xp:0,ore:0,stones:0});
 export function fresh(){
-  const player={encounters:readEncounters(),signature:null,signatureForms:{},rivalWins:0,step:0,round:1,level:1,xp:0,xpRemainder:0,coins:500,stones:1000,activities:ledger(),school:2,insight:0,skin:0,ride:4,auto:true,sound:true,music:true,effects:true,damageNumbers:true,screenShake:true,
+  const player={encounters:readEncounters(),signature:null,signatureForms:{},rivalWins:0,step:0,round:1,level:1,xp:0,xpRemainder:0,coins:500,stones:1000,activities:ledger(),school:2,insight:0,skin:0,look:autoLook,ride:4,auto:true,sound:true,music:true,effects:true,damageNumbers:true,screenShake:true,
     autoArts:techniques.map(()=>true),fieldKills:0,continuous:false,owned:books.map((_,i)=>Number(i===12||i===13)),pages:empty(books.length),bag:parts.map(bagRow),wear:empty(4),
     draws:0,summon:defaultSummon(),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
     optionTarget:'A',optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
@@ -125,6 +126,7 @@ export function restore(){
     const pending=p.activities.journey;
     if(pending?.event==='stage'&&pending.xp&&pending.goal>cleared(p))pending.xp=0;
     p.career=restoreCareer(prior);
+    restoreLook(p,prior);
     delete p.pathSeen;
     delete p.autoWear;
     // The old weapon slot applied to all three families. Preserve its levels once.

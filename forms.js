@@ -102,7 +102,8 @@ function diagonalCell(m){
   if(m.sheet==='kick'&&m.facing!==undefined)return 24;
   return -1;
 }
-export function drawForm(c,atlas,skin,x,base,size,dir,flip,m){
+export function drawForm(c,atlas,skin,x,base,size,dir,flip,m,paint=null){
+  const draw=(id,...args)=>paint?paint(id,...args):c.drawImage(...args);
   const row=m.aim?.row??rows[dir],peak=m.frame===6,stomp=m.sheet==='stomp';
   const diagonal=dir===1||dir===3?diagonalCell(m):-1;
   if(m.sheet==='pose'||diagonal>=0){
@@ -112,7 +113,7 @@ export function drawForm(c,atlas,skin,x,base,size,dir,flip,m){
       const w=pic.width/10,h=pic.height/11,span=size*280/234;
       const cell=diagonal>=0?80+diagonal:row*10+(m.frame>=10?40:0)+m.frame%10;
       c.save();c.translate(x,base);c.scale(flip,1);
-      c.drawImage(pic,cell%10*w,Math.floor(cell/10)*h,w,h,-span/2,-span*268/280,span,span);
+      draw(30+cell,pic,cell%10*w,Math.floor(cell/10)*h,w,h,-span/2,-span*268/280,span,span);
       c.restore();return true;
     }
     if(m.sheet==='pose')return false;
@@ -127,7 +128,7 @@ export function drawForm(c,atlas,skin,x,base,size,dir,flip,m){
     const scale=size/231;
     c.save();c.translate(x+forward*Math.cos(dir*Math.PI/4),base+forward*Math.sin(dir*Math.PI/4));
     c.scale(flip,1);c.rotate(!m.planted&&(row===0||row===2)?-.061*wind+.102*press:0);
-    c.drawImage(pic,col*cw,row*ch,cw,ch,-129*scale,-246*scale,cw*scale,ch*scale);
+    draw(207+row*2+m.frame,pic,col*cw,row*ch,cw,ch,-129*scale,-246*scale,cw*scale,ch*scale);
     c.restore();return true;
   }
   const kick=m.sheet==='kick';
@@ -139,7 +140,7 @@ export function drawForm(c,atlas,skin,x,base,size,dir,flip,m){
     const scale=size/331,k=unit((m.after+.012)/.155),b=Math.sin(k*Math.PI);
     const pivot=[145,171,143,142][row];
     c.save();c.translate(x,base-5*b);c.scale(flip,1);c.rotate(.075*(1-2*k));
-    c.drawImage(pic,skin*cw,row*ch,cw,ch,-pivot*scale,-345*scale,cw*scale,ch*scale);
+    draw(215+row,pic,skin*cw,row*ch,cw,ch,-pivot*scale,-345*scale,cw*scale,ch*scale);
     c.restore();return true;
   }
   const point=m.sheet==='point';
@@ -154,6 +155,6 @@ export function drawForm(c,atlas,skin,x,base,size,dir,flip,m){
   }
   const tilt=m.aim?0:(row===0||row===2)?-.043*lean+.054*forward:0;
   c.save();c.translate(x,base);c.scale(flip,1);c.rotate(tilt);
-  c.drawImage(pic,(peak?skin:m.frame)*cw,row*ch,cw,ch,-pivot*scale,-foot*scale,cw*scale,ch*scale);
+  draw(peak?219+row:(point?183:stomp?159:135)+row*6+m.frame,pic,(peak?skin:m.frame)*cw,row*ch,cw,ch,-pivot*scale,-foot*scale,cw*scale,ch*scale);
   c.restore();return true;
 }

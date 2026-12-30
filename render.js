@@ -1,3 +1,4 @@
+import {appearance} from './attire.js';
 import {captains} from './invasion.js';
 import {relayTitle} from './relay.js';
 import {honors} from './endless-season.js';
@@ -341,20 +342,24 @@ function hero(c,g,lights,visibility=0,solo=false){
     const age=t-act.at,after=act.strikeAt===undefined?age-act.wind:strikeAge(t-act.strikeAt);
     const k=ease(age/act.wind),force=ease((after+.056)/.102)*(1-ease((after-.032)/.21));
     const push=force*14-k*3*(1-unit(after/.2));
-    m={frame:after<-.026?4:after<.122?5:0,x:Math.cos(act.a)*push,y:Math.sin(act.a)*push-3*k+3*force,tilt:(-.07*k+.17*force)};
+    const path=g.p.path;
+    const gesture=path===2?{sheet:'pose',frame:after<-.026?0:after<.122?1:0}:
+      path===3?{sheet:'pose',frame:after<-.026?10:after<.122?3:2}:{frame:after<-.026?4:after<.122?5:0};
+    m={...gesture,x:Math.cos(act.a)*push,y:Math.sin(act.a)*push-3*k+3*force,tilt:(-.07*k+.17*force)};
   }
   const pose=recoilPose(h,t);
   const flash=unit((h.hurt-t)/.12)*((g.boss?.chief||g.boss?.master)?.51:1);
   const draw=ctx=>{
     ctx.translate(pose.dx,0);ctx.rotate(pose.tilt);ctx.scale(1+pose.squeeze,1-pose.squeeze);
-    rider(ctx,g.p.skin,g.p.ride,t,face,h.stride,h.moving,m);
+    rider(ctx,g.demoLook??g.p,g.p.ride,t,face,h.stride,h.moving,m,g.reducedMotion);
   };
   const air=pose.up+(m?.air||0);
   if(visibility){
     c.save();c.translate(h.x,h.y-air);c.globalAlpha*=visibility;draw(c);c.restore();
   }else figure(c,lights,h.x,h.y,112,32,air,flash,draw);
   if(solo)return;
-  const lift=Math.max(0,-(m?.y||0)-4)+(m?.air||0);
+  const realm=appearance(g.demoLook??g.p).rank;
+  const lift=Math.max(0,-(m?.y||0)-4)+(m?.air||0)+(realm===6?15:realm===5?7:0);
   line(c,h.x,h.y-(g.p.ride===4?84:115)-lift,53,5,h.hp/g.status.max,'#5bea7a');
   if((!g.lane||g.endless)&&!g.preview&&!visibility){
     const title=honors[g.p.endlessSeason?.title],name=g.p.relay?.title?relayTitle:title?.name??remnants[g.p.bounty?.title]?.title;
@@ -856,7 +861,7 @@ function rite(c,f,age,u,reduced){
       const d=size*step;
       c.save();c.translate(Math.cos(dir)*d,25+Math.sin(dir)*d);
       c.globalAlpha=.46*(1-lag/.15);
-      rider(c,f.skin,f.ride,f.at+lag,dir,0,false,{frame:4,tilt:.12});
+      rider(c,g.p,f.ride,f.at+lag,dir,0,false,{frame:4,tilt:.12});
       c.restore();
     }
     c.rotate(dir);
@@ -899,7 +904,7 @@ function rite(c,f,age,u,reduced){
       const dt=age-.108*(1-Math.sqrt(1-fraction));
       c.save();c.translate(Math.cos(dir)*size*fraction,25+Math.sin(dir)*size*fraction);
       c.globalAlpha=.46*unit(1-dt/.142);
-      rider(c,f.skin,f.ride,f.at+dt,dir,0,false,castMotion({state:f.action},f.at+.108*fraction));
+      rider(c,g.p,f.ride,f.at+dt,dir,0,false,castMotion({state:f.action},f.at+.108*fraction));
       c.restore();
     }
     c.rotate(dir);trail(c,'slip',u,size*.5,0,size*1.14,156);
@@ -1093,7 +1098,11 @@ function drawFx(c,f,t,g){
     return;
   }
   if(f.type==='cut'&&f.endX!==undefined){
-    swordArc(c,f,f.ride,f.dir,f.endX,f.endY-f.lift,a,!f.power);return;
+    if(!f.power&&(g.p.path===2||g.p.path===3)){
+      const fist=g.p.path===2;
+      burstArt(c,fist?'fire':'violet',f.endX,f.endY-f.lift,fist?79:88,unit(a/.225),.9);
+    }else swordArc(c,f,f.ride,f.dir,f.endX,f.endY-f.lift,a,!f.power);
+    return;
   }
   const stamp=(row,w,h,frame,x=0,y=0,alpha=fade)=>decal(c,x,y,w,h,'forces',4,row,frame,alpha);
   c.save();c.translate(f.x,f.y);
@@ -1306,7 +1315,7 @@ function drawFx(c,f,t,g){
     case 'blink':{
       if(!g.reducedMotion){
         c.save();c.globalAlpha=.44*(1-u)**2;
-        rider(c,f.skin,f.ride,f.at,f.dir,0,false,{frame:4,tilt:.12});
+        rider(c,g.p,f.ride,f.at,f.dir,0,false,{frame:4,tilt:.12});
         c.restore();
       }
       c.translate(0,-handHeight[f.ride]);

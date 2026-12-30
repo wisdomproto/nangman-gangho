@@ -49,7 +49,7 @@ export function bountyMenu({p,show,content,say,sound,save,refresh,launch,worksho
       <p class="lookTip">칭호는 기본 전장에서, 외형은 전투 중에 보여요.<br>전투력은 그대로예요.</p></div>`+foot(button('home','추적전으로')));
     const views=[...content.querySelectorAll('[data-aura]')];
     const pose=document.createElement('canvas');pose.width=132;pose.height=134;
-    avatar(pose,p.skin,4,0,'skin');
+    avatar(pose,p,4,0,'skin');
     const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
     let last=-100;
     function animate(t){

@@ -57,7 +57,7 @@ export function drawStand(canvas,p,map,time){
   c.save();c.translate(225,157);
   shadow(c,0,0,48);
   c.scale(p.ride===4?1.67:1.2,p.ride===4?1.67:1.2);
-  rider(c,p.skin,p.ride,time,Math.PI/4,time,true);
+  rider(c,p,p.ride,time,Math.PI/4,time,true);
   c.restore();
 }
 

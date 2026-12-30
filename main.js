@@ -1,3 +1,5 @@
+import {appearance,aspectArt,wearLook} from './attire.js';
+import {fittingRoom,fittingBody,fittingBar} from './attire-ui.js';
 import {invasionTitle,invasions,cursesFor,seedInvasion,talismans} from './invasion.js';
 import {partnerDemo} from './companion-demo.js';
 import {partners,choosePartner} from './companions.js';
@@ -295,11 +297,11 @@ function markGrowth(){
 }
 function refresh(){
   if(!ready)return;
-  avatar($('face'),p.skin,p.ride,0,'face');
+  avatar($('face'),p,p.ride,0,'face');
   battle?.refresh();
   if(battle){hud();markGrowth()}
   updateStart();
-  if($('menuFace'))avatar($('menuFace'),p.skin,p.ride,0,'face');
+  if($('menuFace'))avatar($('menuFace'),p,p.ride,0,'face');
   $('auto').classList.toggle('active',p.auto);
   $('auto').setAttribute('aria-pressed',String(p.auto));
   $('auto').textContent=p.auto?'자동':'수동';
@@ -663,7 +665,7 @@ function showBalance(el,amount){
 function hud(){
   setHidden($('openMap'),!p.showMap);
   const g=battle,{stage,map,act}=g.info,s=g.status,boss=g.boss;
-  write($('nickname'),skins[p.skin].face);
+  write($('nickname'),skins[appearance(p).skin].face);
   write($('lvl'),'Lv.'+p.level);write($('power'),'전투력 '+s.strength);
   write($('hpText'),g.hero.hp+' / '+s.max);
   $('hp').style.width=(g.hero.hp/s.max*100)+'%';
@@ -821,7 +823,7 @@ function show(mode,title,body,canClose=true){
   stopInput();modal=mode;preview=null;demoTick=null;repeatDemo=null;overlay.hidden=false;panel.dataset.pane=mode;
   setSection(mode);
   $('heading').textContent=title;$('close').hidden=!canClose;content.innerHTML=body;content.scrollTop=0;
-  if(mode==='dungeons')avatar(content.querySelector('.wayfarer'),p.skin,p.ride,0,'full',Math.PI*.5);
+  if(mode==='dungeons')avatar(content.querySelector('.wayfarer'),p,p.ride,0,'full',Math.PI*.5);
   if(scroll){
     const next=content.querySelector('.activityList');
     if(next?.dataset.list===list.dataset.list)next.scrollTop=scroll;
@@ -856,14 +858,23 @@ function gearTabs(mode){
   return '<div class="tabs modeTabs">'+list.map(([key,label])=>tab(key,label,key.split(':')[0]===mode)).join('')+'</div>';
 }
 function wardrobe(mode,retain=false){
-  if(!retain)draft={skin:p.skin,ride:p.ride};
-  const dressing=mode==='dress';
-  const labels=dressing?skins.map(s=>s.name):steeds;
-  const picks=labels.map((label,i)=>'<button class="pick '+(i===(dressing?draft.skin:draft.ride)?'selected':'')+'" data-do="look:'+i+'"><canvas width="180" height="160"></canvas>'+label+'</button>').join('');
-  const apply=battle?'꾸미기 적용':'이대로 출발';
-  show(mode,battle?'장비':'소협 꾸미기',gearTabs(mode)+'<div class="dress"><div><canvas class="preview" width="440" height="398"></canvas><h3>'+skins[draft.skin].name+' · '+steeds[draft.ride]+'</h3></div><div><div class="options">'+picks+'</div></div></div>'+foot(action('equip',apply,'green')));
-  preview=content.querySelector('.preview');
-  content.querySelectorAll('.pick canvas').forEach((can,i)=>avatar(can,dressing?i:draft.skin,dressing?draft.ride:i,0,dressing?'skin':'mount'));
+  if(!retain)draft={look:p.look,skin:p.skin,ride:p.ride};
+  const fitting={...p,...draft};
+  if(mode==='dress'){
+    show(mode,'소협 꾸미기',gearTabs(mode)+fittingBody+foot(fittingBar));
+    preview=fittingRoom(content,fitting,(id,confirm)=>{
+      if(!wearLook(fitting,id,()=>true))return false;
+      draft.look=fitting.look;draft.skin=fitting.skin;
+      if(confirm)command('equip');
+      return true;
+    },true);
+    return;
+  }
+  const picks=steeds.map((label,i)=>'<button class="pick '+(i===draft.ride?'selected':'')+'" data-do="look:'+i+'"><canvas width="180" height="160"></canvas>'+label+'</button>').join('');
+  show(mode,'소협 꾸미기',gearTabs(mode)+'<div class="dress"><div><canvas class="preview" width="440" height="398"></canvas><h3>'+appearance(fitting).name+' · '+steeds[draft.ride]+'</h3></div><div><div class="options">'+picks+'</div></div></div>'+foot(action('equip','이대로 출발','green')));
+  const canvas=content.querySelector('.preview');
+  preview=t=>avatar(canvas,fitting,draft.ride,t);
+  content.querySelectorAll('.pick canvas').forEach((can,i)=>avatar(can,fitting,i,0,'mount'));
 }
 const focusLine=(label,body)=>`<div class="focusLine"><span>${label}</span><span>${body}</span></div>`;
 function world(){
@@ -923,7 +934,7 @@ function setMenuOpen(open){
 function menuProfile(showReset=false){
   const {map,stage,act}=stageOf(p);
   return `<div class="menuProfile"><canvas id="menuFace" width="136" height="136" aria-hidden="true"></canvas>
-    <div><strong>${skins[p.skin].face} <span>Lv.${p.level}</span></strong>
+    <div><strong>${skins[appearance(p).skin].face} <span>Lv.${p.level}</span></strong>
     <small>${p.round}회차 · ${map+1}-${stage} ${act.name}</small></div>
     ${showReset?action('reset','진행 초기화','resetLink'):''}</div>`;
 }
@@ -942,10 +953,10 @@ function syncMenu(saved=true){
   $('menuError').hidden=saved;
 }
 function menuAvatar(){
-  const face=$('menuFace'),key=skins[p.skin].id;
-  const draw=()=>{if(face.isConnected)avatar(face,p.skin,p.ride,0,'face')};
+  const face=$('menuFace'),key=skins[appearance(p).skin].id;
+  const draw=()=>{if(face.isConnected)avatar(face,p,p.ride,0,'face')};
   if(atlas[key])draw();
-  else loadArt([key]).then(draw).catch(()=>{face.hidden=true});
+  else loadArt([key,...aspectArt]).then(draw).catch(()=>{face.hidden=true});
 }
 function gameMenu(){
   const option=(cmd,label,path,note='')=>`<button role="switch" data-do="${cmd}" aria-label="${label}"${note?' aria-description="'+note+'"':''}>
@@ -1037,7 +1048,7 @@ function scene(title,who,message,button,fn,extra='',loot=null,automatic=false){
   const can=content.querySelector('canvas');
   if(who==='소하 사저'||who==='마교주 단천악'){
     cell(can.getContext('2d'),'cast',who==='소하 사저'?0:3,0,148,278,260);
-  }else if(who==='연우'||who==='강호록')avatar(can,p.skin,p.ride,0,'skin');
+  }else if(who==='연우'||who==='강호록')avatar(can,p,p.ride,0,'skin');
   else{
     const e=battle.boss;
     cell(can.getContext('2d'),e?.sheet||'foes',e?.type??3,0,142,270,238);
@@ -1374,7 +1385,7 @@ function lost(){
 }
 function showLoss(report){
   const preset=p.battleLog[0]?.phases.at(-1).preset??p.preset;
-  show('defeat',report.heading,defeatBody(report,p.skin,lossChoices({...p,preset},report)));
+  show('defeat',report.heading,defeatBody(report,appearance(p).skin,lossChoices({...p,preset},report)));
   tactics.attach();
   if(report.kind==='gate'&&!battle.lane.revived){
     content.querySelector('.lossActions').insertAdjacentHTML('afterbegin',bonusButton('revive','부활 +10초'));
@@ -1566,11 +1577,15 @@ function command(key){
     case 'read':read(i);break;
     case 'dress':case 'ride':wardrobe(op,!!modal&&['dress','ride'].includes(modal));break;
     case 'look':
-      if(modal==='dress')draft.skin=i;else draft.ride=i;
+      if(modal!=='ride'||!steeds[i])return;
+      draft.ride=i;
       wardrobe(modal,true);break;
     case 'equip':
-      Object.assign(p,draft);save(p);close();
-      if(!battle)enter();else{loadForms(p.skin);say('꾸미기 적용 완료',1)}
+      if(!save({...p,...draft})){
+        content.querySelector('.foot button:last-child').textContent='저장 실패 · 다시 시도';return;
+      }
+      Object.assign(p,draft);close();
+      if(!battle)enter();else{loadForms(appearance(p).skin);say('꾸미기 적용 완료',1)}
       break;
   }
 }
@@ -1838,7 +1853,7 @@ function loop(now){
   if(!document.hidden){paintFlames(now,battle?.reducedMotion);paintIcons(now,battle?.reducedMotion)}
   if(demoTick&&!document.hidden)demoTick(dt);
   if(modal==='sparring'&&!document.hidden)hall.tick(dt);
-  if(preview)avatar(preview,draft.skin,draft.ride,now/1000);
+  if(preview)preview(now/1000);
   if(battle&&!document.hidden){
     if(modal==='story'&&storyCountdown>0){
       const before=Math.ceil(storyCountdown);
@@ -1903,8 +1918,8 @@ async function enter(fitting=false){
     lockPortrait();
     scoreFor(null);switchAudio(p);
   }
-  const skin=skins[p.skin].id,forms=formSheets(p.skin);
-  const list=fitting?[...skins.map(s=>s.id),'mounts']:ready?forms:[skin,...battleArt,...forms,'passgate','arenas','arena-arts','expeditions','expedition-items'];
+  const current=appearance(p),skin=skins[current.skin].id,forms=formSheets(current.skin);
+  const list=fitting?[...skins.map(s=>s.id),'mounts',...aspectArt]:ready?forms:[skin,...battleArt,...forms,'passgate','arenas','arena-arts','expeditions','expedition-items'];
   if(!fitting&&new URLSearchParams(location.search).has('intro'))list.push(foeSheet(0));
   if(!fitting)list.push(foeSheet(stageOf(p).map),foeArt(stageOf(p).map),'defeat');
   if(!ready||list.some(key=>!atlas[key])){

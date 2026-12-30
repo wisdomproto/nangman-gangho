@@ -318,7 +318,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       <div class="trialRecord"><span>${sweep?'열쇠 −1':elapsed+'초'}</span><span>남은 열쇠 ${p.activities.keys.archive}개</span></div>
       <div class="foot">${btn('dungeons:archive','돌아가기',true,'')}${btn('archive:'+grade+':'+id,'비급 선택')}</div>`);
     const stage=view.querySelector('#content .trialWon');
-    if(stage)playReveal(stage,'lesson',p.skin);
+    if(stage)playReveal(stage,'lesson',p);
   }
   function trialInfo(kind){
     dungeonOrigin=kind;
@@ -530,7 +530,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     if(auto)countdown={left:3,kind:d.kind,level:d.level,button:view.querySelector('[data-do="climb:'+d.kind+'"]')};
     sound(v?'goldClear':'towerClear');
     const stage=view.querySelector('#content .trialWon');
-    if(stage)playReveal(stage,d.kind,p.skin);
+    if(stage)playReveal(stage,d.kind,p);
   }
   function tickClear(dt){
     if(!countdown)return;

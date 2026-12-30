@@ -1,3 +1,5 @@
+import {appearance,autoLook,wearLook,jobLook} from './attire.js';
+import {fittingRoom,fittingBody,fittingBar} from './attire-ui.js';
 import {sameGear,gearFor,setPieces} from './gear-plans.js';
 import {presetFor} from './tactics.js';
 import {jewel,gearIcon,wearName} from './gear-plans-ui.js';
@@ -15,7 +17,7 @@ import {requirement} from './chapter-unlocks.js';
 import {rivals,signaturesOpen} from './rivals.js';
 import {pairs,activePairs,pairBadge,pairLevel,newPair,unlocked,changePair,maintainPairs,neededSlots} from './links.js';
 import {talismans,wearTalisman,ownsTalisman} from './invasion.js';
-import {canTemper,temperArt,tempered,temperCost,awakened,canAwaken,awakeningLevel,combatLevel,books,techniques,skins,steeds,isSupport,seekerId,fingerRay,sixSwords,sunStats} from './codex.js';
+import {canTemper,temperArt,tempered,temperCost,awakened,canAwaken,awakeningLevel,combatLevel,books,techniques,steeds,isSupport,seekerId,fingerRay,sixSwords,sunStats} from './codex.js';
 import {artRole,specialty,studyPaths,schoolNames,artScale,artRate} from './masters.js';
 import {statusText} from './elements.js';
 import {mainJob,dungeon} from './economy.js';
@@ -136,7 +138,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   let newLessons=[],replacing=[];
   let jobPath=1,jobTier=1,report=null;
   let bossPreview=null,fused=null,attribute=-1,beforeAscent=null;
-  let branch=0,bookView=0,portraitAt=-1,mount=p.ride,skin=p.skin,ally=p.friend||1,duetMode=0,viewing=false;
+  let branch=0,bookView=0,portraitAt=-1,mount=p.ride,fitting=null,ally=p.friend||1,duetMode=0,viewing=false;
   const dialogs=new Set(['talismans','gear','bossSet','bossPair','towerWeapon','autoWear','setStats','sets','art','source','rates','drawOptions','compare','forge','forgeHelp','merge',
     'guideInfo','ascended','exam','examEnd','examHelp','optionRates','autoOptions','fused','salvage','salvaged','collection','legacy','place','choose','learnable','links','pairPick']);
   const isDialog=key=>dialogs.has(key.split(':')[0]);
@@ -232,7 +234,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   function reset(){
     stopDrill();
     hideDialog();
-    stack=[];route='';back.hidden=true;pop.hidden=true;animated=null;viewing=false;
+    fitting=null;stack=[];route='';back.hidden=true;pop.hidden=true;animated=null;viewing=false;
     delete panel.dataset.school;delete panel.dataset.page;delete panel.dataset.branch;
   }
   function paintAvatar(canvas,t){
@@ -242,12 +244,11 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       cell(c,'cast',id,0,168,311,292);
     }else if(kind==='friend'){
       partnerPortrait(canvas,id);
-    }else if(kind==='skin')avatar(canvas,id,p.ride,t,'skin');
-    else if(kind==='mount')avatar(canvas,p.skin,id,t,'mount');
+    }else if(kind==='mount')avatar(canvas,p,id,t,'mount');
     else if(kind==='set'){
       const art=gearArts[id],pulse=fullSet(p.wear)===art?attunedAt:-Infinity;
-      avatar(canvas,p.skin,p.ride,t,'full',Math.PI/4,(c,front)=>setAura(c,art,0,0,t,front,pulse,reduced.matches));
-    }else avatar(canvas,kind==='outfit'?skin:p.skin,kind==='steed'?mount:p.ride,t,kind==='face'?'face':'full');
+      avatar(canvas,p,p.ride,t,'full',Math.PI/4,(c,front)=>setAura(c,art,0,0,t,front,pulse,reduced.matches));
+    }else avatar(canvas,p,kind==='steed'?mount:p.ride,t,kind==='face'?'face':'full');
   }
   function screen(section,title,top,center,foot='',classes=''){
     const page=`<div class="dojo ${classes}">${top?`<div class="pin">${top}</div>`:''}<div class="shelf">${center}</div>${foot?`<div class="rail">${foot}</div>`:''}</div>`;
@@ -268,6 +269,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   function sync(time){
     if(!viewing)return;
     if(route==='autoOptions'&&time)tickOptions(time);
+    if(route==='dress'&&time)fitting?.(time);
     if(animated&&time-portraitAt>=1/30){
       if(animated.offsetWidth)paintAvatar(animated,time);
       portraitAt=time;
@@ -393,8 +395,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
 
       case 'refund':refundDialog();break;
       case 'profile':profile();break;
-      case 'dress':dress(false);break;
-      case 'mount':dress(true);break;
+      case 'dress':outfits();break;
+      case 'mount':mounts();break;
       case 'friend':partner();break;
       case 'armory':armory();break;
       case 'talismans':relicBook();break;
@@ -437,7 +439,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   }
   function profile(){
     const s=stats(p);
-    const headshot=`<div class="landscape">${face('full','','animated')}<div><small>${titles[p.rank]} · ${pathTitle(p)}</small><h3>Lv.${p.level} 연우</h3>${skins[p.skin].name} · ${steeds[p.ride]}</div></div>`;
+    const headshot=`<div class="landscape">${face('full','','animated')}<div><small>${titles[p.rank]} · ${pathTitle(p)}</small><h3>Lv.${p.level} 연우</h3>${appearance(p).name} · ${steeds[p.ride]}</div></div>`;
     const fields=[['전투력',fmt(s.strength)],['사냥 경험치 한도','Lv.'+huntLevel(p)+' · '+nextHuntGate(p)+' 돌파 시 증가'],['최대 체력',fmt(s.max)],['기본 공격',fmt(Math.round(s.attack*28))],
       ['치명타 확률',pct(s.crit)],['치명타 피해',pct(s.critPower)],['피해 감소',pct(1-s.resist)],
       ['이동 속도',Math.round(s.speed)],['경공 재사용',Number(s.dash.toFixed(2))+'초'],
@@ -449,7 +451,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     if(p.friend)fields.push(['동행',friends[p.friend][0]]);
     screen('profile','소협 정보',headshot,block(fields.map(([n,v])=>line(n,v)).join(''))+
       note('모아 둔 경험치와 전리품 경험치도 사냥 한도에 포함돼요.<br>한도에 도달하면 임무와 연무탑에서 경험치를 얻어요.'),
-      row(go('dress','의상 바꾸기',true,'')+go('char:0','수련하러 가기')));
+      row(go('dress','외형 성장',true,'')+go('char:0','수련하러 가기')));
   }
   function helpLink(id,title){
     return '<button class="forgeHelp" data-menu="guideInfo:'+id+'" aria-label="'+title+' 도움말">?</button>';
@@ -483,11 +485,20 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     screen(['mount','friend'].includes(id)?'gear':'character',name+' 안내',summary,
       lines.map(text=>text.startsWith('<')?text:block(note(text))).join(''),row(go('back','확인')));
   }
-  function dress(ride){
-    const names=ride?steeds:skins.map(x=>x.name),idx=ride?mount:skin;
-    const worn=ride?p.ride:p.skin,stage=`<div class="gallery">${face(ride?'steed':'outfit','','animated')}<h3>${names[idx]} ${ride?helpLink('mount','탈것'):''}</h3></div>`;
-    const choices=`<div class="showGrid">${names.map((name,i)=>pick('try:'+i,face(ride?'mount':'skin',i)+name,i===idx,i===worn?'isOn':'')).join('')}</div>`;
-    screen(ride?'gear':'profile',ride?'탈것':'의상',stage,(ride?note('무료로 갈아탈 수 있어요. 이동 속도와 전투력은 그대로예요.'):'')+choices+row(go('outfit',idx===worn?'사용 중':ride?(idx===4?'내리기':'탑승 적용'):'의상 적용',idx!==worn)),ride?gearTabs(2):'');
+  function outfits(){
+    screen('profile','외형 성장','',fittingBody,fittingBar,'attire');
+    fitting=fittingRoom(body,p,id=>{
+      if(!wearLook(p,id,save)){info('저장 공간을 확인해 주세요');return false}
+      loadForms(appearance(p).skin).catch(()=>info('외형 동작을 다시 불러오세요.'));
+      refresh();sound('equip');
+      info(id===autoLook?'전직과 돌파에 맞춰 외형이 바뀌어요':appearance(p).name+' 고정 · 능력치는 그대로예요');
+      return true;
+    });
+  }
+  function mounts(){
+    const stage=`<div class="gallery">${face('steed','','animated')}<h3>${steeds[mount]} ${helpLink('mount','탈것')}</h3></div>`;
+    const choices=`<div class="showGrid">${steeds.map((name,i)=>pick('try:'+i,face('mount',i)+name,i===mount,i===p.ride?'isOn':'')).join('')}</div>`;
+    screen('gear','탈것',stage,note('무료로 갈아탈 수 있어요. 이동 속도와 전투력은 그대로예요.')+choices+row(go('outfit',mount===p.ride?'사용 중':mount===4?'내리기':'탑승 적용',mount!==p.ride)),gearTabs(2));
   }
   function character(i){
     const s=stats(p);
@@ -677,14 +688,16 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const gain=(name,a,b)=>line(name,fmt(a)+' <i>›</i> <b>'+fmt(b)+'</b>');
     const unlock=['','돌파 옵션 5개 개방','돌파 옵션 Lv.2 개방'][p.rank];
     const banner='경지 돌파';
+    const garment=jobLook(p.path,p.rank);
+    const gained='새 외형 · '+garment.name+(p.look===autoLook?' 착용':' 획득');
     const from=titles[p.rank-1],to=titles[p.rank];
     screen('character',banner,'',
       `<div class="ascendSky"><canvas width="800" height="430" class="ascentStage"></canvas>
         <div class="ascendTitle">${banner}</div>
         <div class="realmName">${from} <i>›</i> <b>${to}</b></div></div>`+
       block(gain('전투력',old.strength,now.strength)+gain('공격력',Math.round(old.attack*28),Math.round(now.attack*28))+gain('체력',old.max,now.max))+
-      (unlock?note(unlock):''),row(go('back','확인')),'realm');
-    playAscension(active().querySelector('.ascentStage'),p.skin,sound);
+      note(gained+(unlock?'<br>'+unlock:'')),row(go('back','확인')),'realm');
+    playAscension(active().querySelector('.ascentStage'),garment,sound,false,jobLook(p.path,p.rank-1));
   }
   function chooseExam(prefer=p.path||1){
     jobPath=prefer;jobTier=currentRank(p,jobPath);
@@ -713,6 +726,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     // Keep duel-only graphics out of field startup. Until they arrive the
     // standard teacher poses and the shared impact sheets remain available.
     loadDuel(jobPath).then(prepareSpirits).catch(()=>{});
+    loadForms(jobLook(jobPath,p.rank).skin).catch(()=>{});
     const s=examState(p,jobPath,jobTier),rank=schoolRank(p,jobPath);
     const style=discipline(jobPath,jobTier);
     const cards=[1,2,3].map(id=>{
@@ -776,13 +790,14 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const gains=line(run.target+' 격파',seconds+'초')+change+
       line('공격력 · 체력',(run.common?'공통 +'+run.common+'% · ':'')+s.school.weapon+' +10%');
     const style=discipline(run.path,run.rank);
-    const message=(p.path===run.path?'현재 직업 · '+pathTitle(p):'현재 '+pathTitle(p)+' · 시험 목록에서 '+run.title+' 전직 가능')+'<br>'+style.name+' · '+style.detail;
+    const newClothes=run.rank===1?jobLook(run.path,p.rank):null;
+    const message=(newClothes?'외형 개방 · '+newClothes.name+'<br>':'')+(p.path===run.path?'현재 직업 · '+pathTitle(p):'현재 '+pathTitle(p)+' · 시험 목록에서 '+run.title+' 전직 가능')+'<br>'+style.name+' · '+style.detail;
     const failure=win?'':stopped?'이전 단계는 유지돼요. 언제든 다시 도전하세요.':
       reason.startsWith('체력')?'사부가 무공을 준비하면 경공으로 피하세요.':
       reason.startsWith('시간')?'두목에게 강한 무공을 편성하고 시험 무기를 강화해 보세요.':'다시 도전할 수 있어요.';
     screen('character',title,'',result+(win?block(gains)+note(message):block(reason)+note(failure)),
       row(win?go('back','시험 목록'):go('back','시험 목록',true,'secondary')+go('retryExam','다시 도전')),'examDialog verdict');
-    playExamResult(active().querySelector('.examScene canvas'),run,p.skin,win,sound);
+    playExamResult(active().querySelector('.examScene canvas'),run,win&&newClothes?newClothes:appearance(p),win,sound);
   }
 
   function gearTabs(i){
@@ -1641,10 +1656,11 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         if(stack.at(-1)?.route==='legacy'){previous();return}
         navigate('legacy');return;
       case 'profile':case 'sets':case 'rates':case 'merge':case 'collection':case 'source':navigate(key);return;
-      case 'dress':skin=p.skin;navigate('dress');return;
-      case 'try':if(route==='mount')mount=i;else {skin=i;loadForms(i)}render();return;
+      case 'dress':navigate('dress');return;
+      case 'try':if(route==='mount'&&steeds[i]){mount=i;render()}return;
       case 'outfit':
-        if(route==='mount')p.ride=mount;else {p.skin=skin;loadForms(skin)}
+        if(route!=='mount')return;
+        p.ride=mount;
         commit('꾸미기 적용 완료');return;
       case 'levelUp':{
         const oldLevel=drawLevel(p);
@@ -1743,7 +1759,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       case 'path':
         if(!licensed(p,i)||p.path===i)return;
         if(!commitCareer(p,{...p,path:i})){info('전직을 저장할 수 없어요');return}
-        refresh();render();sound('up');info(pathTitle(p)+' 전직 완료');return;
+        refresh();render();sound('up');info(pathTitle(p)+' 전직 · '+appearance(p).name+(p.look===autoLook?' 착용':' 고정 중'));return;
       case 'talismans':if(p.round>=2)navigate(key);return;
       case 'wearRelic':{
         if(route!=='talismans')return;

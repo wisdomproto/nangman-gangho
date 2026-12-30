@@ -10,7 +10,7 @@ function image(c,g,a,t,p,opacity){
   const m=riposteMotion(a,t);
   c.save();c.translate(p.x,p.y);
   c.globalAlpha=opacity;
-  rider(c,g.p.skin,g.p.ride,t,m.facing,0,false,m);
+  rider(c,g.p,g.p.ride,t,m.facing,0,false,m);
   c.restore();
 }
 function illusion(c,g,a,t){

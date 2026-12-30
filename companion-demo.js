@@ -1,3 +1,4 @@
+import {appearance} from './attire.js';
 import {trainingMatch,hz} from './training.js';
 import {fresh} from './progress.js';
 import {paint} from './render.js';
@@ -12,6 +13,7 @@ export function partnerScene(profile,id,duet){
   p.encounters.found=['spirit'];p.encounters.done=['spirit'];
   if(duet)p.bonds[id]=bondGoals.at(-1);
   const match=trainingMatch(p,0,'pack'),g=match.game;
+  g.demoLook=appearance(profile);
   g.trial.refill=null;g.partnerPreview=true;g.p.auto=false;g.cooldown=Infinity;
   const offsets=[[105,0],[162,-38],[180,33],[218,0]];
   g.mobs.length=offsets.length;

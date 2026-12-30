@@ -1,3 +1,4 @@
+import {appearance} from './attire.js';
 import {trainingMatch,hz} from './training.js';
 import {fresh} from './progress.js';
 import {paint} from './render.js';
@@ -11,6 +12,7 @@ export function setScene(profile,id){
   p.wear.fill(id);
   for(const row of p.bag)row[id]=1;
   const match=trainingMatch(p,0,'pack'),g=match.game;
+  g.demoLook=appearance(profile);
   const art=g.outfit.art;
   g.trial.refill=null;g.p.auto=false;g.cooldown=Infinity;
   g.mobs.length=5;

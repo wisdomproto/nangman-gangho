@@ -13,6 +13,8 @@ import {createBounty,bountyDodge,vulnerability,stepBounty} from './bounty-combat
 import {ascendedCast,stepIntruder} from './endless-powers.js';
 import {advanceEndless,refillEndless,endlessKill,crowdBins,neighbors} from './endless.js';
 import {arenaFoe,updateArena} from './arena.js';
+import {hasTranscendence} from './transcend.js';
+import {inferno} from './transcendent-combat.js';
 import {sunBursts} from './nine-suns.js';
 import {artForm,paths} from './awakening.js';
 import {launchDragon,stepDragon} from './dragon.js';
@@ -161,7 +163,9 @@ export class Battle{
   stance(id,target,dir,wind,delay){
     const h=this.hero,at=this.time,art=techniques[id],hold=art?.hold||0;
     const link=this.links.find(pair=>pair.id===id);
-    const action=h.state={at,wind,id,a:dir,hold,target,link,form:artForm(this.loadout,id)};
+    const transcendent=this.preview&&this.previewAscent!==undefined?
+      this.previewAscent===id:hasTranscendence(this.loadout,id);
+    const action=h.state={at,wind,id,a:dir,hold,target,link,transcendent,form:artForm(this.loadout,id)};
     if(link)this.event(wind,()=>{
       if(!action.cancelled)this.linkPulse={pair:link,at:this.time};
     });
@@ -179,7 +183,7 @@ export class Battle{
       const blessing=this.travel&&this.trial.picks.find(k=>scrolls[k].id===id);
       const title=blessing!=null?'강호행 · '+scrolls[blessing].name:paths[id]?.[action.form]?.[0]??books[id].name;
       const star=awakened(this.p,id,tier(this.p,id))&&this.trial?.unawakened!==id?'✦ ':'';
-      this.visual('name',h,Math.max(.74,wind+.34),{txt:(this.style?.repeating?'환술 · ':'')+star+(link?.name??title),action});
+      this.visual('name',h,Math.max(.74,wind+.34),{txt:(this.style?.repeating?'환술 · ':'')+(action.transcendent?'초월 · ':star)+(link?.name??title),action});
     }
     this.cooldown=at+wind+Math.max(hold,delay);
     setCast(this,action);
@@ -559,6 +563,7 @@ export class Battle{
           sun.pulses.push(this.time);
           // Test the positions after heat knockback. Each sun gets its own
           // hit and crit roll. Displacement starts after all nine checks.
+          if(action.transcendent)inferno(this,action,sun.bursts,blastRadius,art.power*mult);
           for(const burst of sun.bursts){
             for(const e of this.mobs){
               if(e.hp<=0||dist(e,burst)>blastRadius+e.r)continue;

@@ -2,6 +2,7 @@ import {radiusFactor,directFactor} from './awakening.js';
 import {solarBite} from './links.js';
 import {arts} from './codex.js';
 import {dragonPose,trackDragon,releaseTime} from './dragon-rig.js';
+import {pursuitCamp} from './transcendent-combat.js';
 import {palmAnchor} from './forms.js';
 
 const unit=v=>Math.max(0,Math.min(1,v));
@@ -14,6 +15,15 @@ const fx='dragon-burst';
 const ahead=(p,a,d)=>({x:p.x+d*Math.cos(a),y:p.y+d*Math.sin(a)});
 const viable=(g,f,e)=>e&&e.hp>0&&!(e.seal>g.time)&&e.camp===f.camp&&g.mobs.includes(e);
 function quarry(g,f){
+  if(f.converge)f.camp=pursuitCamp(g,f.camp,f.origin,655);
+  if(f.converge&&f.pass===3){
+    const pack=f.converge;
+    if(!viable(g,f,pack.mark)||gap(f.origin,pack.mark)>745){
+      pack.mark=g.mobs.filter(e=>viable(g,f,e)&&gap(f.origin,e)<=745)
+        .sort((a,b)=>Number(!!b.boss)-Number(!!a.boss)||b.hp-a.hp)[0];
+    }
+    return pack.mark;
+  }
   let chosen,best=-Infinity;
   for(const e of g.mobs){
     if(!viable(g,f,e)||gap(f.origin,e)>745||gap(f,e)>836)continue;
@@ -60,11 +70,16 @@ function dive(f,to,time,reroute=false){
     c2=d<130?ahead(to,f.dir+side*1.99,reach*1.21):
       ahead(to,f.dir+side*1.42,reach*.84);
   }
-  f.leg={from,c1,c2,start:time,end};
+  if(f.converge&&f.pass===3){
+    const bearing=f.heading+Math.PI+f.wing*2.094;
+    const bend=ahead(to,bearing+.88,310);
+    f.leg={from,c1:bend,c2:ahead(to,bearing,308),start:time,end:Math.max(time+.24,f.converge.end)};
+  }else f.leg={from,c1,c2,start:time,end};
 }
 
 export function launchDragon(g,origin,action,hit){
   const dir=action.a,team=[];
+  const converge=action.transcendent?{end:g.time+3.48,mark:null}:null;
   action.releaseAt=g.time;
   const palm=palmAnchor(dir,g.p.ride,1);
   const wave=g.lane?.group,camp=action.target.camp;
@@ -72,7 +87,7 @@ export function launchDragon(g,origin,action,hit){
     if(g.state!=='fight'||wave!==g.lane?.group)return;
     for(const wing of wings){
       const start={x:origin.x+palm.x,y:origin.y+palm.y,s:0};
-      const f=g.visual('dragon',origin,4.05,{dir,heading:dir,origin,wing,team,pass:0,visited:new Set(),
+      const f=g.visual('dragon',origin,converge?5:4.05,{converge:surge?null:converge,dir,heading:dir,origin,wing,team,pass:0,visited:new Set(),
         hit,form:action.form,solar:!!action.link,group:wave,camp,start,path:[start],palm,travel:0,surge});
       const enemy=action.form!=='focus'&&!wing&&viable(g,f,action.target)?action.target:quarry(g,f);
       if(!enemy){f.done=true;continue}
@@ -91,7 +106,7 @@ export function stepDragon(g,f,dt,strikeHeight){
   if(f.impactAt!==undefined){trackDragon(f,g.time,g.reducedMotion);return}
   if(!viable(g,f,f.target)){
     const next=quarry(g,f);
-    if(!next||g.time-f.at>3.22){
+    if(!next||g.time-f.at>(f.converge?3.56:3.22)){
       if(!f.progress){f.done=true;return}
       f.withdraw=true;f.impactAt=g.time;f.duration=g.time-f.at+.36;return;
     }
@@ -107,13 +122,13 @@ export function stepDragon(g,f,dt,strikeHeight){
   f.x=x;f.y=y;f.travel+=d;f.progress=k;f.lift=strikeHeight(e);
   if(k<1){trackDragon(f,g.time,g.reducedMotion);return}
   const art=arts[4],first=!f.wing&&!f.pass;
-  const final=f.pass===2||g.time-f.at>=3.18;
+  const final=f.converge?f.pass===3:f.pass===2||g.time-f.at>=3.18;
   f.visited.add(e);f.biteAt=g.time;
   if(final){f.impactAt=g.time;f.duration=g.time-f.at+.51}
   trackDragon(f,g.time,g.reducedMotion);
   const tight=f.form==='focus',wide=f.form==='sweep';
   const radius=(first?art.radius:final?237:160)*radiusFactor(4,f.form);
-  const power=first?art.power:art.power/(f.surge?5:4),splash=wide?.83:.61;
+  const power=first?art.power:final&&f.converge?art.power*.44:art.power/(f.surge?5:4),splash=wide?.83:.61;
   const center={x,y};
   const opening=first&&wide?new Set():null;
   for(const other of g.mobs){
@@ -137,6 +152,10 @@ export function stepDragon(g,f,dt,strikeHeight){
       }
     });
   }
+  if(final&&f.converge&&!f.converge.burst){
+    f.converge.burst=true;
+    g.visual('transcend',center,.68,{kind:'gold',group:f.group});
+  }
   if(final&&tight)g.visual('dragonBurst',center,.43,{lift:f.lift,size:275});
   if(final&&f.solar)solarBite(g,center,f);
   g.visual('dragonWave',center,opening?.34:first?.56:.39,{radius:opening?radius*.52:radius,lift:f.lift,under:true});
@@ -144,7 +163,13 @@ export function stepDragon(g,f,dt,strikeHeight){
     g.visual('dragonBurst',center,first?.47:.34,{lift:f.lift,size:first?342:204});
     f.pass++;
     const next=quarry(g,f);
-    if(next)dive(f,next,g.time);
+    if(next){
+      dive(f,next,g.time);
+      if(f.converge&&f.pass===3&&!f.converge.gather){
+        f.converge.gather=true;
+        g.visual('transcend',next,f.converge.end-g.time,{kind:'gather',group:f.group,pack:f.converge});
+      }
+    }
     else {
       if(f.solar)solarBite(g,center,f);
       f.withdraw=true;f.impactAt=g.time;f.duration=g.time-f.at+.36;

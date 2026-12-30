@@ -17,6 +17,7 @@ import {fingertip,drawRay} from './rays.js';
 import {handForm} from './forms.js';
 import {castMotion} from './choreography.js';
 import {electric} from './elements.js';
+import {drawTranscend} from './transcendent-art.js';
 import {sheets,spiritSheet,flightLift,whiteTiger,drawSpirit,wake,cutMotion} from './technique-effects.js';
 import {burstArt,scatter,storm,frames} from './impact-art.js';
 import {drawDamage,prepareDigits} from './damage-art.js';
@@ -1078,6 +1079,7 @@ function drawFx(c,f,t,g){
   const stamp=(row,w,h,frame,x=0,y=0,alpha=fade)=>decal(c,x,y,w,h,'forces',4,row,frame,alpha);
   c.save();c.translate(f.x,f.y);
   switch(f.type){
+    case 'transcend':drawTranscend(c,f,a,u,g,decal);break;
     case 'rage':case 'ascend':case 'starCut':drawPower(c,f,u,g.reducedMotion,decal);break;
     case 'tempest':drawTempest(c,a,g.reducedMotion,decal);break;
     case 'setBurst':drawSetBurst(c,f,a,u,decal,g.reducedMotion);break;

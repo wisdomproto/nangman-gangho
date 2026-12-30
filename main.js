@@ -57,6 +57,9 @@ import {nextUnlock,unlockMessage,queueUnlock,readTour,unlocks as chapterFeatures
 import {rivals,signaturesOpen} from './rivals.js';
 import {loadRival,portraitRival} from './rival-art.js';
 import {castSignature} from './signature.js';
+import {prepareLord} from './transcendent-art.js';
+import {hasTranscendence} from './transcend.js';
+import {motionIcon,mountIcons,paintIcons} from './transcendent-icons.js';
 import {mountFlames,paintFlames} from './link-flame.js';
 import {pairs,pairBadge} from './links.js';
 import {trainingHall} from './training-ui.js';
@@ -362,8 +365,9 @@ function orderSpells(){
     const pair=battle.links[pairIndex];
     const charm=battle.travel&&battle.trial.picks.find(k=>scrolls[k].id===id);
     entry.el.classList.toggle('journeyArt',charm!=null);
-    if(id===entry.id&&entry.charm===charm&&entry.pair===pair&&entry.pairIndex===pairIndex)return;
-    entry.charm=charm;entry.pair=pair;entry.pairIndex=pairIndex;
+    const exalted=hasTranscendence(battle.loadout,id);
+    if(exalted===entry.exalted&&id===entry.id&&entry.charm===charm&&entry.pair===pair&&entry.pairIndex===pairIndex)return;
+    entry.exalted=exalted;entry.charm=charm;entry.pair=pair;entry.pairIndex=pairIndex;
     entry.el.querySelector('.pairBadge')?.remove();
     entry.el.querySelector('.pairFlame')?.remove();
     if(pair&&pair.id===id){
@@ -380,10 +384,12 @@ function orderSpells(){
     el.classList.toggle('empty',!b);
     el.classList.toggle('locked',locked);el.disabled=locked;
     if(locked)write(entry.number,'Lv.'+slotLevels[k]);
+    el.querySelector('.pic').innerHTML=exalted?motionIcon(id):'';
+    if(exalted)el.setAttribute('aria-label','초월 · '+el.getAttribute('aria-label'));
     el.querySelector('.pic').className=b?'pic glyph g'+b.icon:'pic blankIcon';
     el.querySelector('.caption').textContent=b?.name||'';
   });
-  if(changed){mountFlames($('skills'));equipHD(deck(battle.loadout).slice(0,count))}
+  if(changed){mountIcons($('skills'));mountFlames($('skills'));equipHD(deck(battle.loadout).slice(0,count))}
 }
 function meterHud(g){
   const rail=$('timingRail'),a=g.arena;
@@ -1629,7 +1635,7 @@ function loop(now){
   // Allow a slow field frame to catch up without changing the fixed tick or
   // advancing the game through a suspended tab. Trials keep their real deadline.
   const dt=Math.min(battle?.lane&&!battle.endless?battle.lane.span+5:.2,Math.max(0,(now-lastTime)/1000));lastTime=now;
-  if(!document.hidden)paintFlames(now,battle?.reducedMotion);
+  if(!document.hidden){paintFlames(now,battle?.reducedMotion);paintIcons(now,battle?.reducedMotion)}
   if(demoTick&&!document.hidden)demoTick(dt);
   if(modal==='sparring'&&!document.hidden)hall.tick(dt);
   if(preview)avatar(preview,draft.skin,draft.ride,now/1000);
@@ -1720,6 +1726,7 @@ async function enter(fitting=false){
       const effects=!fitting&&!ready;
       // Decode alongside the base artwork. Optional HD files must never
       // hold up a slow connection or keep a player out of combat.
+      if(effects&&hasTranscendence(p,50)&&p.decks.some(d=>d.includes(50)))prepareLord();
       const hdReady=effects&&Promise.all([
         equipHD(deck({...p,preset:presetFor(p,'hunt')}).slice(0,openSlots(p))),
         encounterHD(null,{p,info:stageOf(p)})

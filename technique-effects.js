@@ -2,6 +2,7 @@ import {shatter} from './elements.js';
 import {bladeWind,quake,openingLink,starFall} from './links.js';
 import {launchWind} from './whirlwind.js';
 import {directFactor} from './awakening.js';
+import {skyBlades,apparition,crush,pursuitCamp} from './transcendent-combat.js';
 import {erupt} from './rupture.js';
 import {summon} from './volley.js';
 import {techniques,slamFlight} from './codex.js';
@@ -166,10 +167,10 @@ export function castArt(g,id,target){
     for(const e of g.mobs)if(distance(p,e)<=radius+.5*e.r&&strike(e,p,impact))n++;
     return n;
   };
-  const nearest=(p,reach,avoid=null)=>{
+  const nearest=(p,reach,avoid=null,camp=target.camp)=>{
     let next,best=Infinity;
     for(const e of g.mobs){
-      if(e.hp<=0||e.seal>g.time||e.camp!==target.camp||avoid?.has(e))continue;
+      if(e.hp<=0||e.seal>g.time||e.camp!==camp||avoid?.has(e))continue;
       const d=distance(p,e);
       if(d<best&&d<=reach+e.r){next=e;best=d}
     }
@@ -211,13 +212,17 @@ export function castArt(g,id,target){
     fn(0);
     for(let i=1;i<count;i++)later(i*period,()=>fn(i));
   };
+  if(id===50&&act.transcendent)apparition(g,act);
   const fan=id===48?summon(g,act,art,disc):null;
   const link=(from,to,row,duration)=>g.visual('current',{x:(from.x+to.x)/2,y:(from.y+to.y)/2},duration,
     {dir:angle(from,to),len:distance(from,to),row,under:row===0});
   later(art.wind,()=>{
     if(act.cancelled)return;
-    const start=point(h),enemy=alive(g,target)?target:nearest(h,art.range);
-    if(!enemy&&canPursue(id)){if(fan)fan.done=true;return}
+    const start=point(h);
+    const raining=fan&&act.transcendent;
+    const camp=raining?pursuitCamp(g,target.camp,start,art.range):target.camp;
+    const enemy=alive(g,target)?target:nearest(h,art.range,null,camp);
+    if(!enemy&&canPursue(id)&&!raining){if(fan)fan.done=true;return}
     const p=point(enemy||target),a=angle(start,p),side=a+Math.PI/2;
     act.releaseAt=g.time;
     act.facing=a;
@@ -621,9 +626,13 @@ export function castArt(g,id,target){
           disc(p,r*(.34+.22*j),{core:j===0,last:true});
         }));break;
       case 48:
-        fan.release(enemy);break;
+        if(enemy)fan.release(enemy);else fan.done=true;
+        if(act.transcendent)skyBlades(g,act,start,base);
+        break;
       case 50:
-        erupt(g,start,a,art,strike,later,act.form,enemy);break;
+        erupt(g,start,a,art,strike,later,act.form,enemy);
+        if(act.transcendent)crush(g,act,start,base);
+        break;
       case 52:{
         const dest=offset(start,a,distance(start,p)+55);
         g.contain(dest);

@@ -7,7 +7,8 @@ const turn=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 // One independently steered projectile for each blade in the three ranks.
 // The same positions are sampled by both the summon and the flight renderer.
 function summon(g,act,art,disc){
-  const h=g.hero,wave=g.lane?.group,camp=act.target.camp,blades=[];
+  const h=g.hero,wave=g.lane?.group,blades=[];
+  let camp=act.target.camp;
   const focused=act.form==='focus',sweep=act.form==='sweep';
   // Capture a single quarry for the whole salvo. Retarget only when it leaves play.
   let mark;
@@ -26,6 +27,7 @@ function summon(g,act,art,disc){
   }
   const active=e=>e.hp>0&&!(e.seal>g.time)&&e.camp===camp&&distance(fan,e)<=art.range+e.r;
   fan.release=enemy=>{
+    if(act.transcendent)camp=enemy.camp;
     const list=g.mobs.filter(active).sort((a,b)=>distance(a,enemy)-distance(b,enemy));
     if(!list.length){fan.done=true;return}
     act.releaseAt=g.time;

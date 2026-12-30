@@ -1,3 +1,4 @@
+import {refract} from './transcendent-combat.js';
 import {iceBlast,thunderChain} from './links.js';
 import {techniques,sixSwords,fingerRay} from './codex.js';
 import {burstArt} from './impact-art.js';
@@ -74,6 +75,7 @@ function castRays(g,id,target){
         speed:art.speed,width:art.width,power,front:0,hit:new Set()});
     };
     fire(0);
+    if(action.transcendent)refract(g,action,ray,art,power);
     for(let i=1;i<art.pulses;i++)g.event(i*art.interval,()=>fire(i));
   });
 }

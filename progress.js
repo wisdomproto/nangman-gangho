@@ -19,6 +19,7 @@ import {emptyCareer,restoreCareer,paths,examState,careerRun,cleared} from './car
 export {paths,cleared};
 export {nextHuntGate} from './codex.js';
 import {mainJob,recordTrainingSale,trainingCost,ledger,resetPeriods,record,drawCost,forgeFee,levelXP,gateXP,convertLegacyXP,migrateOrders} from './economy.js';
+import {canTranscend,hasTranscendence} from './transcend.js';
 import {canTemper,canFuse,grades,gearGrade,variantOffset,gearLine,forgeIndex,openSlots,deck,syllabus,studyOrder,teachings,lessonGear,awakeningLevel,requirements,huntLevel,
   acts,books,techniques,parts,powerNames,trainingMax,growthCap,forgeMax,forgeNames,forgeState,forgeStep,forgeStages} from './codex.js';
 export {grades,gearGrade,gearSeries,variantOffset,gearLine,forgeIndex,slotLevels,openSlots,deck,activeDeck,assigned,bookProgress,bookGroups,syllabus,teachings,studyOrder,artGrade,rankedArts,requirements,nextLesson,huntLevel} from './codex.js';
@@ -56,7 +57,7 @@ export function fresh(){
     draws:0,summon:defaultSummon(),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
     optionTarget:'A',optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
     journey:readJourney(),bounty:readBounty(),endlessBest:null,endlessSeason:seasonFor({}),routes:{},presetGear:[null,null,null],battleLog:[],huntLoot:emptyHunt(),seenPairs:{},legacyAwakened:[],artForms:[{},{},{}],linkedArts:[[],[],[]],preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,bonds:empty(partners.length),metFriends:0,
-    cinders:0,talisman:0,temper:[],showHints:true,showMap:false,haptics:false,keepAwake:true,challengeTaught:false,huntCapTaught:false,xpCurve:2};
+    cinders:0,talisman:0,temper:[],transcended:[],showHints:true,showMap:false,haptics:false,keepAwake:true,challengeTaught:false,huntCapTaught:false,xpCurve:2};
   resetPeriods(player);return player;
 }
 export function restore(){
@@ -186,6 +187,7 @@ export function restore(){
     resetPeriods(p);
     migrateOrders(p);
     storeObsoleteDrop(p);
+    p.transcended=Array.isArray(p.transcended)?[...new Set(p.transcended)].filter(i=>Number.isInteger(i)&&hasTranscendence(p,i)):[];
     return p;
   }catch{return fresh()}
 }
@@ -607,7 +609,7 @@ export function rollGrade(level,roll=Math.random()){
 }
 export const canDraw=(p,n=1)=>!p.summon.pending&&(n===1||n===10)&&p.stones>=drawCost*n;
 export function menuAlerts(p){
-  return {character:characterAlerts(p).any,book:pairs.some(q=>newPair(p,q))||books.some((_,i)=>requirements(p,i).ready||canTemper(p,i)),
+  return {character:characterAlerts(p).any,book:pairs.some(q=>newPair(p,q))||books.some((_,i)=>requirements(p,i).ready||canTemper(p,i)||canTranscend(p,i)),
     gear:gearAlert(p)||partnerNotice(p),world:worldAlert(p),shop:!!p.summon.pending||canDraw(p)};
 }
 export function compareDraw(p,{slot,id}){

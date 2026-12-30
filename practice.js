@@ -1,3 +1,5 @@
+import {ascents,hasTranscendence} from './transcend.js';
+import {prepareLord} from './transcendent-art.js';
 import {pairs} from './links.js';
 import {previewHD} from './hd-effects.js';
 import {Battle} from './combat.js';
@@ -14,7 +16,10 @@ export const battleArt=[...impactArt,'frost-wing','silk-bell','sword-dance','ink
 export function practice(el,p,battle,id,variant,sound=()=>{},boss=false,mode){
   previewHD(id);
   const data={...p,step:battle.info.map*10,owned:p.owned.slice(),auto:false};
-  if(mode)data.damageNumbers=false;
+  const comparing=mode==='transcend'||mode==='ordinary';
+  const ascended=comparing?mode==='transcend':hasTranscendence(p,id);
+  if(id===50&&ascended)prepareLord();
+  if(mode&&!comparing)data.damageNumbers=false;
   data.owned[id]=Math.max(1,data.owned[id]);
   if(isSupport(id)){
     data.preset=0;
@@ -24,6 +29,7 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false,mode){
   if(mode)g.links=mode==='link'?pairs.filter(q=>q.id===id):[];
   const ray=id===2||id===26,dragon=id===4,sun=id===3;
   const dir=[0,2,4,26,44,50].includes(id)?variant*Math.PI/4:0,distance=dragon?378:id===0?130:id>=12?Math.min(174,techniques[id].range-18):200;
+  if(comparing)g.previewAscent=ascended?id:null;
   g.preview=true;g.reducedMotion=battle.reducedMotion;
   const center={x:980,y:mode||battle.poseOnly||sun||dragon||ray||id===44||id>=48&&id!==52?835:365};
   const dx=Math.cos(dir)*distance,dy=Math.sin(dir)*distance;
@@ -125,6 +131,12 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false,mode){
       g.input.x=1;
       g.event(1.18,()=>{g.input.x=0});
     }
+    if(ascended||comparing){
+      // Keep both previews alive for the last hit, even on an all-crit build.
+      const hits={4:5,48:82,3:7,2:12,50:13}[id]||1;
+      const hp=Math.ceil(techniques[id].power*g.status.attack*artScale(id,g.status.points[id])*g.status.critPower*hits);
+      for(const e of g.mobs)e.hp=e.max=Math.max(e.max,hp);
+    }
     const primary=g.mobs[0];
     g.cast(id,primary);g.cooldown=Infinity;
     if(!boss&&homing&&variant===1){
@@ -140,7 +152,7 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false,mode){
   const art=techniques[id];
   const linger=id===3?2.45:id===44?2.65:[37,45,49,50].includes(id)?art.span+1.86:1.8;
   const cycle=box.solo?art.wind+(id===blinkId?.91:id===34?.86:id===54?art.span:art.hold||.34)+.14:
-    Math.max(linger,(art.span||0)+art.wind+.52);
+    Math.max(ascended||comparing?ascents[id]?.cycle||0:0,linger,(art.span||0)+art.wind+.52);
   function play(dt){
     if(elapsed>=cycle)reset();
     remaining+=dt;

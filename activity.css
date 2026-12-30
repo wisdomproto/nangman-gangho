@@ -2295,3 +2295,22 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 .emberLine>b{font-size:36px}
 #view .armoryActions:has(.lawBook) .smallAction{min-width:0;flex:1}
 #view .armoryActions:has(.lawBook) .go{max-width:124px}
+
+/* The living artwork sits inside the existing rank rim and below the slot tag. */
+#view .rankIcon>canvas[data-ascent],#view .pic>canvas[data-ascent]{
+  position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);pointer-events:none;
+  border-radius:16%;box-shadow:0 0 0 1px #ffe189,0 0 9px #ffd4559e;display:block
+}
+#view .pic>canvas[data-ascent]{inset:1px;width:calc(100% - 2px);height:calc(100% - 2px);border-radius:22%}
+#view .ascentTabs{display:flex;gap:9px;margin-bottom:10px;align-items:stretch}
+#view .ascentTabs button{flex:1;border-radius:12px;min-height:48px;color:#774129;background:#fff4d2;border:2px solid #ae6936;font-size:21px}
+#view .ascentTabs button[aria-pressed=true]{color:#ffebac;background:linear-gradient(#684476,#382450);border-color:#4b243f;box-shadow:inset 0 0 0 2px #ffc766}
+#view .ascentPanel{margin:11px 0;padding:12px 16px 14px;background:radial-gradient(ellipse at 0 0,#743f67,transparent 64%),linear-gradient(120deg,#281738,#211530 88%);
+  color:#fff4e1;border-radius:20px;border:2px solid #6e3229;box-shadow:inset 0 0 0 2px #ffc473;text-align:left}
+#view .ascentLead{display:flex;align-items:center;gap:15px}
+#view .ascentLead .rankIcon .glyph{width:74px;height:74px;border-radius:16px}
+#view .ascentLead>div{flex:1;display:grid;gap:4px;color:#ffdca6;font-size:19px}
+#view .ascentLead strong{font-size:26px;color:#ffe78c;text-shadow:0 2px #5c2525}
+#view .ascentLead button{position:relative;font-size:22px;min-width:104px}
+#view .ascentPanel p{font-size:20px;line-height:1.4;margin:10px 0 0;color:#fff2d4;word-break:keep-all}
+#view .ascentCost{font-size:19px;color:#9ce4ff;margin-top:8px}

@@ -1187,6 +1187,31 @@
     "bytes": 1124310,
     "sha256": "9134336a42dbcafcce23bd5796fed6e503396aa9ec261ab8b5547102f95edd79"
   },
+  "transcendent-lord-back.webp": {
+    "bytes": 406736,
+    "sha256": "7a381e86100eb2b6b7782b79e12c6d1f6b643125acf16eb776801964ae48a940",
+    "versioned": true
+  },
+  "transcendent-lord-backangle.webp": {
+    "bytes": 362458,
+    "sha256": "43bdc9cc8ac7c33a1a513b894ee856702a922b8f87484fd928a05e4a5b4b86e8",
+    "versioned": true
+  },
+  "transcendent-lord-frontangle.webp": {
+    "bytes": 442518,
+    "sha256": "2a54f76ad9991e92f7077beb912e5c45663763c9792e8cb33971b0ccb9d8da1a",
+    "versioned": true
+  },
+  "transcendent-lord-side.webp": {
+    "bytes": 325240,
+    "sha256": "570cade1f01cfc3a429ff85fa9843e851c131efba7e51a460a40050b804abb8c",
+    "versioned": true
+  },
+  "transcendent-lord.webp": {
+    "bytes": 664566,
+    "sha256": "665bce1e3676e4900c88acaa6db1079760b9a2d6a8dc8165adf7a6d6fd50fbab",
+    "versioned": true
+  },
   "twin-spirits.webp": {
     "bytes": 246850,
     "sha256": "2d76c9e1182d5f68a5926749025da6e29b4a0a09c01520d1eeedcb2605805e36",

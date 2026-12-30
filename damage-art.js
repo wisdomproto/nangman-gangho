@@ -144,13 +144,13 @@ export function damagePulse(age,critical,packed,reduced){
   const k=unit((age-.052)/.135);
   return peak+(.88-peak)*k*k*(3-2*k)-.14*unit((age-.187)/.32);
 }
-function draw(c,f,run,t,x,y,size,reduced,dense){
+function draw(c,f,run,t,x,y,size,reduced,dense,opacity){
   const {chars,width,sheet}=run,age=t-f.recent,finish=f.finishAt!=null;
   const sparks=f.critical&&!reduced&&age<.36&&!run.simple;
   const pulse=damagePulse(age,f.critical,run.packed,reduced);
   const scale=size/em*pulse;
   c.save();
-  c.globalAlpha=unit((f.at+f.duration-t)/.24)*(f.critical?1:.97);
+  c.globalAlpha=opacity*unit((f.at+f.duration-t)/.24)*(f.critical?1:.97);
   c.transform(scale,-scale*(f.critical?.042:.012),-scale*.055,scale,x,y);
   if(sparks){
     const phase=age/.36;
@@ -175,7 +175,7 @@ function draw(c,f,run,t,x,y,size,reduced,dense){
 }
 
 const priority=f=>(f.boss?8:0)+(f.critical?4:0)+(f.finishAt!=null?2:0)+(f.style==='burn'?0:1);
-export function drawDamage(c,hits,g,{x,y,vw,vh,band},scale){
+export function drawDamage(c,hits,g,{x,y,vw,vh,band,focus,title},scale){
   const {time:t,hero,reducedMotion:reduced}=g,crowd=g.info.crowd&&!g.preview;
   const dense=hits.length>=8;
   hits.sort((a,b)=>priority(b)-priority(a)||b.recent-a.recent);
@@ -184,9 +184,10 @@ export function drawDamage(c,hits,g,{x,y,vw,vh,band},scale){
   for(const f of hits){
     const run=typeset(f),finish=f.finishAt!=null;
     if(run.hidden)continue;
-    run.packed??=dense;
+    run.packed??=dense||focus;
+    run.compact??=focus&&!f.boss?(f.critical?.83:.76):1;
     const peak=damagePulse(.052,f.critical,run.packed,reduced);
-    const emSize=Math.min(damageSize(f)*scale*(crowd&&!f.boss?.88:1),vw*.48*em/(run.width*peak));
+    const emSize=Math.min(damageSize(f)*run.compact*scale*(crowd&&!f.boss?.88:1),vw*.48*em/(run.width*peak));
     const base=t-f.at;
     const rise=reduced?8:ease(base/.35)*38+base*24+(finish?ease((t-f.finishAt)/.35)*15:0);
     const half=(run.width+23)*emSize/em*peak*.5;
@@ -196,10 +197,10 @@ export function drawDamage(c,hits,g,{x,y,vw,vh,band},scale){
     // on contact so the label won't follow the player as they run away.
     if(run.offset==null){
       const dx=f.x-hero.x,dy=anchor-hero.y;
-      const side=dy>-32&&dy<72;
-      const move=side?Math.max(0,half+28-Math.abs(dx)):0;
+      const side=dy>(focus?-56:-32)&&dy<(focus?105:72);
+      const move=side?Math.max(0,half+(focus?48:28)-Math.abs(dx)):0;
       run.offset=move*(dx<0?-1:1);
-      if(dy<=-32&&dy>-(g.p.ride===4?73:100)&&Math.abs(dx)<half+22)run.row??=1;
+      if(!side&&dy<=-32&&dy>-(g.p.ride===4?73:100)-(focus?26:0)&&Math.abs(dx)<half+28)run.row??=1;
     }
     const cx=Math.max(x+half,Math.min(x+vw-half,f.x+run.offset+(reduced?0:f.dx*ease(base/.5)*2)));
     // Keep critical numbers below the grade, including on short phones.
@@ -228,6 +229,18 @@ export function drawDamage(c,hits,g,{x,y,vw,vh,band},scale){
     const age=t-f.recent;
     const occupied=age<.052?1:damagePulse(age,f.critical,run.packed,reduced)/peak;
     placed.push({x:cx,y:cy,half:half*occupied,h:h*occupied});
-    draw(c,f,run,t,cx,cy,emSize,reduced,dense);
+    // Fade the moving label, never snap its trajectory when the hero runs
+    // underneath or the cast title appears between two hits.
+    let opacity=1;
+    if(focus){
+      const head=hero.y-(g.p.ride===4?48:72);
+      const across=unit((half+33-Math.abs(cx-hero.x))/26);
+      opacity-=.79*across*unit((48-Math.abs(cy-head))/24);
+    }
+    if(title){
+      const across=unit((half+92-Math.abs(cx-title.x))/21);
+      opacity*=1-across*unit((46+h/2-Math.abs(cy-title.y+20))/17);
+    }
+    if(opacity>.01)draw(c,f,run,t,cx,cy,emSize,reduced,dense,opacity);
   }
 }

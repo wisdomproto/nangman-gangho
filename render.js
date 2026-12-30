@@ -1,3 +1,4 @@
+import {trancePose,tranceLight,drawTrance,tranceTitle,titlePosition,tranceView} from './trance-art.js';
 import {appearance} from './attire.js';
 import {captains} from './invasion.js';
 import {relayTitle} from './relay.js';
@@ -346,6 +347,10 @@ function hero(c,g,lights,visibility=0,solo=false){
     const gesture=path===2?{sheet:'pose',frame:after<-.026?0:after<.122?1:0}:
       path===3?{sheet:'pose',frame:after<-.026?10:after<.122?3:2}:{frame:after<-.026?4:after<.122?5:0};
     m={...gesture,x:Math.cos(act.a)*push,y:Math.sin(act.a)*push-3*k+3*force,tilt:(-.07*k+.17*force)};
+  }
+  if(!m||act?.id===-1&&!g.lane?.riposte){
+    const stance=trancePose(g);
+    if(stance){m=stance;face=stance.facing}
   }
   const pose=recoilPose(h,t);
   const flash=unit((h.hurt-t)/.12)*((g.boss?.chief||g.boss?.master)?.51:1);
@@ -1703,6 +1708,9 @@ function signature(c,z,t,reduced){
   c.restore();
 }
 export function viewRect(g,w,h){
+  return tranceView(g,baseView(g,w,h));
+}
+function baseView(g,w,h){
   const t=g.time,shake=g.reducedMotion||g.p.screenShake===false?0:g.shake;
   if(g.endless)return endlessView(g,w,h,shake);
   if(g.arena)return arenaView(g,w,h,shake);
@@ -1771,6 +1779,29 @@ function drawSignature(c,s,t,reduced,demo){
   }
 }
 
+// Only soften the overlapping mass. Keep champions, wind-ups and floor
+// warnings at full strength so a crowded encounter still gives a fair tell.
+function crowdAtHero(g,queue){
+  if(g.preview)return false;
+  const h=g.hero;
+  let near=0;
+  for(const e of queue){
+    const dx=Math.abs(e.x-h.x),dy=e.y-h.y;
+    if(dx>96||Math.abs(dy)>89)continue;
+    if((dy>=0&&dy<45&&dx<36)||++near>=3)return true;
+  }
+  return false;
+}
+function overlap(h,p){
+  const x=(p.x-h.x)/100,y=(p.y-h.y-6)/86;
+  return unit(1-x*x-y*y);
+}
+function nearbyEffect(c,g,f,focus){
+  const alpha=focus?1-.59*overlap(g.hero,f):1;
+  if(alpha<1)c.globalAlpha=alpha;
+  drawFx(c,f,g.time,g);
+  if(alpha<1)c.globalAlpha=1;
+}
 export function paint(canvas,map,g,w,h,view=null){
   const c=canvas.getContext('2d'),t=g.time;
   if(view?.solo){
@@ -1808,6 +1839,8 @@ export function paint(canvas,map,g,w,h,view=null){
     drawFinish(c,g,{x,y,vw,vh},foe,decal,lettering);
     return;
   }
+  const trance=g.state==='fight'&&g.trance?.active;
+  if(trance)tranceLight(c,g,{x,y,vw,vh});
   const lights=lamps(g);illuminate(c,lights);
   for(const f of g.fx){
     if(f.under&&!f.behindCaster)drawFx(c,f,t,g);
@@ -1865,16 +1898,20 @@ export function paint(canvas,map,g,w,h,view=null){
   const winding=g.bounty?.window&&g.boss?.hp>0?g.boss:null;
   const jumping=g.hero.state?.id===44||!!g.lane?.riposte;
   const breathing=g.pet?.play?.id===5&&!g.preview;
-  if(!breathing&&!backdrop.length&&!jumping&&!g.endless)queue.push(g.hero);
+  const focus=!!trance||crowdAtHero(g,queue);
+  const front=focus||jumping||!!g.endless;
+  if(!breathing&&!backdrop.length&&!front)queue.push(g.hero);
   const vault=g.arena?.vault;
   if(vault)queue.push(vault);
   queue.sort((a,b)=>a.y-b.y);
   for(const e of queue){
     if(e===g.hero)hero(c,g,lights);
     else if(e===vault)treasure(c,g);
-    else if(e!==winding){
-      if(e.intruder||(g.endless&&drawMarcher(c,e,t)))continue;
-      foe(c,e,t,g.endless&&e.footSoldier?noLights:lights);
+    else if(e!==winding&&!e.intruder){
+      const fade=focus&&!e.boss&&!e.cast&&!e.guardCaptain&&!e.ore&&overlap(g.hero,e);
+      if(fade)c.globalAlpha=1-.64*fade;
+      if(!g.endless||!drawMarcher(c,e,t))foe(c,e,t,g.endless&&e.footSoldier?noLights:lights);
+      if(fade)c.globalAlpha=1;
     }
   }
   if(breathing||backdrop.length){
@@ -1882,12 +1919,12 @@ export function paint(canvas,map,g,w,h,view=null){
     if(breathing)drawBreath(c,g);
     for(const effect of backdrop)drawFx(c,effect,t,g);
     c.imageSmoothingQuality='medium';
-    if(!jumping&&!g.endless)hero(c,g,lights);
+    if(!front)hero(c,g,lights);
   }
   c.imageSmoothingQuality='low';
   if(outfit)setAura(c,outfit.art,g.hero.x,g.hero.y,t,true,outfit.pulse,g.reducedMotion,quiet);
   if(trailStyle!=null)regalia(c,trailStyle,g.hero.x,g.hero.y,t,true,g.reducedMotion);
-  for(const f of g.fx)if((f.type==='fade'||f.type==='mist')&&canSee(f))drawFx(c,f,t,g);
+  for(const f of g.fx)if((f.type==='fade'||f.type==='mist')&&canSee(f))nearbyEffect(c,g,f,focus);
   for(const f of g.fx){
     if((f.type==='coin'||f.type==='shatter')&&!canSee(f))continue;
     if(f.type==='whirlwind'){
@@ -1897,7 +1934,8 @@ export function paint(canvas,map,g,w,h,view=null){
     else if(f.type!=='dragon'&&!f.under&&!['name','text','danger','fade','contact','gather','blink','mist','finisher'].includes(f.type))drawFx(c,f,t,g);
   }
   for(const f of g.fx)if(f.type==='gather'&&!behindHero(f))drawFx(c,f,t,g);
-  for(const f of g.fx)if(f.type==='contact'&&canSee(f))drawFx(c,f,t,g);
+  for(const f of g.fx)if(f.type==='contact'&&canSee(f))nearbyEffect(c,g,f,focus);
+  if(trance)drawTrance(c,g);
   for(const f of g.fx)if(f.type==='finisher')finishingBlow(c,f,unit((t-f.at)/f.duration));
   if(g.pet&&!g.preview)drawCompanion(c,g,lettering);
   if(winding){
@@ -1937,13 +1975,19 @@ export function paint(canvas,map,g,w,h,view=null){
     for(const e of queue)if(e.intruder)drawIntruder(c,e,t,g.reducedMotion,warning,lettering,line,decal);
     powerAura(c,g,decal);
   }
-  if(jumping||g.endless)hero(c,g,lights);
-  const visibility=jumping||g.endless?0:heroVisibility(g);
+  if(front){
+    c.imageSmoothingQuality='medium';
+    hero(c,g,lights);
+    c.imageSmoothingQuality='low';
+  }
+  const visibility=front?0:heroVisibility(g);
   if(visibility>.01)hero(c,g,lights,visibility);
   if(g.bounty)vulnerabilityFx(c,g);
   if(g.arena)arenaFlare(c,g,decal,line,lettering);
   const band=g.arena&&timingBand(g,vw,vh);
-  numbers(c,g,view,{x,y,vw,vh,band});
+  const title=trance&&titlePosition(g,{x,y,vw,vh});
+  numbers(c,g,view,{x,y,vw,vh,band,focus,title});
+  if(title)tranceTitle(c,g,title,lettering);
   if(g.arena)arenaMotes(c,g,x,y,vw,vh,band);
   else for(let i=0;i<19;i++){
     const px=(i*233.49+t*(13+i%6)*2)%vw,py=(i*84.43+t*(31+3*i%8))%vh;

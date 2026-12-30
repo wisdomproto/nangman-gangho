@@ -148,6 +148,8 @@ function react(g,e,id,crit,impact,lift){
     }
     if(stun>=.15&&e.cast&&!e.cast.done){e.cast=null;e.next=Math.max(e.next,e.stun+.36)}
   }
+  // The volley paints one contact per projectile, including its splash.
+  if(impact?.credit==='trance')return;
   const end=finish&&(id===1||id===6||id===blinkId);
   if(impact?.glance)stop(g,0,1.3);
   else stop(g,e.boss&&finish?Math.min(.018,end?.033:b.freeze):0,end?2.2:b.shake);

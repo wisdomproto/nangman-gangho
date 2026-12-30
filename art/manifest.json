@@ -1242,6 +1242,21 @@
     "bytes": 1124310,
     "sha256": "9134336a42dbcafcce23bd5796fed6e503396aa9ec261ab8b5547102f95edd79"
   },
+  "trance-fist.webp": {
+    "bytes": 664326,
+    "sha256": "18ac65506a9f8f717f1057ac49efbd863559650a814a2bc77b6e6e012fcf5ee0",
+    "versioned": true
+  },
+  "trance-storm.webp": {
+    "bytes": 624798,
+    "sha256": "ce8aab7fbddba5d8537ebce43dff03d31c6f2acb2f29642ea4ffc3c0e268f7a7",
+    "versioned": true
+  },
+  "trance-sword.webp": {
+    "bytes": 595858,
+    "sha256": "8883c812a250db523ba1fa51f41d5f47fc68ef56cc2959985e125aed137bbdbe",
+    "versioned": true
+  },
   "transcendent-lord-back.webp": {
     "bytes": 406736,
     "sha256": "7a381e86100eb2b6b7782b79e12c6d1f6b643125acf16eb776801964ae48a940",

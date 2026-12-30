@@ -94,7 +94,7 @@ export function drawMarcher(c,e,t){
   if(!img)return false;
   const sprites=marches.get(img)||marchingFrames(img,e.region);
   const row=e.kind+(Math.cos(e.angle)<0?3:0),frame=e.moving?1+Math.floor(e.stride*4)%4:0;
-  if(t-e.arrived<.3)c.globalAlpha=Math.max(0,(t-e.arrived)/.3);
+  if(t-e.arrived<.3)c.globalAlpha*=Math.max(0,(t-e.arrived)/.3);
   c.drawImage(sprites,frame*cellSize,row*cellSize,cellSize,cellSize,e.x-46,e.y-78.5,92,92);
   c.globalAlpha=1;
   return true;

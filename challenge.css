@@ -405,3 +405,37 @@
   transform:translateX(-50%);background:#1d1327ce;color:#ffe5b3;border:1.5px solid #ffe3a883;
   min-height:var(--tap);border-radius:28px;padding:11px 26px;font:18px Jua,sans-serif;
 }
+
+/* Keep the charge between the left-hand controls and the summon cluster.
+   On the road it mirrors the signature above the two rows of skills. */
+#trance{
+  position:absolute;bottom:126px;left:calc(50% - 35px);
+  width:70px;height:70px;border:2px solid #502126;border-radius:50%;
+  background:conic-gradient(var(--qi) var(--filled),#554058 var(--filled));
+  box-shadow:0 3px #60292b,inset 0 0 0 1px #ffe399,0 4px 6px #28122b66;
+  isolation:isolate;touch-action:manipulation;line-height:1;
+}
+#trance canvas{
+  position:absolute;inset:5px;width:56px;height:56px;border-radius:50%;
+  background:radial-gradient(#51476a,#241433 70%);box-shadow:0 0 0 1px #33192a;
+}
+#trance b,#trance span{
+  position:absolute;left:50%;transform:translateX(-50%);font-weight:400;
+  color:white;white-space:nowrap;paint-order:stroke;-webkit-text-stroke:3px #180e21;
+}
+#trance b{bottom:12px;font-size:18px;text-shadow:0 2px 3px #251025}
+#trance span{bottom:-8px;background:linear-gradient(#563354,#251530);border:1.5px solid #e7a865;
+  border-radius:12px;font-size:15px;padding:2px 8px;color:#fff2c2}
+#trance[data-state=building] canvas{opacity:.77}
+#trance[data-state=ready] b{color:#fff586;font-size:21px}
+#trance[data-state=ready] span{color:#ffe673;border-color:#ffee83}
+#trance[data-state=active] span{color:var(--qi)}
+#trance:is([data-state=ready],[data-state=active]){box-shadow:0 0 0 2px #ffe591,0 0 12px 4px var(--qi)}
+#view.portrait:not(.onRoad) #trance{left:calc(46% - 35px);bottom:199px}
+#view.portrait.onRoad #trance{left:14px;bottom:193px}
+#view.onRoad:not(.portrait) #trance{left:calc(50% - 272px);bottom:54px}
+#view.menuOpen #trance,#view.finishing #trance{display:none}
+@media (prefers-reduced-motion:no-preference){
+  #trance[data-state=ready] canvas{animation:tranceGlow 1s ease-in-out infinite alternate}
+}
+@keyframes tranceGlow{to{filter:brightness(1.42);transform:scale(1.055)}}

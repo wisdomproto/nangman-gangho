@@ -1,4 +1,4 @@
-// The three stereo loops and the mono skill bank have independent controls.
+// The battle score and the mono skill bank have independent controls.
 // Each 1.5 s slot holds a release and a contact. See tools/skill_audio.py.
 let audio,music,bed,mix,effects,enabled=false,withMusic=true,withEffects=true;
 let loading,bank,giftCue,sequence=0;
@@ -23,16 +23,17 @@ export function preloadCues(){
 }
 // Keep the score on the music bus so a new phase never cuts off a skill sound.
 const tracks={
-  field:{file:'bamboo',level:1},pass:{file:'pass',level:1},boss:{file:'summit',level:1.14}
+  field:{file:'bamboo',level:1},pass:{file:'pass',level:1},boss:{file:'summit',level:1.14},trance:{file:'trance',level:1.14}
 };
-let theme='field',change=0;
+let theme='field',change=0,currentBurst,finishedBurst;
 function loadScore(id){
   const track=tracks[id];
   if(!track.buffer){
+    if(Date.now()<track.retryAt)return Promise.resolve(null);
     track.buffer=fetch('/murim/'+track.file+'.mp3?v=jianghu-1').then(r=>{
       if(!r.ok)throw Error('score '+r.status);
       return r.arrayBuffer();
-    }).then(raw=>audio.decodeAudioData(raw)).catch(()=>{track.buffer=null;return null});
+    }).then(raw=>audio.decodeAudioData(raw)).catch(()=>{track.buffer=null;track.retryAt=Date.now()+30000;return null});
   }
   return track.buffer;
 }
@@ -59,18 +60,26 @@ function playScore(){
   loadScore(id).then(buffer=>{
     if(!buffer||revision!==change||document.hidden||!withMusic||!enabled)return;
     const track=tracks[id],node=audio.createBufferSource(),gain=audio.createGain();
-    const t=audio.currentTime,offset=id==='boss'?0:track.offset||0;
+    const t=audio.currentTime,offset=id==='boss'||id==='trance'?0:track.offset||0;
     fadeOut(.48);
-    node.loop=true;node.buffer=buffer;node.connect(gain).connect(bed);
+    node.loop=id!=='trance';node.buffer=buffer;node.connect(gain).connect(bed);
     gain.gain.setValueAtTime(0,t);
     gain.gain.linearRampToValueAtTime(track.level,t+(id==='boss'?.08:.25));
-    node.onended=()=>{node.disconnect();gain.disconnect()};
+    node.onended=()=>{
+      node.disconnect();gain.disconnect();
+      // A boss input window can freeze combat time beyond the one-shot cue.
+      if(id==='trance'&&music?.node===node){finishedBurst=currentBurst;music=null}
+    };
     node.start(t,offset);
     music={id,node,gain,since:t,offset};
   });
 }
 export function scoreFor(g){
-  const next=!g?.lane?'field':g.boss?'boss':'pass';
+  if(g?.trance?.charge>=70&&enabled&&withMusic&&audio&&!tracks.trance.buffer&&
+    Date.now()>=(tracks.trance.retryAt||0))loadScore('trance');
+  currentBurst=g?.state==='fight'?g.trance?.active:null;
+  if(!currentBurst)finishedBurst=null;
+  const next=currentBurst&&currentBurst!==finishedBurst?'trance':!g?.lane?'field':g.boss?'boss':'pass';
   if(next===theme)return;
   theme=next;playScore();
   if(next==='pass'&&g.elite&&enabled&&withMusic&&audio)loadScore('boss');

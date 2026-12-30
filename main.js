@@ -1,3 +1,5 @@
+import {tranceAllowed,tranceSpan,tranceStyles,unleash} from './trance.js';
+import {tranceBadge,tranceSheet} from './trance-art.js';
 import {appearance,aspectArt,wearLook} from './attire.js';
 import {fittingRoom,fittingBody,fittingBar} from './attire-ui.js';
 import {invasionTitle,invasions,cursesFor,seedInvasion,talismans} from './invasion.js';
@@ -345,6 +347,49 @@ invitation.onclick=()=>{
   if(!battle||battle.lane||modal)return;
   const id=nextFortune(p);
   if(id)fortunesUI.scene(id);else album.encounter(0);
+};
+const trance=$('trance'),gauge=trance.querySelector('b'),emblem=trance.querySelector('canvas');
+let nextTranceLoad=0;
+function tranceHud(g){
+  const m=g.trance,a=m.active;
+  setHidden(trance,!tranceAllowed(g)||!!g.lane?.parry||!!g.lane?.finishing||g.lane?.entry>g.time);
+  if(trance.hidden)return;
+  const path=a?.path??p.path,style=tranceStyles[path];
+  // A new profession can be selected without leaving the ongoing hunt.
+  const key=tranceSheet(path);
+  if(!atlas[key]&&performance.now()>=nextTranceLoad){
+    nextTranceLoad=performance.now()+5000;
+    loadArt([key]).catch(()=>say('무아지경 효과를 다시 불러올게요'));
+  }
+  if(trance.dataset.path!==String(path)&&atlas[key]){
+    trance.dataset.path=path;
+    trance.style.setProperty('--qi',style.color);
+    tranceBadge(emblem,path);
+  }
+  const state=a?'active':m.charge===100?'ready':'building';
+  if(trance.dataset.state!==state)trance.dataset.state=state;
+  const left=a?Math.max(0,a.until-g.time):0;
+  const fill=a?Math.ceil(left/tranceSpan*100):m.charge;
+  if(trance.dataset.fill!==String(fill)){
+    trance.dataset.fill=fill;
+    trance.style.setProperty('--filled',fill+'%');
+  }
+  const label=a?left.toFixed(1)+'초':m.charge===100?'발동':m.charge+'%';
+  if(gauge.textContent!==label){
+    write(gauge,label);
+    trance.title='무아지경 · '+style.name+' · '+label+' (R)';
+    trance.setAttribute('aria-label',trance.title);
+  }
+}
+trance.onclick=()=>{
+  if(!battle||modal||trance.hidden||battle.trance.active)return;
+  if(battle.trance.charge<100){
+    say('연속 처치로 기세를 모아 7초간 무아지경을 발동해요',2.1);
+  }else if(!atlas[tranceSheet(p.path)]){
+    say('무아지경을 준비하고 있어요');
+  }else if(unleash(battle)){
+    tranceHud(battle);scoreFor(battle);
+  }else say('반격이 끝난 뒤 발동할 수 있어요');
 };
 const secret=$('signature'),secretTime=secret.querySelector('b'),secretFace=secret.querySelector('canvas');
 let shownSecret;
@@ -795,7 +840,7 @@ function hud(){
   }
   if(sweep)write(burst,sweep+'명 격파!');
   if(g.time>=announcement)write($('callout'),'');
-  orderSpells();signatureHud(g);
+  orderSpells();signatureHud(g);tranceHud(g);
   const pulse=g.linkPulse&&g.time-g.linkPulse.at<.5?g.linkPulse.pair:null;
   controls.forEach(({el,shade,number,id:i,pair})=>{
     el.classList.toggle('linkFire',pair===pulse);
@@ -1826,6 +1871,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Space'){e.preventDefault();battle.request(dashId)}
   if(battle.bounty)bountyHud.keydown(e);
   if(e.code==='KeyE'&&!e.repeat&&battle.arena)$('arenaSkill').click();
+  if(e.code==='KeyR'&&!e.repeat)trance.click();
   if(e.code==='KeyF')$('auto').click();
   if(e.key==='9'&&!e.repeat)secret.click();
   if(/^[1-8]$/.test(e.key))trigger(Number(e.key)-1);
@@ -1921,7 +1967,7 @@ async function enter(fitting=false){
   const current=appearance(p),skin=skins[current.skin].id,forms=formSheets(current.skin);
   const list=fitting?[...skins.map(s=>s.id),'mounts',...aspectArt]:ready?forms:[skin,...battleArt,...forms,'passgate','arenas','arena-arts','expeditions','expedition-items'];
   if(!fitting&&new URLSearchParams(location.search).has('intro'))list.push(foeSheet(0));
-  if(!fitting)list.push(foeSheet(stageOf(p).map),foeArt(stageOf(p).map),'defeat');
+  if(!fitting)list.push(foeSheet(stageOf(p).map),foeArt(stageOf(p).map),'defeat',tranceSheet(p.path));
   if(!ready||list.some(key=>!atlas[key])){
     const label=fitting?'의상 준비 중':'전장 준비 중';
     loading.hidden=false;error.hidden=true;cover.classList.add('busy');

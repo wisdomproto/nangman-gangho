@@ -13,7 +13,7 @@ const pending=new Map();
 // These sheets are sampled inside the light mask. Decode from bytes so the
 // first draw of each new stance doesn't force a synchronous WebP decode.
 async function readSprite(key){
-  if(/^(pose-|slam-|point-|stomp-|foes-|wind-kick$|impact-bloom$|impact-wisp$)/.test(key)&&
+  if(/^(trance-|pose-|slam-|point-|stomp-|foes-|wind-kick$|impact-bloom$|impact-wisp$)/.test(key)&&
      typeof createImageBitmap==='function'&&globalThis.AbortSignal?.timeout){
     try{
       const res=await fetch(artUrl(key),{signal:AbortSignal.timeout(15000)});

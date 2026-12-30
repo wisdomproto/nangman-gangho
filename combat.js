@@ -1,3 +1,4 @@
+import {newTrance,buildMomentum,stepTrance} from './trance.js';
 import {chapterDefeated,beginDefeat,stepDefeat} from './boss-defeat.js';
 import {stepCounter} from './chief-counter.js';
 import {gearFor,sameGear} from './gear-plans.js';
@@ -94,6 +95,7 @@ export class Battle{
     this.hero.hp=this.status.max;
     this.hero.guard=this.time+.65;this.timer=this.time+.25;this.cooldown=this.time+.19;
     this.mobs=[];this.fx=[];this.tickets=[];this.haveBoss=false;this.boss=null;this.ally=false;this.second=false;
+    this.trance=newTrance();
     this.kills=0;this.combo=0;this.sweep=null;this.xpBurst=null;this.nextEnemy=this.time+.45;
     if(trial?.kind==='rival')this.info.map=trial.level-1;
     if(this.travel||this.bounty||this.relay){
@@ -368,7 +370,7 @@ export class Battle{
       react(this,e,type,crit,impact,strikeHeight(e));
       if(!impact?.iceBreak&&!impact?.discipline)onContact(this,e,impact?.element??type,power,impact?.link);
       if(impact?.setArt==null&&!impact?.discipline&&!impact?.iceBreak)fistContact(this,e,crit);
-      if(impact?.setArt==null)this.sound('impact',type,e.x-this.hero.x);
+      if(impact?.setArt==null&&impact?.credit!=='trance')this.sound('impact',type,e.x-this.hero.x);
     }
     const label=this.text(e,String(raw),dot?'burn':shock?'shock':crit?'crit':'normal',undefined,impact?.sunIndex!==undefined);
     label.mark=dot?'火':impact?.partner?'':hitMark(impact?.element??type)||(shock?'雷':'');
@@ -408,6 +410,7 @@ export class Battle{
     }
     if(e.home)e.camp.live--;
     this.kills++;this.combo=this.time-this.chain<2.2?this.combo+1:1;this.chain=this.time;
+    if(impact?.credit!=='trance')buildMomentum(this);
     // Count a short burst separately from the long-running combo.
     if(!this.preview&&(!this.trial||this.endless)&&this.info.crowd&&!e.boss){
       if(!this.sweep||this.time-this.sweep.at>.36)this.sweep={at:this.time,count:0};
@@ -813,6 +816,7 @@ export class Battle{
       this.bounty.attempts--;
     }
     this.lane.riposte=null;this.lane.dodge=null;
+    this.trance.active=null;
     this.state='clear';this.lane.stop=this.time;
     const cut=chapterDefeated(this)?beginDefeat(this,finishing,this.relay?null:rollGateGear(this.p)):null;
     this.finish=this.time+(cut?.span??.75);
@@ -906,6 +910,7 @@ export class Battle{
       }
     }
     for(const e of this.mobs)if(e.hp>0&&(e.burn||e.frozen))updateElements(this,e);
+    if(this.trance.active)stepTrance(this);
     this.mobs=this.mobs.filter(e=>e.hp>0);
     if(this.lane?.poise)stepBreak(this);
     for(const e of this.mobs){

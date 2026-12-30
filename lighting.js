@@ -146,7 +146,7 @@ function figure(c,lights,x,y,height,foot,air,flash,draw,corruption=0){
   const angle=key?Math.atan2(key.y-y-height*.28,key.x-x):0;
   const dx=Math.cos(angle),dy=Math.sin(angle);
   const size=foot*(1-.39*unit(air/54));
-  c.save();c.fillStyle='#351f30';c.globalAlpha=.26*(1-.35*unit(air/54));
+  c.save();c.fillStyle='#351f30';c.globalAlpha*=.26*(1-.35*unit(air/54));
   c.beginPath();c.ellipse(x-dx*strength*foot*.48,y-dy*strength*foot*.22,size*(1+.43*strength),size*.31,angle*.14,0,2*Math.PI);c.fill();
   c.restore();
   c.save();c.translate(x,y-air);

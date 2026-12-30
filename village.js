@@ -56,9 +56,9 @@ export function village(p,detail){
     landmark('stroll','강호행','journey:home',notices.stroll,accessible(p,'stroll')?'':'stroll');
   return `<div class="village">
     <div class="villageMap" ${detail?'inert':''}>
-      <div class="townBar"><button data-do="world">전장 지도</button>
+      <div class="townBar${bountyOpen(p)?' lateTown':''}"><button data-do="world">전장 지도</button>
         <button class="toEndless${notices.endless?' notify':''}" data-do="endless">무한 연무대</button>
-        ${bountyOpen(p)?`<button class="toHunt${notices.hunt?' notify':''}" data-do="bounty:next">잔당 추적전</button>`:gate?`<button data-do="entry">강호패 ${gate.seals}/7</button>`:''}</div>
+        ${bountyOpen(p)?`<button class="toHunt${notices.hunt?' notify':''}" data-do="bounty:next">잔당 추적전</button><button class="toRelay" data-do="relay:home">십대고수 연전</button>`:gate?`<button data-do="entry">강호패 ${gate.seals}/7</button>`:''}</div>
       <div class="places">${places}</div>
       <canvas class="wayfarer" width="200" height="200" aria-hidden="true"></canvas>
       <div class="townHint" role="status" hidden></div>

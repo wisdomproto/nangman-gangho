@@ -1,7 +1,7 @@
 import {fullSet} from './gear-arts.js';
 import {gearTag,gearStrip,wearName,setShelf} from './gear-plans-ui.js';
 import {setPieces,sameGear,readGearPlans} from './gear-plans.js';
-import {activeDeck,books,isSupport} from './codex.js';
+import {activeDeck,books,isSupport,acts} from './codex.js';
 import {artForm} from './awakening.js';
 import {discipline} from './discipline.js';
 import {amount,pct,sourceIcon} from './training-ui.js';
@@ -12,8 +12,8 @@ import {applyPlans,routes,presetFor,usable,battleReport,totals} from './tactics.
 const seconds=n=>n.toFixed(1)+'초';
 const safe=text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const label=(key,report)=>sourceName(key,report,discipline(report.path,1))||'기타';
-const phasesOf=r=>r.phases.map((s,i)=>s.boss?'보스':(i+1)+'무리');
-const grade=(r)=>r.route==='endless'?r.kills+'명':r.route==='hunt'?'사냥 중':r.won?'승리':'패배';
+const phasesOf=r=>r.phases.map((s,i)=>r.relay?(i+1)+'전':s.boss?'보스':(i+1)+'무리');
+const grade=(r)=>r.relay?r.kills+'명':r.route==='endless'?r.kills+'명':r.route==='hunt'?'사냥 중':r.won?'승리':'패배';
 const icon='<i class="statBars" aria-hidden="true"></i>';
 const duration=n=>n<60?seconds(n):Math.floor(n/60)+'분 '+Math.floor(n%60)+'초';
 
@@ -85,14 +85,15 @@ function diagnosis(r,s){
     return '<b>이번 사냥 '+s.kills.toLocaleString('ko-KR')+'명 처치'+pace+'</b><span>편성이나 각성, 전장이 바뀌면 새로 측정해요.</span>';
   }
   const phase=r.phases.at(-1);
-  const status=r.left>0?'상대 체력 '+r.left+'% 남음':r.route==='mine'?'광맥 '+s.kills+' / '+r.total+'개':
+  const status=r.relay?r.kills+'명 격파 · 완벽 '+r.counters+'명':r.left>0?'상대 체력 '+r.left+'% 남음':r.route==='mine'?'광맥 '+s.kills+' / '+r.total+'개':
     r.route==='bounty'?'토벌 완료':r.route==='gate'||r.route==='journey'||r.total>1?'처치 '+s.kills+' / '+r.total+'명':'대련 종료';
   const record=[r.won?'승리':safe(r.reason),status,skills[r.route]?skills[r.route]+' '+r.counters+'회':''].filter(Boolean).join(' · ');
   let tip='';
+  if(r.relay&&r.reason==='중단')return '<b>'+record+'</b>';
   if(!r.won){
     if(r.reason==='체력 소진'){
       const worst=r.phases.reduce((a,b)=>a.taken>=b.taken?a:b);
-      const where=r.phases.length===1?'':worst.boss?'보스전에서 ':phasesOf(r)[r.phases.indexOf(worst)]+'에서 ';
+      const where=r.relay?acts[r.phases.indexOf(worst)].boss+'에게 ':r.phases.length===1?'':worst.boss?'보스전에서 ':phasesOf(r)[r.phases.indexOf(worst)]+'에서 ';
       tip=where+'피해를 '+worst.taken.toLocaleString('ko-KR')+' 받았어요. '+(hints[r.route]||'피해 감소나 체력 수련을 보강해 보세요.');
     }
     else if(hints[r.route])tip=hints[r.route];
@@ -105,6 +106,7 @@ function diagnosis(r,s){
 }
 function compare(r,prior){
   if(!prior)return '';
+  if(r.relay&&(!r.won||!prior.won))return '직전 대비 격파 수 '+prior.kills+' → '+r.kills+'명';
   if(r.won&&prior.won){
     const delta=prior.time-r.time;
     return Math.abs(delta)<.05?'직전 승리와 같은 시간':('직전 승리보다 '+seconds(Math.abs(delta))+(delta>0?' 단축':' 더 걸림'));
@@ -137,7 +139,7 @@ function breakdown(r,index,prior){
   }).join('');
   const empty=[...arts].filter(id=>!isSupport(id)).map(id=>books[id].name);
   return `<div class="fightHead">
-      <div><b>${index===-1?'전체 전투':phasesOf(r)[index]}</b><span>편성 ${used}</span><strong>${duration(s.time)}</strong></div>
+      <div><b>${index===-1?'전체 전투':r.relay?acts[index].boss+(list[0].perfect?' · 완벽':''):phasesOf(r)[index]}</b><span>편성 ${used}</span><strong>${duration(s.time)}</strong></div>
       ${gear?'<div class="fightWear">'+gear+(outfits.length===1?gearStrip(outfits[0].wear):'')+'</div>':''}
       <section><div>가한 피해<b>${amount(s.damage)}</b></div>
         <div>초당 피해<b>${amount(s.time?s.damage/s.time:0)}</b></div>
@@ -155,7 +157,7 @@ function history(records,pos,phase){
   if(!records.length)return '<p>전투를 마치면 여기에 기록이 남아요.</p>';
   const r=records[pos];
   const prior=records.slice(pos+1).find(q=>q.title===r.title&&q.round===r.round&&q.route===r.route);
-  const parts=r.route==='gate'||r.phases.length>1?`<div class="phaseNav"><button data-phase="-1" aria-pressed="${phase===-1}">전체<br>${seconds(r.time)}</button>`+
+  const parts=r.route==='gate'||r.phases.length>1?`<div class="phaseNav${r.relay?' relayNav':''}"><button data-phase="-1" aria-pressed="${phase===-1}">전체<br>${seconds(r.time)}</button>`+
     phasesOf(r).map((name,i)=>`<button data-phase="${i}" aria-pressed="${phase===i}">${name}<br>${seconds(r.phases[i].time)}</button>`).join('')+'</div>':'';
   return `<select aria-label="전투 기록 선택">${options}</select>${parts}
     <div class="tacticScroll">${breakdown(r,phase,prior)}<p>이 기기에 최근 8전까지 저장해요.</p></div>`;
@@ -217,7 +219,8 @@ export function tacticsMenu({view,p,battle,save,refresh,sound,onPlans}){
       }
       if(b.dataset.phase){
         phase=+b.dataset.phase;render(false);
-        layer.querySelector('[data-phase="'+phase+'"]').focus({preventScroll:true});return;
+        layer.querySelector('[data-phase="'+phase+'"]').focus({preventScroll:true});
+        return;
       }
       if(b.dataset.route){
         const {route,choice}=b.dataset;

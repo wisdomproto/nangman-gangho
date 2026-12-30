@@ -52,7 +52,9 @@ export function wearHonor(p,id,save){
   if(!Number.isInteger(id)||!(honors[id]?.goal<=s.high))return false;
   s.title=s.title===id?null:id;
   const bounty={...p.bounty,title:null};
-  if(!save({...p,bounty,endlessSeason:s}))return false;
-  p.endlessSeason=s;p.bounty=bounty;
+  const patch={bounty,endlessSeason:s};
+  if(s.title!=null&&p.relay?.title)patch.relay={...p.relay,title:false};
+  if(!save({...p,...patch}))return false;
+  Object.assign(p,patch);
   return true;
 }

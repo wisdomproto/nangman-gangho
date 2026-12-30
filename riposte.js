@@ -23,7 +23,7 @@ export function damageZone(z,h){
 // Only a real contact threatening the player's feet can light the button.
 // The enemy may have several disjoint circles or a second, later stroke.
 export function threat(g){
-  if(!g.lane||g.lane.parry||g.trial||g.state!=='fight'||!g.boss||g.boss.hp<=0||g.hero.hp<=0||
+  if(!g.lane||g.lane.parry||(g.trial&&!g.relay)||g.state!=='fight'||!g.boss||g.boss.hp<=0||g.hero.hp<=0||
     g.boss.seal>g.time||g.boss.brokenUntil>g.time||g.cds[dashId]>g.time||g.lane.dodge||g.boss.openUntil>g.time)return;
   let first;
   for(const z of g.lane.hazards){

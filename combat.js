@@ -10,7 +10,7 @@ import {aidFromCave,doctorPulse} from './fortune-combat.js';
 import {stepSignature} from './signature.js';
 import {resetStyle,followArt,fistContact,replayArt} from './discipline.js';
 import {activePairs,openingLink} from './links.js';
-import {chargeBreak,stepBreak,startFinish,stepFinish} from './guard-break.js';
+import {relaySlow,chargeBreak,stepBreak,startFinish,stepFinish} from './guard-break.js';
 import {armDodge,advanceRiposte,counterSpeed,exposure} from './riposte.js';
 import {makeLane,constrain,entrance,laneClear,bossStep,resolve,remaining} from './challenge.js';
 import {createBounty,bountyDodge,vulnerability,stepBounty} from './bounty-combat.js';
@@ -59,6 +59,7 @@ export class Battle{
     this.loadout=examProfile(this.travel?travelLoadout(profile,this.trial):profile,this.trial);
     this.links=activePairs(this.loadout);
     this.status=stats(this.loadout);
+    if(this.relay)this.status.attack*=1+this.trial.boost/100;
     syncSet(this,this.loadout.wear);
     if(this.travel?.picks.has(8))this.status.resist*=.8;
     if(this.hunt&&this.pet?.id!==this.p.friend)summonPartner(this);
@@ -78,6 +79,7 @@ export class Battle{
     }
   }
   begin(reset=false,challenge=false,trial=null,intro){
+    this.relay=trial?.kind==='relay';
     this.trial=trial;this.bounty=createBounty(trial);this.travel=createTravel(trial);this.linkPulse=null;
     this.route=routeOf(challenge,trial);this.phase=null;this.lastReport=null;
     this.outfit=null;this.setReady=this.time;this.setSeed=739;
@@ -94,14 +96,15 @@ export class Battle{
     this.mobs=[];this.fx=[];this.tickets=[];this.haveBoss=false;this.boss=null;this.ally=false;this.second=false;
     this.kills=0;this.combo=0;this.sweep=null;this.xpBurst=null;this.nextEnemy=this.time+.45;
     if(trial?.kind==='rival')this.info.map=trial.level-1;
-    if(this.travel||this.bounty){
+    if(this.travel||this.bounty||this.relay){
       this.info.map=trial.map;this.info.act=acts[trial.map];
-      this.info.stage=this.bounty||trial.encounter==='chief'?10:1;
+      this.info.stage=this.bounty||this.relay||trial.encounter==='chief'?10:1;
       this.info.crowd=trial.boss?0:3;
     }
     this.elite=challenge&&(trial?trial.kind==='xp'||!!trial.boss:stage%5===0);
     if(challenge){
       makeLane(this,intro);
+      if(this.relay)this.hero.hp=Math.max(1,Math.round(this.status.max*trial.run.life));
       if(this.travel)this.hero.hp=Math.max(1,Math.round(this.status.max*trial.life));
     }
     else{
@@ -341,6 +344,12 @@ export class Battle{
     }
     // A manual counter or finisher shares a fixed budget across all its blows.
     let raw=fixed??Math.max(1,Math.round(power*this.status.attack*(crit?this.status.critPower:1)*(shock?1.12:1)));
+    // Keep the last 12% available for the player's finishing input. All
+    // damage sources, including an ongoing volley and partner, share this cap.
+    if(this.relay&&e===this.boss&&this.lane.poise.reserve&&impact?.finishDamage==null){
+      raw=Math.min(raw,e.hp-this.lane.poise.reserve);
+      if(raw<=0)return;
+    }
     if(this.arena?.archive&&!this.arena.open){
       raw=Math.min(raw,e.hp-Math.ceil(e.max*.45));
       if(raw<=0)return;
@@ -353,7 +362,7 @@ export class Battle{
       trackDamage(this.phase,type,Math.min(e.hp-floor,raw),impact,crit);
     }
     e.hp-=raw;e.hurt=this.time+.088;
-    if(e.boss&&fixed==null)chargeBreak(this,e,raw);
+    if(e.boss&&(fixed==null||this.lane?.poise?.reserve))chargeBreak(this,e,raw);
     if(e.camp)e.camp.awake=true;
     if(!dot&&impact?.finishDamage==null){
       react(this,e,type,crit,impact,strikeHeight(e));
@@ -414,7 +423,7 @@ export class Battle{
         this.xpBurst.amount+=xp;
       }
     }
-    this.hero.hp=Math.min(this.status.max,this.hero.hp+this.status.heal);
+    if(!this.relay)this.hero.hp=Math.min(this.status.max,this.hero.hp+this.status.heal);
     if(e.ore){
       (this.arena.shards??=[]).push({x:e.x,y:e.y,at:this.time,raider:e.raider});
       this.sound('bell');return;
@@ -805,7 +814,7 @@ export class Battle{
     }
     this.lane.riposte=null;this.lane.dodge=null;
     this.state='clear';this.lane.stop=this.time;
-    const cut=chapterDefeated(this)?beginDefeat(this,finishing,rollGateGear(this.p)):null;
+    const cut=chapterDefeated(this)?beginDefeat(this,finishing,this.relay?null:rollGateGear(this.p)):null;
     this.finish=this.time+(cut?.span??.75);
     if(!cut)this.sound('up');
     if(!cut?.struck&&this.boss?.hp<=0&&!this.reducedMotion){
@@ -832,6 +841,7 @@ export class Battle{
       }
       return;
     }
+    if(this.relay&&this.lane.poise.reserve&&this.boss.brokenUntil>this.time&&this.state==='fight')dt*=relaySlow;
     if(this.lane?.riposte&&this.state==='fight')dt*=counterSpeed(this);
     // The winning tick has already locked the score and stopped the deadline.
     // Slow only the first part of the boss defeat, then ease back to full speed.
@@ -852,6 +862,16 @@ export class Battle{
     if(this.lane){
       if(t<this.lane.entry){entrance(this,dt);followPartner(this,dt);return}
       if(!remaining(this)){this.state='lost';this.reason='시간 초과';return}
+    }
+    if(this.relay){
+      // Run the opener before even an instant automatic/companion hit.
+      if(this.live&&!this.lane.counterSeen&&!this.lane.turn){
+        this.boss.next=t;
+        bossStep(this,this.boss,dt);
+        if(this.lane.parry)return;
+      }
+      const meter=this.lane.poise;
+      if(meter.reserve&&this.boss.brokenUntil&&this.boss.brokenUntil<=t)meter.reserve=0;
     }
     if(this.endless)advanceEndless(this);
     if(this.bounty)stepBounty(this,dt);

@@ -9,6 +9,8 @@ import {seasonFor,claimPrize,wearHonor,weekAt} from './endless-season.js';
 import {rageCost,rageSpan,ascendSpan} from './endless-powers.js';
 import {drawStand} from './endless-art.js';
 import {endlessHud,scoreCard,validTab} from './endless-ui.js';
+import {relayFight,relayOpen,relayOutcome,recordRelay,relayCount,perfects} from './relay.js';
+import {relayMenu} from './relay-ui.js';
 import {bountyMenu} from './bounty-ui.js';
 import {targets as remnants} from './bounty.js';
 import {bountyControls} from './bounty-hud.js';
@@ -20,7 +22,7 @@ import {equipHD,previewHD,encounterHD} from './hd-effects.js';
 import {parryControls} from './counter-hud.js';
 import {patterns,bonus} from './chief-counter.js';
 import {skipDefeat} from './boss-defeat.js';
-import {canFinish,perfectOpening,breakSeconds,perfectBonus,finishRatio,finishers} from './guard-break.js';
+import {canFinish,perfectOpening,relaySlow,relayWindow,breakSeconds,perfectBonus,finishRatio,finishers} from './guard-break.js';
 import {threat,onBeat,windowSeconds,counters,opening,exposure,counterRatio} from './riposte.js';
 import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
 import {friends,ranks,save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,reward,menuAlerts,fee} from './progress.js';
@@ -483,9 +485,9 @@ function breakHud(g){
     view.classList.toggle('finishing',active);
   }
   if(!visible)return false;
-  const left=Math.max(0,(g.boss.brokenUntil??0)-g.time),open=left>0;
+  const call=meter.reserve, left=Math.max(0,(g.boss.brokenUntil??0)-g.time)/(call?relaySlow:1),open=left>0;
   const seconds=(Math.ceil(left*10-1e-6)/10).toFixed(1)+'초';
-  const ratio=open?left/breakSeconds:meter.value;
+  const ratio=open?left/(call?relayWindow:breakSeconds):meter.value;
   poise.classList.toggle('broken',open);
   poiseBar.style.width=(ratio*100)+'%';
   write(poiseText,active?'마무리 일격':open?'무력화  '+seconds:'무력화  '+Math.floor(100*ratio)+'%');
@@ -519,7 +521,7 @@ function dodgeHud(g){
     return;
   }
   const boss=g.boss,now=g.time;
-  const open=!g.trial&&g.state==='fight'&&boss?.hp>0&&boss.openUntil>now&&!(boss.seal>now);
+  const open=(!g.trial||g.relay)&&g.state==='fight'&&boss?.hp>0&&boss.openUntil>now&&!(boss.seal>now);
   const zone=threat(g),armed=g.lane?.dodge;
   if(!zone&&!open&&!armed){
     if(!dodgeCue.hidden){
@@ -575,18 +577,21 @@ function roadHud(g){
     write($('seconds'),(Math.ceil(seconds*10)/10).toFixed(1)+'초');
   }
   $('chain').hidden=!!g.trial;
-  write($('leaveLane'),g.endless?'기록 종료':g.bounty?'‹  추적전':g.travel?'‹  여정 중단':'‹  기본 전장');
+  write($('leaveLane'),g.relay?'‹  연전 중단':g.endless?'기록 종료':g.bounty?'‹  추적전':g.travel?'‹  여정 중단':'‹  기본 전장');
   $('chain').setAttribute('aria-pressed',String(p.continuous));
   $('mission').hidden=!intro||entrance;
   if(intro&&!entrance){
     const exam=['career','rival'].includes(g.trial?.kind)?g.trial:null;
-    const title=g.endless?g.trial.name:g.bounty?'잔당 추적 · '+g.trial.name:g.travel?'강호행 · '+g.trial.level+'번째 길':exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관';
+    const title=g.relay?g.trial.level+'전 · '+g.name:g.endless?g.trial.name:g.bounty?'잔당 추적 · '+g.trial.name:g.travel?'강호행 · '+g.trial.level+'번째 길':exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관';
     write($('missionTitle'),(!g.trial&&p.round>=2?invasionTitle+' · '+(g.info.map+1)+'-'+g.info.stage:title)+(p.routes[g.route]!=null?' · 편성 '+(g.loadout.preset+1):''));
     write($('missionGoal'),!g.trial&&p.round>=3&&g.info.stage===10?'마기 · '+cursesFor(p,g.info.map).join(' · '):g.endless?(g.endless.rule.name||'사방에서 몰려오는 적을 쓸어버리세요!'):g.bounty?'45초 · '+remnants[g.bounty.id].cue:g.travel?g.trial.name+' · '+(g.elite?'일대일 대결':'적 '+g.total+'명 처치'):g.arena?(g.arena.archive?'떠다니는 비급을 1번부터 순서대로 누르세요':g.arena.chase?'도적 셋 추격 · 질주할 때 포박':g.arena.mine?'광맥 4개 채굴 · 낙석 쳐내기':
       g.arena.vault?'중앙에 맞춰 금종 울리기':g.trial.kind==='xp'&&g.trial.level>=17?'곧! 준비 → 지금! 받아치기':'중앙에 맞춰 받아치기'):
       l.span+'초 안에 '+(exam?exam.target+' 격파':g.elite?'부하 '+(g.total-1)+'명과 '+g.name+' 격파':
         (l.stats?.guard?'정예 포함 ':'')+'적 '+g.total+'명 처치'));
-    if(!g.trial&&g.info.stage===10){
+    if(g.relay){
+      write($('missionGoal'),'체력 '+Math.ceil(100*g.hero.hp/g.status.max)+'%  ·  '+(g.trial.boost?'공격력 +'+g.trial.boost+'%':'제한 시간 '+l.span+'초'));
+      $('missionGoal').dataset.read=patterns[g.info.map].hint;
+    }else if(!g.trial&&g.info.stage===10){
       write($('missionGoal'),l.span+'초 안에 '+g.name+' 격파');
       $('missionGoal').dataset.read=patterns[g.info.map].hint;
     }else delete $('missionGoal').dataset.read;
@@ -762,7 +767,7 @@ function hud(){
     const arena=g.arena,vault=arena?.vault;
     const task=arena?.archive?(arena.open?'수호령 처치':arena.wrong>g.time?'순서가 틀렸어요':(arena.step+1)+'번 비급을 누르세요'):arena?.mine?'광맥 수호령':arena?.chase?arena.target.raider.name:'';
     const score=arena?.mine?'격파':arena?.chase?'포박':'반격';
-    write($('stage'),g.bounty?'잔당 추적 · 파훼 '+g.bounty.breaks+'회':g.travel?'강호행 · '+g.trial.level+' / 7'+(g.elite?'':' · '+(lane.group+1)+'무리'):exam?'대련 · '+exam.target:
+    write($('stage'),g.relay?'연전 '+g.trial.level+'/'+relayCount+'  ·  완벽 '+perfects(g.trial.run.marks):g.bounty?'잔당 추적 · 파훼 '+g.bounty.breaks+'회':g.travel?'강호행 · '+g.trial.level+' / 7'+(g.elite?'':' · '+(lane.group+1)+'무리'):exam?'대련 · '+exam.target:
       arena?g.trial.name+' '+g.trial.level+'층 · '+(vault||arena.archive?'공세 '+arena.wave+'/'+lane.groups.length:score+' '+arena.counters+'회'):
       p.round+'회차  ·  '+stageNum+(tag?'  ·  '+tag:'')+(!lane&&p.routes.hunt!=null?' · 편성 '+(g.loadout.preset+1):''));
     write($('location'),arena?(vault?'금고 방어':task||g.name):g.trial?g.trial.name:danger?g.name:act.name);
@@ -993,13 +998,14 @@ function dismiss(){
   else close();
 }
 function pause(){
-  const location=battle.endless?battle.trial.name+' · '+battle.endless.wave+'차 공세 · '+battle.kills+'명 처치':battle.bounty?'마교 잔당 추적전 · '+battle.trial.name:battle.travel?'강호행 · '+battle.trial.level+' / 7 · '+battle.trial.name:
+  const location=battle.relay?'십대고수 연전 · '+battle.trial.level+'전 '+battle.name:battle.endless?battle.trial.name+' · '+battle.endless.wave+'차 공세 · '+battle.kills+'명 처치':battle.bounty?'마교 잔당 추적전 · '+battle.trial.name:battle.travel?'강호행 · '+battle.trial.level+' / 7 · '+battle.trial.name:
     p.round+'회차 · '+(battle.info.map+1)+'-'+battle.info.stage+' '+battle.info.act.name+' · 누적 '+p.kills+'명';
   show('pause','잠시 쉬어가기','<div class="info">'+location+'</div>'+
     foot(action('audio:music','배경음악 '+(p.sound&&p.music?'켬':'끔'),p.sound&&p.music?'green':'secondary')+
       action('audio:effects','효과음 '+(p.sound&&p.effects?'켬':'끔'),p.sound&&p.effects?'green':'secondary'))+
     hint('전장을 드래그해 이동해요. 자동 모드에선 손을 떼면 다시 적을 찾아가요.<br>수동 모드에서는 기본 공격만 자동으로 나가요.')+
-    (battle.lane&&!battle.trial&&battle.elite?hint((battle.info.stage===10?'필살기 파훼 · '+patterns[battle.info.map].name+'<br>'+patterns[battle.info.map].hint+'. 첫 필살기를 끊으면 무력화 게이지가 '+Math.round(100*bonus)+'% 차요. 파훼 중에는 전투 시간이 멈춰요. 파훼에 성공한 뒤 마무리 일격으로 두목을 쓰러뜨리면 완벽 격파가 돼요.<br><br>':'')+'완벽 회피 · '+counters[p.path||0].name+'<br>공격 범위 안에서 게이지가 금빛이 될 때 경공을 누르세요. 자동 전투 중에도 직접 눌러야 해요.<br>마지막 '+windowSeconds+'초에 피하면 반격으로 보스 최대 체력의 '+Math.round(counterRatio*100)+'%를 깎고, '+opening+'초 동안 보스가 받는 피해가 '+exposurePercent+'% 늘어요.<br><br>무력화 · '+finishers[p.path||0].name+'<br>보스에게 피해를 주면 무력화가 쌓이고 완벽 회피로 '+Math.round(perfectBonus*100)+'%가 더 차요. 가득 차면 '+breakSeconds+'초간 경공 자리에 마무리 버튼이 나타나요. 누르면 보스 최대 체력의 '+Math.round(finishRatio*100)+'%만큼 피해를 줘요.'):
+    (battle.relay?hint('파훼 · '+patterns[battle.info.map].name+'<br>'+patterns[battle.info.map].hint+'. 파훼에 성공하면 두목 체력 12%에서 2초간 마무리 기회가 생겨요. 마무리를 직접 누르면 완벽 격파!<br>남은 체력으로 다음 상대와 싸워요. 완벽 격파마다 최대 체력의 15%를 회복하고 이번 연전 공격력이 8%씩 올라요.'):
+    battle.lane&&!battle.trial&&battle.elite?hint((battle.info.stage===10?'필살기 파훼 · '+patterns[battle.info.map].name+'<br>'+patterns[battle.info.map].hint+'. 첫 필살기를 끊으면 무력화 게이지가 '+Math.round(100*bonus)+'% 차요. 파훼 중에는 전투 시간이 멈춰요. 파훼에 성공한 뒤 마무리 일격으로 두목을 쓰러뜨리면 완벽 격파가 돼요.<br><br>':'')+'완벽 회피 · '+counters[p.path||0].name+'<br>공격 범위 안에서 게이지가 금빛이 될 때 경공을 누르세요. 자동 전투 중에도 직접 눌러야 해요.<br>마지막 '+windowSeconds+'초에 피하면 반격으로 보스 최대 체력의 '+Math.round(counterRatio*100)+'%를 깎고, '+opening+'초 동안 보스가 받는 피해가 '+exposurePercent+'% 늘어요.<br><br>무력화 · '+finishers[p.path||0].name+'<br>보스에게 피해를 주면 무력화가 쌓이고 완벽 회피로 '+Math.round(perfectBonus*100)+'%가 더 차요. 가득 차면 '+breakSeconds+'초간 경공 자리에 마무리 버튼이 나타나요. 누르면 보스 최대 체력의 '+Math.round(finishRatio*100)+'%만큼 피해를 줘요.'):
     battle.endless?arenaHint(battle.endless):battle.bounty?hint(remnants[battle.bounty.id].tip+'<br>약점을 공략하면 3.2초간 2.4배 피해를 줘요.'):battle.travel?hint('이번 여정에만 적용되는 효과예요.<br>'+battle.trial.picks.map(i=>scrolls[i].name+' · '+scrolls[i].text).join('<br>')):
     hint('현재 사냥 한도는 Lv.'+huntLevel(p)+'예요. 모아 둔 경험치와 전리품 경험치도 포함해요. '+nextHuntGate(p)+' 돌파 시 한도가 올라요.<br>임무와 연무탑에서는 한도를 넘어 경험치를 얻을 수 있어요.')+
     hint('적을 잡으면 경험치가 바로 쌓여요. 캐릭터에서 직접 레벨업을 눌러요.<br>기본 전장 전리품은 적 '+huntTarget(p).toLocaleString('ko-KR')+'명을 처치하면 열려요.')+
@@ -1067,7 +1073,7 @@ function ending(){
       p.step=0;p.round++;p.won=false;p.read=[];seedInvasion(p);save(p);
       crossGate(()=>{battle.begin(true);introduce()});
     },revenge?'다음 회차에는 두목마다 마기 속성 '+Math.min(3,p.round)+'개가 무작위로 붙어요. 재도전해도 속성은 유지돼요.':
-      '마교 잔당 추적전과 강호행 수라가 열렸어요. 2회차 《마교의 역습》에서는 성장과 장비를 유지하고, 법보와 각성석을 얻어요.');
+      '십대고수 연전과 잔당 추적전, 강호행 수라가 열렸어요. 2회차 《마교의 역습》에서는 성장과 장비를 유지하고, 법보와 각성석을 얻어요.');
 }
 const gateButton=$('passage'),gateCanvas=gateButton.querySelector('canvas');
 let passage=null;
@@ -1075,7 +1081,7 @@ const note=setupFeedback(()=>{
   if(!battle||passage||modal&&!growthModes.includes(modal))return;
   stopInput();
   const {map,stage,act}=battle.info;
-  const place=battle.endless?'무한 연무대 '+battle.endless.wave+'차':battle.bounty?'잔당 추적 · '+battle.trial.name:battle.travel?'강호행 '+battle.trial.level+'길 · '+battle.trial.name:battle.trial?battle.trial.name+' '+battle.trial.level+'층':
+  const place=battle.relay?'십대고수 연전 '+battle.trial.level+'전':battle.endless?'무한 연무대 '+battle.endless.wave+'차':battle.bounty?'잔당 추적 · '+battle.trial.name:battle.travel?'강호행 '+battle.trial.level+'길 · '+battle.trial.name:battle.trial?battle.trial.name+' '+battle.trial.level+'층':
     (map+1)+'-'+stage+' '+act.name+(battle.lane?' 도전':' 사냥');
   return p.round+'회차 · '+place+' · Lv.'+p.level+(modal?' · '+$('heading').textContent:'');
 });
@@ -1184,12 +1190,82 @@ function endSurvival(){
   if(score.record)sound('up');
   endlessBoard(score);
 }
+const relayBoard=relayMenu({p,content,show,save,say,refresh});
+function releaseChief(map){
+  if(map!==stageOf(p).map)delete atlas[chiefStance(map)];
+}
+let retryRelay;
+async function enterRelay(run){
+  const d=relayFight(p,run);
+  if(!d)return;
+  show('relayWait',d.level+'전 · '+d.name,hint('전장을 준비하고 있어요.')+
+    foot(action('relay:quit','연전 중단','secondary')),false);
+  const request=++raidRequest;
+  try{
+    await loadChief(d.map);
+    if(request!==raidRequest)return;
+    prepareSpirits();
+  }catch{
+    if(request!==raidRequest)return;
+    retryRelay=()=>enterRelay(run);
+    show('relayRetry','전장 준비 실패',hint('그림을 불러오지 못했어요. 체력과 격파 기록은 그대로예요.')+
+      foot(action('relay:quit','연전 중단','secondary')+action('relay:retry','다시 불러오기','green')),false);
+    return;
+  }
+  retryRelay=null;
+  announcement=0;battle.begin(true,true,d,1.65);close();
+  // Decode just the next stance while this duel runs. A failed prefetch
+  // can be retried at the boundary without spending combat time.
+  const next=d.map+1;
+  if(next<relayCount)loadChief(next).then(()=>{
+    if(battle?.trial!==d&&battle?.trial?.map!==next)releaseChief(next);
+  }).catch(()=>{});
+
+}
+function leaveRelay(){
+  const map=battle.info.map;
+  returnField();
+  releaseChief(map);
+  if(map+1<relayCount)releaseChief(map+1);
+}
+function settleRelay(){
+  const result=relayOutcome(battle);
+  const update=result.won?recordRelay(p,result,save):null;
+  if(result.won&&!update){
+    retryRelay=settleRelay;
+    show('relayRetry','기록 저장 실패',hint('기기 저장 공간을 확인한 후 다시 저장해 주세요.')+
+      foot(action('relay:quit','저장 없이 종료','secondary')+action('relay:retry','다시 저장','green')),false);
+    return;
+  }
+  if(result.won&&!result.complete){
+    releaseChief(battle.info.map);
+    enterRelay({...result,report:battle.lastReport});
+    return;
+  }
+  if(!result.won){save(p);sound('defeat')}
+  leaveRelay();
+  relayBoard.open(result,update);
+  tactics.attach();
+}
+function relayCommand(op){
+  if(!relayOpen(p))return;
+  if(op==='home'&&modal==='dungeons')return relayBoard.open();
+  if(op==='quit'&&['relayWait','relayRetry','relayQuit'].includes(modal)){
+    retryRelay=null;
+    if(battle.relay)leaveRelay();
+    return relayBoard.open();
+  }
+  if(op==='retry'&&modal==='relayRetry')return retryRelay?.();
+  if(modal!=='relay')return;
+  if(op==='play')return enterRelay();
+  relayBoard.command(op);
+}
 function bountyResult(won){
   const run=battle.trial,s=battle.bounty,b=battle.boss;
   const detail={elapsed:battle.elapsed(),reason:battle.reason,breaks:s.breaks,attempts:s.attempts,
     hp:Math.max(0,Math.ceil(b.hp*100/b.max))};
   returnField();
-  if(run.map!==stageOf(p).map)delete atlas[chiefStance(run.map)];
+  releaseChief(run.map);
   if(won==null)return bounties.home(run.id);
   if(!won||run.week!==journeyWeek())save(p);
   bounties.result(run,won,detail);
@@ -1208,6 +1284,7 @@ function journeyResult(won){
 }
 function next(){
   rememberBattle(battle,true);
+  if(battle.relay)return settleRelay();
   if(battle.bounty)return bountyResult(true);
   if(battle.travel)return journeyResult(true);
   if(battle.trial){
@@ -1275,6 +1352,7 @@ function next(){
 function lost(){
   if(battle.endless)return endSurvival();
   rememberBattle(battle,false);
+  if(battle.relay)return settleRelay();
   if(battle.bounty)return bountyResult(false);
   if(battle.travel)return journeyResult(false);
   const {trial,boss,reason}=battle;
@@ -1428,6 +1506,7 @@ function command(key){
       else if(value==='form'&&hasFortune(p,'hermit')&&p.rivalWins)album.encounter(p.signature??0,'pursuit');
       else fortunesUI.command(value);
       break;
+    case 'relay':relayCommand(value);break;
     case 'endless':if(modal==='dungeons')endlessBoard(null,'normal');break;
     case 'arenaTab':
       if((modal==='endless'||modal==='endlessScore')&&validTab(value))endlessBoard(null,value);
@@ -1642,6 +1721,12 @@ $('leaveLane').onclick=()=>{
       foot(action('endlessStop','기록 종료','secondary')+action('resume','계속 싸우기','green')));
     return;
   }
+  if(battle.relay){
+    if(battle.state!=='fight')return;
+    show('relayQuit','연전을 중단할까요?',hint('지금까지 격파한 기록은 남아요. 다음 도전은 1전부터 시작해요.')+
+      foot(action('relay:quit','중단','secondary')+action('resume','계속 싸우기','green')));
+    return;
+  }
   if(battle.bounty)return bountyResult(null);
   if(battle.travel){
     show('travelQuit','여정을 포기할까요?',hint('이번 여정의 비급과 엽전이 사라져요.')+
@@ -1792,7 +1877,7 @@ function loop(now){
       if(battle.arena)meterHud(battle);
       if(now-hudAt>44||!live){hud();hudAt=now}
       else if(battle.bounty&&advanced)bountyHud.draw(battle);
-      else if(advanced&&battle.lane&&!battle.trial)dodgeHud(battle);
+      else if(advanced&&battle.lane&&(!battle.trial||battle.relay))dodgeHud(battle);
     }
   }
   requestAnimationFrame(loop);

@@ -79,6 +79,7 @@ export function equipBounty(p,slot,id,save){
   if(id!==null&&!(slot==='title'?s.titles.includes(id):valid(id,Math.min(s.clears,auras.length)-1)))return false;
   s[slot]=id;
   const patch={bounty:s};
+  if(id!=null&&p.relay?.[slot])patch.relay={...p.relay,[slot]:false};
   if(slot==='title'&&id!=null&&p.endlessSeason?.title!=null)patch.endlessSeason={...p.endlessSeason,title:null};
   if(!save({...p,...patch}))return false;
   Object.assign(p,patch);

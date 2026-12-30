@@ -6,6 +6,7 @@ export const breakSeconds=3;
 export const pressure=1.6;
 export const perfectBonus=.4;
 export const finishRatio=.12;
+export const relaySlow=.25,relayWindow=2;
 
 // Each beat carries the cumulative fraction of the damage budget.
 // A matching entry in the animation track makes contact on that frame.
@@ -19,6 +20,11 @@ export const finishers=[
 export function chargeBreak(g,b,damage,perfect=false){
   const meter=g.lane?.poise;
   if(!meter||b!==g.boss||b.hp<=0||b.brokenUntil>g.time||g.lane.finishing)return;
+  // A successful relay read banks its stagger for the lethal window.
+  if(meter.reserve){
+    meter.value=meter.base+(1-meter.base)*(b.max-b.hp)/(b.max-meter.reserve);
+    return;
+  }
   meter.value=Math.min(1,meter.value+(perfect?perfectBonus:pressure*damage/b.max));
 }
 
@@ -28,7 +34,7 @@ export function stepBreak(g){
   const l=g.lane,b=g.boss,m=l.poise;
   if(!m||m.value<1-1e-8||l.dodge||l.riposte||b.hp<=0||b.seal>g.time||b.brokenUntil>g.time)return;
   m.value=0;m.spent=false;
-  b.brokenUntil=g.time+breakSeconds;
+  b.brokenUntil=g.time+(m.reserve?relaySlow*relayWindow:breakSeconds);
   b.next=b.brokenUntil;
   b.cast=null;b.moving=false;
   l.hazards=l.hazards.filter(z=>z.hit||z.boss!==b);
@@ -38,7 +44,7 @@ export function stepBreak(g){
 }
 
 export function canFinish(g){
-  return !!(g.lane?.poise&&!g.trial&&g.state==='fight'&&g.hero.hp>0&&g.boss?.hp>0&&
+  return !!(g.lane?.poise&&(!g.trial||g.relay)&&g.state==='fight'&&g.hero.hp>0&&g.boss?.hp>0&&
     g.boss.brokenUntil>g.time&&!(g.boss.seal>g.time)&&!g.lane.poise.spent);
 }
 

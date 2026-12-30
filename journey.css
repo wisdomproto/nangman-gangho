@@ -210,3 +210,61 @@
 #bountyCue .smashed .flask{display:none}
 #bountyCue .smashed:after{content:'✓'}
 #bountyCue.miss button{opacity:.48}
+
+/* The fourth destination appears with the end of the first campaign. */
+#view .townBar.lateTown{display:grid;grid-template-columns: .86fr 1.07fr 1.1fr 1.27fr;gap:6px}
+#view .townBar.lateTown button{min-width:0;padding-inline:2px;white-space:nowrap;font-size:18px}
+.lateTown .toEndless:before{display:none}
+.townBar .toRelay{background:linear-gradient(#1b847a,#0b414d);border-color:#ffda78;box-shadow:inset 0 2px #c4ffee66,0 3px #18233f}
+#view #panel[data-pane=relay]{width:min(100%,506px);max-height:98%;padding:15px 14px 10px;
+  background:linear-gradient(#f9d291,#fff3d3 32%,#ffe2a5)}
+#panel[data-pane=relay] h2{flex:none;font-size:27px;margin:1px 24px 10px}
+#view #panel[data-pane=relay] #content{padding:2px 3px 7px}
+.relayBody{font-size:19px;color:#58271b;text-align:left}
+.relayBody :is(b,strong){font-weight:400}
+.relayBanner{background:linear-gradient(92deg,#38142a13 12%,#231329ab 52%,#3c1025f5),url('/murim/art/night.webp') center 52%/cover;
+  border-radius:16px;display:flex;position:relative;align-items:center;overflow:hidden;
+  border:2px solid #6c281c;box-shadow:inset 0 0 0 2px #ffc875,0 3px #bb7447;margin-bottom:10px}
+.relayBanner.win{box-shadow:inset 0 0 0 3px #ffdc76,inset 0 0 22px #ff860e,0 3px #bb7447}
+.relayScene{width:47%;display:block}
+.relayBanner>div{flex:1;line-height:1.26;text-align:center;color:#fff2d3;text-shadow:0 2px 2px #2b1122;padding:7px 10px 8px 0}
+.relayBanner small{display:block;font-size:17px;color:#ffedb8}
+.relayBanner strong{display:block;font-size:32px;color:#ffda67;text-shadow:0 2px 0 #bb4718,0 3px 0 #41111b;letter-spacing:3px}
+.relayBanner span{font-size:19px;color:#a9fff4}
+.relayWear{display:flex;gap:6px;margin:6px 0 3px}
+.relayWear button{flex:1;color:#532114;font-size:17px;min-height:39px;
+  background:linear-gradient(#fff3a0,#ffa12a);border:2px solid #ffdf7d;border-radius:10px;box-shadow:0 2px #882611}
+.relayWear button[aria-pressed=true]{background:#1f625f;color:#fcffde;border-color:#80e7c1;box-shadow:0 2px #093936}
+.relayVerdict{text-align:center;background:#773634;color:#ffedda;border-radius:10px;padding:9px 2px;margin:11px 0 6px}
+.relayVerdict.win{background:#126251;color:#ffec9c}
+.relayNumbers{display:flex;margin:15px 0 13px;text-align:center;line-height:1.1}
+.relayNumbers div{flex:1;color:#875030;font-size:17px}
+.relayNumbers div+div{border-left:2px solid #d89959}
+.relayNumbers b{display:block;font-size:26px;color:#5a2c1c;margin-top:3px}
+.relayNumbers div:nth-child(2) b{color:#b34014}
+.relayOrder{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
+.relayOrder small{font-size:16px;color:#8f512d}
+.relayRoster{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 2px}
+.relayFace{position:relative;isolation:isolate;aspect-ratio:1.085;background:#311f36;border-radius:12px;
+  border:2px solid #693624;box-shadow:0 2px #be7b42,inset 0 0 0 1px #f0c27e}
+.relayFace:before{content:'';position:absolute;inset:2px;background:radial-gradient(ellipse at 55% 85%,var(--ink),transparent 90%);opacity:.85;border-radius:9px}
+.relayFace[aria-pressed=true]{outline:3px solid #17a37d;outline-offset:1px}
+.relayFace canvas{position:absolute;inset:1px;width:calc(100% - 2px);height:calc(100% - 2px);border-radius:10px}
+.relayFace i{position:absolute;left:-3px;top:-3px;background:#4a2317;border-radius:9px 3px 10px 3px;
+  color:#fff8df;min-width:22px;font:normal 16px/21px Jua,sans-serif;border:1px solid #f7ce87}
+.relayFace span{position:absolute;bottom:0;left:1px;right:1px;border-radius:0 0 9px 9px;font-size:16px;line-height:20px;
+  background:#0b554fed;color:#dcfff7}
+.relayFace.gold{background:#562219;box-shadow:inset 0 0 0 3px #ffde6a,0 2px #b66e1b}
+.relayFace.gold span,.relayFace.gold i{color:#5a240e;background:linear-gradient(#ffec87,#ffae2f)}
+.relayRead{margin:12px 0 8px;padding:10px 8px;border:2px solid #b9763c;text-align:center;
+  background:#61321f;color:#fff4d5;border-radius:12px}
+.relayRead b{display:block;color:#ffdf82;font-size:20px;margin-bottom:4px}
+.relayHelp{font-size:17px;line-height:1.37;text-align:center;color:#713a22}
+.relayHelp b{color:#ab2d18}
+#panel[data-pane=relay] .foot{gap:12px;margin:12px 0 0}
+#panel[data-pane=relay] .foot button{flex:1;font-size:23px;min-height:54px}
+#panel[data-pane=relay] .foot button.green{flex:1.6}
+@media(prefers-reduced-motion:no-preference){
+  .relayBanner.win{animation:markHunt .4s ease-out}
+  .relayFace.gold span{animation:markHunt .32s ease-out}
+}

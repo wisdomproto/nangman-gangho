@@ -1,4 +1,4 @@
-import {stepBreak} from './guard-break.js';
+import {stepBreak,finishRatio} from './guard-break.js';
 
 // One optional read of the first signature attack, on a separate presentation
 // clock. An unanswered move resumes the exact original wind-up and hit boxes.
@@ -23,7 +23,7 @@ const order=[[1,0,2],[2,0,1],[1,2,0],[0,2,1],[2,1,0]];
 const unit=x=>Math.min(1,Math.max(0,x));
 export function offerCounter(g,b){
   const l=g.lane,a=b.cast;
-  if(!g.live||g.trial||l.counterSeen||!l.poise||b!==g.boss||!b.chief||!a||a.art.style!=='emblem'||
+  if(!g.live||(g.trial&&!g.relay)||l.counterSeen||!l.poise||b!==g.boss||!b.chief||!a||a.art.style!=='emblem'||
      a.impact-g.time<.36||b.hp<=0||b.seal>g.time||l.dodge||l.riposte)return;
   l.counterSeen=true;
   const id=b.chief.map,move=patterns[id];
@@ -128,6 +128,10 @@ export function stepCounter(g,dt){
     if(!q.paid&&q.out>=contact){
       q.paid=true;
       l.poise.value=Math.min(1,l.poise.value+bonus);
+      if(g.relay){
+        l.poise.reserve=Math.round(q.boss.max*finishRatio);
+        l.poise.base=l.poise.value;
+      }
       g.sound('impact',q.move.cue,q.dir);
       g.sound(['rupture','swordEnd','rupture','shatter','rupture','swordEnd','counter','shatter','swordEnd','rupture'][q.id]);
     }

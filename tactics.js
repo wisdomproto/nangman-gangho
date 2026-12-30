@@ -6,6 +6,7 @@ import {activeDeck,books,presetId} from './codex.js';
 export {usable,presetFor} from './codex.js';
 import {pairs} from './links.js';
 import {source} from './damage-source.js';
+import {relayCount} from './relay.js';
 import {partnerKeys} from './companions.js';
 
 export const routes={
@@ -13,7 +14,7 @@ export const routes={
   gold:'황금전',xp:'연무탑',chase:'흑풍채',mine:'천철광산',archive:'장경각',
   journey:'강호행',bounty:'마교 잔당 추적전',career:'전직 시험',rival:'비무첩',hermit:'은둔 고수'
 };
-export const routeOf=(challenge,trial)=>trial?.fortune==='hermit'?'hermit':trial?.kind??(challenge?'gate':'hunt');
+export const routeOf=(challenge,trial)=>trial?.kind==='relay'?'boss':trial?.fortune==='hermit'?'hermit':trial?.kind??(challenge?'gate':'hunt');
 export function readRoutes(input){
   return Object.fromEntries(Object.keys(routes).filter(k=>presetId(input?.[k])).map(k=>[k,input[k]]));
 }
@@ -44,7 +45,7 @@ export function readHistory(input){
     (r.enhanced==null||Array.isArray(r.enhanced)&&r.enhanced.length<=4&&r.enhanced.every(k=>validKey.has(k)))&&
     typeof r.title==='string'&&typeof r.reason==='string'&&typeof r.won==='boolean'&&
     positive(r.time)&&positive(r.total)&&positive(r.kills)&&positive(r.counters)&&
-    (r.left==null||positive(r.left))&&Array.isArray(r.phases)&&r.phases.length>0&&r.phases.length<=4&&
+    (r.left==null||positive(r.left))&&Array.isArray(r.phases)&&r.phases.length>0&&r.phases.length<=(r.relay===true&&r.route==='boss'?relayCount:4)&&
     r.phases.every(validPhase));
 }
 
@@ -76,6 +77,7 @@ export function finishPhase(g,time){
 function title(g){
   const d=g.trial;
   if(!d)return (g.info.map+1)+'-'+g.info.stage+' '+(g.elite?g.name:g.info.act.name);
+  if(d.kind==='relay')return '십대고수 연전';
   if(d.kind==='endless')return d.week==null?d.name:d.name+' · '+g.endless.rule.name;
   if(d.kind==='journey')return '강호행 · '+journeyModes[d.mode]+' '+d.level+'길 · '+d.name;
   if(d.kind==='career')return d.name+' · '+d.target;
@@ -87,6 +89,18 @@ function title(g){
 export function battleReport(g,won=false){
   const time=g.elapsed(),hunt=!g.lane;
   const phases=[...g.phases,finishPhase(g,time)];
+  // Keep all rounds in one log slot. The previous report is an in-memory
+  // reference, never part of the next saved report.
+  if(g.relay){
+    const prior=g.trial.run.report;
+    phases[0].perfect=!!g.lane.defeat?.perfect;
+    if(prior)phases.unshift(...prior.phases);
+    const kills=phases.reduce((n,f)=>n+f.kills,0);
+    return {title:title(g),route:'boss',relay:true,round:g.p.round,signature:g.p.signature,path:g.p.path,
+      reason:won&&kills<relayCount?'중단':g.reason,won:won&&kills===relayCount,time:(prior?.time||0)+time,
+      kills,total:relayCount,counters:phases.filter(f=>f.perfect).length,
+      left:won?null:Math.ceil(Math.max(0,g.boss.hp)*100/g.boss.max),phases};
+  }
   return {title:hunt?'기본 사냥':title(g),route:hunt?'hunt':g.trial?g.route:'gate',
     ...(g.trial?.kind==='xp'?{floor:g.trial.level,perfect:g.arena?.perfect||0,missed:g.arena?.missed||0}:{}),
     ...(g.travel?{enhanced:g.trial.picks.filter(i=>scrolls[i].id!=null).map(i=>'art:'+scrolls[i].id)}:{}),
@@ -97,7 +111,8 @@ export function battleReport(g,won=false){
 export function rememberBattle(g,won){
   if(!g.phase||!g.lane)return;
   const report=battleReport(g,won);
-  g.p.battleLog=[report,...g.p.battleLog.filter(r=>r!==g.lastReport)].slice(0,maxLogs);
+  const previous=g.lastReport??(g.relay?g.trial.run.report:null);
+  g.p.battleLog=[report,...g.p.battleLog.filter(r=>r!==previous)].slice(0,maxLogs);
   g.lastReport=report;
 }
 export function totals(phases){

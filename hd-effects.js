@@ -141,8 +141,8 @@ export function encounterHD(trial,g){
   // chapter attacks as well as their own encounter effects.
   let area=!trial&&g?.info?'region'+g.info.map:null;
   if(trial?.kind==='journey'&&trial.encounter==='raid')area='region'+trial.map;
-  if(trial?.kind==='bounty'||(trial?.kind==='journey'&&trial.encounter==='chief'))area='chief'+trial.map;
-  const last=!trial&&g?.lane?.stats&&g.info.stage%5===0?'finish'+(g.p.path||0):null;
+  if(g?.relay||trial?.kind==='bounty'||(trial?.kind==='journey'&&trial.encounter==='chief'))area='chief'+trial.map;
+  const last=(g?.relay||(!trial&&g?.lane?.stats&&g.info.stage%5===0))?'finish'+(g.p.path||0):null;
   if(key===scene&&area===region&&friend===companion&&gear===outfit&&secret===signature&&foe===opponent&&last===finisher)return;
   finisher=last;
   companion=friend;outfit=gear;signature=secret;opponent=foe;

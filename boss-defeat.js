@@ -1,7 +1,7 @@
 // Chapter victories are cosmetic. Elapsed time is locked at lane.stop, and
 // the same result screen settles the drop even if the cut is skipped.
 export function chapterDefeated(g){
-  return g.live&&!g.trial&&!g.preview&&g.info.stage===10&&!!g.boss?.chief&&g.boss.hp<=0;
+  return g.live&&(!g.trial||g.relay)&&!g.preview&&g.info.stage===10&&!!g.boss?.chief&&g.boss.hp<=0;
 }
 
 export function beginDefeat(g,move,drop){

@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Battle} from './combat.js';
+import {relayFight,relayOutcome,recordRelay,crowned} from './relay.js';
+import {rememberBattle,readHistory,totals} from './tactics.js';
 import {fresh,reward} from './progress.js';
 import {dashId} from './codex.js';
 import {laneClear,remaining} from './challenge.js';
@@ -118,7 +120,7 @@ test('bad or cancelled inputs cannot earn a win',()=>{
     assert.equal(q.result,'miss',id);assert.equal(g.lane.poise.value,0);
   }
 });
-test('only live story bosses get this opportunity, and it cannot cross an encounter or protected phase',()=>{
+test('midbosses, other trials, story seals and offline simulations cannot grant an opening',()=>{
   const g=gate(2);
   assert.ok(g.lane.parry);
   g.begin(true,false);
@@ -224,5 +226,91 @@ test('reduced motion keeps the result; midboss and simulation clears keep their 
     h.damage(h.boss,1e8,-1,{discipline:true});advance(h,.12);
     assert.ok(!h.lane.defeat);
     assert.equal(h.finish,h.lane.stop+.75);
+  }
+});
+
+function nextRelay(p,run){
+  const g=new Battle(p,undefined,undefined,true,relayFight(p,run),{live:true});
+  g.cooldown=Infinity;
+  advance(g,2);
+  assert.ok(g.lane.parry);
+  return g;
+}
+test('one ten-chief relay carries health and temporary attack, stores one report and pays no campaign drops',()=>{
+  const p=Object.assign(fresh(),{round:2,step:2,level:170,path:1});
+  const snapshot=structuredClone(p);
+  let run,attack,damage=0;
+  for(let i=0;i<10;i++){
+    const g=nextRelay(p,run),b=g.boss;
+    assert.equal(g.mobs.length,1);
+    assert.equal(g.route,'boss');
+    assert.equal(g.info.map,i);
+    assert.equal(g.lane.parry.id,i);
+    assert.equal(b.chief.map,i);
+    assert.equal(g.hero.hp,Math.round(g.status.max*(run?.life??1)));
+    attack??=g.status.attack;
+    g.refresh();
+    assert.equal(g.status.attack,attack*(1+i*.08));
+    g.hero.hp=Math.round(g.status.max*.5);
+    solve(g);
+    while(g.lane.parry)g.tick(1/120);
+    const hp=g.hero.hp;
+    g.damage(b,1e10,0);
+    g.damage(b,1e10,0,{periodic:true});
+    g.damage(b,1e10,0,{partner:1});
+    advance(g,.4);
+    assert.ok(perfectOpening(g));
+    assert.equal(b.hp,b.max*.12);
+    g.request(dashId);
+    advance(g,5);
+    assert.equal(g.state,'won');
+    assert.ok(g.lane.defeat.perfect);
+    assert.equal(g.lane.defeat.drop,null);
+    damage+=b.max;
+    rememberBattle(g,true);
+    run={...relayOutcome(g),report:g.lastReport};
+    assert.equal(run.recovered,i===9?0:Math.round(g.status.max*.15));
+    assert.equal(run.life,(hp+run.recovered)/g.status.max);
+    assert.equal(recordRelay(p,run,()=>true).unlocked,i===9);
+    assert.equal(crowned(p.relay),i===9);
+    assert.equal(p.battleLog.length,1);
+    assert.equal(p.battleLog[0].phases.length,i+1);
+    if(i===9){
+      g.begin(true);
+      assert.equal(g.status.attack,attack);
+      assert.equal(g.relay,false);
+    }
+  }
+  assert.equal(relayFight(p,run),null);
+  const [report]=readHistory(JSON.parse(JSON.stringify(p.battleLog)));
+  assert.ok(report.won);
+  assert.equal(totals(report.phases).damage,damage);
+  assert.equal(report.counters,10);
+  assert.ok(report.phases.every(f=>f.perfect));
+  for(const key of ['step','round','bag','coins','stones','xp','activities','wear','kills'])
+    assert.deepEqual(p[key],snapshot[key]);
+});
+
+test('relay overkill protection expires after one manual window and a skipped parry cannot earn perfect',()=>{
+  const p=Object.assign(fresh(),{round:2});
+  for(const read of [true,false]){
+    const g=nextRelay(p),b=g.boss;
+    if(read)solve(g);else counterInput(g,'skip');
+    while(g.lane.parry)g.tick(1/120);
+    g.hero.hp=100;
+    g.damage(b,1e10,0);
+    if(read){
+      advance(g,1.88);
+      assert.ok(perfectOpening(g));
+      advance(g,.45);
+      assert.ok(!canFinish(g));
+      g.damage(b,1e10,0);
+    }
+    advance(g,3);
+    assert.equal(g.state,'won');
+    const run=relayOutcome(g);
+    assert.deepEqual(run.marks,[false]);
+    assert.equal(run.recovered,0);
+    assert.equal(nextRelay(p,run).hero.hp,100);
   }
 });

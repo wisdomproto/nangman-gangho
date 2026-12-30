@@ -75,17 +75,18 @@ function makeLane(g,intro=entry){
   if(g.trial)g.name=g.trial.name;
   g.cds.fill(0);g.nextEnemy=lane.entry+.25;
   if(g.trial?.enter)return g.trial.enter(g);
-  if(g.trial&&!g.travel&&!g.bounty&&g.trial.kind!=='career'&&g.trial.kind!=='rival')return openArena(g);
+  if(g.trial&&!g.travel&&!g.bounty&&!g.relay&&g.trial.kind!=='career'&&g.trial.kind!=='rival')return openArena(g);
   const h=g.hero;
   Object.assign(h,{x:110,y:midY,angle:0,hp:g.status.max,stride:0,guard:lane.entry+.5});
   g.camera={x:h.x+96,y:midY};g.cooldown=lane.entry+.05;
   release(g);
+  if(g.relay)g.camera.x=(h.x+g.boss.x)/2;
 }
 function release(g){
   const l=g.lane,n=l.groups[l.group],boss=g.elite&&(!!g.trial||l.group===l.groups.length-1);
   // Avoid long empty runs when a wide attack wipes the pack at maximum range.
   const crowd=g.info.crowd;
-  const x=!l.group?630-crowd*10:!crowd?l.end+390:
+  const x=g.relay?535:!l.group?630-crowd*10:!crowd?l.end+390:
     clamp(g.hero.x+1020-crowd*52,l.end+40,l.end+390);
   l.end=x+405;
   // Advance the left boundary only after the hero has finished a section.
@@ -97,18 +98,18 @@ function release(g){
       e.rival=g.trial.rival;
       e.sheet='cast';e.type=g.trial.portrait;e.master=g.trial.path;
       e.size=duelistHeight;e.r=30;
-    }else if((!g.trial||g.travel||g.bounty)&&g.info.stage===10){
+    }else if((!g.trial||g.travel||g.bounty||g.relay)&&g.info.stage===10){
       e.chief=chapterBoss(g.info.map);
       e.size=g.info.map<5?114+g.info.map*3:duelistHeight;
       e.r=34+g.info.map*.66;
     }else{
       e.size=95;e.r=32;
     }
-    if(g.bounty)camp.awake=true;
+    if(g.bounty||g.relay)camp.awake=true;
     e.camp=camp;e.next=g.time+.65;
     if(!g.trial&&g.p.round>=2)invade(g,e);
     g.second=false;g.boss=e;g.haveBoss=true;
-    if(!g.trial)l.poise={value:0,spent:false};
+    if(!g.trial||g.relay)l.poise={value:0,spent:false};
   }else{
     const regular=g.elite?(l.group===2?6:7):15;
     const cols=n<=10?4:Math.max(6,Math.ceil(n/6)),rows=Math.ceil(n/cols);
@@ -145,7 +146,7 @@ function entrance(g,dt){
   if(g.arena)return arenaEntrance(g,dt);
   const h=g.hero,l=g.lane,k=clamp((g.time-l.opened)/(l.entry-l.opened),0,1);
   h.x=110+185*k;h.moving=true;h.stride+=dt*2.7;
-  g.camera.x=h.x+(g.trial?119:262+g.info.crowd*3)*k;
+  g.camera.x=g.relay?(h.x+g.boss.x)/2:h.x+(g.trial?119:262+g.info.crowd*3)*k;
 }
 function laneClear(g){
   const l=g.lane;

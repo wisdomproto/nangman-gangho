@@ -3,6 +3,7 @@ import {readBest,seasonFor} from './endless-season.js';
 import {gearArts,setOwned,relics,isRelic,firstRelic} from './gear-arts.js';
 import {accessible} from './chapter-unlocks.js';
 import {worldAlert} from './village.js';
+import {readRelay,relayOpen} from './relay.js';
 import {readBounty} from './bounty.js';
 import {readJourney} from './journey.js';
 import {bossPlan} from './boss-loadout.js';
@@ -56,7 +57,7 @@ export function fresh(){
     autoArts:techniques.map(()=>true),fieldKills:0,continuous:false,owned:books.map((_,i)=>Number(i===12||i===13)),pages:empty(books.length),bag:parts.map(bagRow),wear:empty(4),
     draws:0,summon:defaultSummon(),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
     optionTarget:'A',optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
-    journey:readJourney(),bounty:readBounty(),endlessBest:null,endlessSeason:seasonFor({}),routes:{},presetGear:[null,null,null],battleLog:[],huntLoot:emptyHunt(),seenPairs:{},legacyAwakened:[],artForms:[{},{},{}],linkedArts:[[],[],[]],preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,bonds:empty(partners.length),metFriends:0,
+    journey:readJourney(),bounty:readBounty(),relay:readRelay(),endlessBest:null,endlessSeason:seasonFor({}),routes:{},presetGear:[null,null,null],battleLog:[],huntLoot:emptyHunt(),seenPairs:{},legacyAwakened:[],artForms:[{},{},{}],linkedArts:[[],[],[]],preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,bonds:empty(partners.length),metFriends:0,
     cinders:0,talisman:0,temper:[],transcended:[],showHints:true,showMap:false,haptics:false,keepAwake:true,challengeTaught:false,huntCapTaught:false,xpCurve:2};
   resetPeriods(player);return player;
 }
@@ -172,9 +173,12 @@ export function restore(){
     // Old implicit pairings have no confirmation. Keep their slots unchanged.
     p.journey=readJourney(prior.journey);
     p.bounty=readBounty(prior.bounty);
+    p.relay=readRelay(relayOpen(p)?prior.relay:null);
+    if(p.relay.aura)p.bounty.aura=null;
+    if(p.relay.title)p.bounty.title=null;
     p.endlessBest=readBest(prior.endlessBest);
     p.endlessSeason=seasonFor(p);
-    if(p.bounty.title!=null)p.endlessSeason.title=null;
+    if(p.relay.title||p.bounty.title!=null)p.endlessSeason.title=null;
     p.routes=readRoutes(prior.routes);
     p.presetGear=readGearPlans(p,prior.presetGear);
     p.battleLog=readHistory(prior.battleLog);

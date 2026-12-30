@@ -1967,6 +1967,9 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
   font:19px Jua,sans-serif;color:#5f2b18;padding:0 7px;cursor:pointer
 }
 .phaseNav{grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
+.phaseNav.relayNav{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-flow:row;flex:none}
+.phaseNav.relayNav button:first-child{grid-row:span 2;align-self:stretch}
+.phaseNav.relayNav button{font-size:16px;line-height:1.08;min-height:42px}
 .phaseNav button{line-height:1.2;font-size:17px;min-height:55px}
 .fightHead>div{display:flex;gap:12px;align-items:center;margin-bottom:10px;font-size:21px}
 .fightHead>div:first-child span{border-radius:7px;padding:3px 8px;background:#381b19;color:#ffdc8c;font-size:17px}

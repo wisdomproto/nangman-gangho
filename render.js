@@ -1,4 +1,5 @@
 import {captains} from './invasion.js';
+import {relayTitle} from './relay.js';
 import {honors} from './endless-season.js';
 import {endlessView,moonCourt,drawTempest,drawMarcher,drawIntruder,drawPower,powerAura,drawAfterglow} from './endless-art.js';
 import {drawSetShot,drawSetBurst,setAura} from './set-art.js';
@@ -10,7 +11,7 @@ import {drawSuns,gatherSuns} from './nine-suns.js';
 import {mantle,vulnerabilityFx} from './bounty-art.js';
 import {targets as remnants} from './bounty.js';
 import {regalia,drawJourney} from './journey-art.js';
-import {prepareDragon,drawDragon,gatherDragon,dragonContact,dragonBurst,dragonWave} from './dragon.js';
+import {prepareDragon,drawTwinMantle,drawDragon,gatherDragon,dragonContact,dragonBurst,dragonWave} from './dragon.js';
 import {preparePrism,prismCharge,prismHit,paintShaft} from './prism.js';
 import {drawWind} from './whirlwind.js';
 import {fingertip,drawRay} from './rays.js';
@@ -195,6 +196,9 @@ export async function prepareEffects(onProgress){
     }
   }
 }
+export function twinMantle(c,x,y,t,still){
+  drawTwinMantle(c,x,y,t,still,decal,lit['gold-dragon'],lit['dragon-hunt']?.sheet);
+}
 export function decal(c,x,y,w,h,img,n,row,f,alpha=1,anchor=.5){
   if(img==='solar-burst'&&hd(c,'sunflare',clamp(f,0,15)/16,x,y,w,h,alpha))return;
   if(img==='master5'||img==='dragon-burst'||img==='nine-suns'||(img==='fissure'&&Math.max(w,h)>170)){
@@ -353,7 +357,7 @@ function hero(c,g,lights,visibility=0,solo=false){
   const lift=Math.max(0,-(m?.y||0)-4)+(m?.air||0);
   line(c,h.x,h.y-(g.p.ride===4?84:115)-lift,53,5,h.hp/g.status.max,'#5bea7a');
   if((!g.lane||g.endless)&&!g.preview&&!visibility){
-    const title=honors[g.p.endlessSeason?.title],name=title?.name??remnants[g.p.bounty?.title]?.title;
+    const title=honors[g.p.endlessSeason?.title],name=g.p.relay?.title?relayTitle:title?.name??remnants[g.p.bounty?.title]?.title;
     if(name)lettering(c,name,h.x,h.y-(g.p.ride===4?93:124)-lift,21,title?.color??'#fff2a5','#40213d');
   }
   if(g.ally&&g.pet?.id!==4&&!visibility){
@@ -1698,7 +1702,7 @@ export function viewRect(g,w,h){
     const progress=duration?unit((t-g.lane.opened)/duration):1,run=ease(progress);
     const gate=!!g.lane.stats;
     const scale=gate?gateScale:1;
-    const vw=scale*(portrait?453+(177+g.info.crowd*6)*run:Math.max(940,w/h*496)),vh=h/w*vw;
+    const vw=g.relay&&portrait?588-48*run:scale*(portrait?453+(177+g.info.crowd*6)*run:Math.max(940,w/h*496)),vh=h/w*vw;
     // A blink or a knockback can outrun camera smoothing for several frames.
     // Pan a little ahead while running in so the approaching back row fits.
     const lead=(g.camera.x-g.hero.x)/gateZoom+vw*.31*progress*(1-progress);
@@ -1842,9 +1846,10 @@ export function paint(canvas,map,g,w,h,view=null){
   // The tail sweeps behind the caster, above the enemy sprites.
   const trailStyle=g.p.journey?.trail;
   const aura=g.p.bounty?.aura;
-  const outfit=!g.preview&&g.outfit,quiet=aura!=null||trailStyle!=null;
+  const outfit=!g.preview&&g.outfit,quiet=aura!=null||trailStyle!=null||g.p.relay?.aura;
   if(outfit)setAura(c,outfit.art,g.hero.x,g.hero.y,t,false,outfit.pulse,g.reducedMotion,quiet);
-  if(aura!=null&&!g.preview)mantle(c,aura,g.hero.x,g.hero.y-(g.p.ride===4?0:23),t,g.reducedMotion);
+  if(g.p.relay?.aura&&!g.preview)twinMantle(c,g.hero.x,g.hero.y-(g.p.ride===4?0:23),t,g.reducedMotion);
+  else if(aura!=null&&!g.preview)mantle(c,aura,g.hero.x,g.hero.y-(g.p.ride===4?0:23),t,g.reducedMotion);
   if(trailStyle!=null)regalia(c,trailStyle,g.hero.x,g.hero.y,t,false,g.reducedMotion);
   const backdrop=g.fx.filter(f=>!f.done&&(f.type==='dragon'||f.behindCaster));
   // Keep the wind-up and its timing bar visible through multi-dragon attacks.

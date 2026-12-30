@@ -399,3 +399,39 @@ export function dragonContact(c,f,u,decal){
     decal(c,0,0,size*1.11,size*.68,fx,4,2,2+smooth(u*1.3),fade*.94);
   }
 }
+
+// Paired dragons climb from the heels, bow outward at the shoulders, then
+// look up. Animate the spine in the same coordinates as the jaw and mane.
+export function drawTwinMantle(c,x,y,t,still,decal,art,sheet){
+  if(!art||!sheet)return;
+  t=still?.55:t;
+  c.save();c.translate(x,y);
+  const wave=t*2.9;
+  for(const side of [-1,1]){
+    const a=wave+.45*side;
+    c.save();c.scale(.47*side,.47);
+    const jawX=138+8*Math.cos(a),jawY=-137+13*Math.sin(a);
+    const pitch=-.5+.22*Math.sin(a+.2);
+    const neckX=jawX-49*Math.cos(pitch),neckY=jawY-49*Math.sin(pitch);
+    const spine=[];
+    for(let i=0;i<=18;i++){
+      const u=i/18,v=1-u,phase=a-u*3.65;
+      const x=neckX*v**3+3*u*v*v*(29+18*Math.sin(phase))+
+        3*v*u*u*(163+21*Math.cos(phase))+u**3*(19+12*Math.sin(phase));
+      const y=neckY*v**3-3*u*v*v*91-3*v*u*u*47-u**3*(10+5*Math.cos(phase));
+      const prev=spine.at(-1);
+      spine.push({x,y,a:i?Math.atan2(prev.y-y,prev.x-x):pitch,r:15-11*u,phase});
+    }
+    decal(c,neckX,neckY,144,148,'dragon-burst',4,0,2.45+.45*Math.cos(a),.62);
+    drawSpine(c,art,{spine,step:9,after:0},.94,decal,still);
+    c.translate(jawX,jawY);
+    cel(c,sheet,skull,[0,1,2,3,4,3,2,1][Math.floor(t*5)%8],91,pitch,1);
+    c.restore();
+  }
+  for(let i=0;i<10;i++){
+    const u=(t*.68+i*.31)%1;
+    const h=7+9*Math.sin(Math.PI*u);
+    decal(c,(i%2?1:-1)*(30+19*Math.sin(i*2.56+u*2)),-u*79,h,h,'dragon-burst',4,0,2.8,.86*Math.sin(Math.PI*u));
+  }
+  c.restore();
+}

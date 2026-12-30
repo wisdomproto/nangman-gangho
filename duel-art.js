@@ -44,7 +44,7 @@ const bossCells=[
   [686,900,892,0,220,446,678,896,1115,1374],
   [900,1145,1133,0,220,442,668,882,1119,1374]
 ];
-function chiefSprite(c,map,size,frame,dir,opacity=1){
+export function chiefSprite(c,map,size,frame,dir,opacity=1){
   const pic=atlas[chiefSheets[map<5?0:1][0]];
   if(!pic)return false;
   const [top,bottom,foot,...xs]=bossCells[map];

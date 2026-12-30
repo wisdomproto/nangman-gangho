@@ -2,6 +2,8 @@ import {atlas,rider,shadow} from './actors.js';
 import {chiefCell,chiefStance,kneel} from './stances.js';
 import {masterBody} from './duel-art.js';
 import {poseTrack} from './choreography.js';
+import {acts} from './codex.js';
+import {relayCount,relayHealing,perfects,attackPercent} from './relay.js';
 import {drawDragon} from './dragon.js';
 import {trackDragon} from './dragon-rig.js';
 import {burstArt,frames,storm} from './impact-art.js';
@@ -446,7 +448,7 @@ export function drawDefeat(c,g,rect,decal,lettering,art,sheet){
     }
     finales[id](c,{p,v,x:z});
     if(q.perfect)burstArt(c,'gold',z,h,192,v/.31,.8);
-    shower(c,q,z,h,v-(q.perfect?.21:.11));
+    if(!g.relay)shower(c,q,z,h,v-(q.perfect?.21:.11));
   }
   victor(c,g,q,p);
   c.restore();
@@ -458,5 +460,17 @@ export function drawDefeat(c,g,rect,decal,lettering,art,sheet){
     c.restore();
   }
   c.save();c.translate(0,-Math.min(211,vh/scale*.352));headline(c,g,q,v-(q.perfect?.13:.03),lettering);c.restore();
-  prize(c,q,lettering,(b.x+z*q.dir-center)/scale,(b.y+h-mid)/scale);c.restore();
+  if(g.relay){
+    const n=g.trial.level,final=n===relayCount;
+    const text=final?'십대고수 연전 완주':(n+1)+'전  ·  '+acts[n].boss;
+    const percent=hp=>Math.ceil(hp/g.status.max*100)+'%';
+    const after=percent(g.hero.hp+relayHealing(g)),before=percent(g.hero.hp);
+    const line=final?'완벽 격파 '+(perfects(g.trial.run.marks)+Number(q.perfect))+' / '+relayCount:
+      q.perfect?'체력 '+(before===after?after:before+' → '+after)+'  ·  공격력 +'+(g.trial.boost+attackPercent)+'%':'남은 체력 '+after;
+    c.globalAlpha=ramp(v,.12,.34);
+    const lift=q.quiet?0:16*(1-c.globalAlpha);
+    lettering(c,line,0,98+lift,23,q.perfect?'#99ffce':'#fff3cb','#271427');
+    lettering(c,text,0,135+lift,28,'#ffdc88','#271427');
+  }else prize(c,q,lettering,(b.x+z*q.dir-center)/scale,(b.y+h-mid)/scale);
+  c.restore();
 }

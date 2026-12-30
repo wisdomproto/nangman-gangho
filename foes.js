@@ -40,6 +40,42 @@ export function foeFrame(e,t){
   if(dt<(e.kind===1?.18:e.boss?.25:.15))return 6;
   return e.kind===1&&dt>.47?0:7;
 }
+// Distant rank-and-file share a filtered copy of the current chapter's
+// run cycle and contact shadow. Keep all four poses and the planted feet.
+// Attacks, visible hits and the front rank still use the full light mask.
+let marchArt;
+function patrolSheet(image){
+  if(marchArt?.image===image)return marchArt;
+  const sheet=document.createElement('canvas');
+  // The chapter sheets have different frame widths (240 to 296 px).
+  const w=image.width/8,h=image.height/4,cw=Math.round(w*.75),ch=Math.round(h*.75);
+  sheet.width=5*cw;sheet.height=3*ch;
+  const ctx=sheet.getContext('2d');
+  ctx.imageSmoothingQuality='high';
+  ctx.drawImage(image,0,0,5*w,3*h,0,0,sheet.width,sheet.height);
+  const shadow=document.createElement('canvas');
+  shadow.width=96;shadow.height=32;
+  const brush=shadow.getContext('2d');
+  brush.fillStyle='rgba(53,31,48,.26)';
+  brush.beginPath();brush.ellipse(48,16,47,14.6,0,0,Math.PI*2);brush.fill();
+  return marchArt={image,sheet,shadow,w,h,cw,ch};
+}
+export function drawPatrol(c,img,e,t){
+  const {sheet,shadow,w,h,cw,ch}=patrolSheet(img);
+  const frame=e.moving?1+Math.floor(e.stride*4)%4:0;
+  const stride=e.stride*2*Math.PI;
+  const bob=frame?.062*Math.sin(stride)**2:.012*Math.sin(3.4*t+e.stride);
+  const lean=frame?.03*Math.cos(stride):0;
+  const side=Math.cos(e.angle)<0?-1:1;
+  const s=e.size/heights[e.region][e.kind];
+  const a=Math.cos(lean),b=Math.sin(lean),r=e.size*.38;
+  c.save();
+  if(e.arrived)c.globalAlpha*=Math.min(1,(t-e.arrived)*3.2);
+  c.drawImage(shadow,e.x-r,e.y-r/3,2*r,2*r/3);
+  c.transform(a*side,b,-b*side,a,e.x,e.y-e.size*bob);
+  c.drawImage(sheet,frame*cw,e.kind*ch,cw,ch,-w*.5*s,(8-h)*s,w*s,h*s);
+  c.restore();
+}
 export function drawFoe(c,img,e,t){
   const m=regionalStance(e,t,atlas);
   const frame=m?.idle?0:foeFrame(e,t),row=e.raider?.row??(e.boss?3:e.kind);

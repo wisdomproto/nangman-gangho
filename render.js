@@ -1,3 +1,5 @@
+import {flight} from './falls.js';
+import {raidScale,drawWave,drawGuest,guestSprite,drawRemains,fieldImpact,fieldBanner} from './field-art.js';
 import {trancePose,tranceLight,drawTrance,tranceTitle,titlePosition,tranceView} from './trance-art.js';
 import {appearance} from './attire.js';
 import {captains} from './invasion.js';
@@ -37,7 +39,7 @@ import {partners} from './companions.js';
 import {drawCompanion,drawBreath} from './companion-art.js';
 import {prepareRidge,ridge} from './ice-ridge.js';
 import {cel} from './spirit-flight.js';
-import {drawFoe,drawFallen,foeSheet} from './foes.js';
+import {drawFoe,drawFallen,drawPatrol,foeSheet} from './foes.js';
 import {raidContact,raidStrike,vaultWind} from './raid-effects.js';
 import {foeArt} from './keepers.js';
 import {foeWindup,foeStrike,keeperStrike,heroVisibility} from './foe-effects.js';
@@ -156,9 +158,22 @@ function prepareSunBurst(source){
 }
 // Do the one-time pixel conversion during loading, before the first impact.
 import {openingFx,prepareOpening,trail} from './opening-arts.js';
+let coin;
+function prepareCoin(){
+  if(coin)return coin;
+  // Loot can land on dozens of enemies at once. Crop, filter and mask the
+  // icon once, leaving just the spin transform and a small blit per coin.
+  const stamp=document.createElement('canvas');
+  stamp.width=stamp.height=64;
+  const c=stamp.getContext('2d');
+  c.imageSmoothingQuality='high';
+  c.beginPath();c.arc(32,32,32,0,tau);c.clip();
+  c.drawImage(atlas.badges,314,942,309,309,0,0,64,64);
+  return coin=stamp;
+}
 export async function prepareEffects(onProgress){
   prepareOpening();prepareRidge();
-  prepareDigits();
+  prepareDigits();prepareCoin();
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)prepareRefraction();
   const special={'gold-dragon':prepareDragon,prism:preparePrism};
   const release=['frost-wing','silk-bell','sword-dance','glacier','thunder','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst',spiritSheet,...sheets];
@@ -1112,6 +1127,8 @@ function drawFx(c,f,t,g){
   const stamp=(row,w,h,frame,x=0,y=0,alpha=fade)=>decal(c,x,y,w,h,'forces',4,row,frame,alpha);
   c.save();c.translate(f.x,f.y);
   switch(f.type){
+    case 'fieldImpact':fieldImpact(c,f,u);break;
+    case 'crater':drawRemains(c,f,u);break;
     case 'riposteHit':drawRiposteHit(c,f,u,g.reducedMotion,decal);break;
     case 'visage':drawVisage(c,f,a,u,g,decal,fingertip);break;
     case 'transcend':drawTranscend(c,f,a,u,g,decal);break;
@@ -1272,6 +1289,7 @@ function drawFx(c,f,t,g){
       break;
     }
     case 'shatter':{
+      if(f.defeated)drawRemains(c,f,u);
       const w=f.size*(f.defeated?3.28:2.06)*(.64+.36*ease(u*2));
       decal(c,0,-f.size*.48,f.size*1.46,f.size*1.46,'glacier',4,1,2+ease(u*2),1-u);
       decal(c,0,-f.size*.48,w,w,'glacier',4,2,ease(u*.72)*3,fade);
@@ -1500,12 +1518,24 @@ function drawFx(c,f,t,g){
       decal(c,0,0,size,size,sheet,4,row,frame,fade);
       break;
     }
+    case 'retreat':
+      c.globalAlpha*=1-u;c.translate(0,-u*48);
+      guestSprite(c,f.actor,f.actor.size,t);break;
+    case 'ashes':
     case 'fade':{
-      const travel=f.travel*(1-(1-u)**2);
-      c.globalAlpha=1-u*u;
-      c.translate(Math.cos(f.dir)*travel,Math.sin(f.dir)*travel-4*f.lift*u*(1-u));
-      c.rotate(f.side*(.16+1.23*u));c.scale(1+u*.12,1-u*.12);
-      const size=f.actor.size*(1-.59*u);
+      const ash=f.type==='ashes',travel=ash?0:flight(f,u);
+      if(ash){
+        drawRemains(c,f,u);
+        if(u>.42)break;
+        c.globalAlpha*=1-u/.42;
+        c.translate(0,-23*u);
+      }else{
+        c.globalAlpha*=1-u*u;
+        c.translate(Math.cos(f.dir)*travel,Math.sin(f.dir)*travel-4*f.lift*u*(1-u));
+        c.rotate(f.side*(.16+(f.front?4.82:1.23)*u));c.scale(1+u*.12,1-u*.12);
+      }
+      const size=f.actor.size*(f.front?1+.27*Math.sin(Math.PI*u)-.3*u:1-.59*u);
+      if(f.actor.guest){guestSprite(c,f.actor,size,t,true);break}
       const img=f.actor.raider?atlas[f.actor.raider.sheet]:f.actor.region!=null&&atlas[foeSheet(f.actor.region)];
       if(img)drawFallen(c,img,f.actor,size,-f.side);
       else if((!f.actor.chief&&f.actor.rival==null)||!masterBody(c,f.actor,-f.side,null,size))
@@ -1514,8 +1544,7 @@ function drawFx(c,f,t,g){
     }
     case 'coin':
       c.globalAlpha=fade;c.translate(f.dir*20*u,-12-35*Math.sin(Math.PI*u));c.scale(Math.abs(Math.cos(u*8))*.76+.24,1);
-      c.beginPath();c.arc(0,0,8,0,tau);c.clip();
-      c.drawImage(atlas.badges,314,942,309,309,-8,-8,16,16);break;
+      c.drawImage(coin||prepareCoin(),-8,-8,16,16);break;
     case 'text':{
       // Incoming damage and healing stay in the player's HP units.
       c.globalAlpha=fade;
@@ -1730,7 +1759,7 @@ function baseView(g,w,h){
     if(g.lane.defeat)return defeatView(g,rect);
     return g.lane.finishing?finishView(g.lane.finishing,rect):rect;
   }
-  const reach=1+(g.hunt?.extra||0)/160;
+  const reach=(1+(g.hunt?.extra||0)/160)*raidScale(g);
   const zoom=Math.max(w/W,h/H,Math.min(w/530,h/615)/reach);
   const vw=w/zoom,vh=h/zoom;
   const horizontal=g.dock?(w-g.dock)/zoom:vw;
@@ -1842,6 +1871,8 @@ export function paint(canvas,map,g,w,h,view=null){
   const trance=g.state==='fight'&&g.trance?.active;
   if(trance)tranceLight(c,g,{x,y,vw,vh});
   const lights=lamps(g);illuminate(c,lights);
+  const incident=g.hunt?.event;
+  if(incident?.warning)warning(c,incident.warning,t,g.reducedMotion);
   for(const f of g.fx){
     if(f.under&&!f.behindCaster)drawFx(c,f,t,g);
     if(f.swords)windBlades(c,f,t,false,decal);
@@ -1900,17 +1931,35 @@ export function paint(canvas,map,g,w,h,view=null){
   const breathing=g.pet?.play?.id===5&&!g.preview;
   const focus=!!trance||crowdAtHero(g,queue);
   const front=focus||jumping||!!g.endless;
+  const crowd=g.hunt&&!g.preview&&queue.length>=24&&atlas[foeSheet(g.info.map)];
+  // During a raid the expanding wave already lights the whole ground.
+  // Avoid composing a second rim mask on every rank-and-file spectator.
+  const raiding=crowd&&incident?.kind==='raid'&&(!incident.result||t-incident.result.at<.57);
+  if(crowd)c.imageSmoothingQuality='low';
   if(!breathing&&!backdrop.length&&!front)queue.push(g.hero);
   const vault=g.arena?.vault;
   if(vault)queue.push(vault);
   queue.sort((a,b)=>a.y-b.y);
   for(const e of queue){
-    if(e===g.hero)hero(c,g,lights);
+    if(e===g.hero){
+      if(crowd)c.imageSmoothingQuality='medium';
+      hero(c,g,lights);
+      if(crowd)c.imageSmoothingQuality='low';
+    }
     else if(e===vault)treasure(c,g);
     else if(e!==winding&&!e.intruder){
       const fade=focus&&!e.boss&&!e.cast&&!e.guardCaptain&&!e.ore&&overlap(g.hero,e);
       if(fade)c.globalAlpha=1-.64*fade;
-      if(!g.endless||!drawMarcher(c,e,t))foe(c,e,t,g.endless&&e.footSoldier?noLights:lights);
+      if(e.guest)drawGuest(c,e,t,line);
+      else if(crowd&&e.home&&e.region===g.info.map&&!e.cast&&!e.boss&&!e.invaded&&e.eliteKind==null&&
+          !(e.hurt>t)&&!(e.frozen>t)&&!(e.recoil&&e.recoil.at+e.recoil.span>t)&&
+          (raiding||Math.abs(e.x-g.hero.x)>91||Math.abs(e.y-g.hero.y)>88)){
+        drawPatrol(c,crowd,e,t);
+        if(e.hp<e.max&&e.hp>0)line(c,e.x,e.y-e.size-6,e.size*.68,3,e.hp/e.max,'#ff4d44');
+      }else if(!g.endless||!drawMarcher(c,e,t)){
+        const simple=g.endless&&e.footSoldier||raiding&&!e.cast&&!e.boss&&!e.invaded&&e.eliteKind==null;
+        foe(c,e,t,simple?noLights:lights);
+      }
       if(fade)c.globalAlpha=1;
     }
   }
@@ -1924,17 +1973,21 @@ export function paint(canvas,map,g,w,h,view=null){
   c.imageSmoothingQuality='low';
   if(outfit)setAura(c,outfit.art,g.hero.x,g.hero.y,t,true,outfit.pulse,g.reducedMotion,quiet);
   if(trailStyle!=null)regalia(c,trailStyle,g.hero.x,g.hero.y,t,true,g.reducedMotion);
-  for(const f of g.fx)if((f.type==='fade'||f.type==='mist')&&canSee(f))nearbyEffect(c,g,f,focus);
+  for(const f of g.fx)if((f.type==='fade'||f.type==='mist'||f.type==='ashes')&&!f.front&&canSee(f))nearbyEffect(c,g,f,focus);
   for(const f of g.fx){
     if((f.type==='coin'||f.type==='shatter')&&!canSee(f))continue;
     if(f.type==='whirlwind'){
       drawWind(c,f,t,true,g.reducedMotion,decal,lit.whirlwind.sheet);
       if(f.swords)windBlades(c,f,t,true,decal);
     }
-    else if(f.type!=='dragon'&&!f.under&&!['name','text','danger','fade','contact','gather','blink','mist','finisher'].includes(f.type))drawFx(c,f,t,g);
+    else if(f.type!=='dragon'&&!f.under&&!['name','text','danger','fade','ashes','contact','gather','blink','mist','finisher'].includes(f.type))drawFx(c,f,t,g);
   }
   for(const f of g.fx)if(f.type==='gather'&&!behindHero(f))drawFx(c,f,t,g);
   for(const f of g.fx)if(f.type==='contact'&&canSee(f))nearbyEffect(c,g,f,focus);
+  if(incident?.wave){
+    drawWave(c,g,incident.wave);
+    for(const f of g.fx)if(f.front)drawFx(c,f,t,g);
+  }
   if(trance)drawTrance(c,g);
   for(const f of g.fx)if(f.type==='finisher')finishingBlow(c,f,unit((t-f.at)/f.duration));
   if(g.pet&&!g.preview)drawCompanion(c,g,lettering);
@@ -1985,9 +2038,10 @@ export function paint(canvas,map,g,w,h,view=null){
   if(g.bounty)vulnerabilityFx(c,g);
   if(g.arena)arenaFlare(c,g,decal,line,lettering);
   const band=g.arena&&timingBand(g,vw,vh);
-  const title=trance&&titlePosition(g,{x,y,vw,vh});
+  const title=trance&&!incident?.wave&&titlePosition(g,{x,y,vw,vh});
   numbers(c,g,view,{x,y,vw,vh,band,focus,title});
   if(title)tranceTitle(c,g,title,lettering);
+  if(incident)fieldBanner(c,g,{x,y,vw,vh},lettering);
   if(g.arena)arenaMotes(c,g,x,y,vw,vh,band);
   else for(let i=0;i<19;i++){
     const px=(i*233.49+t*(13+i%6)*2)%vw,py=(i*84.43+t*(31+3*i%8))%vh;

@@ -203,6 +203,21 @@
     "sha256": "6481f21cdba483215483d9e4f78fb18dc1735b2dfffc27a5ed62fbe629130baf",
     "versioned": true
   },
+  "fall-bursts.webp": {
+    "bytes": 617002,
+    "sha256": "457af26779d970e02b99a44c8301b1994657ffc5c3a69e177abdd87a30344479",
+    "versioned": true
+  },
+  "field-army.webp": {
+    "bytes": 406698,
+    "sha256": "482d3f33c34a07c5e54251064fdd33779d4e7d9b2266c23e45e1be004f3a2d5a",
+    "versioned": true
+  },
+  "field-guests.webp": {
+    "bytes": 670218,
+    "sha256": "0a54c9e48d4ef6ae80122743db693bf0817439ce53c25f0cca7050a4aec9412c",
+    "versioned": true
+  },
   "fissure.webp": {
     "bytes": 211392,
     "sha256": "bb774a21cf5f86bc49223d2e8aff15c6629d2e6e4ce0f2e0042dc2330e0a942e"
@@ -939,6 +954,11 @@
   "raid-arts-xp.webp": {
     "bytes": 432490,
     "sha256": "8e6bf7104acbdbf4574b96e17df9cb31768dbfe879a87deb3abe79f13c7d4207",
+    "versioned": true
+  },
+  "raid-waves.webp": {
+    "bytes": 626370,
+    "sha256": "9fe2072d84f126ea230d46af92390dcd11314a1a81e284e5998f8f9e25cde6ab",
     "versioned": true
   },
   "raiders-chase.webp": {

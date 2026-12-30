@@ -142,8 +142,11 @@ export function refillEndless(g){
 // Two-dimensional broad phase. Keep the existing collision response, checking
 // only adjacent bins. Reuse rows on each pass and keep insertion order stable.
 export function crowdBins(g){
-  const grid=g.endless.grid;
-  for(const row of grid)if(row)row.length=0;
+  const grid=(g.endless??g.hunt).grid??=[];
+  // An active pack occupies a small fraction of the world grid.
+  const used=grid.used??=[];
+  for(const row of used)row.length=0;
+  used.length=0;
   return grid;
 }
 export function neighbors(grid,a,i,list){
@@ -153,5 +156,7 @@ export function neighbors(grid,a,i,list){
     const row=grid[j];
     if(row)for(const index of row)list.push(index);
   }
-  (grid[cell]??=[]).push(i);
+  const row=grid[cell]??=[];
+  if(!row.length)grid.used.push(row);
+  row.push(i);
 }

@@ -208,7 +208,7 @@ async function toggleFullscreen(){
 let fieldHeight=0,layoutDirty=true,fieldWidth=0,cssW,cssH,tier=0;
 const sampleField=fieldResolution();
 function sizeField(){
-  [fieldWidth,fieldHeight]=fieldPixels(cssW,cssH,devicePixelRatio,tier);
+  [fieldWidth,fieldHeight]=fieldPixels(cssW,cssH,devicePixelRatio,tier,touchScreen);
   layoutDirty=true;
 }
 function fieldLayout(browsing){
@@ -308,6 +308,22 @@ function refresh(){
   $('auto').setAttribute('aria-pressed',String(p.auto));
   $('auto').textContent=p.auto?'자동':'수동';
 }
+// Start combat actions on the press, including a second finger while
+// steering. Empty slots still open menus on release. A native click after
+// the press must not queue a second cast, and keyboard clicks still work.
+function combatPress(el,act,instant=()=>true){
+  let handled=false;
+  el.onpointerdown=e=>{
+    handled=e.button===0&&instant();
+    if(!handled)return;
+    e.preventDefault();
+    act();
+  };
+  el.onclick=e=>{
+    if(!handled||!e.detail)act();
+    handled=false;
+  };
+}
 const controls=Array.from({length:9},(_,i)=>{
   const el=i===8?$('dash'):document.createElement('button');
   if(i<8){
@@ -315,15 +331,7 @@ const controls=Array.from({length:9},(_,i)=>{
     el.innerHTML='<span class="pic glyph"></span><span class="shade"></span><b></b><span class="caption"></span>';
     $('skills').append(el);
   }
-  if(i===8){
-    // Judge the press, not the release. Allow a second finger while the
-    // first is steering, and keep click activation for keyboard/assistive input.
-    el.onpointerdown=ev=>{
-      if(ev.button!==0)return;
-      ev.preventDefault();trigger(i);
-    };
-    el.onclick=ev=>{if(!ev.detail)trigger(i)};
-  }else el.onclick=()=>trigger(i);
+  combatPress(el,()=>trigger(i),()=>i===8||controls[i].id>=0);
   return {el,shade:el.querySelector('.shade'),number:el.querySelector('b'),id:i===8?dashId:null};
 });
 function trigger(index){
@@ -381,7 +389,7 @@ function tranceHud(g){
     trance.setAttribute('aria-label',trance.title);
   }
 }
-trance.onclick=()=>{
+combatPress(trance,()=>{
   if(!battle||modal||trance.hidden||battle.trance.active)return;
   if(battle.trance.charge<100){
     say('연속 처치로 기세를 모아 7초간 무아지경을 발동해요',2.1);
@@ -390,7 +398,7 @@ trance.onclick=()=>{
   }else if(unleash(battle)){
     tranceHud(battle);scoreFor(battle);
   }else say('반격이 끝난 뒤 발동할 수 있어요');
-};
+});
 const secret=$('signature'),secretTime=secret.querySelector('b'),secretFace=secret.querySelector('canvas');
 let shownSecret;
 function signatureHud(g){
@@ -414,11 +422,11 @@ function signatureHud(g){
   secret.classList.toggle('firing',!!g.signatureCast);
   write(secretTime,id===null?'+':left?String(Math.ceil(left)):'');
 }
-secret.onclick=()=>{
+combatPress(secret,()=>{
   if(!battle||modal||secret.hidden)return;
   if(p.signature==null){album.signatures();return}
   if(!castSignature(battle))say(battle.signatureReady>battle.time?'절기 재사용 대기 중':'가까운 적이 있어야 절기를 쓸 수 있어요');
-};
+},()=>p.signature!=null);
 function orderSpells(){
   const count=openSlots(p);
   let changed=false;
@@ -827,7 +835,7 @@ function hud(){
       canCollect(p.huntLoot)?'전리품 수령 가능':'전리품까지 '+(target-held).toLocaleString('ko-KR')+'명');
   }
   const combo=g.combo>1&&g.time-g.chain<=2.15?g.combo:0;
-  const sweep=g.sweep?.count>=10&&g.time-g.sweep.at<.96?g.sweep.count:0;
+  const sweep=!g.hunt?.event?.wave&&g.sweep?.count>=10&&g.time-g.sweep.at<.96?g.sweep.count:0;
   const counter=$('combo'),burst=counter.lastElementChild;
   setHidden(counter,!combo);setHidden(burst,!sweep);
   const count=counter.firstElementChild;
@@ -1438,6 +1446,13 @@ function showLoss(report){
   $('battle').inert=$('system').inert=true;
   $('close').focus({preventScroll:true});
 }
+// Stream the visitors while the first field is already playable.
+function loadFieldArt(g,retry=true){
+  g.preparingFieldArt=true;
+  loadArt(['field-army','field-guests','raid-waves']).then(()=>{g.preparingFieldArt=false}).catch(()=>{
+    if(retry&&battle===g)setTimeout(()=>{if(battle===g)loadFieldArt(g,false)},6000);
+  });
+}
 function start(){
   returnToField(p);save(p);
   sound('ui');cover.hidden=true;$('battle').hidden=false;$('pause').hidden=false;
@@ -1446,6 +1461,7 @@ function start(){
   battle=new Battle(p,say,(...cue)=>{if(!modal)sound(...cue)},false,null,{live:true});
   updateExpand();
   battle.reducedMotion=motionPreference.matches;
+  loadFieldArt(battle);
   presents.welcome(()=>{if(p.won)ending();else introduce()});
 }
 function goHome(){
@@ -1921,6 +1937,7 @@ function loop(now){
     if(live){
       accum+=dt;
       advanced=accum>=1/120;
+      battle.browsing=browsing||onboarding.busy;
       while(accum>=1/120){battle.tick(1/120);accum-=1/120}
       if(battle.state==='won')next();
       if(battle.state==='lost')lost();

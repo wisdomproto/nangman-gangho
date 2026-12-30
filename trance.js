@@ -1,3 +1,5 @@
+import {launchSweep} from './field-events.js';
+
 // Combat time is authoritative for the meter, pose, projectile and hit.
 export const tranceSpan=7;
 export const tranceStyles=[
@@ -39,6 +41,7 @@ export function unleash(g){
   // Leave ongoing casts intact. The opening stance takes priority over a new basic swing.
   g.cooldown=Math.max(g.cooldown,t+.5);
   if(!g.reducedMotion){g.hold=Math.max(g.hold,.072);g.shake=Math.max(g.shake,3)}
+  launchSweep(g);
   g.sound('cast',tranceStyles[path].sound,0);
   return true;
 }

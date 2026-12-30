@@ -10,10 +10,13 @@ export async function loadForms(skin){
 }
 export const artUrl=key=>'/murim/art/'+key+'.webp';
 const pending=new Map();
-// These sheets are sampled inside the light mask. Decode from bytes so the
-// first draw of each new stance doesn't force a synchronous WebP decode.
+// The first frame that uses a sprite can otherwise decode the entire WebP
+// synchronously, even after HTMLImageElement.decode(). Keep this list to
+// the hot paths for clothing, hit feedback, pose changes and field waves.
+const hotSheets=new Set(['young','lord','jade','gauntlets','dragon-palm','vestments','mantles','silk-flame',
+  'badges','edge-flow','hand-forms','omens','raid-waves','fall-bursts','wind-kick','impact-bloom','impact-wisp']);
 async function readSprite(key){
-  if(/^(trance-|pose-|slam-|point-|stomp-|foes-|wind-kick$|impact-bloom$|impact-wisp$)/.test(key)&&
+  if((hotSheets.has(key)||/^(trance|field|pose|slam|point|stomp|foes|foe-arts)-/.test(key))&&
      typeof createImageBitmap==='function'&&globalThis.AbortSignal?.timeout){
     try{
       const res=await fetch(artUrl(key),{signal:AbortSignal.timeout(15000)});

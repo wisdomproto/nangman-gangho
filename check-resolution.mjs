@@ -28,6 +28,24 @@ test('field preserves aspect and never upscales low density screens',()=>{
   assert.deepEqual(fieldPixels(360,800,1,2),[360,800]);
 });
 
+test('recover from repeated 200 ms hunting frames, but ignore pauses and isolated hitches',()=>{
+  const sample=fieldResolution();
+  for(let i=0;i<5;i++){
+    assert.equal(sample(.2),0);
+    assert.equal(sample(.4),0);
+  }
+  for(let i=1;i<=12;i++)assert.equal(sample(.2),Math.floor(i/4));
+  for(let i=0;i<60*40;i++)sample(1/60);
+  assert.equal(sample(0),0);
+});
+test('touch devices cap field work without stretching tall displays or upscaling',()=>{
+  const [w,h]=fieldPixels(412,915,3,0,true);
+  assert.ok(w*h<=1502000&&Math.abs(w/h-412/915)<.001);
+  assert.deepEqual(fieldPixels(375,800,3,0,true),[825,1760]);
+  assert.deepEqual(fieldPixels(390,844,1,3,true),[390,844]);
+  assert.ok(fieldPixels(412,915,3,3,true)[0]<w);
+});
+
 test('Long prism beams preserve the fingertip, painted density and the exact moving hit front',()=>{
   for(const width of [254.25,381,508,629.3,655]){
     let origin=0,sign=1,front=-11;

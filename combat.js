@@ -1,3 +1,5 @@
+import {stepField,moveGuest,guestHit,lostField} from './field-events.js';
+import {fall,bump,sweepBeat} from './falls.js';
 import {newTrance,buildMomentum,stepTrance} from './trance.js';
 import {chapterDefeated,beginDefeat,stepDefeat} from './boss-defeat.js';
 import {stepCounter} from './chief-counter.js';
@@ -86,6 +88,7 @@ export class Battle{
     this.outfit=null;this.setReady=this.time;this.setSeed=739;
     this.moonCount=0;this.moonReady=0;this.nextPulse=0;this.pet=null;this.partnerReady=0;this.duetAt=0;
     this.signatureCast=null;this.signatureReady=this.time;this.nextSignatureScan=0;
+    this.fieldSlow=0;this.nextFieldBeat=0;this.dustUntil=0;
     this.hunt=null;this.lane=null;this.arena=null;this.endless=null;this.reason='';this.refresh();
     const {act,map,stage}=stageOf(this.p);
     this.info={act,map,stage,crowd:trial?0:this.p.round>1?9:map};
@@ -336,7 +339,7 @@ export class Battle{
     if(e.bound>this.time)power*=1.45;
     if(!dot&&this.trial?.kind==='career'&&this.trial.path===1&&techniques[type]?.category==='검법')power*=1.5;
     if(e.openUntil>this.time)power*=exposure;
-    const fixed=impact?.finishDamage??impact?.riposte;
+    const fixed=impact?.surge&&e.guest==='raid'?e.hp:e.guest==='toad'?1:impact?.finishDamage??impact?.riposte;
     const crit=!dot&&fixed==null&&(this.trial?.critRoll?.()??Math.random())<this.status.crit;
     const shock=!dot&&e.shocked>this.time;
     if(e.eliteKind===0&&e.hp>e.max*.6)power*=.55;
@@ -372,7 +375,8 @@ export class Battle{
       if(impact?.setArt==null&&!impact?.discipline&&!impact?.iceBreak)fistContact(this,e,crit);
       if(impact?.setArt==null&&impact?.credit!=='trance')this.sound('impact',type,e.x-this.hero.x);
     }
-    const label=this.text(e,String(raw),dot?'burn':shock?'shock':crit?'crit':'normal',undefined,impact?.sunIndex!==undefined);
+    // On the raid opener, sample the labels only. Every soldier still takes a real hit.
+    const label=impact?.surge&&e.number%13!==0?{}:this.text(e,String(raw),dot?'burn':shock?'shock':crit?'crit':'normal',undefined,impact?.sunIndex!==undefined);
     label.mark=dot?'火':impact?.partner?'':hitMark(impact?.element??type)||(shock?'雷':'');
     if((type===20||type===24)&&!dot)label.y=Math.min(label.y,this.hero.y-(this.p.ride===4?89:111));
     if((type===34||type===46)&&!dot)label.y=Math.min(label.y,e.y-(type===46?106:87));
@@ -401,6 +405,7 @@ export class Battle{
     }
     if(this.travel&&impact?.setArt==null&&!impact?.partner)travelContact(this,e,type,power,impact);
     if(this.outfit&&fixed==null)setContact(this,e,crit,impact);
+    if(e.guest)guestHit(this,e);
     if(e.hp>0)return;
     // A phase change can rescue a boss. Celebrate only a confirmed defeat,
     // keeping the running total when a flurry lands the last hit.
@@ -412,9 +417,9 @@ export class Battle{
     this.kills++;this.combo=this.time-this.chain<2.2?this.combo+1:1;this.chain=this.time;
     if(impact?.credit!=='trance')buildMomentum(this);
     // Count a short burst separately from the long-running combo.
-    if(!this.preview&&(!this.trial||this.endless)&&this.info.crowd&&!e.boss){
+    if(!this.preview&&(!this.trial||this.endless)&&(this.info.crowd||this.hunt)&&!e.boss){
       if(!this.sweep||this.time-this.sweep.at>.36)this.sweep={at:this.time,count:0};
-      this.sweep.count++;
+      if(++this.sweep.count===10)sweepBeat(this,this.hunt?.event);
     }
     if(this.endless)endlessKill(this,impact,e);
     if(!this.preview&&!this.trial){
@@ -431,18 +436,8 @@ export class Battle{
       (this.arena.shards??=[]).push({x:e.x,y:e.y,at:this.time,raider:e.raider});
       this.sound('bell');return;
     }
-    if(!shatter(this,e,true)){
-      const dir=e.recoil?.dir??angle(this.hero,e);
-      // Spread defeated foot soldiers along the blow. Stagger the arcs
-      // without delaying rewards, the next cast, or the next wave.
-      const fan=!this.reducedMotion&&e.footSoldier&&!dot;
-      const phase=fan?e.stride%1:0;
-      const travel=clamp(Math.hypot(e.slide?.x||0,e.slide?.y||0)*.83,24,98);
-      this.visual('fade',e,.39+phase*.14,{actor:e,tap:impact?.tap,
-        dir:dir+(type===5?Math.PI:0)+(fan?(phase-.5)*1.15:0),side:e.recoil?.sign||1,
-        travel:travel+(fan?22+phase*45:0),lift:Math.max(28,e.recoil?.up||0)+(fan?30-phase*21:0)});
-    }
-    if(!this.trial)this.visual('coin',e,.60,{dir:random(-1,1)});
+    if(!shatter(this,e,true))fall(this,e,type,impact,crit);
+    if(!this.trial&&(!impact?.surge||e.number%7===0))this.visual('coin',e,.60,{dir:random(-1,1)});
     // In timed battles finishLane owns the victory cue, including counters.
     if(e.boss&&!this.lane)this.sound('up');
   }
@@ -744,6 +739,7 @@ export class Battle{
     if(e.ore||e.bound>this.time){e.slide=null;return}
     const h=this.hero,d=dist(e,h),kind=enemies[e.kind],t=this.time;
     if(e.frozen>t||displace(this,e))return;
+    if(e.guest&&moveGuest(this,e,dt))return;
     if(this.arena&&!this.arena.archive){arenaFoe(this,e,dt);return}
     if(e.home&&patrol(this,e,dt,d))return;
     if(this.lane&&e.camp&&!e.camp.awake){
@@ -779,7 +775,7 @@ export class Battle{
     if(this.arena?.mine)return; // Each guardian is anchored to its vein.
     // Distant patrols cannot collide with a charging pack.
     const bodies=this.hunt?.extra?this.mobs.filter(e=>!e.home||e.camp.awake):this.mobs;
-    const grid=this.endless&&crowdBins(this),near=grid&&[];
+    const grid=(this.endless||this.hunt&&bodies.length>56)&&crowdBins(this),near=grid&&[];
     for(let i=0;i<bodies.length;i++){
       const a=bodies[i];
       if(a.home&&!a.camp.awake)continue;
@@ -853,6 +849,7 @@ export class Battle{
       const k=unit((this.time-this.lane.stop)/.18);
       dt*=.24+.76*k*(2-k);
     }
+    if(this.hunt&&!this.reducedMotion&&this.fieldSlow>this.time)dt*=.45;
     this.time+=dt;this.ticks++;
     const t=this.time;
     this.shake=Math.max(0,this.shake-dt*33);
@@ -879,7 +876,7 @@ export class Battle{
     }
     if(this.endless)advanceEndless(this);
     if(this.bounty)stepBounty(this,dt);
-    if(this.hunt&&!this.preview)replenish(this);
+    if(this.hunt&&!this.preview){stepField(this,dt);replenish(this)}
     this.moveHero(dt);
     stepSignature(this);
     followPartner(this,dt);
@@ -888,6 +885,7 @@ export class Battle{
       this.tickets.splice(i,1)[0].fn();
     }
     for(const f of this.fx){
+      if(f.collide)bump(this,f);
       if(!this.reducedMotion&&t>=(f.nextSmoke??f.at+.04)&&
         f.type==='seeker'){
         this.visual('mist',f,.38,{warm:false,dir:f.dir,lift:38,size:81});
@@ -952,7 +950,7 @@ export class Battle{
     this.camera.x+=(aim-this.camera.x)*follow;
     this.camera.y+=((this.lane?this.lane.midY:this.hero.y-26)-this.camera.y)*follow;
     if(this.hero.hp<=0){
-      if(!this.lane){recover(this);return}
+      if(!this.lane){lostField(this);recover(this);return}
       this.lane.stop=t;this.state='lost';this.reason='체력 소진';
     }else if(!this.mobs.length&&!this.endless){
       if(!this.lane)return;

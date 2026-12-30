@@ -156,6 +156,8 @@ function navigate(g,dt){
   }
   if(!prey){f.focus=null;f.vx=f.vy=0;return null}
   f.prey=prey;
+  const v=f.event;
+  if(v?.kind==='raid'&&!v.result&&(g.time<v.ready||v.wave)){f.vx=f.vy=0;return null}
   const dx=prey.x-h.x,dy=prey.y-h.y,d=Math.hypot(dx,dy);
   const stationary=Math.hypot(f.vx,f.vy)<.04;
   if(d<=(stationary?84:65)||h.state&&g.time<h.state.at+h.state.wind+.1){

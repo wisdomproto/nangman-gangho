@@ -6,10 +6,36 @@ import {acts,books,enemies,requirements} from './codex.js';
 import {dungeon,mainJob} from './economy.js';
 import {Battle} from './combat.js';
 import {laneClear} from './challenge.js';
-import {foeFrame,foeNames,foeSheet,drawFoe} from './foes.js';
+import {foeFrame,foeNames,foeSheet,drawFoe,drawPatrol} from './foes.js';
 import {lossReport,lossChoices,defeatBody} from './defeat.js';
 import {regionSkills,foeArt} from './keepers.js';
 import {foePreview} from './foe-preview.js';
+
+test('crowded patrols keep all chapter crops, run frames and foot pivots',()=>{
+  const widths=[2112,1920,1984,2048,2048,2368,1984,2112,2112,2048];
+  const crops=[];
+  const brush={beginPath(){},ellipse(){},fill(){},drawImage(...args){crops.push(args)}};
+  globalThis.document={createElement:()=>({getContext:()=>brush})};
+  try{
+    for(const [region,width] of widths.entries()){
+      const image={width,height:896};
+      for(let kind=0;kind<3;kind++)for(let frame=0;frame<5;frame++){
+        const e={region,kind,size:52,x:3,y:8,moving:frame>0,stride:(frame-1)*.25,angle:0};
+        const draws=[];
+        const c={save(){},restore(){},scale(){},rotate(){},translate(){},transform(){},
+          drawImage(...args){draws.push(args)}};
+        drawFoe(c,image,e,1);
+        drawPatrol(c,image,e,1);
+        const [original,,cached]=draws;
+        assert.deepEqual(cached.slice(5),original.slice(5));
+        const [sheet,x,y,w,h]=cached;
+        assert.deepEqual([x,y,w*5,h*3],[frame*w,kind*h,sheet.width,sheet.height]);
+      }
+      assert.deepEqual(crops[region].slice(0,5),[image,0,0,width*5/8,672]);
+    }
+    assert.equal(crops.length,widths.length);
+  }finally{delete globalThis.document}
+});
 
 test('each chapter has three regional attacks and two distinct keeper combos with evadable hit windows',()=>{
   const manifest=JSON.parse(readFileSync(new URL('./art/manifest.json',import.meta.url)));

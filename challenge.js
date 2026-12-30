@@ -1,3 +1,4 @@
+import {invade,invasionStats,invasionCount,promote} from './invasion.js';
 import {confine} from './endless.js';
 import {clamp} from './terrain.js';
 import {duelistHeight} from './codex.js';
@@ -38,12 +39,11 @@ const guards={
 };
 export const hasGuard=step=>!!guards[step+1];
 export function chapterStats(step,round=1){
+  if(round>=2)return invasionStats(step,round);
   const chapter=Math.floor(step/10),stage=step%10+1;
   const current=chapterTargets[chapter],prev=chapterTargets[chapter-1]||[25,0,0,.54];
   const blend=i=>prev[i]+(current[i]-prev[i])*stage/10;
-  const hpFactor=1.56**(round-1);
-  return {common:blend(0)*hpFactor,boss:current[stage===5?1:2]*hpFactor,guard:(guards[step+1]||0)*hpFactor,
-    attack:blend(3)*1.29**(round-1)};
+  return {common:blend(0),boss:current[stage===5?1:2],guard:guards[step+1]||0,attack:blend(3)};
 }
 export function challengeStats(step,round=1){
   const stats=chapterStats(step,round);
@@ -54,15 +54,15 @@ export function challengeStats(step,round=1){
 }
 // Four encounters per campaign gate. A boss takes the fourth slot.
 // Split the existing population evenly, with spare enemies in the first packs.
-function gateGroups(scale,stage){
-  const total=scale===9?180:60+scale*12;
+function gateGroups(scale,stage,invasion=0){
+  const total=invasion||(scale===9?180:60+scale*12);
   if(stage%5)return Array(4).fill(total/4);
   const guards=total/3;
   return [...Array.from({length:3},(_,i)=>Math.floor(guards/3)+Number(i<guards%3)),1];
 }
 function makeLane(g,intro=entry){
   const {map,stage}=g.info;
-  const groups=g.trial?g.trial.groups:gateGroups(g.info.crowd,stage);
+  const groups=g.trial?g.trial.groups:gateGroups(g.info.crowd,stage,g.p.round>=2?invasionCount(map):0);
   const span=g.trial?.span??timeLimit;
   const lane=g.lane={groups,group:0,midY,frozen:0,opened:g.time,entry:g.time+intro,span,finish:g.time+intro+span,
     halfDepth:g.trial?74:gateDepth,
@@ -104,6 +104,7 @@ function release(g){
     }
     if(g.bounty)camp.awake=true;
     e.camp=camp;e.next=g.time+.65;
+    if(!g.trial&&g.p.round>=2)invade(g,e);
     g.second=false;g.boss=e;g.haveBoss=true;
   }else{
     const regular=g.elite?(l.group===2?6:7):15;
@@ -124,6 +125,7 @@ function release(g){
         e.hp=e.max=Math.round(l.stats.guard);
         e.r=24;e.size=81;
       }
+      if(!g.trial&&g.p.round>=2&&j===0)promote(e,g.p.step+l.group);
       e.camp=camp;
     }
   }

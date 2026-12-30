@@ -1,3 +1,4 @@
+import {invasionCombo} from './invasion.js';
 export const chiefColors=['#ff4527','#29ecff','#ffb52c','#ff5089','#bc76ff','#2dd8fa','#7be34f','#8bbfff','#ce2c65','#ff5311'];
 
 // A gate chief has a regular rotation and two forms of a signature move.
@@ -26,6 +27,7 @@ export function chapterBoss(map){
 // Offsets run on the combat clock. All targets are fixed at the start of the
 // animation, so a late follow-up can be avoided even if the first hit landed.
 export function chiefCombo(a,beat){
+  if(a.art.revenge)return invasionCombo(a,beat);
   const {map,sx,x,dir,art:{rage}}=a;
   const seal=(t,r,side=dir,dx=0)=>beat(t,'emblem',x+dx,r,x+dx,side);
   const pair=(t,type,d,r)=>{

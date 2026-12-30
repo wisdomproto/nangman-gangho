@@ -267,7 +267,8 @@ export class Battle{
     }
     const scale=this.endless?.attack??this.trial?.attack??this.lane?.stats?.attack??
       (.59+.069*Math.min(6,this.p.step)+.045*this.p.step)*Math.pow(1.29,this.p.round-1);
-    const damage=Math.ceil(power*scale*this.status.resist);
+    const protection=this.p.round>=2&&!this.trial&&this.p.talisman===3?.8:1;
+    const damage=Math.ceil(power*scale*this.status.resist*protection);
     if(this.phase)this.phase.taken+=Math.min(h.hp,damage);
     h.hp=Math.max(0,h.hp-damage);h.guard=this.time+.31;h.hurt=this.time+.12;
     playerRecoil(this,source);this.text(h,'−'+damage,'bad',source);this.sound('hurt');
@@ -298,7 +299,7 @@ export class Battle{
         if(style==='crit')f.style=style;
         return f;
       }
-      let y=p.y-lift;
+      let y=p.y-lift-(p.invaded?41:0);
       if(this.info.crowd&&!this.preview&&Math.abs(p.x-this.hero.x)<70&&Math.abs(y-this.hero.y)<110)
         y=Math.min(y,this.hero.y-(this.p.ride===4?86:112));
       p.label=this.visual('text',p,.54,{txt,style,roll,dx:drift*.34,y,recent:this.time,suns:burst?1:0,boss:p.boss});
@@ -321,6 +322,11 @@ export class Battle{
     if(!dot&&this.trial?.kind==='career'&&this.trial.path===1&&techniques[type]?.category==='검법')power*=1.5;
     const crit=!dot&&(this.trial?.critRoll?.()??Math.random())<this.status.crit;
     const shock=!dot&&e.shocked>this.time;
+    if(e.eliteKind===0&&e.hp>e.max*.6)power*=.55;
+    if(this.p.round>=2&&!this.trial){
+      if(this.p.talisman===1&&!e.boss)power*=1.18;
+      if(this.p.talisman===2&&e.boss)power*=1.14;
+    }
     let raw=Math.max(1,Math.round(power*this.status.attack*(crit?this.status.critPower:1)*(shock?1.12:1)));
     if(this.arena?.archive&&!this.arena.open){
       raw=Math.min(raw,e.hp-Math.ceil(e.max*.45));
@@ -330,7 +336,7 @@ export class Battle{
     this.trial?.recordHit?.(type,Math.min(e.hp,raw),impact);
     if(this.phase){
       // The final chapter protects the last 34% until its second phase.
-      const floor=e.boss&&!this.second&&!this.trial&&this.info.map===9&&this.info.stage===10?e.max*.34:0;
+      const floor=e.boss&&!this.second&&!this.trial&&this.p.round===1&&this.info.map===9&&this.info.stage===10?e.max*.34:0;
       trackDamage(this.phase,type,Math.min(e.hp-floor,raw),impact,crit);
     }
     e.hp-=raw;e.hurt=this.time+.088;
@@ -356,7 +362,7 @@ export class Battle{
         this.lane.repel={at:this.time,sign:this.hero.x<e.x?-1:1,offset:0};
         this.lane.spell=this.trial.target+' · 반탄강기';this.lane.bannerUntil=this.time+.75;
         this.visual('sunder',e,.65);this.shake=5;
-      }else if(!this.trial&&this.info.map===9&&this.info.stage===10){
+      }else if(!this.trial&&this.p.round===1&&this.info.map===9&&this.info.stage===10){
         // Keep the second phase playable even if the first strike was a critical hit.
         e.hp=Math.max(e.hp,e.max*.34);e.cast=null;e.rush=null;e.next=this.time+2.4;e.seal=this.time+2.05;e.burn=null;e.shocked=0;
         this.ally=true;this.hero.guard=this.time+2.6;this.hero.hp=this.status.max;
@@ -706,11 +712,11 @@ export class Battle{
       e.camp.awake=true;
     }
     if(e.boss&&this.lane){bossStep(this,e,dt);return}
-    const pace=this.second&&e.boss ? .66 : 1;
+    const pace=e.eliteKind===1?.58:this.second&&e.boss ? .66 : 1;
     if(!e.cast&&e.hp>0&&d<=kind.range&&t>=e.next&&t>=this.nextEnemy){
       const impact=t+kind.charge*pace;
       const p=e.kind===1?{x:h.x,y:h.y}:around(e,angle(e,h),e.kind===3?43:29);
-      e.cast={...p,at:t,impact,radius:[47,53,72,105][e.kind],done:false};
+      e.cast={...p,at:t,impact,radius:e.eliteKind===2?83:[47,53,72,105][e.kind],done:false};
       e.angle=angle(e,h);this.nextEnemy=t+.15;e.next=impact+pace*(e.boss?.98:1.8);
     }
     const c=e.cast;e.moving=false;
@@ -718,7 +724,7 @@ export class Battle{
       if(!c.done&&t>=c.impact){
         c.done=true;this.visual('danger',c,.34,{size:c.radius,kind:e.kind,dir:e.angle,region:e.region});
         if(dist(h,c)<c.radius+h.r*.35){
-          this.hurtHero(kind.power,e);
+          this.hurtHero(kind.power*(e.eliteKind===2?1.7:1),e);
         }
       }
       if(t>c.impact+.24)e.cast=null;

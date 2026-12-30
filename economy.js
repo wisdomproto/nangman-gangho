@@ -68,6 +68,14 @@ const missionRates={
 const gateBase=[0,1200,6000,13000,72000,550000,740000,700000,2500000];
 const finalBase=[6,8,9,11,11,12,13,14,16,16].map(n=>n*1000000);
 export function gateXP(step){
+  if(step>100){
+    // Price the reward against the intended level, never the player's build.
+    const n=step-100,expected=Math.min(184+n,169+Math.floor(n*1.15));
+    // Above level 260 the hunt cap rises one level per gate. Do not let
+    // accumulated clear rewards finance the next round indefinitely.
+    const rate=n<=77?.48+n*.0056:Math.max(.72,.9112-(n-77)*.009);
+    return Math.round(levelXP({level:expected})*rate*(step%5===0?1.2:1));
+  }
   const stage=(step-1)%10+1;
   const chapter=Math.floor((step-1)/10);
   const base=chapter===9?finalBase[stage-1]:gateBase[chapter];
@@ -231,7 +239,9 @@ function nextOrder(p,cursor,previous){
           for(let i=0;i<statOrder.length;i++){
             const s=statOrder[(start+i)%statOrder.length];
             if(p.training[s]>=trainingMax[s])continue;
-            task={event:kind,slot:s,goal:Math.min(trainingMax[s],p.training[s]+(s<2?2:1))};
+            const goal=Math.min(trainingMax[s],p.training[s]+(s<2?2:1));
+            if(p.round>=2&&!affordable(p,s,goal))continue;
+            task={event:kind,slot:s,goal};
             break;
           }
           break;
@@ -1015,7 +1025,8 @@ function mainJob(p){
 // Finance the pending training order without consuming its progress or cursor.
 // Only paid dungeon clears and real sales can create a claimable receipt.
 function trainingFunds(p,n,j){
-  if(p.round!==1||p.step<97||p.won||!['train','attack','health'].includes(j.event))return;
+  if((p.round===1&&p.step<97)||p.won||!['train','attack','health'].includes(j.event))return;
+  if(p.round>=2&&!j.funding&&p.coins>=trainingCost(p.training[j.slot],j.slot))return;
   const fund=j.funding;
   const shortage=trainingCostTo(p,j.slot,j.goal)-p.coins;
   const task={n,fundTraining:true,stat:j.slot,rank:j.goal,shortage,stones:500,gold:0,xp:0};

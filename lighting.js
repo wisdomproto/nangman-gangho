@@ -136,7 +136,7 @@ function layer(){
 let paint,mask;
 // Work inside the actual sprite alpha. Subtract a shifted silhouette for
 // the light-facing rim. The temporary layers are reused across all actors.
-function figure(c,lights,x,y,height,foot,air,flash,draw){
+function figure(c,lights,x,y,height,foot,air,flash,draw,corruption=0){
   let key=null,strength=0;
   for(const l of lights){
     const d=Math.hypot(x-l.x,y-l.y);
@@ -150,7 +150,7 @@ function figure(c,lights,x,y,height,foot,air,flash,draw){
   c.beginPath();c.ellipse(x-dx*strength*foot*.48,y-dy*strength*foot*.22,size*(1+.43*strength),size*.31,angle*.14,0,2*Math.PI);c.fill();
   c.restore();
   c.save();c.translate(x,y-air);
-  if(strength<.08&&!flash){draw(c);c.restore();return}
+  if(strength<.08&&!flash&&!corruption){draw(c);c.restore();return}
   // The mask is already sized to the output scale. Building a new mipmap
   // from two changing scratch canvases for every impact stalls dense volleys.
   c.imageSmoothingQuality='low';
@@ -161,6 +161,13 @@ function figure(c,lights,x,y,height,foot,air,flash,draw){
   const w=Math.ceil(height*2.75*d),px=w*.5,py=w*.72;
   paint.clearRect(0,0,w,w);
   paint.save();paint.translate(px,py);paint.scale(d,d);draw(paint);paint.restore();
+  if(corruption){
+    // Colour the painted silhouette only. Leave the road and hit markers clear.
+    const wash=paint.createLinearGradient(0,py-height*d,0,py);
+    wash.addColorStop(0,'#ff287b39');wash.addColorStop(.43,'#39013863');wash.addColorStop(1,'#870949bc');
+    paint.save();paint.globalCompositeOperation='source-atop';paint.globalAlpha=corruption;
+    paint.fillStyle=wash;paint.fillRect(0,0,w,w);paint.restore();
+  }
   if(strength>=.08){
     const color=key.color,step=d*(1.6+strength*1.55);
     mask.clearRect(0,0,w,w);

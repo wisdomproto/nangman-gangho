@@ -1,3 +1,4 @@
+import {captains} from './invasion.js';
 import {honors} from './endless-season.js';
 import {endlessView,moonCourt,drawTempest,drawMarcher,drawIntruder,drawPower,powerAura,drawAfterglow} from './endless-art.js';
 import {drawSetShot,drawSetBurst,setAura} from './set-art.js';
@@ -393,6 +394,21 @@ function regionalBody(c,e,pose,img,t){
   c.translate(pose.dx,0);c.rotate(pose.tilt);c.scale(1+pose.squeeze,1-pose.squeeze);
   drawFoe(c,img,e,t);
 }
+function miasma(c,e,x,y,t){
+  const w=e.size,awake=e.hp<e.max*.54;
+  const time=t*(awake?1.36:.86),pulse=(time%1);
+  c.save();c.translate(x,y-.52*w);
+  // A dark, torn halo behind the actual moving silhouette. The two plumes
+  // travel at different phases, so neither the feet nor the face disappear.
+  frames(c,'qi-currents',1,time*6%6,0,-.06*w,w*1.61,w*1.48,.84,true);
+  if(e.chief)frames(c,'relic-break',3,1.55+.4*Math.sin(t*4),0,-.1*w,w*1.78,w*1.71,.76);
+  for(const s of [-1,1]){
+    const k=(pulse+(s===1?.5:0))%1;
+    const dx=s*w*(.31+k*.26),dy=w*(.32-k*.91);
+    burstArt(c,awake?'fire':'violet',dx,dy,w*.98,.11+k*.76,.87*Math.sin(k*Math.PI));
+  }
+  c.restore();
+}
 function foe(c,e,t,lights){
   const hit=e.recoil;
   let x=e.x,base=e.y;
@@ -415,6 +431,11 @@ function foe(c,e,t,lights){
   const air=pose.up+(special?.air||a?.air||0),y=base-bob-air;
   c.save();
   if(e.arrived)c.globalAlpha*=unit((t-e.arrived)*3.2);
+  if(e.invaded)miasma(c,e,x,y,t);
+  else if(e.eliteKind!=null){
+    const phase=(t*.83+e.stride*.12)%1;
+    frames(c,'qi-currents',[2,0,1][e.eliteKind],phase*6,x,y-e.size*.42,e.size*1.48,e.size*1.4,.85,true);
+  }
   figure(c,lights,x,base,e.size,e.size*.37,air,unit((e.hurt-t)/.088),ctx=>{
     if(e.master||e.chief){
       ctx.save();ctx.translate(pose.dx,-bob);ctx.rotate(pose.tilt);
@@ -426,9 +447,11 @@ function foe(c,e,t,lights){
     ctx.translate(Math.cos(e.angle)*push+pose.dx,Math.sin(e.angle)*push-6*k*(1-impact)-bob);
     ctx.rotate(pose.tilt);ctx.scale(1+pose.squeeze,1-pose.squeeze);
     cell(ctx,e.sheet,e.type,action,0,0,e.size,side,-.08*k+.26*impact+Math.sin(e.stride*tau)*.048);
-  });
+  },e.invaded?.94:0);
   c.restore();
   if(!e.ore&&!e.guardCaptain&&e.hp<e.max&&e.hp>0)line(c,x,y-e.size-6,e.size*.68,3,e.hp/e.max,'#ff4d44');
+  if(e.eliteKind!=null&&e.hp>0)
+    lettering(c,captains[e.eliteKind],x,y-e.size-(a?31:13),17,['#7bffca','#81eaff','#ff8acd'][e.eliteKind],'#371225');
   if(a&&!a.done){
     const top=y-e.size-(e.guardCaptain?54:e.hp<e.max?15:7);
     const charge=a.signature==='throw'?unit((t-a.at)/(a.release-a.at)):k;
@@ -1749,7 +1772,7 @@ export function paint(canvas,map,g,w,h,view=null){
     const a=g.boss.cast;
     if(a?.grand&&!g.reducedMotion){
       c.save();c.globalAlpha=.26*unit((t-a.at)*4)*unit((a.until-t)*3);
-      c.fillStyle='#1d1142';c.fillRect(x,y,vw,vh);c.restore();
+      c.fillStyle=a.art.revenge?'#400124':'#1d1142';c.fillRect(x,y,vw,vh);c.restore();
     }
     windMaster(c,g.boss,t,g.reducedMotion,decal);
   }

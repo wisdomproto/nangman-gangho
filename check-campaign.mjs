@@ -7,7 +7,7 @@ const day=86400000,start=Date.parse('2031-01-06T10:00:00+09:00');
 test('mid and final bosses grant a 20% premium over the preceding gate',()=>{
   for(let step=15;step<=100;step+=5)assert.equal(gateXP(step),gateXP(step-1)*1.2);
   assert.equal(gateXP(95),13200000);
-  assert.equal(gateXP(101),0);
+  assert.ok(gateXP(101)>0&&gateXP(101)<gateXP(100));
 });
 function missions(p,t){
   record(p,'kill',100,t);
@@ -37,6 +37,7 @@ test('a first clear pays XP regardless of the order, including an upgrade from a
   save(p);
   assert.equal(claim(restore(),'main',0).xp,18500000);
   p.round=2;
+  assert.equal(reward(p).find(d=>d.kind==='xp').qty,gateXP(191));
   assert.ok(!reward(p).some(d=>d.kind==='xp'));
 });
 test('daily credit needs two receipts and a dungeon in either order, without skipping the tower',()=>{

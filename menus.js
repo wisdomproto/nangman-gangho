@@ -12,7 +12,8 @@ import {mountFlames,joinAnimation} from './link-flame.js';
 import {requirement} from './chapter-unlocks.js';
 import {rivals,signaturesOpen} from './rivals.js';
 import {pairs,activePairs,pairBadge,pairLevel,newPair,unlocked,changePair,maintainPairs,neededSlots} from './links.js';
-import {awakened,canAwaken,awakeningLevel,combatLevel,books,techniques,skins,steeds,isSupport,seekerId,fingerRay,sixSwords,sunStats} from './codex.js';
+import {talismans,wearTalisman,ownsTalisman} from './invasion.js';
+import {canTemper,temperArt,tempered,temperCost,awakened,canAwaken,awakeningLevel,combatLevel,books,techniques,skins,steeds,isSupport,seekerId,fingerRay,sixSwords,sunStats} from './codex.js';
 import {artRole,specialty,studyPaths,schoolNames,artScale,artRate} from './masters.js';
 import {statusText} from './elements.js';
 import {mainJob,dungeon} from './economy.js';
@@ -79,13 +80,15 @@ function artCost(r){
   const manuals=r.need-r.left;
   return [manuals&&'전용 비급 '+manuals+'권',r.left&&'공용 비급 '+r.left+'권'].filter(Boolean).join(' + ')+' 소모';
 }
+const cinderIcon='<i class="glyph relicArt cinder" style="--cx:40%;--cy:100%"></i>';
+const relicIcon=id=>`<i class="glyph relicArt amulet ${talismans[id-1].icon}" style="--cx:${[100,40,60][id-1]}%;--cy:60%"></i>`;
 export function rewardCards(items){
   const currency={
-    coins:['금화',glyph(13),4],xp:['경험치','<i class="glyph drop experience"></i>',1],
+    cinders:['각성석',cinderIcon,4],coins:['금화',glyph(13),4],xp:['경험치','<i class="glyph drop experience"></i>',1],
     stones:['소환석',jewel(12),2],ore:['강화석',jewel(12),3],insight:['공용 비급',jewel(14),4]
   };
   return '<div class="rewardCards" role="list">'+items.map(({kind,slot,id,qty},k)=>{
-    const [name,icon,grade]=kind==='gear'?[gear[slot][id],gearIcon(slot,id),gearGrade(id)]:
+    const [name,icon,grade]=kind==='talisman'?[talismans[id-1].name,relicIcon(id),5]:kind==='gear'?[gear[slot][id],gearIcon(slot,id),gearGrade(id)]:
       kind==='page'?[books[id].name+' 비급','<span class="glyph navIcon"></span>',artGrade(id)]:currency[kind];
     const count=kind==='gear'||kind==='page'?'×'+qty:'+'+fmt(qty);
     return `<div class="rewardTile grade${grade} drop-${kind}" role="listitem" style="--order:${k}">
@@ -129,7 +132,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   let jobPath=1,jobTier=1,report=null;
   let bossPreview=null,fused=null,attribute=-1,beforeAscent=null;
   let branch=0,bookView=0,portraitAt=-1,mount=p.ride,skin=p.skin,ally=p.friend||1,duetMode=0,viewing=false;
-  const dialogs=new Set(['gear','bossSet','bossPair','towerWeapon','autoWear','setStats','sets','art','source','rates','drawOptions','compare','forge','forgeHelp','merge',
+  const dialogs=new Set(['talismans','gear','bossSet','bossPair','towerWeapon','autoWear','setStats','sets','art','source','rates','drawOptions','compare','forge','forgeHelp','merge',
     'guideInfo','ascended','exam','examEnd','examHelp','optionRates','autoOptions','fused','salvage','salvaged','collection','legacy','place','choose','learnable','links','pairPick']);
   const isDialog=key=>dialogs.has(key.split(':')[0]);
   const view=document.getElementById('view');
@@ -389,6 +392,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       case 'mount':dress(true);break;
       case 'friend':partner();break;
       case 'armory':armory();break;
+      case 'talismans':relicBook();break;
       case 'autoWear':autoWear();break;
       case 'bossSet':case 'bossPair':bossDialog();break;
       case 'towerWeapon':towerWeaponDialog();break;
@@ -837,6 +841,20 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     return `<div class="stockHeading"><b>보유 ${owned.length} / ${order.length}</b><span>장착 중 · 높은 등급순</span></div>`+
       grid(owned)+(missing.length?`<div class="stockHeading"><b>미보유 ${missing.length}</b></div>`+grid(missing):'');
   }
+  function relicBook(){
+    const items=talismans.map(({name,gate,effect},j)=>{
+      const id=j+1,owned=ownsTalisman(p,id),selected=p.talisman===id;
+      return `<div class="amuletRow${selected?' selected':''}">
+        ${relicIcon(id)}<div><strong>${name}</strong><span>${effect}</span></div>
+        ${owned?selected?'<b>장착 중</b>':go('wearRelic:'+id,'장착'):'<b>'+(gate-100)/10+'-10 돌파</b>'}
+      </div>`;
+    }).join('');
+    screen('gear','마교의 역습 · 법보',head('법보 장착',p.talisman?'1 / 1':'0 / 1'),
+      `<div class="amulets">${items}</div>`+note('2회차부터 기본 전장과 관문에서 법보 한 개의 효과를 받아요.')+
+      block(line('각성석',cinderIcon+' '+p.cinders+'개')+
+        '<p>5관에서 1개, 10관에서 2개를 얻어요. Lv.5에 각성한 무공을 골라 각성석 3개로 진각성하면 전투 효과가 한 단계 더 올라요.</p>'),
+      row(go('back','확인',true,'green')));
+  }
   function armory(){
     const plan=fusionPlan(p),g=p.wear[slot],suggested=recommended(p),art=fullSet(p.wear);
     const better=suggested.map((id,s)=>id!==p.wear[s]);
@@ -858,7 +876,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const inventory=setView?outfitBook(workshop):stock(g,p.bag[slot]);
     const actionBar=`<div class="armoryActions">${btn('forge:'+forgeIndex(slot,g),jewel(12)+'강화','smallAction'+(forgeAlerts(p).any?' notify':''))}
       ${go('merge','합성',!!plan.count,plan.count?'notify':'')}
-      ${btn('collection',jewel(14)+'도감','smallAction')}</div>`;
+      ${btn('collection',jewel(14)+'도감','smallAction')}
+      ${p.round>=2?btn('talismans',relicIcon(p.talisman||1)+'법보','smallAction lawBook'):''}</div>`;
     const hunt=gearFor(p,presetFor(p,'hunt')),different=!sameGear(hunt,p.wear);
     const shortcut=document.getElementById('gearStrategy');
     shortcut.textContent=different?'사냥 · '+wearName(hunt)+' ›':'자동 편성';
@@ -1125,15 +1144,16 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       const req=requirements(p,i),{level,need,have}=req;
       const on=slots.indexOf(i);
       const available=Math.min(need,have+p.insight);
-      const label=level?available+' / '+need:req.ready?'습득 가능':req.prior===undefined?oneBased(req.stage)+' 돌파':
+      const ascension=pos<0&&canTemper(p,i);
+      const label=ascension?'진각성 가능':level?available+' / '+need:req.ready?'습득 가능':req.prior===undefined?oneBased(req.stage)+' 돌파':
         p.level<req.lv?'Lv.'+req.lv:Math.floor(100*req.done/req.total)+'%';
       const meter=pos>=0?'':`<span class="artMeter">${level?bar(available,need):bar(req.done,req.total,'unlearned')}<small>${label}</small></span>`;
       const tag=level?`<span class="artState" aria-hidden="true">${on>=0?'<b>'+(on+1)+'</b>장착':'보유'}</span>`:'';
       const status=level?'Lv.'+level+(on>=0?' '+(on+1)+'번 칸 장착 중':' 보유 중, 미장착'):'미습득';
       const quick=pos<0&&level&&on<0?`<button class="slotStep plus" data-menu="equip:${i}" aria-label="${b.name} ${rankLabel(i)} 장착">+</button>`:'';
       const key=pos<0?'detail:'+i:'put:'+i+':'+pos;
-      const card=`<button class="spell ${!level?'sealed ':''}${on>=0?'slotted ':''}${req.ready&&pos<0?'available notify':''}"
-        aria-label="${b.name} ${rankLabel(i)} ${b.kind} ${status} ${pos>=0?'선택':(level?'비급 ':'')+label+' 상세'}" data-menu="${key}">
+      const card=`<button class="spell ${!level?'sealed ':''}${on>=0?'slotted ':''}${(req.ready||ascension)&&pos<0?'available notify':''}"
+        aria-label="${b.name} ${rankLabel(i)} ${b.kind} ${status} ${pos>=0?'선택':(level&&!ascension?'비급 ':'')+label+' 상세'}" data-menu="${key}">
         ${artIcon(i,tag)}${meter}</button>`;
       return '<div class="slotWrap">'+card+quick+'</div>';
     }).join('');
@@ -1284,7 +1304,12 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const pairIndex=pairs.findIndex(q=>q.id===i||q.partner===i);
     const linkInfo=pairIndex<0?'':btn('links:'+pairIndex,'✦ '+pairs[pairIndex].name+' · '+
       (activePairs(p).includes(pairs[pairIndex])?books[pairs[pairIndex].id].name+' 사용 시 자동 발동':unlocked(p,pairs[pairIndex])?'조합하기':'조합 보기')+' ›','pairInfo'+(newPair(p,pairs[pairIndex])?' notify':''));
-    const manual=loop+wake+linkInfo+block(line((isSupport(i)&&!is?'편성 시 ':'')+showPower(Math.max(1,actual)+plus),metric)+
+    const temper=p.round>=2&&level>0&&canAwaken(p,i)?`<div class="emberLine">
+      ${cinderIcon}<div><strong>${tempered(p,i)?'진각성 완료':'각성석 '+p.cinders+' / '+temperCost+'개'}</strong>
+      <span>${tempered(p,i)?'전투 효과 +1단계 적용 중':level<awakeningLevel?'Lv.5 각성 후 사용 가능':'기존 각성에 더해 전투 효과 +1단계'}</span></div>
+      ${tempered(p,i)?'<b>✦</b>':go('temper:'+i,'진각성',canTemper(p,i),'green'+(canTemper(p,i)?' notify':''))}
+    </div>`:'';
+    const manual=loop+temper+wake+linkInfo+block(line((isSupport(i)&&!is?'편성 시 ':'')+showPower(Math.max(1,actual)+plus),metric)+
       (artRole(i)?line(artRole(i)==='두목'?'두목 특화':'일반 적 특화','피해 +'+Math.round((specialty(i,artRole(i)==='두목')-1)*100)+'%'):'')+
       (!isSupport(i)?line('강화당 기본 위력 +'+Math.round(100*artRate(i))+'%',level?'다음 '+showPower(combatLevel(p,i,level+1)):'습득 Lv.'+lv):'')+
       (i>=18||i===4?line('준비 '+a.wind+'초 · 연출 약 '+a.span+'초',i===30?'최대 '+a.hits+'발':'사거리 '+a.range):'')+
@@ -1702,6 +1727,24 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         if(!licensed(p,i)||p.path===i)return;
         if(!commitCareer(p,{...p,path:i})){info('전직을 저장할 수 없어요');return}
         refresh();render();sound('up');info(pathTitle(p)+' 전직 완료');return;
+      case 'talismans':if(p.round>=2)navigate(key);return;
+      case 'wearRelic':{
+        if(route!=='talismans')return;
+        const next={...p};
+        if(!wearTalisman(next,i))return;
+        if(!save(next))return info('저장 공간을 확인해 주세요');
+        p.talisman=i;refresh();render();sound('up');info(talismans[i-1].name+' 장착');return;
+      }
+      case 'temper':{
+        if(route!=='art:'+i)return;
+        const next={...p,temper:[...(p.temper||[])]};
+        if(!temperArt(next,i))return;
+        if(!save(next))return info('저장 공간을 확인해 주세요');
+        p.cinders=next.cinders;p.temper=next.temper;refresh();render();sound('rare');
+        playUpgrade(dialog,`<div class="artReveal awakenReveal" role="status"><div class="artGlow">${artIcon(i)}</div>
+          <div><small>진각성</small><strong>${books[i].name}</strong><span>전투 효과 +1단계</span></div></div>`);
+        return;
+      }
       case 'eqpage':
         ally=p.friend||1;duetMode=0;mount=p.ride;
         navigate(['armory','friend','mount'][i],true);return;

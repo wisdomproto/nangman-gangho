@@ -1,3 +1,4 @@
+import {invasionTitle,invasions,cursesFor,seedInvasion,talismans} from './invasion.js';
 import {partnerDemo} from './companion-demo.js';
 import {partners,choosePartner} from './companions.js';
 import {partnerPortrait,loadPartner} from './companion-sprites.js';
@@ -474,8 +475,8 @@ function roadHud(g){
   if(intro&&!entrance){
     const exam=['career','rival'].includes(g.trial?.kind)?g.trial:null;
     const title=g.endless?g.trial.name:g.bounty?'잔당 추적 · '+g.trial.name:g.travel?'강호행 · '+g.trial.level+'번째 길':exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관';
-    write($('missionTitle'),title+(p.routes[g.route]!=null?' · 편성 '+(g.loadout.preset+1):''));
-    write($('missionGoal'),g.endless?(g.endless.rule.name||'사방에서 몰려오는 적을 쓸어버리세요!'):g.bounty?'45초 · '+remnants[g.bounty.id].cue:g.travel?g.trial.name+' · '+(g.elite?'일대일 대결':'적 '+g.total+'명 처치'):g.arena?(g.arena.archive?'떠다니는 비급을 1번부터 순서대로 누르세요':g.arena.chase?'도적 셋 추격 · 질주할 때 포박':g.arena.mine?'광맥 4개 채굴 · 낙석 쳐내기':
+    write($('missionTitle'),(!g.trial&&p.round>=2?invasionTitle+' · '+(g.info.map+1)+'-'+g.info.stage:title)+(p.routes[g.route]!=null?' · 편성 '+(g.loadout.preset+1):''));
+    write($('missionGoal'),!g.trial&&p.round>=3&&g.info.stage===10?'마기 · '+cursesFor(p,g.info.map).join(' · '):g.endless?(g.endless.rule.name||'사방에서 몰려오는 적을 쓸어버리세요!'):g.bounty?'45초 · '+remnants[g.bounty.id].cue:g.travel?g.trial.name+' · '+(g.elite?'일대일 대결':'적 '+g.total+'명 처치'):g.arena?(g.arena.archive?'떠다니는 비급을 1번부터 순서대로 누르세요':g.arena.chase?'도적 셋 추격 · 질주할 때 포박':g.arena.mine?'광맥 4개 채굴 · 낙석 쳐내기':
       g.arena.vault?'중앙에 맞춰 금종 울리기':g.trial.kind==='xp'&&g.trial.level>=17?'곧! 준비 → 지금! 받아치기':'중앙에 맞춰 받아치기'):
       l.span+'초 안에 '+(exam?exam.target+' 격파':g.elite?'부하 '+(g.total-1)+'명과 '+g.name+' 격파':
         (l.stats?.guard?'정예 포함 ':'')+'적 '+g.total+'명 처치'));
@@ -488,7 +489,7 @@ function roadHud(g){
   if(g.arena)return arenaHud(g,intro);
   const hunt=g.bounty&&g.boss?.hp>0?bountyHud.warning(g):'';
   $('bossWarning').hidden=!warning&&!hunt;
-  if(warning||hunt)write($('bossWarning'),hunt||l.spell);
+  if(warning||hunt)write($('bossWarning'),hunt||(g.boss?.cast?.art?.revenge?'마기 · ':'')+l.spell);
 }
 
 let lastChest='';
@@ -646,7 +647,7 @@ function hud(){
   onboarding.sync(job);
   if(g.endless)endlessHud(g,$,write);
   else{
-    const tag=lane?(danger?'두목전':(lane.group+1)+'/'+lane.groups.length+' 무리'):stage===5?'중간 보스':stage===10?'두목':hasGuard(p.step)?'정예':'';
+    const tag=lane?(danger?(boss.invaded?'마기 잠식':'두목전'):(lane.group+1)+'/'+lane.groups.length+' 무리'):stage===5?'중간 보스':stage===10?'두목':p.round===1&&hasGuard(p.step)?'정예':'';
     const exam=['career','rival'].includes(g.trial?.kind)?g.trial:null;
     const arena=g.arena,vault=arena?.vault;
     const task=arena?.archive?(arena.open?'수호령 처치':arena.wrong>g.time?'순서가 틀렸어요':(arena.step+1)+'번 비급을 누르세요'):arena?.mine?'광맥 수호령':arena?.chase?arena.target.raider.name:'';
@@ -762,6 +763,7 @@ function world(){
     <h3>${map+1}장 · ${act.name}</h3>${focusLine(p.round+'회차',stage+'관 진행 중')}
     <div class="milestones">${stages}</div>
     ${focusLine('5관 · 중간 보스',act.mid)}${focusLine('10관 · 보스',act.boss)}
+    ${p.round>=2?'<p>'+invasionClue(map)+'</p>':''}
     ${upcoming?focusLine(upcoming.chapter+'-10 돌파 시 개방',upcoming.name):''}
     </div>${foot(action('dungeons','‹ 강호')+action('journal','강호록')+action('map','전체 지도','green'))}</div></div>`);
   paintMap($('regionMap'),battle,w,h,true);
@@ -899,10 +901,13 @@ function journal(){
   if(modal==='world'||modal==='pause')journalSource=modal;
   const max=p.won?9:Math.floor(p.step/10);
   show('journal','강호록 · '+p.round+'회차',hint('도달한 전장의 이야기를 다시 읽을 수 있어요.')+
-    '<div class="path">'+acts.map((a,i)=>'<button data-do="read:'+i+'" '+(i>max?'disabled':'')+' class="'+(i===max?'active':'')+'">'+(i+1)+'장 · '+a.name+'<br>'+a.title+'</button>').join('')+'</div>'+foot(action(journalSource,'돌아가기')));
+    '<div class="path">'+acts.map((a,i)=>'<button data-do="read:'+i+'" '+(i>max?'disabled':'')+' class="'+(i===max?'active':'')+'">'+(i+1)+'장 · '+a.name+'<br>'+(p.round>=2?invasions[i][0]:a.title)+'</button>').join('')+'</div>'+foot(action(journalSource,'돌아가기')));
 }
 function read(i){
   const a=acts[i],before=p.won||i<Math.floor(p.step/10);
+  if(p.round>=2)return show('journal',invasionTitle+' · '+a.name,
+    hint(a.boss+'의 '+invasionClue(i))+hint(invasionPrize(i))+
+    hint('철갑은 초반 피해를 줄이고, 질풍은 빠르게 돌진해요. 혈독의 공격은 범위가 넓어요.')+foot(action('journal','목록')));
   show('journal',a.name+' · '+a.title,[a.start,...(before||p.step%10>=5?[a.clue]:[]),...(before?[a.end]:[])].map(s=>'<p class="hint">'+s+'</p>').join('')+foot(action('journal','목록')));
 }
 let storyCountdown=0;
@@ -920,23 +925,37 @@ function scene(title,who,message,button,fn,extra='',loot=null,automatic=false){
     cell(can.getContext('2d'),e?.sheet||'foes',e?.type??3,0,142,270,238);
   }
 }
+function invasionClue(map){
+  const marks=cursesFor(p,map);
+  return invasions[map][0]+' · '+invasions[map][1]+(marks.length?' 마기 속성은 '+marks.join(' · ')+'.':'');
+}
+function invasionPrize(map){
+  const artifact=p.round===2&&talismans.find(v=>v.gate===110+10*map);
+  return '5관과 10관을 깨면 각성석을 얻어요.'+(artifact?' 10관에서 법보 '+artifact.name+'도 얻어요.':'');
+}
 function introduce(automatic=false,present){
   const {act,map,stage}=battle.info;
   if(stage===1&&!p.read.includes(map)){
-    scene('제'+(map+1)+'장 · '+act.title,'강호록',act.start,act.name+' 입장',()=>{
+    const revenge=p.round>=2;
+    const intro=map===0?'마교의 검은 불씨가 꺼진 줄 알았는데, 쓰러진 두목들이 다시 일어났다. ':act.name+'에 검은 안개가 내렸다. ';
+    scene(revenge?invasionTitle+' · '+(map+1)+'장':'제'+(map+1)+'장 · '+act.title,'강호록',
+      revenge?intro+act.boss+'의 '+invasionClue(map):act.start,act.name+' 입장',()=>{
       p.read.push(map);save(p);
       if(automatic&&p.continuous)challenge(true);
       else{close();present?.()}
-    },'',null,automatic);
+    },revenge?invasionPrize(map):'',null,automatic);
   }else if(automatic&&p.continuous)challenge(true);
   else{close();if(present)present();else say(act.name+' · '+stage+'관',1)}
 }
 function ending(){
-  scene('마교 토벌 · '+p.round+'회차 완결','소하 사저','산 아래서 웃음소리가 들렸다. 내공을 되찾은 아이들이 날린 연 열 개가 절벽 위로 올라왔다. 둘은 연줄을 타고 집으로 돌아갔다. “만두는 또 식었겠네.” “사저 몫은 따로 쪄 뒀어요.”',
+  const revenge=p.round>=2;
+  scene((revenge?invasionTitle:'마교 토벌')+' · '+p.round+'회차 완결','소하 사저',
+    revenge?'마교주의 손바닥에서 마지막 불씨가 사라졌다. 절벽 아래로 날아간 재가 두 줄기 붉은 뱀이 되어 산등성이 너머로 흩어졌다. “연우야, 다음엔 놈들이 어떤 재주를 섞어 올지 모르겠구나.”':'산 아래서 웃음소리가 들렸다. 내공을 되찾은 아이들이 날린 연 열 개가 절벽 위로 올라왔다. 둘은 연줄을 타고 집으로 돌아갔다. “만두는 또 식었겠네.” “사저 몫은 따로 쪄 뒀어요.”',
     (p.round+1)+'회차 도전',()=>{
-      p.step=0;p.round++;p.won=false;p.read=[];save(p);
+      p.step=0;p.round++;p.won=false;p.read=[];seedInvasion(p);save(p);
       crossGate(()=>{battle.begin(true);introduce()});
-    },'마교 잔당 추적전과 강호행 수라가 열렸어요. 잔당을 쓰러뜨리면 마혼석으로 새 장비를 만들 수 있어요. 다음 회차에도 무공, 장비, 레벨과 금화는 유지돼요.');
+    },revenge?'다음 회차에는 두목마다 마기 속성 '+Math.min(3,p.round)+'개가 무작위로 붙어요. 재도전해도 속성은 유지돼요.':
+      '마교 잔당 추적전과 강호행 수라가 열렸어요. 2회차 《마교의 역습》에서는 성장과 장비를 유지하고, 법보와 각성석을 얻어요.');
 }
 const gateButton=$('passage'),gateCanvas=gateButton.querySelector('canvas');
 let passage=null;
@@ -1112,7 +1131,11 @@ function next(){
   const order=resultOrder(p);
   if(stage%5===0){
     const who=stage===5?'연우':map===5?'소하 사저':map===9?'마교주 단천악':act.boss;
-    scene((map+1)+'-'+stage+' · '+battle.name+' 격파',who,stage===5?act.clue:act.end,
+    const amulet=loot.find(v=>v.kind==='talisman');
+    const clearedText=amulet?talismans[amulet.id-1].name+' 획득! '+(p.talisman===amulet.id?'첫 법보를 장착했어요. ':'')+'장비 → 법보에서 바꿀 수 있어요.':
+      stage===5?'검은 불씨 하나가 보랏빛 각성석으로 굳었다. Lv.5에 각성한 무공을 각성석 3개로 진각성할 수 있어요.':
+        act.boss+'의 '+invasions[map][0]+'이 무너지고 '+act.name+'을 뒤덮었던 마기가 걷혔다.';
+    scene((map+1)+'-'+stage+' · '+battle.name+' 격파',p.round>=2?'연우':who,p.round>=2?clearedText:stage===5?act.clue:act.end,
       p.won?'마지막 이야기':'계속하기',proceed,time+'초 · 획득 보상'+(unlocks?'<br>'+unlocks:''),loot,p.continuous&&!p.won);
   }else if(p.continuous){
     proceed();

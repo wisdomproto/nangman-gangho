@@ -167,5 +167,5 @@ test('late ranks fit the road and close in before automatic attacks without dela
   assert.equal(g.hero.state.id,1);
   p.round=2;p.step=4;
   g.begin(true,true);
-  assert.deepEqual(g.lane.groups,[20,20,20,1]);
+  assert.deepEqual(g.lane.groups,[23,23,22,1]);
 });

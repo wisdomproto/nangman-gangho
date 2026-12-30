@@ -27,12 +27,12 @@ function until(g,predicate){
   assert.fail(`Condition missed at ${g.time}s (${g.state}, ${g.reason})`);
 }
 test('Only the first 7-10 boss gets the campaign adjustment, with four waves and a 30-second limit',()=>{
-  for(const [round,expected] of [[1,6230400],[2,11044800]]){
+  for(const [round,expected] of [[1,6230400],[2,79000000]]){
     const g=new Battle({...fresh(),step:69,round},undefined,undefined,true);
     assert.equal(g.lane.span,30);
     assert.equal(g.lane.groups.length,4);
-    assert.equal(g.lane.stats.common,34000*1.56**(round-1));
-    assert.equal(g.lane.stats.attack,45*1.29**(round-1));
+    assert.equal(g.lane.stats.common,round===1?34000:107300);
+    assert.equal(g.lane.stats.attack,round===1?45:215.5);
     for(let i=0;i<3;i++){
       assert.ok(!g.boss);
       g.mobs.length=0;

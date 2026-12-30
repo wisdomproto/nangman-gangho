@@ -1,3 +1,4 @@
+import {promote} from './invasion.js';
 import {bounds,clamp} from './terrain.js';
 
 // Each group lives independently. Vacancies are filled in open ground away
@@ -17,6 +18,10 @@ const fieldCurve=[
   [1850,2750],[3400,4850],[5300,7200],[8000,10800],[12800,17800]
 ];
 export function fieldHealth(step,round){
+  if(round>=2){
+    const unit=(11000+step*185)*1.25**(round-2);
+    return [3.25,1,7.4].map(n=>Math.round(unit*n));
+  }
   const [start,end]=fieldCurve[Math.floor(step/10)];
   const unit=(start+(end-start)*(step%10)/9)*1.56**(round-1);
   return [3.25,1,7.4].map(n=>Math.round(unit*n));
@@ -54,6 +59,7 @@ function addGroup(g,p,initial){
     home.y=clamp(home.y,bounds.y+34,bounds.b-34);
     const delay=.2+random(0,.36);
     const e=flank?g.footSoldier(home,delay):g.spawn(home,i%6===5?2:i%5===1?1:0,false,delay);
+    if(g.p.round>=2&&i===0)promote(e,f.arrivals);
     e.patrolTick=i%8;
     e.camp=camp;e.home=home;
     e.patrol=heading+i*(extra?1.71:2.4);
@@ -64,7 +70,7 @@ function addGroup(g,p,initial){
 }
 function openField(g){
   const h=g.hero;
-  const extra=reinforcements[g.info.crowd];
+  const extra=reinforcements[g.info.crowd]+(g.p.round>=2?4+Math.floor(g.info.map/3):0);
   g.hunt={health:fieldHealth(g.p.step,g.p.round),groups:[],trail:[],focus:null,prey:null,refill:0,vx:0,vy:0,extra,arrivals:0,look:0};
   const a=random(0,tau);
   h.x=960+random(-200,200);h.y=1140+random(-200,200);h.angle=a;

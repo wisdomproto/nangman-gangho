@@ -23,6 +23,8 @@ export const chiefSheets=[['chief-a','chief-fx-a'],['chief-b','chief-fx-b']];
 const beastRows={4:0,6:1,7:2,9:3};
 const chiefFragments=['gold','ice','gold','plum','violet','ice','jade','ice','violet','fire'];
 const mentorFragments=[null,'ice','fire','violet'];
+const fragmentsFor=a=>a.art.revenge&&a.map===5?'gold':
+  a.art.revenge&&a.map===1?'feather':chiefFragments[a.map]??mentorFragments[a.path];
 export function loadChief(map){
   const files=[...chiefSheets[map<5?0:1],chiefStance(map)];
   return loadArt(map in beastRows?[...files,'gate-beasts']:files);
@@ -302,7 +304,7 @@ function emblem(c,z,k,u,fade,sheet,decal,reduced){
     }
   }
   if(k===1&&!reduced){
-    c.translate(0,-29);scatter(c,chiefFragments[map],width*1.08,u);
+    c.translate(0,-29);scatter(c,fragmentsFor(z.duel),width*1.08,u);
   }
   c.restore();
 }
@@ -353,7 +355,7 @@ export function windMaster(c,e,t,reduced,decal){
     for(let i=0;i<n;i++){
       const f=(i/n+t*(grand?1.6:1.16))%1,angle=i*2.4+2*f;
       const r=(1-f)*power*.83;
-      burstArt(c,chiefFragments[a.map]??mentorFragments[path],reach+r*Math.cos(angle),
+      burstArt(c,fragmentsFor(a),reach+r*Math.cos(angle),
         -lift+r*Math.sin(angle),power*.247,f,.86*light);
     }
   }
@@ -378,6 +380,57 @@ export function duelStrike(c,z,t,reduced,decal,sheet){
   const size=z.r*2.6+28,scale=1+rank*.035;
   const contact=effect==='beam'||effect==='dash'?z.focus:x;
   c.save();c.translate(contact,y);
+  // The ferryman, chain master and snow king share a school but not an
+  // element. Follow the marked lane or column on the exact contact clock.
+  if(a.art.revenge&&a.map===1&&(effect==='pillar'||effect==='beam')){
+    c.scale(dir,1);
+    const stream=effect==='beam',w=stream?Math.abs(z.ex-z.x)+50:size;
+    const dx=stream?((z.x+z.ex)*.5-contact)*dir:0;
+    const f=pre?1.8*ease(k):1.8+3.2*ease(u);
+    const alpha=unit((k-.35)*2)*fade;
+    const h=stream?137:size*1.47;
+    if(!hdRow(c,'duet',1,f,dx,-h*.39,w,h,alpha))frames(c,'qi-currents',3,f,dx,-h*.39,w,h,alpha);
+    if(!reduced&&stream&&!pre)
+      frames(c,'qi-currents',0,u*5,dx+w*(ease(u)-.5),-47,h,h*.78,fade);
+    c.restore();return;
+  }
+  if(a.art.revenge&&a.map===5){
+    if(effect==='thunder'||effect==='beam'){
+      if(!pre){
+        const dx=(z.x+z.ex)*.5-contact,span=Math.abs(z.x-z.ex)+32;
+        if(effect==='beam'){
+          storm(c,2,dx,-46,span,166,u,fade);
+          if(!reduced)storm(c,3,dx,-28,span,88,u*1.28,fade);
+        }else{
+          storm(c,1,0,-14,336,size,u,fade);
+          if(!reduced)storm(c,2,0,-26,size,79,u,fade);
+        }
+        burstArt(c,'gold',0,-33,size*.9,u,.81*fade);
+      }
+      c.restore();return;
+    }
+    if(effect==='emblem'){
+      const charge=unit((k-.33)*1.5);
+      if(pre){
+        for(const sign of [-1,1]){
+          const dx=sign*(1-charge)*size*.54;
+          storm(c,2,dx,-34,91+55*charge,97,charge*.68,charge);
+        }
+      }else{
+        storm(c,1,0,-17,364,size*1.16,u,fade);
+        if(!reduced)storm(c,2,0,-62,size*1.2,size*.88,u,.95*fade);
+        burstArt(c,'gold',0,-42,size*1.18,u,fade);
+      }
+      c.restore();return;
+    }
+  }
+  if(a.art.revenge&&!pre&&!reduced){
+    if(effect==='emblem'&&a.map===6)burstArt(c,'jade',0,-32,size*1.08,u,fade);
+    else if(effect==='emblem'&&[0,3,8,9].includes(a.map))
+      frames(c,'relic-break',3,2+3*u,0,-32,size*1.14,size*1.14,fade*.74);
+    else if(effect==='cross'||effect==='land'||effect==='thunder'||effect==='beam')
+      burstArt(c,a.art.rage?'fire':'violet',0,-25,size*1.12,u,.74*fade);
+  }
   if(a.art.pattern&&!pre){
     burstArt(c,a.tint,0,-30,size*1.12,u,fade);
     if(a.tint==='plum')frames(c,'bloom-fall',3,u*5,0,-35,size*1.4,size*1.4,fade);
@@ -496,7 +549,7 @@ export function duelContact(c,z,t,reduced,decal){
   }
   if(!reduced){
     c.save();c.translate(x,z.y-30);
-    scatter(c,chiefFragments[z.duel.map]??mentorFragments[path],width*(grand?1.9:1.5),u,.78);
+    scatter(c,fragmentsFor(z.duel),width*(grand?1.9:1.5),u,.78);
     c.restore();
   }
 }

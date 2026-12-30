@@ -206,7 +206,17 @@ for(const [path,nodes] of studyPaths.entries()){
 export const awakeningLevel=5;
 export const canAwaken=(p,id)=>lessonGear[id]!==undefined&&(accessible(p,'awakening')||p.legacyAwakened?.includes(id)===true);
 export const awakened=(p,id,level)=>level>=awakeningLevel&&canAwaken(p,id);
-export const combatLevel=(p,id,level)=>level+Number(awakened(p,id,level));
+export const tempered=(p,id)=>!!(p.round>=2&&p.temper?.includes(id)&&awakened(p,id,tier(p,id)));
+export const combatLevel=(p,id,level)=>level+Number(awakened(p,id,level))+Number(tempered(p,id));
+export const temperCost=3;
+export const canTemper=(p,id)=>p.round>=2&&p.cinders>=temperCost&&Number.isInteger(id)&&
+  awakened(p,id,tier(p,id))&&!tempered(p,id);
+export function temperArt(p,id){
+  if(!canTemper(p,id))return false;
+  p.cinders-=temperCost;
+  (p.temper??=[]).push(id);
+  return true;
+}
 export const studyOrder=syllabus.map((_,i)=>i).sort((a,b)=>syllabus[a][1]-syllabus[b][1]||teachings[a]-teachings[b]);
 // The six item grades follow each manual's base unlock level, independent
 // of the nine school steps, the equipment cost and the player's training.

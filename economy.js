@@ -691,11 +691,11 @@ function continuingJob(p,n){
 }
 const trials={
   gold:{name:'황금전',groups:[9,9,9,9],currency:'coins',icon:'gold',reward:'금화',
-    goal:'금고 방어 · 4차 공세',help:'초록은 밀치기, 금빛은 전체 타격과 금고 회복! 5층부터 금종 효과가 없을 때 금고가 추가 피해를 받아요.'},
+    goal:'금고 방어 · 4차 공세',help:'초록은 밀치기, 금빛은 전체 타격과 금고 회복! 4층까지는 초록도 약한 충격파를 줘요. 5층부터 금종 효과가 없을 때 금고가 추가 피해를 받아요.'},
   xp:{name:'연무탑',groups:[1],currency:'xp',icon:'xp',reward:'경험치',
     goal:'고수와 일대일 대련',help:'초록은 반격, 금빛은 2.25초간 피해 +135%! 5층부터 반격을 놓치면 고수가 체력 5%를 회복해요.'},
   chase:{name:'흑풍채',groups:[1,1,1],currency:'stones',icon:'crystal',reward:'소환석',
-    goal:'도적 셋 추격',help:'포승줄로 묶으면 암기가 사라져요. 질주 중에 잡으면 더 오래 묶여요.'},
+    goal:'도적 셋 추격',help:'포승줄로 묶으면 암기가 사라지고 피해가 45% 늘어요. 질주 중에 잡으면 3초 동안 묶이고 다음 도적에게 바로 포승줄을 쓸 수 있어요.'},
   mine:{name:'천철광산',groups:[4],currency:'ore',icon:'ore',reward:'강화석',
     goal:'광맥 4개 채굴',help:'광맥 수호령이 부른 낙석을 망치로 쳐내면 모든 광맥에 파편이 튀어요.'}
 };
@@ -1163,6 +1163,7 @@ function listJobs(p,key,time=Date.now()){
   }));
 }
 export const claimable=job=>!job.paid&&job.count>=job.goal;
+export const claimCount=(key,job)=>!claimable(job)?0:key==='repeat'?Math.floor(job.count/job.goal):1;
 export function readyQuest(p,time=Date.now()){
   return regular.find(key=>listJobs(p,key,time).some(claimable));
 }
@@ -1280,8 +1281,8 @@ export function claimAll(p,time=Date.now()){
   // Field orders advance only when the player collects them on the battlefield.
   for(const key of regular){
     for(const job of listJobs(p,key,time)){
-      if(!claimable(job))continue;
-      const times=key==='repeat'?Math.floor(job.count/job.goal):1;
+      const times=claimCount(key,job);
+      if(!times)continue;
       payJob(p,key,job,times);
       count+=times;
     }
@@ -1316,14 +1317,26 @@ function rewardTicket(p,id,time=Date.now(),context=false){
     }
   };
 }
+// Opening encounters are tuned to the equipment and arts on the first
+// dungeon orders. Fixed per floor, so a stronger party still clears faster.
+const openingHp={
+  xp:[1.38,14.75,26,39],
+  gold:[1.22,4],
+  chase:[3.65,28,46],
+  mine:[2.85,22,43]
+};
+function towerScale(level){
+  return .54*(1+(level-1)*.72)**3.6*1.5**Math.min(18,Math.max(0,level-14));
+}
 function dungeon(kind,level){
   const t=trials[kind],n=level-1;
+  const opening=openingHp[kind]?.[n];
   if(kind==='chase'||kind==='mine'){
     const hunt=kind==='chase',hard=level%5===0;
     const amount=hunt?1000+200*Math.min(n,13)+60*Math.max(0,n-13):8+3*n;
     const depth=n+Math.floor(level/5);
     return {...t,kind,level,hard,amount,first:amount*(hard?3:2),
-      hp:(hunt?1.65:1.85)*(1+depth*.57)**3.65*1.35**Math.min(18,Math.max(0,level-14)),attack:(hunt?.55:.8)*(1+.45*depth)**2.26};
+      hp:opening??(hunt?1.65:1.85)*(1+depth*.57)**3.65*1.35**Math.min(18,Math.max(0,level-14)),attack:(hunt?.55:.8)*(1+.45*depth)**2.26};
   }
   if(kind==='gold'){
     // Preserve the first two guide objectives (floors 1 and 3). After that,
@@ -1331,14 +1344,14 @@ function dungeon(kind,level){
     const hard=level%5===0,depth=n+1.3*Math.max(0,level-3)+Math.floor(level/5);
     const amount=1500+500*n+10*Math.min(12,n)**4+Math.max(0,n-12)*45000;
     return {...t,kind,level,amount,hard,first:amount*(hard?3:2),
-      hp:.86*(1+depth*.44)**3.7*1.36**Math.min(18,Math.max(0,level-13)),attack:.62*(1+.45*depth)**2.26};
+      hp:opening??.86*(1+depth*.44)**3.7*1.36**Math.min(18,Math.max(0,level-13)),attack:.62*(1+.45*depth)**2.26};
   }
   // Around the 12th floor, field kills have become a small share of a
   // level. Keep the higher floors worth revisiting as costs rise again.
   const late=Math.max(0,level-11);
   const amount=[475,1050,2200,4700,10500,22000,43000,72000,106000][n]??
     106000+36500*(level-9)+1200*(level-10)**3+14000*late**2+5000*late**3+12000*Math.max(0,level-13)**2;
-  const hp=.54*(1+n*.72)**3.6*1.5**Math.min(18,Math.max(0,level-14));
+  const hp=opening??towerScale(level);
   // Narrow the jump after 18 without relaxing the timing or missed-counter heal.
   const floor={...t,kind,level,amount,first:amount*2,hp:level===19?hp*.9:hp,attack:.62*(1+.45*n)**2.26};
   if(level===17){
@@ -1384,7 +1397,7 @@ export function archiveRun(p,id){
   const groups=[[3,4],[4,5],[4,5,6],[5,6,7],[5,6,7,8],[6,7,8,9]][grade];
   const seals=[3,4,4,5,5,6][grade];
   return {kind:'archive',manual:id,groups,seals,level:grade+1,name:'장경각 · '+grades[grade],span:30,
-    hp:base.hp*[1,.39,.26,1,.62,1.15][grade],attack:base.attack*.45,tempo:.28+.135*grade,
+    hp:towerScale(depth)*[1,.39,.26,1,.62,1.15][grade],attack:base.attack*.45,tempo:.28+.135*grade,
     help:'움직이는 비급을 1부터 '+seals+'까지 순서대로 누르세요. 봉인이 깨지면 수호령을 처치할 수 있어요.'};
 }
 export function awardManual(p,run,sweep=false,time=Date.now()){

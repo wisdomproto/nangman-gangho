@@ -363,7 +363,11 @@ export class Battle{
     if(!dot&&!impact?.partner)power*=specialty(type,e.boss);
     if(this.bounty&&e.boss)power*=vulnerability(this,dot);
     if(this.arena?.vault&&this.arena.surge>this.time)power*=this.arena.boost;
-    if(e.boss&&this.arena?.broken>this.time)power*=this.arena.exposed??1.65;
+    if(e.boss&&this.arena?.broken>this.time){
+      // On the training floors a parry opens the bonus window for the
+      // follow-up arts. Don't amplify the opening strike itself as well.
+      if(impact?.credit!=='counter'||this.trial.level>=5)power*=this.arena.exposed??1.65;
+    }
     else if(this.arena?.archive&&!this.arena.open)power*=.24;
     else if(e.boss&&this.trial?.kind==='xp'&&this.trial.level>=5)power*=.72;
     if(e.bound>this.time)power*=1.45;

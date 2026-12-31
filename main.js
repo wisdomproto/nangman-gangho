@@ -44,6 +44,7 @@ import {coachGate,coachTower,campaignGate,mainJob,offers,available,resetPeriods,
 import {adIcon,activities,createOnboarding,forgeTarget,resultOrder,orderButton,levelSource,chestGold,resumeTraining} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards} from './menus.js';
+import {playReveal} from './menu-effects.js';
 import {huntLimit,huntTarget,nextHuntTarget,huntLevel,nextHuntGate,huntRoom,accrueHunt,collectHunt,canCollect,slotLevels,openSlots} from './progress.js';
 
 import {atlas,loadArt,releaseArt,loadForms,avatar,cell} from './actors.js';
@@ -531,9 +532,9 @@ function meterHud(g){
   rail.style.setProperty('--needle',(pos*100)+'%');
   const msg=!m&&a.healAt!=null&&g.time-a.healAt<.8?'반격 실패 · 고수 회복 +5%':hold?(result==='miss'?'빗나감':result==='good'?(a.vault?'성공 · 밀치기 · 피해 +95%':'성공 · 피해 +65%'):
     (a.vault?'완벽! 금고 회복 · 피해 +140%':'완벽! 피해 +135%')):
-    cue==='now'?'지금 받아치기!':cue==='soon'?'곧 중앙에 닿아요':cue==='return'?'돌아올 때 금빛을 노리세요':
+    cue==='now'?(a.vault?'지금 금종 울리기!':'지금 받아치기!'):cue==='soon'?'곧 중앙에 닿아요':cue==='return'?'돌아올 때 금빛을 노리세요':
     cue==='late'?(m.grade==='good'?'초록도 반격 가능':'금빛 구간을 지났어요'):
-    m?'금빛 중앙에 맞춰 누르세요':a.vault?'금종 충전 중':g.trial?.kind==='xp'&&g.trial.level>=17?'곧! 준비 → 지금! 받아치기':'금빛을 지날 때 한 번 누르세요';
+    m?'금빛 중앙에 맞춰 누르세요':a.vault?'금종 충전 중':a.broken>g.time?'지금 무공으로 공격하세요':g.trial?.kind==='xp'&&g.trial.level>=17?'곧! 준비 → 지금! 받아치기':'금빛을 지날 때 한 번 누르세요';
   write(rail.querySelector('b'),msg);
 }
 function arenaHud(g,intro){
@@ -550,7 +551,7 @@ function arenaHud(g,intro){
     const until=a.chase?a.ready:(danger?a.rock.impact-.85:a.nextFall+.63);
     write(b.querySelector('span'),a.chase?'포승줄':'낙석 격파');
     write(b.querySelector('small'),intro?'준비':timed?'지금!':can?'포획':Math.max(.1,until-t).toFixed(1)+'초');
-    const warning=a.chase?bound?'포박 성공 · 피해 +45%':timed?'질주 중 · 지금 포획!':a.target.cast?a.target.raider.skill+' 준비 중':''
+    const warning=a.chase?bound?(a.target.caughtRunning?'질주 포박! · 피해 +45%':'포박 성공 · 피해 +45%'):timed?'질주 중 · 지금 포획!':a.target.cast?'곧 질주 · 포승줄 준비':''
       :danger?can?'지금 망치로 쳐내기!':a.rock.raider.skill+' 주의!':a.rock?.smashed&&t-a.rock.done<.8?'격파 성공 · 광맥 전체 타격':'';
     bar.hidden=intro||g.state!=='fight'||!warning;
     bar.classList.toggle('counter',!!(timed||bound||a.mine&&!danger));
@@ -560,9 +561,9 @@ function arenaHud(g,intro){
   const casting=!gold&&g.boss.cast&&!g.boss.cast.done;
   const seconds=gold?a.ready-t:casting?g.boss.cast.parry-t:g.boss.next-t;
   const exposed=a.broken>t;
-  b.classList.toggle('timed',gold&&can);
+  b.classList.remove('timed');
   write(b.querySelector('span'),gold?'금종 울리기':'받아치기');
-  if(gold||!can)write(b.querySelector('small'),intro?'준비':can?'누르기':exposed?'반격 성공':casting&&g.boss.cast.attempted?'실패':
+  if(!can)write(b.querySelector('small'),intro?'준비':exposed?'반격 성공':casting&&g.boss.cast.attempted?'실패':
     gold||casting?Math.max(.1,seconds).toFixed(1)+'초':'대기');
   bar.hidden=intro||g.state!=='fight'||timingProgress(g)<1||(gold?a.vault.hp>a.vault.max*.3:!casting&&!exposed);
   bar.classList.toggle('counter',!gold&&(can||exposed));
@@ -936,8 +937,11 @@ function stopInput(){
 }
 let stopChapter;
 function clearChapter(){stopChapter?.();stopChapter=null}
+const framedWindows=new Set(['gifts','menu','reset','hunt','trialInfo','trialClear','victory','supply','offer',
+  'chapterOrder','journal','pause','entry','relayQuit','endlessQuit','travelQuit']);
 function show(mode,title,body,canClose=true){
   clearChapter();
+  if(mode!==modal)view.querySelector('.questPrize')?.remove();
   if(modal==='sparring')hall.stop();
   raidRequest++;
   const list=mode===modal&&content.querySelector('.activityList');
@@ -947,6 +951,7 @@ function show(mode,title,body,canClose=true){
   stopInput();modal=mode;preview=null;demoTick=null;repeatDemo=null;overlay.hidden=false;panel.dataset.pane=mode;
   setSection(mode);
   $('heading').textContent=title;$('close').hidden=!canClose;content.innerHTML=body;content.scrollTop=0;
+  panel.toggleAttribute('data-framed',framedWindows.has(mode)||mode==='story'&&!!content.querySelector('.scene'));
   if(mode==='dungeons')avatar(content.querySelector('.wayfarer'),p,p.ride,0,'full',Math.PI*.5);
   if(scroll){
     const next=content.querySelector('.activityList');
@@ -955,6 +960,7 @@ function show(mode,title,body,canClose=true){
 }
 function close(){
   clearChapter();
+  view.querySelector('.questPrize')?.remove();
   if(modal==='sparring')hall.stop();
   raidRequest++;
   if(modal==='defeat'){
@@ -1486,10 +1492,15 @@ function next(){
   }
   else{
     show('victory',(map+1)+'-'+stage+' 관문 돌파',
-      `<div class="finishTime">${time}<small>초</small></div>`+
-      hint(`${act.name} · ${battle.kills}명 처치`)+rewardCards(loot)+(unlocks?hint(unlocks):'')+
+      `<div class="honorStage gateWin">
+        <canvas aria-hidden="true"></canvas>
+        <div class="gateStats"><span>${act.name}</span>
+          <div class="finishTime">${time}<small>초</small></div>
+          <b>${battle.kills}명 처치</b></div>
+      </div><div class="lootTitle">획득 보상</div>`+rewardCards(loot)+(unlocks?hint(unlocks):'')+
       (order&&p.showHints?'<div class="foot otherGate">'+action('challenge','다음 관 도전 ›')+'</div>':
         foot(action('field','기본 전장')+action('challenge','다음 관 도전',order?'':'green'))),false);
+    playReveal(content.querySelector('.gateWin'),'gate',p);
   }
   if(modal==='victory'||modal==='story'){
     if(ally>0){
@@ -1941,7 +1952,9 @@ function tapArena(){
   timingKick(view,battle);
   hud();
 }
-$('arenaSkill').onpointerdown=e=>{if(e.isPrimary&&e.button===0)tapArena()};
+// The meter and button are one timing target. Commit on contact, not release.
+for(const el of [$('arenaSkill'),$('timingRail')])
+  el.onpointerdown=e=>{if(e.isPrimary&&e.button===0)tapArena()};
 $('arenaSkill').onclick=e=>{if(!e.detail)tapArena()};
 $('leaveLane').onclick=()=>{
   if(modal)return;

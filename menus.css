@@ -4,15 +4,6 @@
 }
 #view.menuOpen #actions{display:none}
 #view.menuOpen:has(#panel[data-school]) #nav{z-index:6}
-#view.menuOpen #nav button[aria-current] .navIcon{
-  background:linear-gradient(#ff9564,#ed4335 83%);border-radius:50%;border:3px solid #661f18;
-  box-shadow:inset 0 3px #ffe3a8,inset 0 -4px #af2821,0 3px #73241c;
-  width:47px;height:47px;display:grid;place-items:center;position:relative
-}
-#view.menuOpen #nav button[aria-current] .navIcon:before,#view.menuOpen #nav button[aria-current] .navIcon:after{
-  position:absolute;content:"";background:#fffce4;box-shadow:0 1px #752713;width:29px;height:7px;transform:rotate(45deg);border-radius:5px
-}
-#view.menuOpen #nav button[aria-current] .navIcon:after{transform:rotate(-45deg);box-shadow:none}
 #view.menuOpen #nav button[aria-current].notify:after{display:none}
 #view.portrait.menuOpen:has(#panel[data-school]) #callout{display:none}
 #view.portrait.menuOpen:has(#panel[data-school]) #chapter{top:86px;scale:.88;transform-origin:0 0}

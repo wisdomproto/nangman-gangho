@@ -71,6 +71,7 @@ function raid(g){
 }
 function nextThief(g){
   const a=g.arena,i=a.wave++,dir=i*2.2-.5;
+  if(a.target?.caughtRunning)a.ready=g.time;
   const e=g.spawn({x:a.x+175*Math.cos(dir),y:a.y+127*Math.sin(dir)},0,false);
   e.raider=raiders.chase[i===2&&g.trial.hard?3:i];
   e.sheet='foes';e.type=0;e.size=68+i*5;e.r=22;
@@ -241,7 +242,10 @@ export function arenaMeter(g){
   const position=1-Math.abs(elapsed/sweep%2-1);
   const delta=Math.abs(position-.5);
   const grade=delta<=.09?'perfect':delta<=.22?'good':'miss';
-  if(a.vault)return {position,grade};
+  if(a.vault){
+    const toCentre=(.5+Math.floor(elapsed/sweep+.5))*sweep-elapsed;
+    return {position,grade,cue:grade==='perfect'?'now':toCentre<=.2?'soon':'ready'};
+  }
   // One sweep out and one back. Use the combat clock and the same perfect
   // window as arenaAction, including the second pass on a faster boss.
   const toCentre=(elapsed<sweep ? .5 : 1.5)*sweep-elapsed;
@@ -265,6 +269,10 @@ export function arenaAction(g){
     const e=a.target,fast=e.flight&&t>=e.flight.at;
     a.ready=t+4.5;
     a.counters++;
+    if(fast){
+      e.caughtRunning=true;
+      a.runningCatches=(a.runningCatches||0)+1;
+    }
     e.bound=t+(fast?3:1.65);e.boundAt=t;
     e.flight=null;e.cast=null;e.next=e.bound;e.slide=null;e.moving=false;
     g.lane.hazards=g.lane.hazards.filter(z=>z.boss!==e||z.hit);
@@ -280,15 +288,20 @@ export function arenaAction(g){
   }else if(a.vault){
     a.ring=t;a.counters++;a.surge=t+(perfect?3:2.4);a.boost=perfect?2.4:1.95;
     if(perfect)a.vault.hp=Math.min(a.vault.max,a.vault.hp+Math.ceil(a.vault.max*.15));
+    // A green bell used to scatter the first packs out of reach and cost
+    // more time than ignoring the button. Give it a lighter opening pulse.
+    // Apply damage first so the bell, not normal hit recoil, sets the push.
+    const pulse=perfect?85:g.trial.level<5?18:0;
     for(const e of g.mobs){
+      if(pulse)g.damage(e,pulse,-1,{origin:a.vault,credit:'counter'});
+      if(e.hp<=0)continue;
       const dir=Math.atan2(e.y-a.y,e.x-a.x);
       e.cast=null;e.next=t+(perfect?2:1.18);e.stun=t+(perfect?1.8:1);e.moving=false;
       const push=perfect?96:54;
       e.slide={at:t,span:.27,x:push*Math.cos(dir),y:push*Math.sin(dir),progress:0};
       e.recoil={at:t,span:.39,dir,carry:0,up:22,sign:Math.sign(Math.cos(dir)),tilt:.23};
     }
-    if(perfect){
-      for(const e of g.mobs)g.damage(e,85,-1,{origin:a.vault,credit:'counter'});
+    if(pulse){
       g.mobs=g.mobs.filter(e=>e.hp>0);
       if(!g.mobs.length&&a.wave===g.lane.groups.length)g.finishLane();
     }

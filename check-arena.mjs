@@ -137,6 +137,35 @@ test('A finishing counter just before timeout locks in the clear immediately',()
   assert.equal(g.kills,1);
   assert.ok(remaining(g)>0);
 });
+test('A first tower lesson survives the opening parry and rewards the next art, leaving advanced floors unchanged',()=>{
+  for(const floor of [1,4,5]){
+    const g=enter('xp',floor),master=g.boss;
+    g.cooldown=Infinity;g.status.attack=1.3;
+    until(g,()=>arenaMeter(g)?.grade==='perfect');
+    const before=master.hp;
+    assert.ok(arenaAction(g));
+    assert.equal(before-master.hp,Math.round(220*1.3*(floor<5?1:2.35)));
+    const left=master.hp;
+    g.damage(master,100,-1);
+    assert.equal(left-master.hp,Math.round(100*1.3*2.35));
+    until(g,()=>arenaReady(g));
+    assert.equal(g.arena.cast,2);
+  }
+});
+test('The bell cues both passes of the moving needle and restores 15% on gold',()=>{
+  const g=enter('gold'),v=g.arena.vault;
+  for(let pass=0;pass<2;pass++){
+    until(g,()=>arenaMeter(g)?.cue==='soon');
+    until(g,()=>arenaMeter(g)?.cue==='now');
+    assert.equal(arenaMeter(g).grade,'perfect');
+    if(!pass)until(g,()=>arenaMeter(g)?.position>.95);
+  }
+  v.hp=10;
+  assert.ok(arenaAction(g));
+  assert.equal(v.hp,10+Math.ceil(v.max*.15));
+  assert.equal(g.arena.perfect,1);
+  assert.equal(arenaMeter(g),null);
+});
 test('A moving thief can be bound, taking more damage, before the next thief arrives',()=>{
   for(const timed of [false,true]){
     const g=enter('chase'),a=g.arena,e=a.target;
@@ -157,6 +186,8 @@ test('A moving thief can be bound, taking more damage, before the next thief arr
     assert.notEqual(e,a.target);
     assert.equal(g.kills,1);
     assert.equal(a.wave,2);
+    assert.equal(arenaReady(g),timed);
+    assert.equal(a.runningCatches||0,Number(timed));
   }
 });
 test('A boulder targets the old position. Moving away, staying and smashing have distinct outcomes',()=>{
@@ -337,6 +368,7 @@ test('Green bell repels without scattering as far as gold and boosts follow-up d
   const g=enter('gold'),e=g.mobs[0];
   until(g,()=>arenaMeter(g)?.grade==='good');
   assert.ok(arenaAction(g));
+  assert.ok(e.hp<e.max&&e.hp>0);
   assert.ok(Math.abs(Math.hypot(e.slide.x,e.slide.y)-54)<.01);
   assert.equal(g.arena.boost,1.95);
   assert.ok(g.arena.surge>g.time);

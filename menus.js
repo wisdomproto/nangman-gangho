@@ -96,12 +96,16 @@ export function rewardCards(items){
     cinders:['각성석',cinderIcon,4],coins:['금화',glyph(13),4],xp:['경험치','<i class="glyph drop experience"></i>',1],
     stones:['소환석',jewel(12),2],ore:['강화석',jewel(12),3],insight:['공용 비급',jewel(14),4]
   };
-  return '<div class="rewardCards" role="list">'+items.map(({kind,slot,id,qty},k)=>{
+  // Balance rows once, even with an extra manual, an order bonus and a rare drop.
+  const capacity=items.some(item=>item.qty>=100000000)?4:5;
+  const rows=Math.max(1,Math.ceil(items.length/capacity));
+  const columns=Math.max(1,Math.ceil(items.length/rows));
+  return `<div class="rewardCards" role="list" aria-label="보상 목록" style="--columns:${columns}">`+items.map(({kind,slot,id,qty},k)=>{
     const [name,icon,grade]=kind==='talisman'?[talismans[id-1].name,relicIcon(id),5]:kind==='gear'?[gear[slot][id],gearIcon(slot,id),gearGrade(id)]:
-      kind==='page'?[books[id].name+' 비급','<span class="glyph navIcon"></span>',artGrade(id)]:currency[kind];
+      kind==='page'?[books[id].name+' 비급',glyph(books[id].icon),artGrade(id)]:currency[kind];
     const count=kind==='gear'||kind==='page'?'×'+qty:'+'+fmt(qty);
     return `<div class="rewardTile grade${grade} drop-${kind}" role="listitem" style="--order:${k}">
-      <div>${icon}<b>${count}</b></div><span>${name}</span></div>`;
+      <div>${icon}<b class="${count.length>7?'long':''}">${count}</b></div><span>${name}</span></div>`;
   }).join('')+'</div>';
 }
 const cash=n=>`<span class="cash">${glyph(13)}${fmt(n)}냥</span>`;

@@ -1,7 +1,7 @@
 import {orderSections as section,inlineClaim,detailClaim,showDungeon,trainingTarget} from './guidance.js';
 import {optionFee,optionGrade} from './option-rules.js';
 import {village} from './village.js';
-import {archiveRun,awardManual,campaignGate,trainingCost,resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claim,claimGuidedOrder,claimAll,offers,available,rewardTicket,trials,dungeon,complete,dailyKeys} from './economy.js';
+import {archiveRun,awardManual,campaignGate,trainingCost,resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claimCount,claim,claimGuidedOrder,claimAll,offers,available,rewardTicket,trials,dungeon,complete,dailyKeys} from './economy.js';
 import {save,titles,canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarget,
   forgeNames,forgeOdds,forgeState,growthCap,growthBonus,growthNames,growthRate,growthState,powerNames,rankedArts,assigned,requirements,drawProgress} from './progress.js';
 import {books,grades,artGrade,activeDeck,huntLevel,nextHuntRaise,seekerId} from './codex.js';
@@ -29,6 +29,12 @@ const keyIcon=`<svg class="trialKey" viewBox="0 0 36 36" aria-hidden="true">
   <path stroke="#fff8b7" stroke-width="2.4" stroke-linecap="round" fill="none" d="M5 28l12-12m1-6a7 7 0 0 1 9-6"/>
 </svg>`;
 const prize=j=>[j.gold?icon('gold')+fmt(j.gold)+'냥':'',j.xp?icon('xp')+fmt(j.xp):'',j.stones?icon('crystal')+fmt(j.stones):''].filter(Boolean).map(part=>'<span>'+part+'</span>').join('');
+const trialMoves={
+  gold:['금종 울리기','금빛에서 누르면 전체 공격과 금고 회복!'],
+  xp:['받아치기','금빛에서 누르면 2.25초간 피해 +135%!'],
+  chase:['포승줄','질주 중에 묶으면 다음 도적도 바로 묶을 수 있어요.'],
+  mine:['낙석 격파','떨어지는 바위를 쳐내면 모든 광맥이 피해를 입어요.']
+};
 // Only animate a saved receipt. Fast consecutive taps share one total.
 // Pay only the matching cleared gate or floor, including the last tower lesson.
 export function resultOrder(p,event='stage'){
@@ -228,28 +234,30 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
   function jobs(key,message=''){
     const time=Date.now();
     const lists=Object.fromEntries(Object.keys(modes).map(k=>[k,listJobs(p,k,time)]));
-    const ready=Object.keys(modes).filter(k=>lists[k].some(claimable));
+    const counts=Object.fromEntries(Object.entries(lists).map(([k,list])=>
+      [k,list.reduce((sum,job)=>sum+claimCount(k,job),0)]));
+    const ready=Object.keys(modes).filter(k=>counts[k]);
     if(!Object.hasOwn(modes,key))key=ready[0]||'daily';
+    const total=Object.values(counts).reduce((a,b)=>a+b,0);
     const tabs=`<div class="tabs">${Object.entries(modes).map(([k,name])=>{
-      return `<button data-do="jobs:${k}" aria-pressed="${key===k}" class="tab ${key===k?'on':''} ${ready.includes(k)?'notify':''}">${name}</button>`;
+      const count=counts[k];
+      const badge=count?`<b class="claimCount" aria-label="받을 보상 ${count}건">${count}</b>`:'';
+      return `<button data-do="jobs:${k}" aria-pressed="${key===k}" class="tab ${key===k?'on':''} ${count?'notify':''}">${name}${badge}</button>`;
     }).join('')}</div>`;
     // Preserve claim IDs when grouping available rewards above unfinished ones.
-    const times=(k,j)=>!claimable(j)?0:k==='repeat'?Math.floor(j.count/j.goal):1;
-    const counts=ready.map(k=>lists[k].reduce((n,j)=>n+times(k,j),0));
-    const total=counts.reduce((a,b)=>a+b,0);
     const rows=lists[key].map((j,i)=>({j,i,rank:claimable(j)?0:j.paid?2:1}))
       .sort((a,b)=>a.rank-b.rank).map(({j,i})=>{
       const pay=claimable(j),next=!j.paid&&!pay&&j.event==='ad';
-      const count=times(key,j);
+      const count=claimCount(key,j);
       const tag=pay?'button':'div',cmd='claim:'+key+':'+i;
       return `<${tag} class="job ${j.paid?'paid':''}" ${pay?`data-do="${cmd}"`:''}>
-        <span><strong>${j.n?'제'+j.n+'회 · ':''}${j.name}${count>1?' · '+count+'회분':''}</strong>
+        <span><strong>${j.n&&count<=1?'제'+j.n+'회 · ':''}${j.name}${count>1?' · '+count+'회 가능':''}</strong>
         <span class="taskBar"><span style="width:${Math.min(100,100*j.count/j.goal)}%"></span><b>${Math.min(j.count,j.goal)} / ${j.goal}</b></span></span>
         <span class="income">${prize(j)}</span>
-        ${pay?'<span class="go green">받기</span>':next?btn('supply','보상 보기',true,''):'<span class="jobState">'+(j.paid?'✓ 수령':'진행 중')+'</span>'}
+        ${pay?'<span class="go green">'+(count>1?'1회 받기':'받기')+'</span>':next?btn('supply','보상 보기',true,''):'<span class="jobState">'+(j.paid?'✓ 수령 완료':'진행 중')+'</span>'}
       </${tag}>`;
     }).join('');
-    const footer=`<div class="questBar"><span>${ready.length?ready.map((k,i)=>modes[k]+' '+counts[i]).join(' · '):'받을 보상이 없어요'}</span>
+    const footer=`<div class="questBar"><span>${ready.length?ready.map(k=>modes[k]+' '+counts[k]).join(' · '):'받을 보상이 없어요'}</span>
       ${btn('claimAll:'+key,'모두 받기'+(total?' · '+total+'건':''),ready.length)}</div>`;
     book('jobs',(key==='daily'?sealRow():'')+rows+`<p>${holidays[key]}</p>`,message,{key,tabs,footer});
   }
@@ -277,6 +285,8 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       order?.route==='daily'?
       `<button class="go sweep" data-do="claim:daily:${order.daily}">일일 보상<small>바로 받기 ›</small></button>`:sweep;
     const status=message?`<div class="trialToast" role="status">${message}</div>`:'';
+    const [move,hint]=trialMoves[kind];
+    const sample=kind==='gold'||kind==='xp'?'<em class="meterSample" aria-hidden="true"></em>':'';
     return `<section class="chamber chamber-${kind}" aria-label="${d.name}">
       <div class="gate">
         <button class="trialTitle" data-do="trialInfo:${kind}" aria-label="${d.name} 공략과 보상">
@@ -286,6 +296,9 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
         <button class="keyAd" data-do="extraKey:${kind}" aria-label="${d.name} 광고 ${ready&&!off?'보고 열쇠 1개 받기':ad}" ${ready&&!off?'':'disabled'}>
           ${adIcon}<span>${ad}</span>
         </button>
+      </div>
+      <div class="trialMove">
+        <i aria-hidden="true"></i><div><b>${move}</b><span>${timeLimit}초 도전</span>${sample}<p>${hint}</p></div>
       </div>
       <div class="trialBar">
         <span class="trialPrize">${icon(d.icon)}<span><small>${d.hard?'강적 ':''}첫 돌파 · ${d.reward}</small>${fmt(d.first)}${kind==='gold'?'냥':''}</span></span>
@@ -367,8 +380,10 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     resetPeriods(p);
     const rows=Object.entries(offers).filter(([id,o])=>!o.context&&(id!=='seal'||available(p,id))).map(([id,o])=>{
       const left=available(p,id),off=adSource(id)==='off';
+      const reward=id==='archive'||Object.hasOwn(trials,id)?'<i class="drop offerKey">'+keyIcon+'</i>':
+        id==='seal'?'<i class="drop offerSeal" aria-hidden="true">패</i>':icon(o.icon);
       return `<div class="job supply">
-        ${icon(o.icon)}
+        ${reward}
         <div><strong>${o.label}</strong><small>오늘 ${left} / ${o.limit}회 남음${p.activities[id]>Date.now()?' · '+Math.ceil((p.activities[id]-Date.now())/60000)+'분 적용 중':''}</small></div>
         ${btn('offer:'+id,adIcon+(off?'준비 중':left?'광고 보기':'마감'),!off&&left)}</div>`;
     }).join('');
@@ -388,7 +403,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     show('offer','광고 보상',`<div class="activity"><div class="jobScene"><span>${offers[id].label}</span></div>
       <p>${test?'테스트 영상을 12초간':'광고를 끝까지'} 시청하면 보상이 지급돼요.<br>${id==='training'&&!huntRoom(p)?'현재 사냥 한도에 도달해 처치 경험치를 받을 수 없어요.<br>':''}
       중간에 닫으면 보상과 횟수 모두 그대로예요.</p>
-      <div class="travel">${btn(id==='seal'?'entry':fromDungeon?'dungeons:'+id:'supply','취소',true,'')}${btn('watch:'+id,test?'테스트 시청':'광고 시청')}</div></div>`);
+      <div class="travel">${btn(id==='seal'?'entry':fromDungeon?'dungeons:'+id:'supply','취소',true,'secondary')}${btn('watch:'+id,test?'테스트 시청':'광고 시청')}</div></div>`);
   }
   function watch(id,context){
     if(cancel||!offers[id]||!!offers[id].context!==!!context)return;
@@ -524,8 +539,11 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     if(!amount)return;
     const saved=save(p);
     refresh();
-    const v=arena.vault,record=v?'금고 내구도 '+Math.ceil(v.hp/v.max*100)+'%':
-      (arena.mine?'낙석 격파 ':arena.chase?'포박 ':'받아치기 ')+arena.counters+'회';
+    const v=arena.vault,record=v?'금고 '+Math.ceil(v.hp/v.max*100)+'%':
+      (arena.mine?'낙석 격파 ':arena.chase?'포박 ':'반격 ')+arena.counters+'회';
+    const allTimed=arena.counters>0&&arena.counters===(arena.chase?arena.runningCatches:arena.perfect);
+    const highlight=arena.perfect?'완벽 '+arena.perfect+'회':arena.runningCatches?'질주 '+arena.runningCatches+'회':'';
+    const score=allTimed&&!v?`<b>${arena.chase?'질주':'완벽'} ${record}</b>`:record+(highlight?`<b>${highlight}</b>`:'');
     const left=p.activities.keys[d.kind];
     const lesson=saved&&((d.level>=17&&d.kind==='xp')||(d.kind==='gold'&&p.step>=97))&&resultOrder(p,d.kind);
     const auto=!lesson&&climbKind===d.kind&&saved;
@@ -534,7 +552,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     const resume=saved&&!order&&!auto&&resumeTraining(p,d.kind);
     const back=resume?btn('resumeTraining:'+d.kind+':'+resume.n,d.kind==='gold'?'수련 계속하기':'레벨업 하기',true,''):
       btn('dungeons:'+d.kind,auto?'연속 중단':'돌아가기',true,'');
-    const next=btn((auto?'climb:':'trial:')+d.kind,auto?(d.level+1)+'층 시작 · 3초':guided?'다음 층 도전 ›':'도전');
+    const next=btn((auto?'climb:':'trial:')+d.kind,auto?(d.level+1)+'층 시작 · 3초':guided?'다음 층 도전 ›':(d.level+1)+'층 도전');
     const continuous=!auto&&saved?btn('climb:'+d.kind,'연속 도전',true,''):'';
     const reward=(p.activities.seals>seals?'강호패 +1 · ':'')+d.reward+' +'+fmt(amount)+(v?'냥':'');
     show('trialClear',d.name+' · '+d.level+'층',
@@ -544,7 +562,8 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
         <div class="honorReward"><span>첫 돌파 보상 ×${d.first/d.amount}</span>
           <strong>${icon(d.icon)}${reward}</strong></div>
       </div>
-      <div class="trialRecord"><span>${elapsed}초</span><span>${record}</span><span>소탕 열쇠 ${left}개</span></div>
+      <div class="trialRecord"><span>${elapsed}초</span><span>${score}</span>
+        <span aria-label="소탕 열쇠 ${left}개">${keyIcon}${left}개</span></div>
       ${saved?'':'<div role="alert">기기에 저장하지 못했어요. 저장 공간을 확인해 주세요.</div>'}
       ${order?orderButton(order):''}
       ${guided?'<div class="foot otherGate">'+next+'</div>':

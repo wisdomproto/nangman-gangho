@@ -977,7 +977,6 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
  font-size:18px;font-weight:400;text-shadow:0 2px #1c0d08}
 .rewardTile.drop-xp b{right:50%;transform:translateX(50%);font-size:14px;padding-inline:3px}
 .rewardTile>span{line-height:1.1;word-break:keep-all}
-.rewardTile.drop-page .navIcon{background-position:50% 0;background-color:#ffe6a8}
 .rewardTile .jewel{background-image:url('/murim/art/vault.webp');background-size:605% 605%;background-position:var(--x) var(--y);background-repeat:no-repeat}
 .drop-ore .jewel{filter:hue-rotate(66deg) saturate(1.2)}
 #huntItems .rewardCards{margin:0}

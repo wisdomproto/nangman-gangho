@@ -72,7 +72,8 @@ export function playReveal(stage,kind,skin){
   const start=performance.now(),duration=lesson?2.85:3.3;
   const w=stage.clientWidth,h=stage.clientHeight,scale=Math.min(devicePixelRatio,1.75);
   canvas.width=w*scale;canvas.height=h*scale;c.scale(scale,scale);
-  const x=w/2,y=h*.46,size=Math.min(w*.87,h*.85),tau=Math.PI*2;
+  const gate=kind==='gate';
+  const x=gate?w*.255:w/2,y=h*(gate?.49:.46),size=Math.min(w*.87,h*(gate?1.16:.85)),tau=Math.PI*2;
   layers??=ascentLayers();
   function seal(index,width,height,opacity,rotation=0){
     c.save();c.globalAlpha=clamp(opacity);c.rotate(rotation);

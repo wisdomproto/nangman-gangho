@@ -28,7 +28,7 @@ while (queue.length) {
   files.set(name, source);
 }
 const previews=['masters','duels','foes'].map(name=>'inspection/'+name+'/');
-for (const name of ['index.html',...previews.map(path=>path+'index.html'),'game.webmanifest','style.css','menus.css','activity.css','challenge.css','journey.css']) {
+for (const name of ['index.html',...previews.map(path=>path+'index.html'),'game.webmanifest','style.css','menus.css','activity.css','challenge.css','journey.css','interface.css']) {
   files.set(name, await readFile(new URL(name, root), 'utf8'));
 }
 const versions = Object.fromEntries(Object.entries(art).map(([name,x])=>[name.slice(0,-5), x.sha256.slice(0,12)]));

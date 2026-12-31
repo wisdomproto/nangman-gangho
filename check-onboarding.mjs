@@ -320,6 +320,24 @@ test('only daily, weekly and repeat rewards activate the mission menu',()=>{
   assert.match(page.html,/data-do="claimAll:repeat" class="go green" >모두 받기/);
 });
 
+test('Each mission tab counts the same payouts as Collect All, including repeat batches',()=>{
+  const p=fresh();
+  record(p,'kill',2050);
+  record(p,'draw',250);
+  let html;
+  const ui=activities({p,show:(mode,title,content)=>{html=content}});
+  ui.command('jobs:repeat');
+  const badges=Array.from(html.matchAll(/class="claimCount"[^>]*>(\d+)</g),m=>Number(m[1]));
+  assert.equal(badges.length,3);
+  assert.match(html,/1회 받기/);
+  const payout=claimAll(p);
+  assert.equal(badges.reduce((a,b)=>a+b,0),payout.count);
+  assert.ok(html.includes('모두 받기 · '+payout.count+'건'));
+  ui.command('jobs:daily');
+  assert.doesNotMatch(html,/claimCount/);
+  assert.match(html,/data-do="claimAll:daily"[^>]*disabled/);
+});
+
 test('failed quest saves leave both claim paths available without a success cue',()=>{
   const p=fresh();record(p,'kill',300);
   const before=structuredClone(p),errors=[];

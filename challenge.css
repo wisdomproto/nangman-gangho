@@ -94,12 +94,12 @@
   border:2px solid #381719;border-radius:32px;box-shadow:0 3px #411921,inset 0 0 0 2px #fbd077,inset 0 4px 3px #fff4;
   background:linear-gradient(#52ecd9,#068e9b 58%,#145071);padding:4px 10px 4px 6px;font-size:21px;
   color:white;text-shadow:0 2px 1px #31142b;transition:box-shadow .1s}
-#arenaSkill i{width:42px;height:42px;background:#130f21 url('/murim/art/arena-arts.webp') 66.667% 66.667%/400% 400%;border-radius:50%;border:2px solid #ffdf82}
+#arenaSkill i,.trialMove>i{width:42px;height:42px;background:#130f21 url('/murim/art/arena-arts.webp') 66.667% 66.667%/400% 400%;border-radius:50%;border:2px solid #ffdf82}
 #arenaSkill small{border-radius:20px;background:#230a2480;color:#fffbe3;padding:4px 7px;font-size:16px;min-width:52px}
 #view.inArena #arenaSkill.bell{background:linear-gradient(#ffd751,#f8851c 60%,#cf430d)}
-#arenaSkill.bell i{background-position:66.667% 0}
-#arenaSkill:is([data-trial=chase],[data-trial=mine]) i{background:#452144 url('/murim/art/expedition-items.webp') 0 100%/200% 200%}
-#arenaSkill[data-trial=mine]:not(.bell) i{background-position:100% 100%}
+#arenaSkill.bell i,.chamber-gold .trialMove>i{background-position:66.667% 0}
+#arenaSkill:is([data-trial=chase],[data-trial=mine]) i,:is(.chamber-chase,.chamber-mine) .trialMove>i{background:#452144 url('/murim/art/expedition-items.webp') 0 100%/200% 200%}
+#arenaSkill[data-trial=mine]:not(.bell) i,.chamber-mine .trialMove>i{background-position:100% 100%}
 #view.inArena #arenaSkill:disabled{background:linear-gradient(#684652,#432336);box-shadow:0 3px #37121c,inset 0 0 0 2px #ffc68a82}
 #view.inArena #arenaSkill:disabled i{filter:grayscale(.5);opacity:.78}
 #view.inArena #arenaSkill.timed{box-shadow:0 0 0 3px #fff796,0 0 28px 8px #66fff7,inset 0 0 0 2px #fff5a7;scale:1.065}
@@ -117,8 +117,9 @@
 #timingRail{position:absolute;bottom:calc(100% + 14px);left:50%;transform:translateX(-50%);width:330px;pointer-events:none;
   background:linear-gradient(#472432f5,#1c1125f5);border:2px solid #ffcd77;box-shadow:0 3px 0 #481b0d,0 6px 14px #16081755,inset 0 0 0 2px #713c32;
   border-radius:20px;padding:6px 18px 13px;text-align:center;color:#fff0ce;font-size:18px;line-height:25px;text-shadow:0 2px 2px #310d20}
+#view{--timing-zones:linear-gradient(90deg,#a3453e 28%,#25be94 28% 41%,#ffe160 41% 59%,#25be94 59% 72%,#a3453e 72%)}
 #timingRail>div{position:relative;margin-top:6px;height:20px;border-radius:10px;border:2px solid #1f0a16;
-  background:linear-gradient(#fff5,transparent 55%,#0003),linear-gradient(90deg,#a3453e 28%,#25be94 28% 41%,#ffe160 41% 59%,#25be94 59% 72%,#a3453e 72%);
+  background:linear-gradient(#fff5,transparent 55%,#0003),var(--timing-zones);
   box-shadow:0 1px #ffec9780}
 #timingRail>div:after{content:"";position:absolute;inset:0 41%;border-inline:2px solid #fff9c4;box-shadow:0 0 12px #ffdb60}
 #timingRail i{position:absolute;left:var(--needle);top:-6px;transform:translateX(-50%);width:7px;height:29px;background:white;border:2px solid #3b1424;z-index:1;border-radius:5px;box-shadow:0 0 7px white}
@@ -129,6 +130,7 @@
 #timingRail[data-state=good]{color:#83ffd2}
 #timingRail[data-state=miss]{color:#ff9779;border-color:#fd7a5e}
 #view.inArena #arenaSkill{touch-action:manipulation}
+#view.inArena #timingRail[data-state=active]{pointer-events:auto;touch-action:manipulation;cursor:pointer}
 #timingRail[data-cue=soon]{border-color:#ffda72;color:#ffe693}
 #view.inArena #timingRail[data-cue=soon]+#arenaSkill{box-shadow:0 0 0 2px #ffd56c,0 0 14px #ffbb37}
 #timingRail[data-cue=now]{

@@ -1,0 +1,282 @@
+/* Shared chrome. Measurements are in the game's logical pixels. */
+#view{
+  --silk:linear-gradient(105deg,#521e20,#9c3527 42%,#9c3527 58%,#521e20);
+  --rice:linear-gradient(110deg,#f4ca8f50,transparent 25% 75%,#f4ca8f50),linear-gradient(#fff8df,#ffe8b6);
+  --lacquer:linear-gradient(#633033,#3d1d25 70%,#2d1822);
+  --gilt:linear-gradient(#fff3a9,#ffc454 48%,#ffab2c 52%,#ffc353);
+  --green-glaze:linear-gradient(#5cd7b5,#24ae8d 12%,#108e77 50%,#09735f 52%,#13886e);
+  --cloud:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 24'%3E%3Cpath d='M1 16h40c8 0 9-11 1-11-6 0-7 7-2 7h11a10 10 0 1 1 10 10H19M29 12H10m34 0h12c0-7 10-7 10 0 0 5-4 6-9 6h-8m21-6h13l-4-4m4 4-4 4' fill='none' stroke='%23ffc96c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --brass:inset 0 0 0 2px #ffdc89,inset 0 0 0 4px #853f28,0 0 0 1px #ffca72,0 6px 0 #421e1e,0 15px 32px #1e0c1859;
+}
+#view.portrait #statusBar{
+  background:linear-gradient(112deg,#512527f5,#271822ef);
+  box-shadow:inset 0 0 0 2px #f2bc73a3,inset 0 3px #ffda8f59,0 2px 4px #40190e61
+}
+#view.portrait #system .round{
+  background:radial-gradient(ellipse at 50% 0%,#99513c,#542623 72%);border-color:#49211b;
+  box-shadow:inset 0 0 0 2px #f8bb71,inset 0 5px #ffcc9638,0 3px #42191d
+}
+#view.portrait #guide:not(.pay){
+  background:linear-gradient(120deg,#623224f4,#2e1924ef);border-color:#ffdb88;
+  box-shadow:0 0 0 2px #53261d,0 4px 0 #32151b99,inset 0 0 0 2px #481a20
+}
+#view.portrait #nav{
+  background:var(--lacquer);border-top:3px solid #401c19;
+  box-shadow:inset 0 3px #ffda85,inset 0 6px #b56c37,0 -4px 9px #42131d40
+}
+#view.portrait #nav:after{background:#2d1822}
+#view.portrait #nav button{color:#fff2cb;text-shadow:0 2px #28141d}
+#view.portrait #nav button+button:before{top:18%;height:68%;background:linear-gradient(transparent,#feca7370,transparent)}
+#view.portrait #nav button[aria-current]{
+  background:radial-gradient(ellipse at 50% 64%,#ffbb398c,transparent 72%),linear-gradient(#9c4924,#6a2820);
+  color:#fff5b1;box-shadow:inset 0 -5px #ffbc4d,inset 0 4px #fff0a9,inset 2px 0 #eaa2538c,inset -2px 0 #eaa2538c
+}
+#view.portrait #nav .navIcon{filter:drop-shadow(0 3px 1px #26101a8c)}
+#view.portrait #nav button[aria-current] .navIcon{filter:drop-shadow(0 0 5px #ffd46eaa)}
+
+/* A single title strip for the five main sheets and the regular dialogs.
+   Full-screen stories, animated defeats and the painted village keep their stage. */
+#view.portrait.menuOpen #panel:is([data-school],[data-pane=jobs]){
+  background:var(--rice);box-shadow:0 -3px #421c1b,0 -5px #ffd881,0 -7px #612b1b,0 -12px 38px #2c0b234d
+}
+#view.portrait.menuOpen #panel[data-page=char]:has(.trainGrid:not(.essentials)){
+  max-height:calc(100% - 132px)
+}
+#view #panel[data-framed],#view .popupBody,#view .townShade .chamber{
+  border:3px solid #49201c;border-radius:23px;box-shadow:var(--brass);background-color:#ffe5b3
+}
+#view #panel[data-framed]{background:var(--rice);padding:0 15px 12px}
+#view #panel[data-framed] #content{padding-top:1px}
+#view.menuOpen #panel[data-school] #heading,
+#view #panel[data-framed] #heading,
+#view.portrait #panel[data-pane=jobs] #heading{
+  display:flex;align-items:center;justify-content:center;gap:12px;
+  padding:4px 48px 5px;min-height:55px;line-height:1.1;flex:none;
+  text-align:center;text-wrap:balance;word-break:keep-all;color:#fff1bd;
+  font-size:27px;text-shadow:0 2px 0 #52151b,0 3px 4px #4f121962;
+  border-radius:20px 20px 0 0;
+  background:radial-gradient(ellipse at 50% 0,#f276383b,transparent 69%),var(--silk);
+  box-shadow:inset 0 3px #ffd478,inset 0 5px #94351b,inset 0 -3px #4e1c1c,inset 0 -5px #f6b955,0 2px #ffecad
+}
+#view #panel[data-framed] #heading{margin:0 -15px 13px}
+#view #panel[data-framed] #heading:before,#view #panel[data-framed] #heading:after,
+#view.portrait #panel[data-pane=jobs] #heading:before,#view.portrait #panel[data-pane=jobs] #heading:after,
+#view.menuOpen #panel[data-school] #heading:before,#view.menuOpen #panel[data-school] #heading:after{
+  content:"";display:block;width:64px;min-width:0;flex:0 4 64px;height:20px;margin:0;
+  background:var(--cloud) center/contain no-repeat;box-shadow:none;border:0;rotate:0deg;opacity:.88
+}
+#view #panel:is([data-framed],[data-school],[data-pane=jobs]) #heading:after{transform:scaleX(-1)}
+/* Leave room for a full boss title, even on a perfect finish. */
+#view #panel[data-pane=story][data-framed] #heading{gap:6px;padding-inline:20px;font-size:25px}
+#view #panel[data-pane=story][data-framed] #heading:before,
+#view #panel[data-pane=story][data-framed] #heading:after{flex-basis:30px}
+#view #panel[data-pane=story][data-framed] #close:not([hidden])~#heading{padding-inline:55px}
+#view #panel[data-framed] #close,#view.menuOpen #panel:is([data-school],[data-pane=jobs]) #close{
+  top:5px;right:8px;z-index:3;height:44px;width:44px;border-radius:50%;color:#fff7d9;
+  border:2px solid #531c1b;background:linear-gradient(#fc945b,#e64c34 48%,#b82a26 53%,#c43726);
+  box-shadow:inset 0 0 0 2px #ffc878,0 2px #451920;text-shadow:0 2px #761b17;
+  font:700 34px/36px Arial;padding:0 0 4px
+}
+#view.portrait.menuOpen #panel:is([data-school],[data-pane=jobs],[data-pane=supply]) #close{
+  top:3px;right:12px;min-width:50px;min-height:50px
+}
+#view.portrait.menuOpen #panel:is([data-school],[data-pane=jobs],[data-pane=supply]) #close:after{
+  content:"";position:absolute;inset:-7px
+}
+#view .popupBody>.dojo>.pin{background:linear-gradient(100deg,#efb56e,#ffdf9f,#efb56e);border-bottom:2px solid #cf8947}
+#view .popupBody>.dojo>.rail{border-top:2px solid #e2b071;background:#ffe0a5;box-shadow:inset 0 2px #fff1c4}
+#view .dojo .rail>.switches{background:var(--lacquer);border-top:2px solid #723b28;box-shadow:inset 0 2px #e9af6b}
+#view .dojo .rail>.switches .pickTab[aria-pressed=true]{background:var(--gilt);box-shadow:inset 0 2px #fff5b9,0 2px #321617}
+
+/* Green confirms, gold buys or spends, pale buttons navigate. Danger / ad / summon
+   buttons retain their own colors. Keep dimensions stable during a press. */
+#view :is(#panel,.itemVeil) .go.green:not(.releaseArt,.confirmReset,:disabled),
+#view .gateClaim strong,#view #claimDetail{
+  color:#fffad5;border:2px solid #184037;background:var(--green-glaze);text-shadow:0 2px #014032;
+  box-shadow:inset 0 0 0 2px #94ebbf7a,inset 0 -4px #064b424d,0 3px #194136,0 5px #73392521;
+  border-radius:14px
+}
+#view .dojo .go.coinBtn:enabled,#view .go.sweep:not(.green):enabled{
+  border-color:#753917;background:var(--gilt);color:#562616;text-shadow:0 1px #fffbb4;
+  box-shadow:inset 0 0 0 2px #ffef9870,inset 0 -4px #db761d,0 3px #692e1c,0 5px #7339252b
+}
+#view .go:is(.secondary,[data-do="field"],[data-do^="dungeons:"],[data-do="pauseChain"]):not(.green),
+#view #panel .foot.otherGate .go:not([data-do^="climb:"]){
+  border:2px solid #a16639;color:#713b26;text-shadow:0 1px #fff6dc;border-radius:13px;text-decoration:none;
+  background:linear-gradient(#fffcdf,#ffe3aa);box-shadow:inset 0 -3px #e3b264,0 2px #8f492b
+}
+#view :is(#panel,.itemVeil) button.go:disabled{
+  opacity:1;filter:none;background:linear-gradient(#e0d5bb,#d6c9ad);border-color:#b5a082;
+  color:#73654f;text-shadow:0 1px #f7eccf;box-shadow:inset 0 2px #fff1cb69,0 2px #a49175
+}
+#view .barActions{gap:13px}
+#view .dojo .barActions>.go{min-height:56px}
+#view :is(.foot,.barActions)>.go:enabled:active,#view .gateClaim:active,#view .job[data-do]:active{
+  scale:.975;translate:0 2px;filter:brightness(.98)
+}
+#view :is(#heading,.gateClaim,.rewardCards,.lootTitle,.job,.questBar,.go){font-variant-numeric:tabular-nums}
+/* Mission ledger. The count on each tab uses the same claim units as the
+   all-tabs receipt, including repeatable orders. */
+#view.portrait.menuOpen #panel:is([data-pane=jobs],[data-pane=supply]){
+  padding:0 14px 4px;height:835px;max-height:calc(100% - 122px);border:0
+}
+#view.portrait #panel:is([data-pane=jobs],[data-pane=supply]) #heading{margin:0 -14px 10px}
+#view.portrait #panel[data-pane=jobs] .wallet{margin:0 auto 8px;padding-block:3px;background:var(--lacquer)}
+#view #panel[data-pane=jobs] .tabs{
+  gap:4px;flex-wrap:nowrap;margin:1px 3px 8px;padding:4px;
+  border:2px solid #582a1b;border-radius:15px;background:linear-gradient(#53272a,#81422a)
+}
+#view #panel[data-pane=jobs] .tab{
+  display:flex;align-items:center;justify-content:center;gap:8px;flex:1;
+  padding:6px 0;min-height:46px;border:0;background:transparent;color:#ffe7b7
+}
+#view #panel[data-pane=jobs] .tab.on{background:var(--gilt);color:#502014;box-shadow:inset 0 2px #ffefad,0 2px 2px #301722}
+#view #panel[data-pane=jobs] .tab.notify:after{display:none}
+.claimCount{
+  font-size:16px;font-weight:400;min-width:25px;line-height:23px;padding:0 5px;
+  background:linear-gradient(#ef5b36,#b72022);border-radius:14px;color:#fff9de;
+  text-shadow:0 1px #85351e;box-shadow:0 0 0 1.5px #ffedab,0 2px 3px #451822
+}
+#view .activityList .sealRow{background:linear-gradient(110deg,#7c4129,#49212a);color:#fff7d8;box-shadow:inset 0 0 0 1px #ecb86b,0 2px #9a5626}
+#view.portrait .activityList button.job[data-do^="claim:"]{
+  background:linear-gradient(110deg,#fffef0 40%,#e0f6e8);border-color:#22856c;
+  box-shadow:inset 5px 0 #2bb38d,inset 0 2px white,0 2px #266251
+}
+#view .job.paid{background:#f2e3c5;border-color:#d7b58a}
+#view .job.paid>.income{opacity:.8}
+#view .job .taskBar{height:19px;font-size:16px}
+#view .job .income{align-items:start}
+#view .questBar{border-top:2px solid #c39051;padding:12px 3px 5px}
+#view .questBar .go.green{padding-inline:10px}
+#view .job .go.green{min-height:48px;font-size:20px}
+/* Keep the sound / resume row in reach even when all device options exist. */
+#view.portrait #panel[data-pane=menu] #content{
+  display:flex;flex-direction:column;min-height:0;padding-bottom:2px
+}
+#panel[data-pane=menu] #content>:not(.menuOptions){flex-shrink:0}
+#view.portrait .menuOptions{
+  min-height:90px;overflow-y:auto;overscroll-behavior:contain;grid-auto-rows:min-content;
+  scrollbar-width:thin;scrollbar-color:#ad693a transparent
+}
+#view .job.supply :is(.offerKey,.offerSeal){
+  display:grid;place-items:center;border:2px solid #9e532a;box-shadow:inset 0 0 0 2px #ffd572,0 2px #702d26;
+  background:radial-gradient(#98542c,#3e1921)
+}
+#view .job.supply .offerKey svg{width:40px;height:40px}
+#view .job.supply .offerSeal{background:radial-gradient(#20a889,#074849);font:32px Jua;color:#ffe696}
+#view #panel[data-pane=supply] .job.supply .go{
+  width:132px;font-size:19px;gap:5px;min-height:54px
+}
+#view #panel[data-pane=supply] .job.supply .go:enabled{
+  background:linear-gradient(#5bbcf6,#3486d8 48%,#1b62bd 52%,#277bcf);
+  border-color:#183867;text-shadow:0 2px #113767;box-shadow:inset 0 0 0 2px #bcf4ff75,0 3px #142b51
+}
+#view .job.supply .adClip{flex:none;width:29px;height:29px}
+
+/* Rewards, including the 5-item equipment, gold, ore, XP and manual drop. */
+#view .gateWin{
+  --art:url('/murim/art/summit.webp');--artSize:cover;--artPos:50% 43%;
+  height:206px;border-radius:15px;border:3px solid #623429;
+  box-shadow:0 2px #cf8d4c;overflow:hidden
+}
+#view .gateWin:after{
+  background:radial-gradient(ellipse 36% 69% at 25% 51%,#ffefad9c,transparent),
+    linear-gradient(105deg,#6017323b 0% 32%,#361628da 61%,#280c24ea)
+}
+.gateStats{
+  position:absolute;right:2%;width:48%;height:100%;display:flex;flex-direction:column;
+  justify-content:center;align-items:center;gap:5px;color:#ffecb8;font-size:23px;text-shadow:0 2px #2e1224
+}
+.gateStats .finishTime{margin:0;font-size:56px;color:#ffe57b;text-shadow:0 3px #962d1a,0 3px 15px #eb772b75}
+.gateStats b{font-weight:400;font-size:19px;padding:4px 17px;color:#fff6dc;background:#1d0d1eb0;border-radius:22px}
+#view .lootTitle{display:flex;gap:12px;align-items:center;justify-content:center;color:#743719;font-size:21px;margin:16px 8px 7px}
+.lootTitle:before,.lootTitle:after{content:"";height:2px;flex:1;background:linear-gradient(90deg,transparent,#bf7b38)}
+.lootTitle:after{transform:scaleX(-1)}
+#view :is(#content,.itemVeil) .rewardCards{
+  --gap:7px;display:flex;justify-content:center;align-items:start;gap:13px var(--gap);
+  padding:15px 10px 11px;background:radial-gradient(ellipse at 50% -30%,#8f4b30,#421d25 78%);
+  border:2px solid #642e20;border-radius:15px;box-shadow:inset 0 0 0 1.5px #e5a367,0 2px #fffae4;
+  container-type:inline-size
+}
+#view .rewardCards>.rewardTile{
+  flex:0 0 calc((100% + var(--gap)) / var(--columns) - var(--gap) - .1px);gap:6px;
+  text-align:center;position:relative;font-size:16px
+}
+#view .rewardCards:not(:has(>.rewardTile:nth-child(4)))>.rewardTile{max-width:101px}
+#view .rewardTile>div{width:100%;display:grid;justify-items:center}
+#view .rewardTile .glyph{
+  width:min(74px,calc((100cqw + var(--gap)) / var(--columns) - var(--gap) - 5px));height:auto;aspect-ratio:1;
+  box-shadow:0 0 0 2px #32162a,0 3px 2px #210e1499,0 0 12px color-mix(in srgb,var(--rim,#f4c270) 33%,transparent)
+}
+#view .rewardTile b{
+  bottom:-3px;right:50%;transform:translateX(50%);font-size:16px;padding:1px 6px;line-height:19px;
+  border-radius:6px;color:#fff7db;background:#230f1df5;border:1px solid #e2ab6bba;text-shadow:0 1px #270d14
+}
+#view .rewardTile b.long{font-size:14px;letter-spacing:-.3px;padding-inline:3px}
+#view #huntItems .rewardTile{animation:none}
+#view .rewardTile>span{font-size:16px;color:#fff1c4;line-height:1.18;padding-top:3px;text-wrap:balance;overflow-wrap:anywhere}
+#view .rewardTile.drop-page .glyph{border-color:var(--rim,#ffcf70)}
+#view .rewardTile .experience{font-size:21px}
+#view .gateClaim{
+  padding:11px 13px;min-height:82px;gap:5px 10px;margin-top:14px;
+  background:linear-gradient(120deg,#fffef1,#ffecba);border:2px solid #c98440;color:#753513;
+  box-shadow:inset 0 0 0 2px #fff7cf,0 2px #c48147;border-radius:14px;font-size:19px
+}
+#view .gateClaim>.gatePay{color:#582513;font-size:18px;gap:3px 10px}
+#view .gateClaim strong{font-weight:400;padding:12px 14px;min-width:122px;text-align:center;font-size:21px}
+#view .foot.otherGate{margin-top:8px;padding:3px 0 5px}
+#view .foot.otherGate .go{flex:1;min-height:54px;font-size:20px;max-width:100%;text-decoration:none}
+#view #panel:is([data-pane=victory],[data-pane=story]) .foot:not(.otherGate) .go{flex:1}
+#view .trialRecord{background:#f8d79a7d;border-radius:11px;margin:12px 0 9px;padding:11px 3px;gap:4px}
+#view .trialRecord>span+span{padding-left:11px}
+#view .trialRecord>span{display:flex;align-items:center;justify-content:center;gap:6px}
+#view .trialRecord b{padding:3px 8px;border-radius:8px;color:#ffe98b;background:#752b22;font-size:17px;font-weight:400}
+.trialRecord .trialKey{width:25px;height:25px}
+#view .townSheet .chamber{box-shadow:var(--brass);background:var(--rice)}
+.trialMove{
+  display:flex;align-items:center;gap:14px;text-align:left;padding:13px 16px;
+  background:var(--lacquer);border-block:2px solid #e6ac52;color:#fff1d3
+}
+.trialMove>i{width:56px;height:56px;flex-shrink:0;box-shadow:0 0 0 2px #2a1120,0 2px 5px #170718bb}
+.trialMove b{color:#ffe082;font-size:22px;font-weight:400}
+.trialMove span{margin-left:12px;font-size:17px;color:#ffe2bf;border-left:2px solid #c68a66;padding-left:12px}
+#view .trialMove p{margin:3px 0 0;color:inherit;font-size:18px;line-height:1.28;word-break:keep-all;text-align:left}
+.trialMove>div{flex:1;min-width:0}
+.meterSample{
+  display:inline-block;position:relative;width:30%;margin-left:6%;vertical-align:3px;
+  height:13px;border:2px solid #291522;border-radius:9px;box-shadow:0 1px #ffd48380;
+  background:var(--timing-zones)
+}
+.meterSample:after{
+  content:"";position:absolute;top:50%;left:50%;translate:-50% -50%;
+  width:5px;height:19px;background:#fffbea;box-shadow:0 0 0 1.5px #351824;border-radius:4px
+}
+@media(prefers-reduced-motion:no-preference){
+  .meterSample:after{animation:meterLesson .8s linear 6 alternate}
+  .chamber-gold .meterSample:after{animation-duration:.82s}
+}
+@keyframes meterLesson{from{left:0}to{left:100%}}
+#view.portrait .townSheet .trialBar{padding:18px 16px 22px;gap:19px 14px}
+#view .townSheet .trialPrize{font-size:28px;line-height:1.16}
+#view .townSheet .trialPrize small{font-size:18px}
+#view.inArena #roadControls #arenaSkill{min-height:64px}
+#view.inArena #timingRail{font-size:20px}
+#view.inArena #timingRail[data-state=waiting]{color:#ffe3b2}
+#view .prizeRibbon{background:radial-gradient(ellipse at 50% -40%,#9a4531,#431c2c 72%);box-shadow:var(--brass)}
+#view .prizeLine>span{min-width:93px}
+@media(prefers-reduced-motion:no-preference){
+  #view #panel[data-framed],#view .popupBody{animation:unfoldSeal .19s ease-out}
+  #view .rewardCards>.rewardTile{animation:collectDrop .34s cubic-bezier(.18,.72,.32,1.2) backwards;animation-delay:calc(.055s * var(--order))}
+  #view .rewardTile>div:before{content:"";position:absolute;pointer-events:none;z-index:2;right:3px;top:0;width:21px;height:21px;
+    clip-path:polygon(50% 0,60% 39%,100% 50%,60% 61%,50% 100%,40% 61%,0 50%,40% 39%);background:#fff9c2;
+    animation:sparkDrop .55s calc(.22s + .055s * var(--order)) both}
+}
+@keyframes unfoldSeal{from{opacity:.2;translate:0 7px}to{opacity:1;translate:0 0}}
+@keyframes collectDrop{0%{opacity:.12;transform:translateY(9px) scale(.75)}65%{transform:translateY(-4px) scale(1.06)}}
+@keyframes sparkDrop{0%,100%{scale:0;rotate:0deg}40%{scale:1.2;rotate:24deg}}
+#view:is(.compact,:not(.portrait)) .gateWin{height:158px}
+#view:not(.portrait) .gateStats .finishTime{font-size:43px}
+@media(prefers-reduced-motion:reduce){
+  #view .go,#view #nav button{transition:none}
+  #view .gateStats,#view .rewardTile,.trialRecord{animation:none}
+}

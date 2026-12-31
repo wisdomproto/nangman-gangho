@@ -29,6 +29,8 @@ test('Gangho shows one ad and one free challenge per dungeon with no global cont
     ui.command('dungeons:'+kind);
     const card=screen.html;
     assert.equal(card.match(/class="chamber /g).length,1);
+    assert.match(card,/class="trialMove"/);
+    assert.equal(card.includes('class="meterSample"'),kind==='gold'||kind==='xp');
     assert.match(card,/>도전<\/button>/);
     assert.doesNotMatch(card,/무료/);
     for(const action of ['trial','extraKey','trialInfo'])assert.ok(card.includes('data-do="'+action+':'+kind+'"'));
@@ -79,6 +81,22 @@ test('An unsaved sweep keeps the key and the previous balance',()=>{
   assert.deepEqual(p,before);
   assert.match(screen.html,/저장 공간/);
   assert.doesNotMatch(screen.html,/소탕 완료/);
+});
+
+test('Early dungeon HP rises through the transition and archive guards keep their own difficulty',()=>{
+  for(const kind of Object.keys(trials)){
+    for(let n=1;n<6;n++)assert.ok(dungeon(kind,n+1).hp>dungeon(kind,n).hp);
+  }
+  const p=fresh();
+  assert.equal(archiveRun(p,12).hp,.54);
+});
+
+test('The result identifies the next floor, the timed hits and the remaining keys',()=>{
+  const {ui,screen}=board();
+  ui.result(dungeon('xp',1),{counters:2,perfect:2},'5.7');
+  assert.match(screen.html,/완벽 반격 2회/);
+  assert.match(screen.html,/소탕 열쇠 2개/);
+  assert.match(screen.html,/2층 도전/);
 });
 
 test('Only a victory can start a streak and returning to the list cancels its countdown',()=>{

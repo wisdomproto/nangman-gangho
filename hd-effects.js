@@ -1,3 +1,4 @@
+import {prepareSlam} from './quake-parts.js';
 import {atlas,loadArt,releaseArt,artUrl} from './actors.js';
 
 const packs={
@@ -161,8 +162,10 @@ export function encounterHD(trial,g){
 // The slam always faces the ground. Keep only the frontal sheet for this pair.
 function preparePairHD(slam){
   const packs=refresh();
-  if(!slam||typeof Image==='undefined'||atlas['transcendent-lord'])return packs;
-  return Promise.all([packs,loadArt(['transcendent-lord']).catch(()=>{})]);
+  if(!slam||typeof Image==='undefined')return packs;
+  const key='transcendent-lord';
+  if(atlas[key]){prepareSlam(atlas[key]);return packs}
+  return Promise.all([packs,loadArt([key]).then(()=>prepareSlam(atlas[key])).catch(()=>{})]);
 }
 export function equipHD(ids,ascended=[],links=[]){
   equipped=ids.concat(ids.filter(id=>ascended.includes(id)).map(id=>'ascent'+id),links.map(q=>'pair'+q.id));

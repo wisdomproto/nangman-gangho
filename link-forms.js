@@ -4,43 +4,18 @@ import {frames,burstArt} from './impact-art.js';
 import {ink} from './finishing-arts.js';
 import {rider} from './actors.js';
 import {castMotion} from './choreography.js';
-import {crest} from './transcendent-art.js';
-import {slamFlight} from './codex.js';
+import {demonSlam} from './quake-rig.js';
 import {trail} from './opening-arts.js';
 
 const pi=Math.PI;
 const tones={12:'jade',14:'rose',16:'ice',17:'amber',22:'night',24:'plum',27:'ice',30:'sapphire',31:'plum',36:'lava',26:'ice',4:'amber',40:'amber',44:'plum',2:'sapphire'};
-function demonSlam(c,f,act,t,after,quiet){
-  const end=act.leap?.end,span=act.leap?.span||slamFlight;
-  const flight=unit(after/span),progress=flight*flight*(3-2*flight);
-  const since=act.landedAt==null?Math.min(0,after-span):t-act.landedAt;
-  const appear=ease((after+.11)/.26),fade=unit(1-Math.max(0,since-.08)/.32)*appear;
-  if(!fade)return;
-  const phase=since<-.13?2*ease((after+.11)/(span-.02)):
-    since<0?2+2.36*((since+.13)/.13)**2:4.36+unit(since/.19)*.64;
-  const drop=ease((since+.067)/.103);
-  const x=end?(end.x-f.x)*progress:0,y=end?(end.y-f.y)*progress:0;
-  const rise=160*appear+43*Math.sin(flight*pi)-73*drop;
-  c.translate(x,y-rise);
-  glow(c,'night',0,0,363,286,fade);
-  if(!quiet)frames(c,'qi-currents',1,2+after*7,0,12,374,295,fade*.92,true);
-  crest(c,50,pi/2,phase,0,0,249,fade);
-  if(since>=0&&!quiet){
-    for(const sign of [-1,1]){
-      const x=sign*(58+24*drop);
-      burstArt(c,'violet',x,80,168,since/.39,fade);
-      spray(c,'plum',x,76,137,since/.37,8,sign,.53);
-    }
-  }
-}
-
 export function chargeLink(c,f,t,g,decal,quiet){
   const {action:act}=f,{id,wind}=act;
   if(act.cancelled)return;
   const age=t-f.at,k=unit(age/wind),after=age-wind;
   const face=act.facing??act.a,alpha=unit(1-after/.24)*ease(k*1.5);
-  if(id===44)return demonSlam(c,f,act,t,after,quiet);
-  const tone=tones[id],n=id===4?9:id===2?6:id===36?7:id===14?5:id===40?8:3;
+  if(id===44)return demonSlam(c,f,act,t,quiet);
+  const tone=tones[id],n=id===4?9:id===2?6:id===36?7:id===14?5:3;
   const rise=.48+.42*k;
   c.translate(0,g.p.ride===4?-27:-55);
   glow(c,tone,0,0,184,132,.83*alpha);
@@ -52,11 +27,21 @@ export function chargeLink(c,f,t,g,decal,quiet){
       lance(c,'lava',22,0,0,132,45,alpha);
       frames(c,'hand-forms',1,k*2+drive*2.9,4,0,155,141,alpha);c.restore();
     }
-  }else if(id===4||id===36){
-    const width=id===4?224:120;
-    if(id===4)decal(c,0,-24,309,247,'nine-suns',4,2,k*3,alpha);
+  }else if(id===4){
     for(let i=0;i<n;i++){
-      const a=tau*i/n+age*3.5,d=width*(.53+.26*k+.26*unit(after/.28)),w=18+k*(id===4?64:29);
+      const v=unit((age-(i%3)*.032)/(wind+.034)),strength=alpha*unit((1-v)*6);
+      const path=h=>{
+        const a=tau*i/n+h*(1.44+i%3*.39),d=(1-h*h)*(132+29*(i%3));
+        return {x:d*Math.cos(a)+Math.cos(face)*42*h,y:d*Math.sin(a)*.63-29*(1-h)+Math.sin(face)*36*h};
+      };
+      const p=path(v),w=19+31*Math.sin(v*pi);
+      if(!quiet)wake(c,'lava',path,v,v-.35,15,strength);
+      decal(c,p.x,p.y,w,w,'nine-suns',4,0,(age*9+i*.31)%3,strength);
+    }
+  }else if(id===36){
+    const width=120;
+    for(let i=0;i<n;i++){
+      const a=tau*i/n+age*3.5,d=width*(.53+.26*k+.26*unit(after/.28)),w=18+k*29;
       const x=Math.cos(a)*d,y=-24+Math.sin(a)*d*.68;
       decal(c,x,y,w,w,'nine-suns',4,0,(age*9+i*.31)%3,alpha);
       star(c,'amber',x,y,w*.8,alpha*.73,a);
@@ -69,13 +54,26 @@ export function chargeLink(c,f,t,g,decal,quiet){
       trail(c,'spiritBlade',unit(k*.7+after),d,0,160,131,alpha);
       c.restore();
     }
-  }else if(id===31||id===40){
+  }else if(id===40){
+    // Eight points whistle into the foot of the new current. The actual
+    // blades emerge once, from those points, as the cyclone starts.
+    if(after>=.05)return;
+    for(let i=0;i<8;i++){
+      const v=unit((age-.01*(i%3))/(wind-.016)),a=i*tau/8+.35*Math.sin(i*2.4);
+      const path=h=>{
+        const d=73+82*(1-h),theta=a-1.52*(1-h);
+        return {x:d*Math.cos(theta),y:d*.55*Math.sin(theta)-29-(1-h)*(22+15*(i%3))};
+      };
+      const p=path(v),power=alpha*unit((.05-after)*16);
+      if(!quiet)wake(c,'jade',path,v,v-.55,13,power);
+      star(c,'amber',p.x,p.y,42,power,a+v);
+    }
+  }else if(id===31){
     for(let i=0;i<n;i++){
       const a=i*tau/n+age*4,d=76+64*(1-k);
       c.save();c.translate(d*Math.cos(a),d*Math.sin(a)*.55-24*k);
       c.rotate(a+pi*.7);
-      if(id===40)trail(c,'windSword',k*.68,0,0,118,130,alpha);
-      else ink(c,0,0,0,78,1+k,alpha);
+      ink(c,0,0,0,78,1+k,alpha);
       c.restore();
     }
   }else if(id===14){
@@ -372,6 +370,22 @@ export function drawPairForm(c,f,u,decal,g,quiet){
 // Return true only when an entire base sprite is replaced.
 export function pairRite(c,f,age,u,decal,quiet){
   const {id,size:w,dir}=f,out=unit((1-u)*4);
+  if(id===44&&f.impact){
+    // Leave the two knuckles visible as the ground gives way under them.
+    burstArt(c,'violet',0,-8,w*.43,u,.65);
+    if(!quiet&&age<.24){
+      const k=age/.24;
+      for(const side of [-1,1]){
+        const dx=side*(85+ease(k)*56);
+        frames(c,'impact-wisp',1,5*k,dx,-22*k,153,99,1-k*k);
+      }
+    }
+    return true;
+  }
+  if(id===44&&f.ground){
+    decal(c,0,0,w*.89,w*.55,'fissure',4,0,3*ease(u*.94),out*.89);
+    return true;
+  }
   if(id===22){
     if(f.pass)return false;
     c.translate(0,-28);c.rotate(dir);

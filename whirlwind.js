@@ -1,3 +1,4 @@
+import {drawSwordGale} from './sword-gale.js';
 import {frames,burstArt,scatter} from './impact-art.js';
 const tau=Math.PI*2;
 const unit=x=>Math.min(1,Math.max(0,x));
@@ -69,6 +70,7 @@ function strand(c,src,clock,lean,front,index,opacity){
 
 function drawWind(c,f,t,front,reduced,decal,sheet){
   if(f.done)return;
+  if(f.swordStorm)return drawSwordGale(c,f,t,front,reduced,decal,sheet);
   const age=t-f.at,clock=age*(reduced?.46:1);
   const rise=1-(1-unit(age/.21))**3,exit=ease(unit((age-f.travel-startDelay)/.27));
   const alpha=unit(age/.072)*(1-exit);

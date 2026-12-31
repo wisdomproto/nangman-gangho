@@ -219,6 +219,7 @@ export function solarBite(g,center,f){
   });
 }
 export function bladeWind(g,f,base,radius,laterWind){
+  f.swordStorm=true;
   f.swords=true;
   for(let i=0;i<4;i++)laterWind(.087+(i+.5)*f.period,()=>{
     f.step(g.time);
@@ -232,6 +233,8 @@ export function bladeWind(g,f,base,radius,laterWind){
   });
 }
 export function quake(g,floor,dir,base){
+  const faults=[];
+  g.visual('linkFault',floor,.96,{under:true,faults});
   for(let n=0;n<3;n++){
     const cracks=Array.from({length:6},(_,i)=>{
       const angle=m=>dir+i*Math.PI/3+.13*Math.sin(m*2+i);
@@ -239,10 +242,12 @@ export function quake(g,floor,dir,base){
       const x=Math.cos(a)*r,y=Math.sin(a)*r;
       return {x:floor.x+x,y:floor.y+y,dir:a,dx:x-Math.cos(b)*prev,dy:y-Math.sin(b)*prev};
     });
-    later(g,.15+n*.175,()=>{
+    const contact=.15+n*.175;
+    faults.push({contact,cracks});
+    later(g,contact,()=>{
       const seen=new Set();
-      for(const q of cracks){
-        g.visual('linkRift',q,.48,{dir:q.dir,dx:q.dx,dy:q.dy,under:true,beat:n});
+      for(const [branch,q] of cracks.entries()){
+        g.visual('linkRift',q,.48,{dir:q.dir,branch,dx:q.dx,dy:q.dy,under:true,beat:n});
         burst(g,q,85,base*(.24+.13*n),50,'quake',seen);
       }
       g.sound('impact',50,0);

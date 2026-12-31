@@ -4,6 +4,9 @@ import {pairs,activePairs,thunderChain,newPair,changePair,unlocked,neededSlots} 
 import {fresh,put,restore,stats,learn} from './progress.js';
 import {lessonGear,books,combatLevel,requirements} from './codex.js';
 import {Battle} from './combat.js';
+import {bladePose,releasedBlade,galePoint} from './sword-gale.js';
+import {slamPose} from './quake-rig.js';
+import {dragonPose,trackDragon} from './dragon-rig.js';
 
 function scene(pair,enabled=true){
   const p=fresh();p.auto=false;p.level=200;p.owned.fill(10);
@@ -99,20 +102,87 @@ test('The orbit hands off once and all three rift waves join at the landing',()=
   const wind=fx.find(f=>f.type==='whirlwind'),fans=fx.filter(f=>f.type==='linkFan');
   assert.equal(fans.length,1);
   assert.equal(wind.swords,false);
+  assert.equal(wind.swordStorm,true);
   assert.equal(fans[0].age,fans[0].at-wind.at);
   assert.equal(fans[0].period,wind.period);
   const slam=linkSequence(pairs.find(p=>p.id===44));
   const floor=slam.find(f=>f.type==='rite'&&f.ground);
+  const fault=slam.find(f=>f.type==='linkFault');
+  assert.equal(fault.at,floor.at);
   let previous=Array(6).fill(floor);
   for(let beat=0;beat<3;beat++){
     const rifts=slam.filter(f=>f.type==='linkRift'&&f.beat===beat);
     assert.equal(rifts.length,6);
-    rifts.forEach(({x,y,dx,dy,at},i)=>{
+    rifts.forEach(({x,y,dx,dy,at,branch},i)=>{
+      assert.equal(branch,i);
+      const {contact,cracks}=fault.faults[beat];
+      assert.ok(Math.abs(at-fault.at-contact)<1/120+1e-6);
+      assert.equal(cracks[i].x,x);
+      assert.equal(cracks[i].y,y);
       assert.ok(at>previous[i].at);
       assert.ok(Math.hypot(x-dx-previous[i].x,y-dy-previous[i].y)<1e-6);
     });
     previous=rifts;
   }
+});
+
+test('Swords follow a rising current without snapping on edge-on turns or the final fan',()=>{
+  const period=.31,release=.087+4*period,radius=224;
+  for(let j=0;j<8;j++){
+    const dir=j*Math.PI/4;
+    const p=bladePose(j,release,period,dir);
+    assert.deepEqual(releasedBlade(j,release,period,dir,radius,0),p);
+    const end=releasedBlade(j,release,period,dir,radius,1);
+    assert.ok(Math.abs(Math.hypot(end.x,end.y)-radius)<1e-6);
+    let prev=bladePose(j,0,period,dir);
+    for(let n=1;n<=104;n++){
+      const t=n/60;
+      const next=t<release?bladePose(j,t,period,dir):releasedBlade(j,release,period,dir,radius,(t-release)/.4);
+      const d=next.angle-prev.angle;
+      assert.ok(Math.abs(Math.atan2(Math.sin(d),Math.cos(d)))<Math.PI/6);
+      prev=next;
+    }
+    const foot=galePoint(0,dir,.1,dir,0),tip=galePoint(1,dir,.1,dir,0);
+    assert.deepEqual(foot,galePoint(0,dir,.4,dir,0));
+    assert.ok(Math.abs(tip.x-galePoint(1,dir,.4,dir,0).x)>1);
+  }
+});
+
+test('The quake slams both hands into the floor before the shoulders settle',()=>{
+  const left=slamPose(-.245,-1),right=slamPose(-.245,1);
+  assert.ok(Math.abs(left.y-right.y)>20);
+  for(const side of [-1,1]){
+    const top=slamPose(-.13,side),contact=slamPose(0,side),low=slamPose(.055,side);
+    assert.ok(top.y<top.ey&&top.ey<top.sy);
+    assert.ok(contact.y>contact.ey&&contact.ey>contact.sy);
+    assert.equal(contact.y,low.y);
+    assert.ok(low.sy-contact.sy>28);
+    assert.equal(contact.y,slamPose(.2,side).y);
+  }
+});
+
+test('A solar dragon has a travelling stroke, keeps its tail on the route and pins the bite',()=>{
+  const f={solar:true,face:0,at:0,wing:0,lift:23,palm:{x:0,y:0},mirror:1,
+    path:[{s:0,x:0,y:0}]};
+  for(let n=1;n<=120;n++){
+    f.x=f.travel=n*5;f.y=0;f.progress=n/120;
+    if(n===120)f.biteAt=1;
+    trackDragon(f,n/120,false);
+  }
+  const pose=dragonPose(f,1),{jaw,spine}=pose;
+  assert.equal(jaw.x,f.x);
+  assert.equal(jaw.y,f.y-f.lift);
+  assert.ok(spine.length>=25);
+  assert.ok(spine.some(p=>p.y>14)&&spine.some(p=>p.y< -14));
+  for(let i=1;i<spine.length;i++){
+    const a=spine[i-1],b=spine[i];
+    assert.ok(Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z)<=pose.step+.001);
+    assert.ok(b.phase<a.phase);
+  }
+  // A change to the jaw frame alone must not swing the tail around it.
+  f.face=Math.PI/2;
+  const tip=spine.at(-1),next=dragonPose(f,1).spine.at(-1);
+  assert.ok(Math.hypot(tip.x+next.y,tip.y-next.x)<.001);
 });
 
 test('Shattering doubles the shard damage only once',()=>{

@@ -10,7 +10,8 @@ import {endlessView,moonCourt,drawTempest,drawMarcher,drawIntruder,drawPower,pow
 import {drawSetShot,drawSetBurst,setAura} from './set-art.js';
 import {duelPosition} from './duel.js';
 import {rivalSprite,rivalPose} from './rival-art.js';
-import {windBlades,drawLink} from './link-art.js';
+import {drawLink} from './link-art.js';
+import {windBlades} from './sword-gale.js';
 import {chargeLink,blossomPunch,pairRite,drawPairForm} from './link-forms.js';
 import {hd} from './hd-effects.js';
 import {drawSuns,gatherSuns} from './nine-suns.js';
@@ -1414,7 +1415,7 @@ function drawFx(c,f,t,g){
       if(f.paired)drawPairForm(c,f,u,decal,g,g.reducedMotion||g.visualLevel>=2);
       else drawLink(c,f,u,decal,g.reducedMotion||g.visualLevel>=2);
       break;
-    case 'linkFan':case 'linkArc':case 'linkSun':case 'linkRift':case 'linkIce':drawLink(c,f,u,decal,g.reducedMotion||g.visualLevel>=2);break;
+    case 'linkFan':case 'linkArc':case 'linkSun':case 'linkFault':case 'linkRift':case 'linkIce':drawLink(c,f,u,decal,g.reducedMotion||g.visualLevel>=2);break;
     case 'beam':drawRay(c,f,a,decal,g.reducedMotion||!!f.link&&g.visualLevel>=2);break;
     case 'sun':drawSuns(c,f,t,decal,g.reducedMotion);break;
     case 'dragonBurst':dragonBurst(c,f,u,decal);break;
@@ -1915,7 +1916,7 @@ export function paint(canvas,map,g,w,h,view=null){
   for(const f of g.fx){
     if(f.under&&!f.behindCaster)drawFx(c,f,t,g);
     if(f.swords)windBlades(c,f,t,false,decal,g.reducedMotion||g.visualLevel>=2);
-    if(f.type==='whirlwind')drawWind(c,f,t,false,g.reducedMotion,decal,lit.whirlwind.sheet);
+    if(f.type==='whirlwind')drawWind(c,f,t,false,g.reducedMotion||!!f.swordStorm&&g.visualLevel>=2,decal,lit.whirlwind.sheet);
   }
   refract(c,g,x,y,vw,vh);
   // Attack indicators must stay aligned with collision geometry.
@@ -2013,7 +2014,7 @@ export function paint(canvas,map,g,w,h,view=null){
   for(const f of g.fx){
     if((f.type==='coin'||f.type==='shatter')&&!canSee(f))continue;
     if(f.type==='whirlwind'){
-      drawWind(c,f,t,true,g.reducedMotion,decal,lit.whirlwind.sheet);
+      drawWind(c,f,t,true,g.reducedMotion||!!f.swordStorm&&g.visualLevel>=2,decal,lit.whirlwind.sheet);
       if(f.swords)windBlades(c,f,t,true,decal,g.reducedMotion||g.visualLevel>=2);
     }
     else if(f.type!=='dragon'&&!f.under&&!['name','text','danger','fade','ashes','contact','gather','blink','mist','finisher'].includes(f.type))drawFx(c,f,t,g);

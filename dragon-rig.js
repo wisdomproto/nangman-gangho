@@ -31,16 +31,62 @@ export function trackDragon(f,time,reduced){
   const cy=f.y+f.palm.y*(1-emerge)-f.lift*emerge+drive*uy;
   const last=f.path.at(-1);
   const s=last.s+Math.hypot(cx-(last.cx??last.x),cy-(last.cy??last.y));
-  const span=Math.min(f.wing?209:269,s*.91);
-  const beat=age*3.29+Math.min(.63,age)*.83+.19+f.wing*.31-after*.55;
+  const span=f.solar?Math.min(f.wing?325:371,s*.94):Math.min(f.wing?209:269,s*.91);
+  const beat=f.solar?age*1.52+Math.min(.63,age)*.26+.17+f.wing*.23-after*.31:
+    age*3.29+Math.min(.63,age)*.83+.19+f.wing*.31-after*.55;
   const lift=force*(12*Math.sin(Math.PI*p)+(58+31*near)*smooth((after-.05)/.20));
-  const bob=stroke(beat,0,span,force).y;
+  const bob=f.solar?-force*span*.055*Math.sin(beat*tau):stroke(beat,0,span,force).y;
   // Pin the fangs for the bite, but let the rest of the stroke pass on.
   const unpin=smooth((time-(f.biteAt??-1))/.12);
   const sway=bob*((1-smooth((p-.77)/.23))*unpin+smooth(after/.11))-lift;
   const x=cx-uy*sway*f.mirror,y=cy+ux*sway*f.mirror;
   f.path.push({x,y,cx,cy,s,span,beat,lift,sway});
-  while(f.path.length>2&&s-f.path[1].s>376)f.path.shift();
+  while(f.path.length>2&&s-f.path[1].s>(f.solar?454:376))f.path.shift();
+}
+
+// The three solar dragons make several tight turns in the same small area.
+// Work along the route in world space. Turning the head cannot pivot the tail.
+// A centred secant damps the normal on hairpins, so a crest travels through
+// the turn rather than flipping to the other side of a nearly stationary jaw.
+function swim(f,jaw,size,force,age,after,frame){
+  const {path,mirror}=f,{s,span,beat,sway,lift}=jaw;
+  const run=span/links,step=run*(1+.167*force);
+  const ux=Math.cos(f.face),uy=Math.sin(f.face);
+  const spine=[],guide=[];
+  let j=path.length-1;
+  for(let i=0;i<=links;i++){
+    const distance=s-run*i;
+    while(j>1&&path[j-1].s>distance)j--;
+    const a=path[j-1],b=path[j],u=unit((distance-a.s)/(b.s-a.s||1));
+    guide.push({x:(a.cx??a.x)*(1-u)+b.cx*u,y:(a.cy??a.y)*(1-u)+b.cy*u});
+  }
+  let last={x:jaw.x,y:jaw.y,z:0};
+  const pin=sway+lift+span*.055*force*Math.sin(beat*tau);
+  for(let i=1;i<=links;i++){
+    const u=i/links,phase=tau*(beat-1.16*u);
+    const a=guide[Math.max(i-3,0)],b=guide[Math.min(i+3,links)];
+    const dx=a.x-b.x,dy=a.y-b.y;
+    const length=Math.max(.01,Math.hypot(dx,dy),run*.85*Math.min(6,3+i,3+links-i));
+    const envelope=smooth(u/.31);
+    const amp=force*span*(.055+.044*envelope+.037*u);
+    const offset=-amp*Math.sin(phase)+pin*(1-envelope)-lift*(1-smooth(u/.79));
+    const tx=guide[i].x-mirror*dy*offset/length,ty=guide[i].y+mirror*dx*offset/length;
+    const tz=amp*.32*Math.cos(phase)*envelope;
+    // Keep scale plates connected even where the guide doubles back.
+    const vx=tx-last.x,vy=ty-last.y,vz=tz-last.z;
+    const ratio=Math.min(1.12,step/(Math.hypot(vx,vy,vz)||1));
+    last={x:last.x+vx*ratio,y:last.y+vy*ratio,z:last.z+vz*ratio};
+    if(i<neck)continue;
+    const x=last.x-jaw.x,y=last.y-jaw.y;
+    const r=size*.126*(1+.012*last.z)*(.68+.32*smooth((u-.11)/.13))*(1-.88*smooth((u-.31)/.71));
+    spine.push({x:x*ux+y*uy,y:(y*ux-x*uy)*mirror,z:last.z,r,phase});
+  }
+  for(let i=0;i<spine.length;i++){
+    const a=spine[Math.max(0,i-1)],b=spine[Math.min(i+1,spine.length-1)];
+    spine[i].a=Math.atan2(a.y-b.y,a.x-b.x);
+  }
+  const p=spine[1],yaw=Math.atan2(-p.y,Math.max(17,-p.x));
+  return {solar:true,jaw,spine,age,after,size,pitch:yaw*.51,frame,step};
 }
 
 export function dragonPose(f,time,reduced=false){
@@ -57,6 +103,8 @@ export function dragonPose(f,time,reduced=false){
   // the bite pose that the closing and reopening frames start from.
   const frame=after>0&&p===1?5.22+1.78*smooth(after/.082)-near*3.1*smooth((after-.077)/.119):
     Math.max(5.22*p,(5.22+1.78*smooth(bite/.082))*(1-smooth((bite-.09)/.21)));
+
+  if(f.solar)return swim(f,jaw,Math.min(size,(f.wing?133:161)*(f.surge?.78:1)),force,age,after,frame);
 
   // A link has a fixed length at a given extension. A steeper bend uses
   // more of it vertically and less forward, instead of stretching the skin.

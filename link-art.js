@@ -1,45 +1,7 @@
-import {trail} from './opening-arts.js';
+import {releaseBlades} from './sword-gale.js';
 import {frames,burstArt} from './impact-art.js';
-import {clamp as unit,ease,tau,star,lance,spray,glow} from './link-strokes.js';
+import {clamp as unit,ease,tau,star,lance,spray,glow,wake} from './link-strokes.js';
 import {chainFlash,frostShatter} from './link-rays.js';
-
-// Two counter-rotating rings share the same pose at the moment of release.
-function orbit(j,age,period){
-  const sign=j%2?1:-1,phase=(age-.087)/period;
-  const flare=Math.pow(Math.max(0,-Math.cos(phase*tau)),3);
-  const a=j*tau/8+sign*age*7.4,depth=Math.sin(a);
-  const lift=unit(age*3)*(92+sign*46+Math.sin(phase*3.15+j)*19);
-  const r=(97+lift*.32+flare*31)*(.58+.42*ease(age*3));
-  return {x:r*Math.cos(a),y:-lift+r*depth*.52,depth,
-    dir:Math.atan2(Math.cos(a)*.52*sign,-depth*sign)+sign*(.26+flare*.52),flare};
-}
-function sword(c,x,y,a,w,t,fade,decal,quiet){
-  c.save();c.translate(x,y);c.rotate(a);
-  lance(c,'amber',w*.41,0,0,w*1.62,w*.43,fade);
-  if(!quiet)decal(c,-w*.39,0,w*1.69,w*.62,'sword-fire',4,1,1.5+1.45*Math.sin(t*15),fade*.78);
-  trail(c,'windSword',t*2.5%1,0,0,w*1.25,w*1.52,fade);
-  star(c,'amber',w*.55,0,w*.48,fade,.3+t);
-  c.restore();
-}
-export function windBlades(c,f,t,front,decal,quiet){
-  const age=t-f.at,fade=unit(age*8);
-  for(let j=0;j<8;j++){
-    const {x,y,depth,dir,flare}=orbit(j,age,f.period);
-    if((depth>0)!==front)continue;
-    sword(c,f.x+x,f.y+y,dir,122+23*depth+32*flare,age+j*.22,fade*(front?1:.76),decal,quiet);
-  }
-}
-function release(c,f,u,decal,quiet){
-  const k=ease(u*1.2),out=unit((1-u)*2);
-  for(let j=0;j<8;j++){
-    const {x,y,dir}=orbit(j,f.age,f.period);
-    const a=j*tau/8+f.dir,turn=Math.atan2(Math.sin(a-dir),Math.cos(a-dir));
-    const dx=Math.cos(a)*f.radius,dy=Math.sin(a)*f.radius;
-    sword(c,x+(dx-x)*k,y+(dy-y)*k,dir+turn*k,117-32*u,u+j,out,decal,quiet);
-  }
-  burstArt(c,'gold',0,-35,314,u,out);
-  if(!quiet)spray(c,'amber',0,-53,f.radius,u,14,f.dir);
-}
 
 let bead;
 function solarOrb(c,r,fade){
@@ -53,32 +15,40 @@ function solarOrb(c,r,fade){
   const a=c.globalAlpha;c.globalAlpha*=fade;
   c.drawImage(bead,-r,-r,r*2,r*2);c.globalAlpha=a;
 }
-// The bead paths use the dragon's bent spine, not a fixed offset from its head.
+// Draw three separate streams of plasma along fractional vertebrae.
+// Sparks are born at the tail, cross the body and feed the next bite.
+function comet(spine,size,j,time,wing){
+  const t=time*(1.31+j*.083)+j/3+wing*.083;
+  const k=t-Math.floor(t),f=(1-k)*(spine.length-1);
+  const i=Math.floor(f),a=spine[i],b=spine[Math.min(i+1,spine.length-1)],u=f-i;
+  const phase=k*tau*1.31+time*3.4+j*1.71+wing;
+  const d=size*(.23+.109*Math.sin(k*Math.PI))*Math.sin(phase);
+  const x=a.x*(1-u)+b.x*u,y=a.y*(1-u)+b.y*u;
+  const nx=Math.cos(a.a)*(1-u)+Math.cos(b.a)*u,ny=Math.sin(a.a)*(1-u)+Math.sin(b.a)*u;
+  return {x:x-ny*d,y:y+nx*d,k,depth:Math.cos(phase)};
+}
 export function solarMantle(c,f,pose,fade,decal,quiet,front){
   const {spine,size,age}=pose;
-  if(!front)decal(c,0,0,size*1.86,size*1.86,'nine-suns',4,2,(age*8)%3,fade);
-  if(!front&&!quiet)for(let j=2;j<spine.length;j+=6){
-    const p=spine[j],w=size*(1-j/spine.length*.58);
-    decal(c,p.x,p.y,w*1.54,w*1.18,'fissure',4,1,(age*10+j*.31)%3,.82*fade);
-  }
+  if(!front)glow(c,'lava',0,0,size*1.19,size*.91,fade*.71);
   for(let j=0;j<3;j++){
-    const p=spine[Math.floor(spine.length*(.11+.27*j))],a=age*7.1+j*2.4+f.wing;
-    if((Math.cos(a)>0)!==front)continue;
-    const dx=Math.cos(a)*size*.43,dy=Math.sin(a)*size*.76;
-    const x=p.x+dx,y=p.y+dy,r=size*(.57-.049*j+.079*Math.cos(a));
-    const theta=Math.atan2(dx,size*.49-dy*.56);
-    glow(c,'lava',x,y,r*1.81,r*1.63,fade);
-    c.save();c.translate(x,y);c.rotate(theta);
+    const p=comet(spine,size,j,age,f.wing);
+    if((p.depth>0)!==front)continue;
+    const power=fade*unit(p.k*6)*unit((1-p.k)*9);
+    if(power<.01)continue;
+    const r=size*(.107+.03*p.depth+.024*p.k);
     if(!quiet){
-      // Follow the orbit, so each flame curls away from the dragon differently.
-      const bend=Math.sin(a+.7)*.98;
-      c.save();c.translate(-r*.97,r*bend*.54);c.rotate(-bend*.61);
-      decal(c,0,0,r*1.94,r*.72,'fissure',4,3,(age*8+j)%3,fade*.76);
+      const tail=Math.min(p.k/(1.31+j*.083),.123);
+      const path=k=>comet(spine,size,j,age-tail*(1-k),f.wing);
+      const prev=path(.75),a=Math.atan2(p.y-prev.y,p.x-prev.x);
+      wake(c,'lava',path,1,0,r*1.25,power,9);
+      c.save();c.translate(p.x,p.y);c.rotate(a);
+      decal(c,-1.48*r,0,r*5.3,r*1.98,'nine-suns',4,1,1.5+1.49*Math.sin(age*19+j),power);
       c.restore();
-      decal(c,-r*.51,0,r*1.91,r*.84,'nine-suns',4,1,(age*9+j)%3,fade);
     }
-    solarOrb(c,r*.34,fade);
-    decal(c,0,0,r*1.22,r*1.22,'nine-suns',4,0,(age*8+j)%3,fade);
+    glow(c,'lava',p.x,p.y,r*3.85,r*3.4,power*.76);
+    c.save();c.translate(p.x,p.y);
+    solarOrb(c,r*.86,power);
+    decal(c,0,0,r*2.38,r*2.38,'nine-suns',4,0,(age*8+j)%3,power);
     c.restore();
   }
 }
@@ -102,35 +72,69 @@ function sun(c,f,u,decal,quiet){
   if(age<.54)star(c,'amber',0,0,311,unit(1-age/.54),f.dir,.44);
   if(!quiet)spray(c,'amber',0,0,219,age,19,f.dir);
 }
+// A running fracture joins the six chains of contact points. The leading
+// edge reaches each target when that wave of damage actually resolves.
+function faults(c,f,age,decal,quiet){
+  let start=0;
+  for(const {contact,cracks} of f.faults){
+    if(age<=start)break;
+    const k=unit((age-start)/(contact-start)),life=unit((age-contact)/.46);
+    const fade=1-life*life;
+    if(fade>0)for(const q of cracks){
+      const span=Math.hypot(q.dx,q.dy),l=span*k;
+      c.save();c.translate(q.x-f.x-q.dx,q.y-f.y-q.dy);
+      c.rotate(Math.atan2(q.dy,q.dx));
+      // Reveal painted fissures at full scale rather than stretching them.
+      c.save();c.beginPath();c.rect(-10,-55,l+11,110);c.clip();
+      decal(c,span*.51,0,span*1.39,91,'fissure',4,3,3*life,fade);
+      c.restore();
+      if(!quiet&&life<.44){
+        const hot=fade*(1-life/.44);
+        lance(c,'plum',l,0,0,l+9,23,hot);
+        const fork=unit((k-.48)*2);
+        const a=.62*Math.sin(q.dir*3.5+contact*11);
+        lance(c,'lava',.5*span+fork*42*Math.cos(a),fork*42*Math.sin(a),a,42*fork,12,hot);
+        star(c,'amber',l,0,56,hot,0,.56);
+      }
+      c.restore();
+    }
+    start=contact;
+  }
+}
 function rift(c,f,u,decal,quiet){
-  const out=unit((1-u)*2.7),h=116+f.beat*37,len=Math.hypot(f.dx,f.dy);
-  c.save();c.rotate(Math.atan2(f.dy,f.dx));
-  decal(c,-len*.53,0,len*1.49,95,'fissure',4,3,u*3,out);
-  lance(c,'plum',6,0,0,len*1.21,31,out*unit((.59-u)*3));
+  const {branch,beat,dir}=f;
+  const seed=branch*2.4+beat*5.72,sway=Math.sin(seed),side=Math.cos(dir);
+  const h=(82+beat*51)*(1+.24*sway);
+  // Each eruption lifts and tears downwind. The initial ground shock
+  // shares the hit time, while the plume, embers and rubble lag behind.
+  const k=unit((u-.063*(1+sway))*(1.21+.18*Math.cos(seed)));
+  const out=unit((1-u)*3),width=86+beat*28,jet=ease(k*4.6);
+  const dx=(side*48+sway*25)*k,dy=-h*.34*k;
+  c.save();c.scale(1,.49);
+  burstArt(c,'violet',0,-5,width*1.62,u,out);
   c.restore();
-  const lift=ease(u*3.5),sway=Math.sin(f.dir*4.1+f.beat*1.9);
-  glow(c,'night',0,-h*.23,h,h,out*.76);
-  c.save();c.rotate(.24*sway);
-  decal(c,0,-h*.33,h*.87,h*1.12,'fissure',4,1,u*3,out);
+  if(!k||k>=1)return;
+  const intensity=unit((1-k)*2.5)*out;
+  c.save();c.translate(dx,dy);c.rotate(.39*side+sway*.27);
+  c.scale(branch%2?1:-1,1);
+  decal(c,0,-h*.33*jet,width*(.66+.57*k),h*jet,'fissure',4,1,k*3,intensity*.91);
   c.restore();
   if(!quiet){
-    for(let j=-1;j<=1;j+=2){
-      const a=-Math.PI*.5+j*(.15+.26*u+.17*Math.sin(f.dir*5));
-      const d=h*lift*(.76+j*.18);
-      lance(c,'plum',Math.cos(a)*d,Math.sin(a)*d,a,d*(1-u),31,out*unit((.6-u)*2.3));
-    }
-    // The molten seam stays at the foot. Debris has its own ballistic arc.
-    const fall=4*u*(1-u);
-    decal(c,sway*51*u,-h*.68*fall,h*.69,h*.66,'fissure',4,2,3*u,out);
-    if(f.beat===2)burstArt(c,'violet',0,-h*.23,148,u,out*.84);
-    spray(c,'lava',0,-27,h*.62,u,5,f.dir);
+    const fall=4*k*(1-k);
+    c.save();c.translate(dx*1.77,-h*(.39+.14*sway)*fall);
+    c.rotate(sway*k*2.1);
+    decal(c,0,0,width*.78,width*.91,'fissure',4,2,3*k,intensity);
+    c.restore();
+    spray(c,branch%2?'amber':'plum',dx,dy-13,h*.69,k,6,dir+sway,.84);
+    if(beat===2)frames(c,'impact-wisp',1,5*k,dx*1.54,-.49*h*fall,width*1.02,h,intensity*.93);
   }
 }
 export function drawLink(c,f,u,decal,quiet){
   switch(f.type){
-    case 'linkFan':return release(c,f,u,decal,quiet);
+    case 'linkFan':return releaseBlades(c,f,u,decal,quiet);
     case 'linkIce':return frostShatter(c,f,u,decal,quiet);
     case 'linkArc':return chainFlash(c,f,u,decal,quiet);
+    case 'linkFault':return faults(c,f,u*f.duration,decal,quiet);
     case 'linkRift':return rift(c,f,u,decal,quiet);
     case 'linkSun':return sun(c,f,u,decal,quiet);
   }

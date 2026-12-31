@@ -267,7 +267,7 @@ function drawSpine(c,art,pose,alpha,decal,reduced){
   const span=taper*(53+26*smooth(after/.1));
   c.save();
   c.translate(tip.x,tip.y);
-  c.rotate(tip.a*.62-.27*flutter*Math.cos(tip.phase-.68));
+  c.rotate(tip.a*(pose.solar?1:.62)-.27*flutter*Math.cos(tip.phase-.68));
   decal(c,6,0,span,49*taper,fx,4,1,1.9,alpha*taper,.88);
   c.globalAlpha=.85*alpha*taper;
   c.drawImage(tuft,-.81*span,-14*taper,span,28*taper);
@@ -278,9 +278,9 @@ function drawSpine(c,art,pose,alpha,decal,reduced){
     const p=spine[i],flare=flutter*Math.sin(p.phase-.45);
     const w=Math.min(1,p.r/20)*smooth((end-i)/6)*taper;
     c.save();
-    c.translate(p.x,p.y);c.rotate(p.a*.64);
+    c.translate(p.x,p.y);c.rotate(p.a*(pose.solar?1:.64));
     c.translate(0,-p.r*.77);c.rotate(.26+flare*.15);
-    decal(c,0,0,104*w,76*w,fx,4,1,1.52+.85*flare,alpha*.98*w,.91);
+    decal(c,0,0,104*w,76*w,fx,4,1,1.52+.85*flare,alpha*(pose.solar?.6:.98)*w,.91);
     c.restore();
   }
   for(let i=end;i>=0;i--){
@@ -349,7 +349,7 @@ export function drawDragon(c,f,t,decal,art,sheet,reduced){
   c.save();
   c.translate(jaw.x-f.x,jaw.y-f.y);c.rotate(f.face);c.scale(1,f.mirror);
   if(f.solar&&pose.step>2)solarMantle(c,f,pose,stream,decal,reduced,false);
-  if(!reduced&&pose.step>2){
+  if(!f.solar&&!reduced&&pose.step>2){
     const mid=spine[Math.floor(spine.length*.54)];
     c.save();c.translate(mid.x,mid.y);c.rotate(mid.a*.55);
     const size=Math.min(190,pose.step*15);

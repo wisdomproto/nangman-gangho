@@ -7,12 +7,15 @@ export const introductory=p=>p.showHints&&cleared(p)<10;
 export const firstHunt=p=>introductory(p)&&!p.step&&!p.activities.index&&!p.draws;
 export const simpleBook=p=>p.showHints&&cleared(p)<15&&!p.preset&&!Object.keys(p.routes).length&&!p.presetGear.some(Boolean);
 export const orderSections={
+  companion:'gear',fusion:'gear',archiveBook:'world',pairGear:'gear',reroll:'character',protect:'character',bossTest:'book',
   draw:'shop',level:'character',attack:'character',health:'character',train:'character',points:'character',
   realm:'character',career:'character',seal:'entry',artLevel:'book',slotArt:'book',pair:'book',
   stage:'',forge:'gear',wear:'gear',towerWeapon:'gear',bossSet:'gear',bossPair:'book',
   arts:'book',loadout:'book',mastery:'book',gold:'world',xp:'world',chase:'world',mine:'world'
 };
 export const lessonRoute={
+  companion:'동료와 동행하기',fusion:'여분 장비 합성',archiveBook:'장경각 · 비급 선택',pairGear:'세트 효과 확인',
+  reroll:'돌파 옵션 변경',protect:'좋은 옵션 보관',bossTest:'보스전 피해 비교',
   kill:'자동 사냥 중',level:'캐릭터 · 레벨업',attack:'공격력 수련',health:'체력 수련',train:'능력치 수련',
   points:'성장 포인트 쓰기',stage:'관문에 도전하기',arts:'무공 배우기',loadout:'빈칸에 무공 장착',
   forge:'장비 강화',draw:'장비 소환',mastery:'무공 강화',gold:'금화 모으기',xp:'경험치 쌓기',
@@ -47,7 +50,7 @@ export function nextDungeon(p){
   const stage=dungeonStage[key];
   return {key,name:trials[key]?.name??'장경각',requirement:Math.ceil(stage/10)+'-'+(stage%10||10)+' 돌파'};
 }
-export const inlineClaim=(p,job,modal)=>introductory(p)&&job.count>=job.goal&&
+export const inlineClaim=(p,job,modal)=>p.showHints&&p.round===1&&!job.paid&&job.count>=job.goal&&
   ['character','book','gear'].includes(modal)&&orderSections[job.event]===modal;
 
 export function trainingTarget(job){

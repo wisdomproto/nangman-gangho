@@ -1,0 +1,250 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {fresh,save,restore,roll,optionFee,selectOptions,combine,applyPairGear} from './progress.js';
+import {mainJob,record,claim,archiveRun,awardManual} from './economy.js';
+import {choosePartner} from './companions.js';
+import {fieldLessonOrder,canCombine,keepLine,learned,matchingGear,matchingPlan} from './field-lessons.js';
+import {firstStep,guideCopy} from './activities.js';
+import {inlineClaim} from './guidance.js';
+import {prepareBossTest} from './training-ui.js';
+
+const repeat={event:'train',slot:0,goal:3,stones:500,cursor:40};
+const prev={event:'points',cursor:39};
+const task=(p,order=repeat,previous=prev)=>fieldLessonOrder(p,p.step,order,previous);
+const enter=(p,...args)=>{p.activities.journey=task(p,...args);return mainJob(p)};
+const tap=(p,...args)=>firstStep(p,mainJob(p),...args,{requested:true});
+const settle=p=>claim(p,'main',0);
+
+test('a new companion follows the first armor upgrade without skipping 1-6 or duplicating rewards',t=>{
+  let raw;
+  globalThis.localStorage={getItem:()=>raw,setItem:(_,s)=>raw=s};
+  t.after(()=>delete globalThis.localStorage);
+  const p=fresh();p.step=5;p.level=5;p.forge[1]=1;
+  p.activities.journey={event:'forge',goal:1,slot:1,cursor:15,stones:500};
+  assert.equal(settle(p).event,'forge');
+  const job=mainJob(p);
+  assert.equal(job.event,'companion');
+  assert.equal(tap(p,'gear','','0'),'[data-menu="allySet"]');
+  assert.equal(settle(p),false);
+  assert.ok(save(p));
+  const loaded=restore();
+  assert.deepEqual(mainJob(loaded),job);
+  assert.ok(choosePartner(loaded,job.ally));
+  assert.equal(inlineClaim(loaded,mainJob(loaded),'gear'),true);
+  const before=loaded.stones;
+  assert.ok(settle(loaded));
+  assert.equal(loaded.stones-before,500);
+  assert.equal(mainJob(loaded).event,'stage');
+  assert.equal(mainJob(loaded).goal,6);
+  assert.equal(settle(loaded),false);
+  assert.ok(choosePartner(loaded,1));
+  assert.equal(task(loaded,{event:'stage',goal:6,cursor:16}).event,'stage');
+});
+
+test('only spare copies allow the one-time batch lesson, which preserves the regular cursor',()=>{
+  const p=fresh();p.step=9;
+  p.bag[0][1]=3;
+  p.presetGear[1]=[1,0,0,0];
+  assert.equal(canCombine(p),false);
+  assert.equal(task(p),repeat);
+  p.bag[0][1]++;
+  assert.equal(enter(p).event,'fusion');
+  assert.equal(tap(p,'gear','merge','0'),'[data-menu="combine"]');
+  assert.equal(combine(p),1);
+  assert.equal(p.bag[0][1],1);
+  assert.equal(tap(p,'gear','fused','0'),'[data-menu="back"]');
+  assert.match(guideCopy(p,mainJob(p),'back')[1],/장비 창/);
+  assert.equal(mainJob(p).count,1);
+  p.bag[0][1]=5;
+  assert.equal(task(p),repeat);
+  assert.equal(p.activities.journey.cursor,repeat.cursor);
+});
+
+test('the archive at 2-2 suggests a learned common manual and pays only on a real first clear',()=>{
+  const p=fresh();p.step=11;
+  assert.equal(task(p),repeat);
+  p.step=12;
+  const key=p.activities.keys.archive;
+  const j=enter(p),d=archiveRun(p,j.art);
+  assert.equal(j.event,'archiveBook');
+  assert.equal(d.level,1);
+  assert.match(tap(p,'trialInfo','','0'),/archiveFight/);
+  assert.equal(settle(p),false);
+  assert.equal(awardManual(p,d),2);
+  assert.equal(awardManual(p,d),0);
+  assert.equal(p.pages[j.art],2);
+  assert.equal(p.activities.keys.archive,key);
+  assert.match(tap(p,'trialClear','','0'),/claimOrder/);
+  assert.ok(settle(p));
+  assert.equal(task(p),repeat);
+});
+
+test('a set comparison excludes starter equipment and commits a real owned pair atomically',()=>{
+  const p=fresh();p.step=16;
+  assert.equal(matchingGear(p.wear),false);
+  learned(p,'archiveBook');
+  p.bag[0][1]=1;
+  assert.equal(task(p),repeat);
+  p.bag[1][1]=1;
+  assert.equal(enter(p).event,'pairGear');
+  const q=matchingPlan(p);
+  assert.deepEqual(q.wear,[1,1,0,0]);
+  assert.equal(applyPairGear(p,[2,2,0,0],()=>true),false);
+  assert.equal(applyPairGear(p,q.wear,()=>false),false);
+  assert.deepEqual(p.wear,q.from);
+  assert.equal(mainJob(p).count,0);
+  assert.ok(applyPairGear(p,q.wear,()=>true));
+  assert.deepEqual(p.wear,q.wear);
+  assert.equal(mainJob(p).count,1);
+  assert.equal(task(p),repeat);
+});
+
+test('one affordable roll, conditional high-grade lock, then resume from the same cursor',t=>{
+  const p=fresh();p.step=21;p.rank=1;p.options.fill(2);p.coins=39;
+  assert.notEqual(task(p).event,'reroll');
+  p.coins=40;
+  const change=enter(p);
+  assert.equal(change.event,'reroll');
+  assert.equal(tap(p,'character','','2'),'[data-menu="roll"]');
+  t.mock.method(Math,'random',()=>.15);
+  assert.ok(roll(p));
+  assert.equal(p.coins,0);
+  assert.equal(mainJob(p).count,1);
+  const lock=enter(p,{...repeat,cursor:41},change);
+  assert.equal(lock.event,'protect');
+  assert.equal(lock.cursor,40);
+  assert.equal(lock.line,0);
+  assert.equal(tap(p,'character','','2'),'[data-menu="lock:0"]');
+  p.locks[0]=true;
+  assert.equal(mainJob(p).count,1);
+  assert.equal(optionFee(p),60);
+  assert.notEqual(task(p).event,'protect');
+});
+
+test('a low roll never requires paying again to earn a B; keep the best unlocked line',()=>{
+  const p=fresh();p.step=21;p.rank=1;p.options.fill(4);
+  const before={event:'reroll',cursor:40};
+  assert.equal(keepLine(p),-1);
+  assert.equal(task(p,repeat,before),repeat);
+  p.options=[5,6,7,9,8];
+  assert.equal(keepLine(p),3);
+  p.locks[3]=true;
+  assert.equal(keepLine(p),2);
+});
+
+test('a switched option page or missing material does not block a counted fallback order',()=>{
+  const p=fresh();p.step=21;p.rank=1;p.options[2]=7;
+  assert.equal(enter(p,repeat,{event:'reroll',cursor:39}).event,'protect');
+  assert.ok(selectOptions(p,1));
+  assert.equal(mainJob(p).event,'kill');
+  record(p,'kill',20);
+  assert.equal(mainJob(p).count,20);
+  assert.ok(settle(p));
+  const q=fresh();q.step=17;q.draws=80;q.bag[1][0]=3;
+  learned(q,'archiveBook');
+  assert.equal(enter(q,{event:'draw',cursor:37,goal:10,stones:1000}).event,'fusion');
+  q.bag[1][0]=2;
+  assert.equal(mainJob(q).event,'draw');
+  record(q,'draw',10);
+  assert.equal(mainJob(q).count,10);
+  assert.ok(settle(q));
+});
+
+test('the hall makes a throwaway boss variant without splitting a linked art or editing the save',()=>{
+  const p=fresh();p.step=21;p.level=16;
+  p.owned[12]=2;p.owned[14]=p.owned[15]=p.owned[17]=1;
+  p.decks[0].splice(2,2,15,17);p.linkedArts[0]=[12];
+  const job=enter(p);
+  assert.equal(job.event,'bossTest');
+  assert.equal(tap(p,'sparring','','0'),'[data-hall="boss"]');
+  const old=structuredClone(p),temp=structuredClone(p);
+  const variant=prepareBossTest(temp,0);
+  assert.equal(variant,1);
+  assert.deepEqual(temp.decks[variant].slice(0,4),[12,13,14,17]);
+  assert.deepEqual(temp.linkedArts[variant],[12]);
+  assert.deepEqual(temp.decks[0],old.decks[0]);
+  assert.deepEqual(p,old);
+  learned(p,'bossTest');
+  assert.equal(tap(p,'sparring','','0'),'#close');
+});
+
+test('no replay on later rounds, legacy handoff, milestones, first forge or dungeon unlocks',()=>{
+  const p=fresh();p.bag[1][0]=3;p.step=23;
+  for(const event of ['points','stage','level','career','gold','artLevel','forge','draw']){
+    const order={...repeat,event};
+    assert.equal(task(p,order),order);
+  }
+  assert.equal(fieldLessonOrder(p,p.step,repeat,{}),repeat);
+  p.round=2;
+  assert.equal(task(p),repeat);
+});
+
+test('the first midboss follows Lv.4 and the tower still precedes Lv.6',()=>{
+  const p=fresh();p.level=4;p.step=4;
+  Object.assign(p.activities,{index:13,journey:{cursor:11,event:'stage',goal:4,stones:1000}});
+  assert.equal(settle(p).event,'stage');
+  p.activities.best.gold=1;
+  assert.equal(settle(p).event,'gold');
+  assert.equal(mainJob(p).goal,4);
+  assert.equal(settle(p).event,'level');
+  assert.equal(mainJob(p).goal,5);
+  p.step=5;
+  assert.ok(choosePartner(p,2));
+  p.draws=1;p.forge[1]=1;
+  assert.equal(settle(p).event,'stage');
+  assert.equal(settle(p).event,'draw');
+  assert.equal(settle(p).event,'forge');
+  assert.equal(mainJob(p).goal,6);
+  p.step=6;
+  assert.equal(settle(p).event,'stage');
+  p.activities.best.xp=1;
+  assert.equal(settle(p).event,'xp');
+  assert.equal(mainJob(p).goal,6);
+  assert.equal(mainJob(p).event,'level');
+});
+
+test('an already equipped pair does not force a sidegrade or replace a preparatory objective',()=>{
+  const p=fresh();p.step=16;p.draws=90;
+  p.wear=[2,1,2,7];
+  for(const [slot,id] of p.wear.entries())p.bag[slot][id]=1;
+  p.bag[3][1]=1;
+  learned(p,'archiveBook');
+  assert.ok(matchingPlan(p));
+  assert.ok(matchingGear(p.wear));
+  assert.equal(task(p),repeat);
+  p.step=41;
+  assert.equal(task(p),repeat);
+});
+
+test('locking the wrong row is not enough, even with a good option on the same page',()=>{
+  const p=fresh();p.step=21;p.rank=2;
+  p.options=[3,6,8,6,7];p.optionLevels.fill(2);
+  const job=enter(p,repeat,{event:'reroll',cursor:39});
+  assert.equal(job.event,'protect');
+  assert.equal(job.line,2);
+  p.locks[0]=true;
+  assert.equal(mainJob(p).count,0);
+  assert.equal(settle(p),false);
+  p.locks[2]=true;
+  assert.equal(mainJob(p).count,1);
+  assert.ok(selectOptions(p,1));
+  assert.equal(mainJob(p).count,1);
+  assert.equal(settle(p).event,'protect');
+});
+
+test('2-9 skips duplicate health training while short on gold and restores Lv.16 after sales',()=>{
+  const p=fresh();p.step=19;p.level=12;p.stones=7000;p.draws=300;
+  p.training[0]=34;p.training[1]=4;p.forge[0]=5;p.coins=4182;
+  learned(p,'archiveBook');
+  p.activities.journey={event:'forge',slot:0,cursor:66,goal:5,stones:500};
+  assert.equal(settle(p).event,'forge');
+  assert.equal(mainJob(p).event,'draw');
+  record(p,'draw',10);
+  p.coins+=100;
+  assert.equal(settle(p).event,'draw');
+  assert.equal(mainJob(p).event,'health');
+  assert.equal(mainJob(p).goal,16);
+  p.training[1]=16;
+  assert.equal(settle(p).event,'health');
+  assert.notEqual(mainJob(p).slot,1);
+});

@@ -47,6 +47,7 @@ export function choosePartner(p,id){
   if(!friendAvailable(p,id))return false;
   p.friend=id;
   if(id)p.metFriends|=1<<id;
+  if(id>1&&p.activities)p.activities.learned={...p.activities.learned,companion:true};
   return true;
 }
 export const partnerKeys=partners.flatMap((mate,i)=>mate?['friend:'+i,'duet:'+i]:[]);

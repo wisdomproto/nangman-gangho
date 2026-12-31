@@ -1,11 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {huntPacer,restDelay,detailLevel,limits,simplifyEffects,skipped} from './field-performance.js';
+import {menuPacer,huntPacer,restDelay,detailLevel,limits,simplifyEffects,skipped} from './field-performance.js';
 import {atlas,releaseArt} from './actors.js';
 import {sharedArt,dungeonArt,trimHuntAssets,releaseOtherMaps} from './field-memory.js';
 import {equipHD,previewHD,releaseHD} from './hd-effects.js';
 import {fresh,restore,resetProgress} from './progress.js';
 import {formSheets} from './forms.js';
+
+test('only the strip behind a menu slows down, without delayed return or catch-up',()=>{
+  for(const hz of [60,90,120,144,165]){
+    const due=menuPacer();
+    let count=0;
+    for(let i=0;i<hz*10;i++)if(due(i*1000/hz,true))count++;
+    assert.equal(count,300);
+    assert.ok(due(16000,true));
+    assert.equal(due(16001,true),false);
+    assert.ok(due(16002,false));
+    assert.ok(due(16003,true));
+  }
+});
 
 test('quiet auto hunts present at 30 fps on common phone refresh rates',()=>{
   for(const hz of [60,90,120,144]){

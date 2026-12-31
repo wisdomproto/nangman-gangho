@@ -140,6 +140,26 @@
     "sha256": "db763c5162b4bb1864c5dd1da8a3e50b487a2e6001236fa49c8a36715b5619a4",
     "versioned": true
   },
+  "chronicle-0.webp": {
+    "bytes": 419564,
+    "sha256": "17119a6bec193d8c2f58defeb583c6ca3eb4ac5aa0b07acad6d673a7e2d04eaf",
+    "versioned": true
+  },
+  "chronicle-1.webp": {
+    "bytes": 565758,
+    "sha256": "1cff383235ac433eba97c8816617aeadeabd8d8f588e4450438896577da10634",
+    "versioned": true
+  },
+  "chronicle-2.webp": {
+    "bytes": 597440,
+    "sha256": "c3fc83113abaee566f29b46d465922307f82eabe8dd358c4f1a1d8c16f67c03e",
+    "versioned": true
+  },
+  "chronicle-3.webp": {
+    "bytes": 513694,
+    "sha256": "4524cc9ddb771585917d436a1278b7ce3f9016da04637504a8684263fddde470",
+    "versioned": true
+  },
   "courtyard.webp": {
     "bytes": 215258,
     "sha256": "788e2489966cc141b4f894e5143fd7f4355b936169987b9e3f95f6c6f556beb2"

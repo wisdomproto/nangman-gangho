@@ -1,3 +1,6 @@
+import {optionFee,optionLevel,optionGrade,optionTables} from './option-rules.js';
+export {optionFee,optionLevel,optionGrade,optionTables};
+import {learned,matchingGear,canCombine,protectedOption} from './field-lessons.js';
 import {autoLook,restoreLook} from './attire.js';
 import {talismans,ownsTalisman,seedInvasion} from './invasion.js';
 import {readBest,seasonFor} from './endless-season.js';
@@ -9,7 +12,7 @@ import {readBounty} from './bounty.js';
 import {readJourney} from './journey.js';
 import {bossPlan} from './boss-loadout.js';
 import {towerWeapon,towerWeaponChange} from './tower-loadout.js';
-import {setPieces,readGearPlans,reserved,spareCount,gearFor} from './gear-plans.js';
+import {ownsGear,setPieces,readGearPlans,reserved,spareCount,gearFor} from './gear-plans.js';
 import {readRoutes,readHistory,presetFor} from './tactics.js';
 import {restoreForms} from './awakening.js';
 import {friends,friendAvailable,partners,partnerNotice,restoreBonds} from './companions.js';
@@ -274,15 +277,6 @@ export function characterAlerts(p){
   const tabs=[level||training,growth,rank,newPaths.some(Boolean)];
   return {level,tabs,newPaths,any:tabs.some(Boolean)};
 }
-export const optionFee=p=>40+20*p.locks.filter(Boolean).length;
-// Per unlocked line. Lower S odds shift only to D, preserving A–C odds
-// and all value ranges. Kept rows retain their original option level.
-export const optionLevel=p=>p.rank>=2?2:1;
-export const optionTables={
-  1:[['S',0.1,9,10],['A',5,7,8],['B',30,5,6],['C',30,3,4],['D',34.9,2,2]],
-  2:[['S',0.2,11,12],['A',15,9,10],['B',30,7,8],['C',25,5,6],['D',29.8,3,4]]
-};
-export const optionGrade=(p,i)=>optionTables[p.optionLevels[i]].find(([, ,min])=>p.options[i]>=min)?.[0]||'D';
 function rollOption(level){
   let pick=Math.random()*100;
   for(const [,chance,min,max] of optionTables[level]){
@@ -313,7 +307,7 @@ export function roll(p){
     p.optionLevels[i]=level;
     return rollOption(level);
   });
-  p.coins-=cost;return true;
+  p.coins-=cost;learned(p,'reroll');return true;
 }
 // Only the target is a preference. A running session never survives leaving the dialog.
 export const optionTargets=['C','B','A','S'];
@@ -336,7 +330,7 @@ export function startOptionRoll(p,store=save){
     if(p.optionPage!==page||p.optionTarget!==target||!p.rank)return stop();
     // Each roll pays the current lock price. Publish the new options, locks
     // and balance together, even when several rolls share one visual update.
-    const next={...p,optionLevels:p.optionLevels.slice()};
+    const next={...p,activities:{...p.activities},optionLevels:p.optionLevels.slice()};
     let count=0,plan=optionPlan(next,target);
     next.locks=plan.locks;
     while(count<batch&&plan.open&&roll(next)){
@@ -347,6 +341,7 @@ export function startOptionRoll(p,store=save){
       if(plan.open<previous)break;
     }
     if(count||next.locks.some((locked,i)=>locked!==p.locks[i])){
+      if(protectedOption(next))learned(next,'protect');
       if(!store(next))return stop('save');
       run.spent+=p.coins-next.coins;
       run.count+=count;
@@ -418,7 +413,7 @@ function highest(row,current){
   return best;
 }
 export const recommended=p=>p.bag.map((row,i)=>highest(row,p.wear[i]));
-export const gearAlert=p=>forgeAlerts(p).any||p.bag.some((a,s)=>a.some((n,i)=>n>=3&&canFuse(i,n-Number(reserved(p,s,i)),p.level)))||
+export const gearAlert=p=>forgeAlerts(p).any||canCombine(p)||
   recommended(p).some((id,s)=>id!==p.wear[s]);
 export function best(p){
   const next=recommended(p),changed=next.filter((id,i)=>p.wear[i]!==id).length;
@@ -524,7 +519,7 @@ export function fusionPlan(p){
   return {bag,count,wear,steps,list};
 }
 export function combine(p,{bag,wear,count}=fusionPlan(p)){
-  if(count){p.bag=bag;p.wear=wear;storeObsoleteDrop(p);save(p)}
+  if(count){learned(p,'fusion');p.bag=bag;p.wear=wear;storeObsoleteDrop(p);save(p)}
   return count;
 }
 // Break down a single spare. Counts include the equipped copy.
@@ -651,6 +646,15 @@ function shouldCompare(p,{slot,id,first}){
   if(s.watch===slot||grade>0&&s.stat===gearBonus(id).stat)return true;
   if(first&&s.sets&&p.wear.includes(id))return true;
   return compareDraw(p,{slot,id}).difference>0;
+}
+export function applyPairGear(p,wear,store=save){
+  if(!ownsGear(p,wear)||wear.some(isRelic)||!matchingGear(wear))return false;
+  const next={...p,wear:wear.slice(),activities:{...p.activities},summon:{...p.summon},bag:p.bag.map(row=>row.slice())};
+  learned(next,'pairGear');
+  storeObsoleteDrop(next);
+  if(!store(next))return false;
+  Object.assign(p,next);
+  return true;
 }
 // A pre-update comparison, or a change of outfit while the panel is closed.
 // Keep that already paid-for drop rather than selling it behind the player's back.

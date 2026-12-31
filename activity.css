@@ -823,17 +823,65 @@
   .appMode #turnDevice{display:grid;place-items:center;position:fixed;inset:0;z-index:500;background:#312137;color:#ffe6a6;font-size:22px}
 }
 #prologue{position:absolute;inset:0;z-index:200;background:#190f20;color:white}
-#prologue canvas{width:100%;height:100%}
-#prologue div{position:absolute;inset:0;display:flex;align-items:center;justify-content:end;flex-direction:column;
-  padding:0 12px calc(24px + var(--edge-bottom));gap:8px;text-align:center;pointer-events:none;
-  background:linear-gradient(#170b23ab,transparent 22%,transparent 48%,#1b0b20f7 96%);text-shadow:0 3px 4px #190713}
-#prologue small{font-size:21px;color:#ffda8c;letter-spacing:3px}
-#prologue strong{font-size:29px;line-height:1.25;white-space:pre-line;font-weight:400;word-break:keep-all}
-#prologue button{position:absolute;top:calc(18px + var(--edge-top));right:calc(24px + var(--edge-right));color:#ffefc8;
-  border:2px solid #ffe7a580;background:#231020ad;border-radius:40px;padding:11px 20px;font-size:21px}
+#prologue canvas,.chapterFilm canvas{position:absolute;inset:0;width:100%;height:100%}
+#prologue div{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;flex-direction:column;
+  padding:0 10px calc(6% + var(--edge-bottom));gap:13px;text-align:center;pointer-events:none;
+  background:linear-gradient(#170b234d,transparent 17%,transparent 55%,#14091ace 81%,#100819fa);
+  text-shadow:0 3px 4px #190713}
+#prologue small,.chapterMark small{font-size:21px;color:#ffe2a2;letter-spacing:2px}
+#prologue small:before,#prologue small:after,.chapterMark small:before,.chapterMark small:after{
+  content:"";display:inline-block;vertical-align:middle;width:34px;height:2px;margin:0 13px;
+  background:linear-gradient(to right,transparent,#ffda90)}
+#prologue small:after,.chapterMark small:after{transform:rotate(180deg)}
+#prologue strong{font-size:25px;line-height:1.42;white-space:pre-line;font-weight:400;word-break:keep-all}
+#prologue button{position:absolute;top:calc(18px + var(--edge-top));right:calc(20px + var(--edge-right));color:#ffefc8;
+  border:2px solid #ffe7a580;background:#231020ad;border-radius:40px;padding:12px 20px;font-size:21px}
 #prologue i{position:absolute;left:0;bottom:0;height:4px;background:#ffca6c;width:100%;transform-origin:left}
-.portrait #prologue strong{font-size:27px}
-.portrait #prologue div{padding-bottom:11%}
+.portrait #prologue div{padding-bottom:calc(14% + var(--edge-bottom));min-height:0}
+.portrait #prologue strong{min-height:2.84em}
+#prologue.letter strong{
+  position:relative;padding:28px 30px 50px;color:#4b221d;line-height:1.52;text-shadow:none;
+  background:linear-gradient(110deg,#e6b575,#fff1c8 23%,#fff4ce 68%,#eac38a);
+  border:5px double #a25f36;border-radius:5px;box-shadow:0 10px 24px #17091299,inset 0 0 22px #ba704443;
+  animation:letterReveal .46s cubic-bezier(.2,.8,.22,1) both}
+#prologue.letter strong:after{content:"소하";position:absolute;bottom:9px;right:23px;color:#ac3427;
+  border:2px solid currentColor;letter-spacing:2px;line-height:1;padding:3px 4px 4px;font-size:19px;
+  border-radius:4px;transform:rotate(-6deg)}
+@keyframes letterReveal{from{opacity:0;transform:translateY(-34px) rotate(-3deg)}}
+@media(prefers-reduced-motion:reduce){#prologue.letter strong{animation:none}}
+#view #overlay:has(.chapterFilm){margin:0;padding:0;backdrop-filter:none;background:#160e19;z-index:200}
+#view #overlay #panel:has(.chapterFilm){margin:0;padding:0;background:none;width:100%;max-width:none;height:100%;max-height:none;border:none;box-shadow:none}
+#panel:has(.chapterFilm) #heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0;padding:0}
+#panel:has(.chapterFilm) #content{padding:0;overflow:hidden;height:100%;display:block}
+.chapterFilm{height:100%;position:relative;isolation:isolate;color:white;text-shadow:0 3px 7px #1a0b22}
+.chapterFilm:after{content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(#0e0917e6,#180e2477 14%,transparent 31%,transparent 53%,#140b1bbe 72%,#0f0817f8 94%)}
+.chapterFilm canvas{z-index:-2}
+.chapterFilm.invasion canvas{filter:saturate(.83) hue-rotate(-18deg)}
+.chapterMark,.chapterCue{position:absolute;left:50%;translate:-50% 0;width:min(91%,700px);text-align:center}
+.chapterMark{top:calc(5.6% + var(--edge-top));animation:chronicleIn .52s .06s both}
+.chapterMark small{font-size:23px;letter-spacing:6px}
+.chapterMark strong{display:block;font-size:54px;font-weight:400;line-height:1.23;letter-spacing:2px;color:#fff9da;
+  text-shadow:0 3px 2px #371c28,0 2px 10px #200d1f,0 2px 24px #110718}
+.chapterMark span{display:inline-block;font-size:23px;color:#fff0c7;text-shadow:0 1px 5px #130814,0 1px 6px #130814}
+.chapterCue{bottom:calc(5% + var(--edge-bottom));padding:0 12px}
+.chapterCue p{font-size:25px;line-height:1.47;text-wrap:balance;margin:0 auto;word-break:keep-all;animation:chronicleIn .44s 1.15s both}
+.chapterCue small{display:block;font-size:19px;color:#ffe3ad;line-height:1.38;margin-top:9px}
+#view .chapterCue .foot{padding:0;gap:14px;border:none;margin:29px 0 0;background:none}
+#view #overlay .chapterCue .go{min-height:60px;font-size:24px;padding:6px 21px;min-width:187px}
+#view #overlay .chapterCue .go.green{background:linear-gradient(#ffed9b,#ffc640 52%,#ffac2d 52%,#f99523);
+  color:#522414;border:2px solid #fff0a6;box-shadow:inset 0 -4px #de6320,0 0 0 3px #572216,0 5px #5a1f14,0 8px 18px #140812bb;
+  text-shadow:0 2px #fff2a4}
+#view #overlay .chapterCue .go:not(.green){background:#241625cc;color:#ffe2a5;border-color:#c99c66;text-shadow:none;box-shadow:none}
+#view:not(.portrait) #prologue div{padding-bottom:calc(23px + var(--edge-bottom))}
+#view:not(.portrait) .chapterFilm canvas{width:51%;left:0}
+#view:not(.portrait) .chapterFilm:after{background:linear-gradient(to right,transparent 36%,#160e19 51%)}
+#view:not(.portrait) :is(.chapterMark,.chapterCue){left:74%;width:46%}
+#view:not(.portrait) .chapterMark{top:10%}
+#view:not(.portrait) .chapterCue{bottom:10%}
+#view:not(.portrait) .chapterCue p{font-size:22px}
+@keyframes chronicleIn{from{opacity:0;transform:translateY(11px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.chapterMark,.chapterCue p{animation:none}}
 #bonuses{position:absolute;top:98px;left:calc(var(--left) + 234px);white-space:pre;line-height:1.3;background:#291321ce;
   color:#ffdf82;border-radius:10px;padding:3px 8px;font-size:16px}
 .portrait #bonuses{left:var(--left);top:98px;font-size:15px}

@@ -391,7 +391,11 @@ test('first chapter gate payout saves once, before playing the field animation',
     assert.equal(resultOrder({...p,...change}),null);
   const final=resultOrder({...p,step:10,activities:{...p.activities,journey:{...job,goal:10}}});
   assert.match(orderButton(final),/받고 2장으로/);
-  assert.equal(resultOrder({...p,step:11,activities:{...p.activities,journey:{...job,goal:11}}}),null);
+  const second={...p,step:11,activities:{...p.activities,journey:{...job,goal:11}}};
+  assert.equal(resultOrder(second)?.goal,11);
+  assert.equal(resultOrder({...second,continuous:true}),null);
+  assert.equal(resultOrder({...second,showHints:false}),null);
+  assert.equal(resultOrder({...second,step:12}),null);
   let writes=0,success=0;
   const ui=activities({p,save:()=>++writes>1,say:()=>{},sound:()=>assert.fail('early payout'),refresh:()=>{}});
   const transition=play=>{
@@ -1325,7 +1329,7 @@ test('losing floor 18 offers one single-target swap, keeping both pairs, the ori
   migrateOrders(p);
   assert.deepEqual(activePairs(p).map(q=>q.id),[22,24]);
   assert.deepEqual(activeDeck(p),[22,20,24,52,30,26,11,32]);
-  assert.equal(tip(p,'book','','0',mode),'#close');
+  assert.equal(tip(p,'book','','0',mode),'#settle');
   assert.ok(claim(p,'main',0));
   assert.equal(p.stones,stones+500);
   coachTower(p,loss);

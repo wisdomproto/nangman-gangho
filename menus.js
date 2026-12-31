@@ -1,3 +1,5 @@
+import {learned,matchingPlan,protectedOption} from './field-lessons.js';
+import {applyPairGear} from './progress.js';
 import {appearance,autoLook,wearLook,jobLook} from './attire.js';
 import {fittingRoom,fittingBody,fittingBar} from './attire-ui.js';
 import {sameGear,gearFor,setPieces} from './gear-plans.js';
@@ -141,21 +143,22 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let newLessons=[],replacing=[];
   let jobPath=1,jobTier=1,report=null;
-  let bossPreview=null,fused=null,attribute=-1,beforeAscent=null;
+  let setPreview=null,bossPreview=null,fused=null,attribute=-1,beforeAscent=null;
   let branch=0,bookView=0,portraitAt=-1,mount=p.ride,fitting=null,ally=p.friend||1,duetMode=0,viewing=false;
-  const dialogs=new Set(['talismans','gear','bossSet','bossPair','towerWeapon','autoWear','setStats','sets','art','source','rates','drawOptions','compare','forge','forgeHelp','merge',
+  const dialogs=new Set(['talismans','gear','pairGear','bossSet','bossPair','towerWeapon','autoWear','setStats','sets','art','source','rates','drawOptions','compare','forge','forgeHelp','merge',
     'guideInfo','ascended','exam','examEnd','examHelp','optionRates','autoOptions','fused','salvage','salvaged','collection','legacy','place','choose','learnable','links','pairPick']);
   const isDialog=key=>dialogs.has(key.split(':')[0]);
   const view=document.getElementById('view');
   // The drill buttons are replaced every time a level is paid for. Capture a
   // long press on the stable container so release cannot buy one extra level.
-  let press=null;
+  let press=null,heldKey='';
   function stopDrill(){
     if(!press)return;
-    const {id,key,timeout}=press;
+    const {key,timeout}=press;
     press=null;clearTimeout(timeout);
     body.querySelector('[data-menu="'+key+'"]')?.classList.remove('trainingHeld');
-    if(body.hasPointerCapture(id))body.releasePointerCapture(id);
+    // Leave capture on the stable container until the browser's pointerup.
+    // Releasing early at the target can send a click to the rebuilt button.
   }
   function insideDrill(){
     const button=body.querySelector('[data-menu="'+press.key+'"]:enabled');
@@ -170,13 +173,23 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     }
     const {index,growth}=press;
     if(growth?index!==attribute||!investGrowth(p,index):!train(p,index))return stopDrill();
+    heldKey=press.key;
     press.count++;
     commit(growth?growthNames[index]+' +'+press.count:powerNames[index]+' Lv.'+p.training[index]+'  ·  연속 수련 '+press.count+'회');
     if(!press||(growth?p.growth[index]:p.training[index])>=press.limit||!insideDrill())return stopDrill();
     body.querySelector('[data-menu="'+press.key+'"]').classList.add('trainingHeld');
     press.timeout=setTimeout(repeatDrill,press.count<5?175:93);
   }
+  // Chrome can also synthesize a touch click on the replacement element.
+  // A fresh press or a keyboard activation must remain independent.
+  body.addEventListener('click',e=>{
+    if(heldKey&&e.detail&&e.target.closest('[data-menu]')?.dataset.menu===heldKey){
+      e.preventDefault();e.stopImmediatePropagation();
+    }
+    heldKey='';
+  },true);
   body.addEventListener('pointerdown',e=>{
+    if(e.isPrimary)heldKey='';
     const button=e.target.closest('button[data-menu^="train:"]:enabled,button[data-menu^="point:"]:enabled');
     if(!button||!e.isPrimary||e.button!==0)return;
     stopDrill();
@@ -340,7 +353,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     navigate(({character:'char:0',gear:'armory',book:'library',shop:marketPage,profile:'profile'})[section]);
     // Field shortcuts return directly to the field without resolving a pending drop.
     if(section==='gear'&&shortcut==='spirit'){ally=spiritFriend;navigate('friend',true)}
-    else if(shortcut==='bossSet'||shortcut==='bossPair')navigate(shortcut);
+    else if(shortcut==='companion'){ally=2;navigate('friend',true)}
+    else if(shortcut==='pairGear'||shortcut==='bossSet'||shortcut==='bossPair')navigate(shortcut);
     else if(section==='gear'&&shortcut==='towerWeapon')navigate('towerWeapon');
     else if(section==='shop'&&shortcut&&shortcut!=='order')navigate(shortcut,true);
     else if(section==='shop'&&p.summon.pending)navigate('compare');
@@ -406,6 +420,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       case 'armory':armory();break;
       case 'talismans':relicBook();break;
       case 'autoWear':autoWear();break;
+      case 'pairGear':setLesson();break;
       case 'bossSet':case 'bossPair':bossDialog();break;
       case 'towerWeapon':towerWeaponDialog();break;
       case 'forge':forge();break;
@@ -1570,6 +1585,28 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     }).join('');
     return {change,setChanges};
   }
+  function setLesson(){
+    const job=mainJob(p);
+    setPreview=matchingPlan(p);
+    if(!setPreview||job.event!=='pairGear'||job.count)return previous();
+    const {id,wear,from,base,power}=setPreview;
+    const skill=setSkill(id,wear),before=setSkill(id,from);
+    const items=parts.map((name,s)=>'<span class="previewEquip">'+equipBox(s,wear[s])+
+      (wear[s]===id?skill.name:name)+'</span>').join('');
+    const keep=power<=base;
+    const changes=[...new Set([id,...from])].map(piece=>{
+      const a=setSkill(piece,from),b=setSkill(piece,wear);
+      if(a.count===b.count)return '';
+      return line(a.name+' · '+powerNames[a.stat],powerText(a.stat,a.value)+' → '+powerText(a.stat,b.value));
+    }).join('');
+    screen('gear','두 부위 세트',head(skill.name+' 세트',before.count+' → '+skill.count+'부위'),
+      '<div class="wearSlots">'+items+'</div>'+
+      block(changes+line('전투력',fmt(base)+' → '+fmt(power)))+
+      note(keep?(power===base?'전투력은 같아요.':'전투력이 내려가요.')+' 지금 장비를 유지해도 지령이 완료돼요.':
+        '같은 문양을 모으면 세트 효과가 커져요. 네 부위를 모두 맞추면 고유 무공이 발동해요.'),
+      row(go('keepPairGear','지금 장비 유지',true,keep?'green':'secondary')+
+        go('applyPairGear','세트 장착',true,keep?'secondary':'green')),'autoWear bossPrep');
+  }
   function bossDialog(){
     const job=mainJob(p);
     if(job.event!==route||job.count>=job.goal)return previous();
@@ -1773,8 +1810,10 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       case 'lock':{
         if(!p.rank||!Number.isInteger(i)||i<0||i>=5)return;
         const locks=p.locks.slice();locks[i]=!locks[i];
-        if(!save({...p,locks})){info('잠금을 저장할 수 없어요');return}
-        p.locks=locks;render();return;
+        const next={...p,locks,activities:{...p.activities}};
+        if(locks[i]&&protectedOption(next))learned(next,'protect');
+        if(!save(next)){info('잠금을 저장할 수 없어요');return}
+        p.locks=locks;p.activities=next.activities;refresh();render();return;
       }
       case 'roll':
         if(!roll(p)){info('열린 옵션이 필요해요');return}
@@ -1918,6 +1957,19 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
           if(stack.at(-1)?.route==='armory'){stack.at(-1).y=0;previous()}
           wornNotice(before);
         }
+        return;
+      }
+      case 'keepPairGear':case 'applyPairGear':{
+        if(route!=='pairGear'||!setPreview||mainJob(p).event!=='pairGear')return;
+        const plan=matchingPlan(p);
+        if(!plan||JSON.stringify(plan)!==JSON.stringify(setPreview)){render();return}
+        if(op==='keepPairGear'){
+          const next={...p,activities:{...p.activities}};
+          learned(next,'pairGear');
+          if(!save(next)){info('저장하지 못했어요. 다시 시도해 주세요.');return}
+          p.activities=next.activities;
+        }else if(!applyPairGear(p,plan.wear)){info('장비를 다시 확인해 주세요');return}
+        setPreview=null;previous();refresh();sound('equip');info(op==='keepPairGear'?'세트 비교 완료':setName(plan.id)+' 세트 장착');
         return;
       }
       case 'combine':{

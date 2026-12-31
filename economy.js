@@ -3,6 +3,7 @@ import {parts,forgeNames,powerNames,trainingMax,growthCap,forgeState,
 import {tier,bookProgress,artRole} from './masters.js';
 import {cleared,exams} from './career.js';
 import {pairs,activePairs,unlocked} from './links.js';
+import {fieldLessonOrder,lessonJob,learned} from './field-lessons.js';
 import {chapterOrder} from './chapter-unlocks.js';
 import {equipment,growthNames} from './battle-stats.js';
 import {bossPreparation,bossState} from './boss-loadout.js';
@@ -153,7 +154,9 @@ const lessonTypes={
 const opening=[
   ['level',2],['attack',1],['stage',1],['points',1],['stage',2],
   ['level',3],['arts',3],['loadout',3],['stage',3],['forge',1],['health',2],
-  ['stage',4],['level',5],['stage',5],['draw',1],['armor',1],['stage',6],
+  // Take on the first midboss at Lv.4. The tower and mission payouts after
+  // 1-6 fund the run to Lv.6 without a separate idle wait for Lv.5.
+  ['stage',4],['level',4],['stage',5],['draw',1],['armor',1],['stage',6],
   ['level',6],['arts',4],['loadout',4],['stage',7],['train',1,3],['draw',5],
   ['mastery'],['stage',8],['points',3],['forge',2],['stage',9],
   ['attack',5],['health',4],['stage',10]
@@ -281,7 +284,10 @@ function nextOrder(p,cursor,previous){
     const gold=stage?300+chapter*60:task.event==='kill'?500+chapter*80:
       intro&&['level','points','forge'].includes(task.event)?240:0;
     const xp=task.event==='kill'?Math.floor(missionXP(p.level)/4):0;
-    return {...task,cursor,stones,gold,xp};
+    // The 2-10 preparation above owns health at this gate, even when a
+    // few more sales are needed before Lv.16 becomes affordable.
+    if(clear===19&&p.round===1&&task.event==='train'&&task.slot===1)continue;
+    return fieldLessonOrder(p,clear,{...task,cursor,stones,gold,xp},previous);
   }
 }
 // Insert short lessons in front of the pending gate. Keeping the gate itself
@@ -598,6 +604,7 @@ function planPractice(p){
   }
 }
 function orderJob(p,n,j=p.activities.journey){
+  if(j.discovery)return lessonJob(p,n,j)??orderJob(p,n,j.fallback);
   if(j.before17&&p.activities.best.xp<17)
     return {event:'level',goal:tower17Level,count:Math.min(tower17Level,p.level),route:'char',
       name:'캐릭터 Lv.'+tower17Level,n,practice:true,before17:true,towerFloor:17,stones:500,gold:0,xp:0};
@@ -1120,7 +1127,10 @@ function record(p,event,n=1,time=Date.now()){
   }
   // Permanent objectives read the live stat directly. Only actions need a counter.
   if(!['kill','draw','stage','dungeon'].includes(event))return;
-  const job=a.journey||regularOrder(p);
+  let job=a.journey||regularOrder(p);
+  // A player may spend the materials or switch option pages before tapping
+  // the guide. Count the displayed fallback, without scanning on every kill.
+  if(job.discovery&&job.fallback?.event===event&&!lessonJob(p,a.index+1,job))job=job.fallback;
   if(event==='dungeon')awardSeal(a);
   if(!job.lesson&&event===job.event)a.progress=Math.min(job.goal,a.progress+n);
 }
@@ -1211,6 +1221,7 @@ function payJob(p,key,job,times){
       return;
     }
     delete a.coach;delete a.practice;
+    if(job.discovery)learned(p,job.event);
     a.journey=nextOrder(p,cursor,job);
     planPractice(p);
     return;
@@ -1352,6 +1363,7 @@ export function awardManual(p,run,sweep=false,time=Date.now()){
   const qty=sweep?1:2;
   p.pages[d.manual]+=qty;
   a.manual=d.manual;
+  learned(p,'archiveBook');
   record(p,'dungeon',1,time);
   return qty;
 }

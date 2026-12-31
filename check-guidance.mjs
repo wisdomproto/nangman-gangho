@@ -63,6 +63,17 @@ test('the summon and ad controls appear separately and never hide an existing co
   assert.ok(!inlineClaim(p,{count:1,goal:1,event:'forge'},'gear'));
 });
 
+test('guided menu claims continue after the first boss and only in the matching section',()=>{
+  const p=fresh();
+  p.step=14;
+  const job={count:1,goal:1,event:'forge'};
+  assert.ok(inlineClaim(p,job,'gear'));
+  assert.ok(!inlineClaim(p,job,'character'));
+  assert.ok(!inlineClaim(p,{...job,paid:true},'gear'));
+  assert.ok(!inlineClaim(p,{...job,count:0},'gear'));
+  assert.ok(!inlineClaim({...p,round:2},job,'gear'));
+});
+
 test('each currency destination appears on its gate and only the next locked entrance is labelled',()=>{
   const p=fresh(),keys=['gold','xp','chase','mine','archive'],gates=[4,6,8,10,12];
   for(p.step=0;p.step<=12;p.step++){

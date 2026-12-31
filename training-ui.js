@@ -1,3 +1,4 @@
+import {artRole} from './masters.js';
 import {scrolls} from './journey.js';
 import {formBadge,formPicker} from './awakening-ui.js';
 import {forms,formLabels,chooseForm,artForm,paths} from './awakening.js';
@@ -15,6 +16,23 @@ import {equipHD} from './hd-effects.js';
 
 import {partners} from './companions.js';
 
+// A temporary challenger in the hall's cloned profile. Neither the active
+// deck nor any saved preset is edited. Keep existing linked pairs intact.
+export function prepareBossTest(profile,base){
+  const original=withPreset(profile,base),slots=activeDeck(original);
+  const paired=new Set(activePairs(original).flatMap(q=>[q.id,q.partner]));
+  const free=slots.map((id,i)=>i).filter(i=>!paired.has(slots[i]));
+  const pick=profile.owned.findIndex((n,id)=>n&&artRole(id)==='두목'&&!slots.includes(id));
+  let swap=free.find(i=>slots[i]==null||artRole(slots[i])==='소탕')??free.find(i=>artRole(slots[i])!=='두목');
+  if(pick<0||swap==null)return -1;
+  const i=(base+1)%profile.decks.length;
+  profile.decks[i]=profile.decks[base].slice();
+  profile.linkedArts[i]=profile.linkedArts[base].slice();
+  profile.artForms[i]={...profile.artForms[base]};
+  profile.presetGear[i]=profile.presetGear[base]?.slice()??null;
+  profile.decks[i][swap]=pick;
+  return i;
+}
 const modesKo={boss:'보스전',pack:'다수전'};
 const art=id=>id==null?'<i class="testEmpty">+</i>':
   `<i class="glyph g${books[id].icon} grade${artGrade(id)}" title="${books[id].name}"></i>`;
@@ -48,7 +66,7 @@ const difference=(p,ref,i)=>p.decks[i].join()!==ref.decks[i].join()||p.linkedArt
   Object.keys(paths).some(id=>artForm(withPreset(p,i),id)!==artForm(withPreset(ref,i),id));
 const labels={friend:'동료',duet:'합격기',set:'세트',basic:'',career:'전직',signature:'절기',moon:'기연',pair:'조합'};
 
-export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}){
+export function trainingHall({p,show,content,sound,finishLesson=()=>{},field=()=>p,silence,back,say}){
   let host,profile,results,worker,revision=0,mode,selected,sortBy,match,rate,paused,carry,untilUpdate,frame;
   let draft,slot,baseline,returnToSet,details='';
   const column=i=>profile.gearStudy?(i?wearName(trainingWear(profile,i)):'기준'):
@@ -60,10 +78,13 @@ export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}
   const foot=(...items)=>`<div class="foot">${items.join('')}</div>`;
   const compareBtn=()=>button('compare','‹ 비교표','go secondary');
   const helpBtn=()=>button('help','?','hallHelp','aria-label="측정 기준"');
-  function open(setId,returnTo){
+  let bossVariant=-1;
+  function open(setId,returnTo,lesson=false){
     profile=structuredClone(p);
     selected=filled(profile,p.preset)?p.preset:Math.max(0,profile.decks.findIndex((_,i)=>filled(profile,i)));
-    mode='boss';sortBy=null;details='';returnToSet=returnTo;
+    mode=lesson?'pack':'boss';sortBy=null;details='';returnToSet=returnTo;
+    bossVariant=-1;
+    if(lesson)bossVariant=prepareBossTest(profile,selected);
     show('sparring','무공 수련장','<div class="trainingHall"></div>');
     host=content.querySelector('.trainingHall');
     host.onchange=e=>{
@@ -192,6 +213,10 @@ export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}
         const path=paths[profile.study.id][forms[i]];
         return button('preview-'+i,`<b>${column(i)}</b><small>${path?.[0]??'보너스 없음'}</small>`,
           'hallTeam tone'+i,`aria-label="${column(i)} 전투 보기"`);
+      }
+      if(i===bossVariant){
+        const icons=activeDeck(player(i)).map(art).join('');
+        return button('preview-'+i,'<b>편성 '+(i+1)+'<em>두목용</em></b><span>'+icons+'</span>'+gearTag(trainingWear(profile,i)),'hallTeam tone'+i);
       }
       const attrs=`aria-label="편성 ${i+1} 시험 편성 열기"`;
       const edited=difference(profile,p,i);
@@ -380,6 +405,7 @@ export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}
   function command(key){
     const [op,value]=key.split('-'),i=Number(value);
     if(modes.includes(op)){
+      if(op==='boss'&&mode==='pack'&&results?.boss.some(Boolean)&&!profile.study&&!profile.gearStudy)finishLesson();
       mode=op;details='';sortBy=null;
       if(match)watch();else compare();
       return;

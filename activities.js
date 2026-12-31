@@ -1,4 +1,5 @@
 import {orderSections as section,inlineClaim} from './guidance.js';
+import {optionFee,optionGrade} from './option-rules.js';
 import {village} from './village.js';
 import {archiveRun,awardManual,campaignGate,trainingCost,resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claim,claimAll,offers,available,rewardTicket,trials,dungeon,complete,dailyKeys} from './economy.js';
 import {save,titles,canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarget,
@@ -31,6 +32,10 @@ const prize=j=>[j.gold?icon('gold')+fmt(j.gold)+'냥':'',j.xp?icon('xp')+fmt(j.x
 // Only animate a saved receipt. Fast consecutive taps share one total.
 // Pay only the matching cleared gate or floor, including the last tower lesson.
 export function resultOrder(p,event='stage'){
+  if(event==='archiveBook'){
+    const job=mainJob(p);
+    return job.event===event&&claimable(job)?job:null;
+  }
   if(p.round===1&&event==='xp'&&p.activities.best.xp>=17){
     const j=mainJob(p);
     const guided=(j.practice&&p.step>=90)||(j.coach&&j.goal===17);
@@ -40,11 +45,12 @@ export function resultOrder(p,event='stage'){
     const j=mainJob(p);
     return j.event==='gold'&&j.fundTraining&&claimable(j)?j:null;
   }
-  if(p.round!==1||p.step<1||p.step>10)return null;
+  if(p.round!==1||p.step<1||p.won||(!p.showHints&&p.step>10))return null;
   const gate=event==='stage';
-  if(gate?p.continuous:!Object.hasOwn(trials,event)||p.activities.best[event]!==1)return null;
+  if(gate?p.continuous:!Object.hasOwn(trials,event))return null;
+  const target=gate?p.step:p.activities.best[event];
   const j=mainJob(p);
-  return j.event===event&&j.goal===(gate?p.step:1)&&j.count>=j.goal?j:null;
+  return target>0&&j.event===event&&j.goal===target&&claimable(j)?j:null;
 }
 export function levelSource(p,hasQuestXP){
   const need=levelXP(p)-p.xp;
@@ -67,7 +73,7 @@ export function levelHint(p,first){
 }
 export function orderButton(j){
   const next=j.event==='xp'&&j.goal===19&&!j.earlyTower?'받고 10-10 준비':
-    j.event==='xp'&&j.goal===17?(j.coach?'받고 전장 복귀':'받고 18층 준비'):j.event==='stage'&&j.goal===10?'받고 2장으로':'받고 복귀';
+    j.event==='xp'&&j.goal===17?(j.coach?'받고 전장 복귀':'받고 18층 준비'):j.event==='stage'&&j.goal%10===0?'받고 '+(j.goal/10+1)+'장으로':'받고 복귀';
   return `<button class="gateClaim" data-do="claimOrder:${j.n}:${j.event}">
     <span>지령 ${j.n} 완료</span><span class="gatePay">${prize(j)}</span>
     <strong>${next} ›</strong></button>`;
@@ -315,13 +321,15 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     if(!save(next))return archive(grade,id,'저장 실패 · 열쇠를 쓰지 않았어요.');
     const seal=next.activities.seals>p.activities.seals;
     Object.assign(p,next);refresh();sound('towerClear');
+    const j=mainJob(p);
+    const order=j.event==='archiveBook'&&claimable(j)?orderButton(j):'';
     show('trialClear','장경각 · '+grades[grade],`<div class="honorStage trialWon towerWin">
       <canvas aria-hidden="true"></canvas><div class="honorTitle">${sweep?'소탕 완료':'돌파 성공'}</div>
       <div class="honorIcon">${bookIcon(id)}</div>
       <div class="honorReward"><strong>${books[id].name} 비급 +${amount}권</strong>
         <span>보유 ${requirements(p,id).have}권${seal?' · 강호패 +1':''}</span></div></div>
       <div class="trialRecord"><span>${sweep?'열쇠 −1':elapsed+'초'}</span><span>남은 열쇠 ${p.activities.keys.archive}개</span></div>
-      <div class="foot">${btn('dungeons:archive','돌아가기',true,'')}${btn('archive:'+grade+':'+id,'비급 선택')}</div>`);
+      ${order}<div class="foot">${btn('dungeons:archive','돌아가기',true,'')}${btn('archive:'+grade+':'+id,'비급 선택')}</div>`);
     const stage=view.querySelector('#content .trialWon');
     if(stage)playReveal(stage,'lesson',p);
   }
@@ -507,7 +515,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     const left=p.activities.keys[d.kind];
     const lesson=saved&&((d.level>=17&&d.kind==='xp')||(d.kind==='gold'&&p.step>=97))&&resultOrder(p,d.kind);
     const auto=!lesson&&climbKind===d.kind&&saved;
-    const order=lesson||(saved&&!auto&&d.level===1&&resultOrder(p,d.kind));
+    const order=lesson||(saved&&!auto&&d.level===p.activities.best[d.kind]&&resultOrder(p,d.kind));
     const guided=order&&p.showHints&&p.round===1&&p.step<=10;
     const next=btn((auto?'climb:':'trial:')+d.kind,auto?(d.level+1)+'층 시작 · 3초':guided?'다음 층 도전 ›':'도전');
     const continuous=!auto&&saved?btn('climb:'+d.kind,'연속 도전',true,''):'';
@@ -562,6 +570,21 @@ export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,w
   if(!modal&&summoning)return '';
   const {event,goal,count,slot}=job,home=section[event];
   const done=count>=goal,trial=Object.hasOwn(trials,event);
+  if(job.discovery&&modal){
+    if(done){
+      if(event==='archiveBook'&&modal==='trialClear')return '[data-do^="claimOrder:"]';
+      if(event==='bossTest'&&modal==='sparring')return '#close';
+      if(detail==='fused')return command('back');
+    }else{
+      if(event==='companion'&&modal==='gear')return command('allySet');
+      if(event==='fusion'&&detail==='merge')return command('combine');
+      if(event==='archiveBook'&&modal==='trialInfo')return '[data-do^="archiveFight:"]';
+      if(event==='pairGear'&&detail==='pairGear')return '[data-menu="keepPairGear"].green,[data-menu="applyPairGear"].green';
+      if(event==='reroll'&&modal==='character')return command(branch==='2'?'roll':'char:2');
+      if(event==='protect'&&modal==='character')return command(branch==='2'?'lock:'+job.line:'char:2');
+      if(event==='bossTest'&&modal==='sparring')return '[data-hall="boss"]';
+    }
+  }
   if(done){
     if(!modal)return !job.tutorial||walked?'#taskPay':'';
     if(modal==='dungeons'&&job.fundTraining&&event==='gold')return '[data-do="claimOrder:'+job.n+':gold"]';
@@ -651,6 +674,18 @@ export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,w
 export function guideCopy(p,job,key){
   const {event,count,goal}=job;
   const [action,arg]=key.split(':'),i=Number(arg);
+  if(job.discovery){
+    if(action==='allySet')return ['부엉이와 동행','다음 무공을 더 빨리 써요.\n장비 → 동료에서 언제든 바꿀 수 있어요.'];
+    if(action==='combine')return ['같은 장비 3개로 합성','모은 장비를 한 등급 올려요.\n합성 목록과 착용 변화를 확인하세요.'];
+    if(event==='fusion'&&action==='back')return ['장비 합성 완료!','결과를 확인한 뒤 장비 창 위에서\n지령 보상을 받아요.'];
+    if(action==='archiveFight')return ['장경각 첫 도전','금빛 비급을 1번부터 순서대로 누르고\n수호령을 처치하세요.'];
+    if(action==='applyPairGear')return ['같은 문양 두 부위','표시된 장비를 함께 착용해요.\n기존 장비는 가방에 남아요.'];
+    if(action==='keepPairGear')return ['세트 효과 비교','바뀌는 효과를 살펴보세요.\n지금 장비를 유지해도 지령이 완료돼요.'];
+    if(action==='roll')return ['돌파 옵션 한 번 변경','잠그지 않은 줄만 바뀌어요.\n이번 변경은 '+optionFee(p)+'냥이에요.'];
+    if(action==='lock')return [optionGrade(p,i)+'급 '+powerNames[i]+' 잠금','다음 변경에도 이 줄은 유지돼요.\n잠금 하나당 변경 비용이 20냥 늘어요.'];
+    if(action==='boss')return ['두목전 피해 비교','보스전을 눌러 두 편성의 피해량과\n무공별 기여도를 비교해 보세요.'];
+    if(event==='bossTest'&&action==='close')return ['보스전 비교 완료','시험 편성은 수련장에서만 써요.\n실전 편성은 그대로예요.'];
+  }
   const part=forgeTarget(p,job);
   const stat=powerNames[job.slot??0];
   const trial=trials[event];
@@ -982,6 +1017,9 @@ export function createOnboarding(view,p,state,stopInput){
        e.target.closest('#summonLevel,#summonSettings,.shopTools [data-menu]'))return;
     if(hand.classList.contains('onRequest')){
       if(e.type!=='click'||target.contains(e.target))return;
+      // The next-stat shortcut and its node select the very same attribute.
+      const menu=target.dataset.menu;
+      if(menu?.startsWith('attribute:')&&e.target.closest('button')?.dataset.menu===menu)return;
       if(e.target.closest('.touchPoint')){
         e.stopImmediatePropagation();e.preventDefault();target.click();return;
       }
@@ -1036,7 +1074,7 @@ export function createOnboarding(view,p,state,stopInput){
     return rect;
   }
   function explain(job,frame,scale,x,y,w,h,above,point){
-    const key=target.id||target.dataset.menu||target.dataset.pane||target.dataset.do;
+    const key=target.id||target.dataset.menu||target.dataset.pane||target.dataset.do||target.dataset.hall;
     const [heading,message,next]=guideCopy(p,job,key);
     gate.hidden=!next;
     if(next&&gate.textContent!==next)gate.textContent=next;
@@ -1067,7 +1105,7 @@ export function createOnboarding(view,p,state,stopInput){
     if(!canExplain)capRequested=false;
     if(!active||(!p.showHints&&!capRequested)){requested=0;hint.hidden=true;stop();return}
     const job=mainJob(p),dialog=view.querySelector('.itemVeil');
-    const guideFinish=job.fundTraining||job.retryGate||job.towerLesson||job.finalBoss||job.attribute!=null||job.promotion||job.towerFloor===17||job.towerFloor===19||(job.practice&&[90,91].includes(p.activities.journey?.goal));
+    const guideFinish=job.discovery||job.fundTraining||job.retryGate||job.towerLesson||job.finalBoss||job.attribute!=null||job.promotion||job.towerFloor===17||job.towerFloor===19||(job.practice&&[90,91].includes(p.activities.journey?.goal));
     if(!modal||requested!==job.n||(job.count>=job.goal&&!guideFinish))requested=0;
     const waiting=p.showHints&&job.event==='level'&&job.count<job.goal&&p.xp<levelXP(p)&&route.hidden;
     hint.hidden=!waiting;

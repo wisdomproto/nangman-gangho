@@ -1,6 +1,17 @@
 // Render policy only. Combat, timers, targeting and loot always use the same ticks.
 export const restDelay=60_000;
 const frame=1000/30;
+// The background strip under an open menu does not need high-refresh
+// presentation. Inputs, previews, simulation and the timing gauge are separate.
+export function menuPacer(){
+  let next=0;
+  return (now,browsing)=>{
+    if(!browsing){next=0;return true}
+    if(now+1<next)return false;
+    next=next&&now-next<frame?next+frame:now+frame;
+    return true;
+  };
+}
 export function huntPacer(){
   let lastInput=null,next=0,saving=false;
   function wake(now){

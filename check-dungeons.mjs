@@ -256,6 +256,19 @@ test('Archive grades get harder and each pays once regardless of chosen book or 
   assert.equal(awardManual(p,run,false,today+86400000),0);
 });
 
+test('a later dungeon order can be paid directly on the matching floor',()=>{
+  const {p,screen,runs,ui}=board();
+  p.step=14;
+  p.activities.best.gold=1;
+  p.activities.journey={event:'gold',cursor:10,goal:2,stones:500};
+  ui.command('trial:gold');
+  ui.result(runs.at(-1),{counters:2,vault:{hp:2,max:3}},'12.0');
+  assert.match(screen.html,/data-do="claimOrder:[0-9]+:gold"/);
+  ui.command('trial:gold');
+  ui.result(runs.at(-1),{counters:2,vault:{hp:2,max:3}},'12.0');
+  assert.doesNotMatch(screen.html,/claimOrder:/);
+});
+
 test('only the first matching dungeon victory offers the order payout',()=>{
   for(const [step,kind] of [[4,'gold'],[6,'xp'],[8,'chase'],[10,'mine']]){
     const {p,screen,runs,ui}=board();

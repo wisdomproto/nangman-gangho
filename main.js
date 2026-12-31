@@ -32,11 +32,11 @@ import {threat,onBeat,windowSeconds,counters,opening,exposure,counterRatio} from
 import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
 import {friends,ranks,save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,reward,menuAlerts,fee} from './progress.js';
 import {createScreenWake} from './screen-wake.js';
-import {prologue} from './cinema.js';
+import {prologue,prepareOpening,chapterFilm} from './cinema.js';
 import {createGifts} from './gift-ui.js';
 import {setupFeedback} from './feedback.js';
 import {unlockedSheets,sharedArt,dungeonArt,releaseOtherMaps,trimHuntAssets} from './field-memory.js';
-import {huntPacer} from './field-performance.js';
+import {huntPacer,menuPacer} from './field-performance.js';
 import {fieldResolution,fieldPixels} from './field-resolution.js';
 import {returnToField} from './gifts.js';
 import {adSource} from './rewarded.js';
@@ -77,6 +77,7 @@ import {hasTranscendence} from './transcend.js';
 import {motionIcon,mountIcons,paintIcons} from './transcendent-icons.js';
 import {mountFlames,paintFlames} from './link-flame.js';
 import {activePairs,pairs,pairBadge} from './links.js';
+import {learned} from './field-lessons.js';
 import {trainingHall} from './training-ui.js';
 import {fortuneMenu} from './fortune-ui.js';
 import {nextFortune,hasFortune} from './fortunes.js';
@@ -100,7 +101,9 @@ const tactics=tacticsMenu({view,p,battle:()=>battle,save,refresh,sound,onPlans()
   if(modal==='book'||modal==='gear')menus.redraw();
   if(modal==='endless')endlessBoard();
 }});
-const hall=trainingHall({p,show,content,sound,field:()=>battle.loadout,silence:silenceArts,say,back:()=>menus.home('book')});
+const hall=trainingHall({p,show,content,sound,finishLesson:()=>{
+  if(!p.activities.learned?.bossTest){learned(p,'bossTest');save(p);refresh()}
+},field:()=>battle.loadout,silence:silenceArts,say,back:()=>menus.home('book')});
 $('openHall').onclick=()=>{
   if(modal!=='book'||panel.dataset.page!=='library')return;
   sound('ui');hall.open();
@@ -210,7 +213,7 @@ async function toggleFullscreen(){
 // Keep combat on its fixed clock. A portrait menu covers the lower battlefield
 // completely, so allocate and draw only the exposed strip plus its round corners.
 let fieldHeight=0,layoutDirty=true,fieldWidth=0,cssW,cssH,tier=0;
-const sampleField=fieldResolution(),pacer=huntPacer();
+const sampleField=fieldResolution(),pacer=huntPacer(),menuFrame=menuPacer();
 function resumeDetail(){
   pacer.wake(performance.now());
   if($('auto').classList.contains('saving'))$('auto').classList.remove('saving');
@@ -305,11 +308,11 @@ function teachField(job,canLevel){
   setHidden($('summonTools'),!ui.summon&&!menus.summoning);
   setHidden($('challenge'),!ui.challenge);
   const receipt=$('settle');
-  const done=inlineClaim(p,job,modal)&&['char','library','armory'].includes(panel.dataset.page);
+  const done=inlineClaim(p,job,modal)&&['char','library','armory','friend'].includes(panel.dataset.page);
   setHidden(receipt,!done);
   if(done){
     write(receipt,'지령 '+job.n+' 완료 · 보상 받기 ›');
-    receipt.dataset.order=String(job.n);
+    if(receipt.dataset.order!==String(job.n))receipt.dataset.order=String(job.n);
   }
   const cue=$('lessonCue');
   setHidden(cue,!ui.cue);
@@ -915,7 +918,10 @@ function stopInput(){
   keys.clear();pointer=null;$('stick').style.display='none';
   if(battle)battle.input={x:0,y:0};
 }
+let stopChapter;
+function clearChapter(){stopChapter?.();stopChapter=null}
 function show(mode,title,body,canClose=true){
+  clearChapter();
   if(modal==='sparring')hall.stop();
   raidRequest++;
   const list=mode===modal&&content.querySelector('.activityList');
@@ -932,6 +938,7 @@ function show(mode,title,body,canClose=true){
   }
 }
 function close(){
+  clearChapter();
   if(modal==='sparring')hall.stop();
   raidRequest++;
   if(modal==='defeat'){
@@ -1138,10 +1145,11 @@ function journal(){
 }
 function read(i){
   const a=acts[i],before=p.won||i<Math.floor(p.step/10);
+  const actions=foot(action('journal','목록')+action('replayChapter:'+i,'장면 다시 보기','green'));
   if(p.round>=2)return show('journal',invasionTitle+' · '+a.name,
     hint(a.boss+'의 '+invasionClue(i))+hint(invasionPrize(i))+
-    hint('철갑은 초반 피해를 줄이고, 질풍은 빠르게 돌진해요. 혈독의 공격은 범위가 넓어요.')+foot(action('journal','목록')));
-  show('journal',a.name+' · '+a.title,[a.start,...(before||p.step%10>=5?[a.clue]:[]),...(before?[a.end]:[])].map(s=>'<p class="hint">'+s+'</p>').join('')+foot(action('journal','목록')));
+    hint('철갑은 초반 피해를 줄이고, 질풍은 빠르게 돌진해요. 혈독의 공격은 범위가 넓어요.')+actions);
+  show('journal',a.name+' · '+a.title,[a.start,...(before||p.step%10>=5?[a.clue]:[]),...(before?[a.end]:[])].map(s=>'<p class="hint">'+s+'</p>').join('')+actions);
 }
 let storyCountdown=0;
 function scene(title,who,message,button,fn,extra='',loot=null,automatic=false){
@@ -1166,17 +1174,31 @@ function invasionPrize(map){
   const artifact=p.round===2&&talismans.find(v=>v.gate===110+10*map);
   return '5관과 10관을 깨면 각성석을 얻어요.'+(artifact?' 10관에서 법보 '+artifact.name+'도 얻어요.':'');
 }
+function chapterScene(map,automatic,nextScene,replay=false){
+  const act=acts[map];
+  const revenge=p.round>=2;
+  const intro=map===0?'마교의 검은 불씨가 꺼진 줄 알았는데, 쓰러진 두목들이 다시 일어났다. ':act.name+'에 검은 안개가 내렸다. ';
+  const title=revenge?invasionTitle+' · '+(map+1)+'장':'제'+(map+1)+'장 · '+act.title;
+  const text=revenge?intro+act.boss+'의 '+invasionClue(map):act.start;
+  storyCountdown=automatic?7:0;
+  afterScene=nextScene;
+  show('story',title,'<div class="chapterFilm'+(revenge?' invasion':'')+'">'+
+    '<canvas aria-hidden="true"></canvas><div class="chapterMark"><small>제 '+(map+1)+' 장</small>'+
+    '<strong>'+act.name+'</strong><span>'+(revenge?invasions[map][0]:act.title)+'</span></div>'+
+    '<div class="chapterCue"><p>'+text+'</p>'+(revenge?'<small>'+invasionPrize(map)+'</small>':'')+
+    foot((automatic?action('pauseChain','연속 도전 중지'):'')+
+      action('advance',replay?'강호록으로':act.name+' 입장'+(automatic?' · 7초':''),'green'))+'</div></div>',false);
+  stopChapter=chapterFilm(content.querySelector('canvas'),p,map,motionPreference.matches,sound);
+  content.querySelector('[data-do="advance"]').focus({preventScroll:true});
+}
 function introduce(automatic=false,present){
   const {act,map,stage}=battle.info;
   if(stage===1&&!p.read.includes(map)){
-    const revenge=p.round>=2;
-    const intro=map===0?'마교의 검은 불씨가 꺼진 줄 알았는데, 쓰러진 두목들이 다시 일어났다. ':act.name+'에 검은 안개가 내렸다. ';
-    scene(revenge?invasionTitle+' · '+(map+1)+'장':'제'+(map+1)+'장 · '+act.title,'강호록',
-      revenge?intro+act.boss+'의 '+invasionClue(map):act.start,act.name+' 입장',()=>{
+    chapterScene(map,automatic,()=>{
       p.read.push(map);save(p);
       if(automatic&&p.continuous)challenge(true);
       else{close();present?.()}
-    },revenge?invasionPrize(map):'',null,automatic);
+    });
   }else if(automatic&&p.continuous)challenge(true);
   else{close();if(present)present();else say(act.name+' · '+stage+'관',1)}
 }
@@ -1209,6 +1231,8 @@ function crossGate(arrive,fast=false){
     releaseOtherMaps(stageOf(p).map);
   }).catch(()=>say('전장 그림을 불러오지 못해 기본 모습으로 진행해요.'));
   close();
+  // An unread chapter has a full-screen arrival of its own.
+  if(info.stage===1&&!p.read.includes(info.map)){arrive();return}
   passage={info,arrive,reduced,start:performance.now(),duration:reduced?490:info.stage===1?1900:fast?1020:1480};
   $('battle').inert=$('system').inert=true;
   gateButton.hidden=false;
@@ -1447,7 +1471,7 @@ function next(){
     show('victory',(map+1)+'-'+stage+' 관문 돌파',
       `<div class="finishTime">${time}<small>초</small></div>`+
       hint(`${act.name} · ${battle.kills}명 처치`)+rewardCards(loot)+(unlocks?hint(unlocks):'')+
-      (order&&introductory(p)?'<div class="foot otherGate">'+action('challenge','다음 관 도전 ›')+'</div>':
+      (order&&p.showHints?'<div class="foot otherGate">'+action('challenge','다음 관 도전 ›')+'</div>':
         foot(action('field','기본 전장')+action('challenge','다음 관 도전',order?'':'green'))),false);
   }
   if(modal==='victory'||modal==='story'){
@@ -1461,7 +1485,7 @@ function next(){
     }
     if(order){
       const footer=content.querySelector('.foot');
-      if(modal==='story'&&p.showHints&&p.round===1&&clearedNow<=10)footer.classList.add('otherGate');
+      if(modal==='story'&&p.showHints&&p.round===1)footer.classList.add('otherGate');
       footer.insertAdjacentHTML('beforebegin',orderButton(order));
     }
     tactics.attach();
@@ -1712,6 +1736,9 @@ function command(key){
     case 'map':openMap();break;
     case 'journal':journal();break;
     case 'read':read(i);break;
+    case 'replayChapter':
+      if(modal==='journal'&&acts[i]&&(p.won||i<=Math.floor(p.step/10)))chapterScene(i,false,()=>read(i),true);
+      break;
     case 'dress':case 'ride':wardrobe(op,!!modal&&['dress','ride'].includes(modal));break;
     case 'look':
       if(modal!=='ride'||!steeds[i])return;
@@ -1772,7 +1799,11 @@ $('settle').onclick=()=>{
   if(!inlineClaim(p,job,modal)||$('settle').dataset.order!==String(job.n)||view.querySelector('.itemVeil'))return;
   events.claimMain(present=>{
     const next=mainJob(p);
-    if(orderSections[next.event]===modal&&next.count<next.goal)followGuide();
+    if(orderSections[next.event]===modal&&next.count<next.goal){
+      // A new action on the same screen has no field tap to start its hint.
+      onboarding.request(next);
+      followGuide();
+    }
     else close();
     present();
   });
@@ -1844,6 +1875,11 @@ function followGuide(route){
     if(mission&&job.slot!=null&&p.coins<fee(p,job.slot)&&canCollect(p.huntLoot))return openChest();
     return menus.home('character');
   }
+  if(route==='companion'||route==='pairGear')return menus.home('gear',route);
+  if(route==='fusion'){menus.home('gear');return menus.command('merge')}
+  if(route==='archiveBook')return events.command('archive:0:'+job.art);
+  if(route==='reroll'||route==='protect'){menus.home('character');return menus.command('char:2')}
+  if(route==='bossTest')return hall.open(null,null,true);
   if(route==='bossSet'||route==='bossPair')return menus.home(route==='bossSet'?'gear':'book',route);
   if(route==='towerWeapon')return menus.home('gear','towerWeapon');
   if(route==='gear')return menus.home('gear');
@@ -2057,7 +2093,8 @@ function loop(now){
     // A high-refresh display can fire more callbacks than there are game ticks.
     // A skipped presentation never skips simulation ticks, saves or rewards.
     // Render the opening frame even if a raid began during this very tick.
-    const updateField=pacer.saving?present||battle.hunt?.event||battle.trance?.active:advanced;
+    const updateField=pacer.saving?present||battle.hunt?.event||battle.trance?.active:
+      advanced&&menuFrame(now,browsing&&!battle.lane);
     if(updateField||layoutDirty||battle!==drawn||battle.info!==lastStage){
       battle.renderTier=tier;
       battle.resting=pacer.saving;
@@ -2098,7 +2135,10 @@ async function enter(fitting=false){
   }
   const current=appearance(p),skin=skins[current.skin].id,forms=formSheets(current.skin);
   const list=fitting?[...skins.map(s=>s.id),'mounts',...aspectArt]:ready?forms:[skin,...battleArt.filter(sharedArt),...forms,'passgate','arena-arts','expedition-items'];
-  if(!fitting&&new URLSearchParams(location.search).has('intro'))list.push(foeSheet(0));
+  const replay=new URLSearchParams(location.search).has('intro');
+  const opening=replay||(!p.introSeen&&!p.read.includes(0)&&!p.step&&!p.kills&&!motionPreference.matches);
+  if(!fitting&&replay)list.push(foeSheet(0));
+  if(!fitting&&opening)prepareOpening();
   if(!fitting)list.push(stageOf(p).act.map,foeSheet(stageOf(p).map),foeArt(stageOf(p).map),'defeat',tranceSheet(p.path));
   if(!ready||list.some(key=>!atlas[key])){
     const label=fitting?'의상 준비 중':'전장 준비 중';
@@ -2151,11 +2191,11 @@ async function enter(fitting=false){
     $('system').hidden=$('welcome').inert=false;
   }
   if(fitting)return wardrobe('dress');
-  const replay=new URLSearchParams(location.search).has('intro');
-  if(replay||(!p.introSeen&&!p.read.includes(0)&&!p.step&&!p.kills&&!motionPreference.matches)){
+  if(opening){
     modal='prologue';$('system').inert=cover.inert=true;
     prologue(view,p,sound,()=>{
       modal='';$('system').inert=cover.inert=false;
+      if(p.step||p.read.includes(0))releaseArt(['chronicle-0']);
       p.introSeen=true;save(p);start();
     });
   }else start();

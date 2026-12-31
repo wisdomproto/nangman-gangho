@@ -193,13 +193,13 @@ export function castArt(g,id,target){
       wave,trail:[],lastSample:g.time,dir:angle(from,to),...opts});
     curve(f,to,g.time,seconds,opts.bend||0);return f;
   };
-  const path=(from,to,width,hitSet,extra)=>{
+  const path=(from,to,width,hitSet,extra,contact=strike)=>{
     const x=to.x-from.x,y=to.y-from.y,q=x*x+y*y||1;
     for(const e of g.mobs){
       if(e.hp<=0||hitSet.has(e))continue;
       const k=unit(((e.x-from.x)*x+(e.y-from.y)*y)/q);
       if(Math.hypot(e.x-from.x-k*x,e.y-from.y-k*y)<=width+e.r*.42){
-        hitSet.add(e);strike(e,from,{dir:angle(from,to),...extra});
+        hitSet.add(e);contact(e,from,{dir:angle(from,to),...extra});
       }
     }
   };
@@ -207,6 +207,37 @@ export function castArt(g,id,target){
     const hit=new Set();
     return fly(from,to,seconds,width*2.6,{bend,onMove:(a,b)=>path(a,b,width,hit),onLand:after});
   };
+  // The paired art shares the actual dash, invulnerability window and
+  // returning contact line with 섬전보. Its sword hits have a separate bank.
+  function flashStep(start,p,a,paired=false){
+    const dest=offset(start,a,distance(start,p)+(paired?83:55));
+    g.contain(dest);
+    const span=.15,heading=angle(start,dest),reach=distance(start,dest);
+    h.dash={...start,a:heading,at:g.time,span,reach,pierce:true};
+    h.guard=Math.max(h.guard,g.time+span+.09);
+    show(start,reach,.42,{id:52,flashStep:true,dir:heading,span,skin:g.p.skin,ride:g.p.ride});
+    const seen=new Set(),width=techniques[52].radius;
+    const contact=paired?(e,origin,params)=>{
+      const factor=params.echo&&seen.has(e)?1.5:1;
+      g.damage(e,base*.34*factor,52,{origin,...params,glance:true,link:act.link.name});
+    }:strike;
+    let prev=start;
+    for(let i=1;i<=6;i++)later(i*span/6,()=>{
+      if(act.cancelled||h.dash?.manual)return;
+      const q=offset(start,heading,reach*(1-(1-i/6)**2));
+      path(prev,q,width,seen,{},contact);prev=q;
+    });
+    later(paired?.25:.22,()=>{
+      if(act.cancelled)return;
+      const back=new Set(),travel=.17;
+      show(dest,reach,.39,{id:52,flashStep:true,echo:true,dir:heading+Math.PI,span:travel});
+      let tail=dest;
+      for(let i=1;i<=8;i++)later(i*travel/8,()=>{
+        const q=offset(dest,heading+Math.PI,reach*i/8);
+        path(tail,q,width,back,{echo:true,last:true},contact);tail=q;
+      });
+    });
+  }
   const pulses=(count,period,fn)=>{
     fn(0);
     for(let i=1;i<count;i++)later(i*period,()=>fn(i));
@@ -331,13 +362,21 @@ export function castArt(g,id,target){
         }
         break;
       }
-      case 24:
-        pulses(2,.17,j=>{
-          g.beat(act,j,a);
+      case 24:{
+        const length=act.link?195:r;
+        if(act.link)flashStep(start,p,a,true);
+        const cut=j=>{
+          const face=act.link&&j?angle(h,p):a;
+          if(act.link&&j&&!act.cancelled&&!h.dash?.manual)h.angle=face;
+          g.beat(act,j,face);
           const b=a+(j?-1:1)*.76;
-          show(p,2*r,.35,{dir:b,sequence:j});
-          path(offset(p,b,-r),offset(p,b,r),66,new Set(),{index:j});
-        });break;
+          show(p,2*length,.35,{dir:b,sequence:j});
+          path(offset(p,b,-length),offset(p,b,length),66,new Set(),{index:j});
+        };
+        if(act.link){later(.075,()=>cut(0));later(.245,()=>cut(1))}
+        else pulses(2,.17,cut);
+        break;
+      }
       case 25:{
         const period=(art.span-.36)/2;
         const center=point(p);
@@ -632,31 +671,9 @@ export function castArt(g,id,target){
         erupt(g,start,a,art,strike,later,act.form,enemy);
         if(act.transcendent)crush(g,act,start,base);
         break;
-      case 52:{
-        const dest=offset(start,a,distance(start,p)+55);
-        g.contain(dest);
-        const span=.15,heading=angle(start,dest),reach=distance(start,dest);
-        h.dash={...start,a:heading,at:g.time,span,reach};
-        h.guard=Math.max(h.guard,g.time+span+.09);
-        show(start,reach,.42,{flashStep:true,dir:heading,span,skin:g.p.skin,ride:g.p.ride});
-        const seen=new Set();
-        let prev=start;
-        for(let i=1;i<=6;i++)later(i*span/6,()=>{
-          const q=offset(start,heading,reach*(1-(1-i/6)**2));
-          path(prev,q,r,seen);prev=q;
-        });
-        // Sweep back from the landing point. Each leg can hit a victim once.
-        later(.22,()=>{
-          const back=new Set(),travel=.17;
-          show(dest,reach,.39,{flashStep:true,echo:true,dir:heading+Math.PI,span:travel});
-          let tail=dest;
-          for(let i=1;i<=8;i++)later(i*travel/8,()=>{
-            const q=offset(dest,heading+Math.PI,reach*i/8);
-            path(tail,q,r,back,{echo:true,last:true});tail=q;
-          });
-        });
+      case 52:
+        flashStep(start,p,a);
         break;
-      }
       case 53:{
         const vertices=[];
         pulses(art.hits,.309,j=>{

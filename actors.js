@@ -1,5 +1,6 @@
 import {appearance,greatRealm} from './attire.js';
-import {dressCel} from './attire-art.js';
+import {temperedCel} from './temper.js';
+import {dressCel,punches} from './attire-art.js';
 import {drawForm,formSheets} from './forms.js';
 import {frames} from './frames.js';
 import {skins,heroHeight} from './codex.js';
@@ -23,7 +24,7 @@ const pending=new Map();
 // The first frame that uses a sprite can otherwise decode the entire WebP
 // synchronously, even after HTMLImageElement.decode(). Keep this list to
 // the hot paths for clothing, hit feedback, pose changes and field waves.
-const hotSheets=new Set(['young','lord','jade','gauntlets','dragon-palm','vestments','mantles','silk-flame',
+const hotSheets=new Set(['temper-steel','temper-wave','chain-storm','chain-cinder','young','lord','jade','gauntlets','dragon-palm','vestments','mantles','silk-flame',
   'badges','edge-flow','hand-forms','omens','raid-waves','fall-bursts','wind-kick','impact-bloom','impact-wisp']);
 async function readSprite(key){
   if((hotSheets.has(key)||/^(trance|field|rare|pose|slam|point|stomp|foes|foe-arts)-/.test(key))&&
@@ -108,7 +109,8 @@ export function rider(c,who,ride,time,angle,stride=0,moving=false,motion=null,qu
   let frame=ride===4&&moving?[1,2,3,2][Math.floor(cycle*4)]:0;
   const tilt=motion?.tilt??(moving ? .05*Math.sin(phase*2) : .018*Math.sin(time*4));
   const size=ride===4?heroHeight:56;
-  const paint=dressCel(c,atlas,look,quiet?0:Math.max(time,0),quiet?0:cycle,moving&&!quiet,motion,direction,size);
+  const cloth=dressCel(c,atlas,look,quiet?0:Math.max(time,0),quiet?0:cycle,moving&&!quiet,motion,direction,size);
+  const paint=temperedCel(c,atlas,who,skin,cloth,punches,Math.max(0,time),size,quiet);
   if(motion?.sheet){
     const scale=size/heroHeight;
     c.save();c.translate(x+(motion.x||0)*scale,base+(motion.y||0)*scale);
@@ -132,7 +134,7 @@ export function avatar(canvas,who,ride,time=0,kind='full',direction=Math.PI/4,au
     const k=Math.min(w/128,h/130);
     c.scale(k,k);c.translate(0,ride===4?35:48);shadow(c,0,2,32);
     if(aura)aura(c,false);
-    rider(c,look,ride,time,direction);
+    rider(c,who,ride,time,direction);
     if(aura)aura(c,true);
   }else{
     const k=Math.min(w,h)/100;c.scale(k,k);
@@ -142,7 +144,7 @@ export function avatar(canvas,who,ride,time=0,kind='full',direction=Math.PI/4,au
       cell(c,stepSheet(look),2,0,0,size-43,size,1,0,dressCel(c,atlas,look,0,0,false,null,2,size,true));
     }else{
       c.translate(0,39);c.scale(1.03,1.03);
-      rider(c,look,4,time,Math.PI/4);
+      rider(c,who,4,time,Math.PI/4);
     }
   }
   c.restore();

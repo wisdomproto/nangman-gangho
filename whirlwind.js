@@ -70,6 +70,9 @@ function strand(c,src,clock,lean,front,index,opacity){
 
 function drawWind(c,f,t,front,reduced,decal,sheet){
   if(f.done)return;
+  // A fire reaction takes over the moving column, including its contact
+  // centre. Keep the orbiting swords (painted separately) visible.
+  if(t<f.flameUntil)return;
   if(f.swordStorm)return drawSwordGale(c,f,t,front,reduced,decal,sheet);
   const age=t-f.at,clock=age*(reduced?.46:1);
   const rise=1-(1-unit(age/.21))**3,exit=ease(unit((age-f.travel-startDelay)/.27));

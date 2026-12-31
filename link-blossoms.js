@@ -125,7 +125,7 @@ export function blossomPunch(c,f,u,decal,quiet){
 }
 
 export function petals(c,f,u,quiet){
-  const last=f.index===2,w=f.size,fade=unit((1-u)*3.3);
+  const last=f.index===4,w=f.size,fade=unit((1-u)*3.3);
   c.translate(0,-24);
   glow(c,'rose',0,0,w*1.52,w*1.42,fade);
   if(last){

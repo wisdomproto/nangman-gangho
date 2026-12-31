@@ -1,3 +1,4 @@
+import {growthSheets} from './field-memory.js';
 import {aspectArt} from './attire.js';
 import {ascents,hasTranscendence} from './transcend.js';
 import {prepareAscent} from './transcendent-art.js';
@@ -10,7 +11,7 @@ import {blinkId,seekerId,techniques,sunStats,isSupport} from './codex.js';
 import {artScale} from './masters.js';
 import {seeking,sheets,spiritSheet} from './technique-effects.js';
 
-export const battleArt=['fall-bursts',...aspectArt,...impactArt,'frost-wing','silk-bell','sword-dance','ink-blades','tiger-leap','wingbeats','twin-spirits','body-arts','young','jade','lord','mounts','foes','cast','objects','badges','vault','arsenal','navigation','courtyard','groundA','groundB','groundC','forces','gold-dragon','dragon-hunt','dragon-palm','dragon-burst','nine-suns','solar-burst','hostile','night','snowgate','summit','bamboo','tales','fort','horizons','highways','ultimates','omens','ascension','meridians','impacts','resonance','qi','blink','seeker','slam-peak','fissure','glacier','thunder','sword-aura','whirlwind','wind-core','wind-kick','meridian-rays','prism',spiritSheet,...sheets];
+export const battleArt=[...growthSheets,'fall-bursts',...aspectArt,...impactArt,'frost-wing','silk-bell','sword-dance','ink-blades','tiger-leap','wingbeats','twin-spirits','body-arts','young','jade','lord','mounts','foes','cast','objects','badges','vault','arsenal','navigation','courtyard','groundA','groundB','groundC','forces','gold-dragon','dragon-hunt','dragon-palm','dragon-burst','nine-suns','solar-burst','hostile','night','snowgate','summit','bamboo','tales','fort','horizons','highways','ultimates','omens','ascension','meridians','impacts','resonance','qi','blink','seeker','slam-peak','fissure','glacier','thunder','sword-aura','whirlwind','wind-core','wind-kick','meridian-rays','prism',spiritSheet,...sheets];
 
 // Run actual attacks in a private sparring match. Its experience, loot, skill
 // timers and opponents never enter the saved campaign.
@@ -101,7 +102,7 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false,mode){
   let elapsed=0,remaining=0;
   function reset(){
     Object.assign(h,start,{angle:dir+turn,hp:g.status.max,state:null,dash:null,guard:0,counter:null,combo:null});
-    g.fx=[];g.tickets=[];g.mobs=[];g.hold=0;h.shieldUntil=0;g.state='fight';g.cooldown=Infinity;
+    g.fx=[];g.tickets=[];g.mobs=[];g.reactionReady={};h.followThrough=null;g.hold=0;h.shieldUntil=0;g.state='fight';g.cooldown=Infinity;
     for(const [ox,oy] of boss?[[0,0]]:offsets){
       const x=(sun?0:dx)+ox,y=(sun?0:dy)+oy;
       const e=g.spawn({x:start.x+x*cos-y*sin,y:start.y+x*sin+y*cos},boss?3:id===4?2:0,boss,5);
@@ -165,7 +166,7 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false,mode){
   }
   reset();
   const art=techniques[id];
-  const linger=id===3?2.45:id===44?2.65:[37,45,49,50].includes(id)?art.span+1.86:1.8;
+  const linger=joined?.id===36?3.38:id===3?2.45:id===44?2.65:[37,45,49,50].includes(id)?art.span+1.86:1.8;
   const cycle=box.solo?art.wind+(id===blinkId?.91:id===34?.86:id===54?art.span:art.hold||.34)+.14:
     Math.max(ascended||comparing?ascents[id]?.cycle||0:0,linger,(art.span||0)+art.wind+.52);
   function play(dt){

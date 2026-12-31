@@ -110,6 +110,16 @@
     "bytes": 695474,
     "sha256": "b3689ecbcb676149015a4f3109bb64eeb6eb49c334a3c622c0279ed6afd71936"
   },
+  "chain-cinder.webp": {
+    "bytes": 518702,
+    "sha256": "4fa58d87a6cbda2bd49fc55f0834a692a32fcfdf7660a9fca70d9656654fe38f",
+    "versioned": true
+  },
+  "chain-storm.webp": {
+    "bytes": 652568,
+    "sha256": "9b282ea0f4fa4c61bea3cbb5a16db44acd45009bdc0496ed1f7fbb07d116faea",
+    "versioned": true
+  },
   "chief-a.webp": {
     "bytes": 782742,
     "sha256": "537e0837b54d70e5ed2f95793677e72ba53f9fc56aceab9e105458cdaade7631",
@@ -1263,6 +1273,16 @@
   "tales.webp": {
     "bytes": 411580,
     "sha256": "f98dac53ee48b7bf5e06b2f4a705a4f870198d42a5c2a12472f94beaf170d8c9"
+  },
+  "temper-steel.webp": {
+    "bytes": 207070,
+    "sha256": "968d6855997ecdd64e63951505213246c725d2d730c939cdbd56d3977550a81a",
+    "versioned": true
+  },
+  "temper-wave.webp": {
+    "bytes": 522836,
+    "sha256": "5108d71fc6d438316025cbb96413f674a7d903a8894083e1ab010f3760eb5257",
+    "versioned": true
   },
   "thunder.webp": {
     "bytes": 151666,

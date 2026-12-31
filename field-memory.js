@@ -1,4 +1,6 @@
 import {atlas,releaseArt} from './actors.js';
+import {edgeTier} from './temper.js';
+import {chainSheets} from './resonance.js';
 import {acts,skins} from './codex.js';
 import {formSheets} from './forms.js';
 import {foeSheet} from './foes.js';
@@ -11,7 +13,20 @@ import {trimAscents} from './transcendent-art.js';
 
 // Night is also used by the endless arena and its live menu illustration.
 const backdrops=new Set(acts.map(a=>a.map).filter(name=>name!=='night'));
-export const sharedArt=key=>!backdrops.has(key);
+// A fresh run needs none of these high-resolution atlases. Warm them
+// once at the forge/lesson that enables them, before the next combat.
+export const growthSheets=['temper-steel','temper-wave','chain-storm','chain-cinder'];
+export function unlockedSheets(p){
+  const sheets=new Set(chainSheets(p));
+  for(const index of [0,4,5]){
+    const n=edgeTier(p.forge?.[index]);
+    if(!n)continue;
+    sheets.add('temper-steel');
+    sheets.add(n===4?'chain-cinder':'temper-wave');
+  }
+  return [...sheets];
+}
+export const sharedArt=key=>!backdrops.has(key)&&!growthSheets.includes(key);
 export function dungeonArt(kind){
   if(kind==='archive')return [foeSheet(1),foeArt(1)];
   return [...raidFiles(kind),kind==='chase'||kind==='mine'?'expeditions':'arenas'];

@@ -34,7 +34,7 @@ import {createScreenWake} from './screen-wake.js';
 import {prologue} from './cinema.js';
 import {createGifts} from './gift-ui.js';
 import {setupFeedback} from './feedback.js';
-import {sharedArt,dungeonArt,releaseOtherMaps,trimHuntAssets} from './field-memory.js';
+import {unlockedSheets,sharedArt,dungeonArt,releaseOtherMaps,trimHuntAssets} from './field-memory.js';
 import {huntPacer} from './field-performance.js';
 import {fieldResolution,fieldPixels} from './field-resolution.js';
 import {returnToField} from './gifts.js';
@@ -307,8 +307,13 @@ function markGrowth(){
   $('shop').classList.toggle('notify',flags.shop);
   markQuests();
 }
+function warmGrowth(){
+  const missing=unlockedSheets(p).filter(key=>!atlas[key]);
+  if(missing.length)loadArt(missing).catch(()=>{}); // Retry on the next loadout refresh.
+}
 function refresh(){
   if(!ready)return;
+  warmGrowth();
   avatar($('face'),p,p.ride,0,'face');
   battle?.refresh();
   if(battle){hud();markGrowth()}
@@ -477,7 +482,7 @@ function orderSpells(){
     el.querySelector('.pic').className=b?'pic glyph g'+b.icon:'pic blankIcon';
     el.querySelector('.caption').textContent=pair?.name??b?.name??'';
   });
-  if(changed){mountIcons($('skills'));mountFlames($('skills'));equipHD(deck(battle.loadout).slice(0,count),battle.loadout.transcended,battle.links)}
+  if(changed){warmGrowth();mountIcons($('skills'));mountFlames($('skills'));equipHD(deck(battle.loadout).slice(0,count),battle.loadout.transcended,battle.links)}
 }
 function meterHud(g){
   const rail=$('timingRail'),a=g.arena;
@@ -2041,6 +2046,7 @@ async function enter(fitting=false){
   const loading=$('loading'),error=$('loadError');
   if(battle||modal||(!loading.hidden&&error.hidden))return;
   // Fullscreen and audio both need the original tap, before any network wait.
+  warmGrowth();
   if(!fitting){
     if(touchScreen&&!triedImmersive&&!installed&&!expanded())void toggleFullscreen();
     lockPortrait();

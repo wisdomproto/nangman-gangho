@@ -19,6 +19,8 @@ import {pairs,activePairs,pairBadge,pairLevel,newPair,unlocked,changePair,mainta
 import {talismans,wearTalisman,ownsTalisman} from './invasion.js';
 import {canTemper,temperArt,tempered,temperCost,awakened,canAwaken,awakeningLevel,combatLevel,books,techniques,steeds,isSupport,seekerId,fingerRay,sixSwords,sunStats} from './codex.js';
 import {artRole,specialty,studyPaths,schoolNames,artScale,artRate} from './masters.js';
+import {temperHint} from './temper.js';
+import {reactionInfo} from './resonance.js';
 import {statusText} from './elements.js';
 import {mainJob,dungeon} from './economy.js';
 import {growthCap,growthRate,growthNames,growthBonus,growthState,investGrowth,advanceGrowth,refundGrowth,characterAlerts} from './progress.js';
@@ -1068,6 +1070,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       action=go('breakForge',(stage+1)+'단계 돌파',true,'notify');
     }else{
       detail=head(name+' +'+l+' / '+cap,worn?'장착 중':name+' 장착 시 적용')+
+        (s===0?line('무기 외형',temperHint(l)):'')+
         line(gearNames[s],'+'+forgeValue(p,slot)+'%'+(limit?'':'　→　<b>+'+forgeValue(p,slot,l+1)+'%</b>'))+
         (limit?note(max?'최고 레벨에 도달했어요.':'다른 부위를 강화해 다음 단계로 돌파하세요.'):
           line('성공 확률 <b>'+chance+'%</b>',p.miss[slot]>=3?'이번 강화 확정 성공':'연속 실패 '+p.miss[slot]+' / 3'));
@@ -1355,6 +1358,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       (i>=18||i===4?line('준비 '+a.wind+'초 · 연출 약 '+a.span+'초',i===30?'최대 '+a.hits+'발':'사거리 '+a.range):'')+
       `<p>${formNote(i,form,a)}${sun?' (최대 '+sun.heal+' 회복)':''}</p>`+
       (statusText(i)?`<div class="condition">${statusText(i)}</div>`:'')+
+      (reactionInfo(i)?`<div class="condition">연계 · ${reactionInfo(i)}</div>`:'')+
       (isSupport(i)?note((is?'지속 효과 적용 중':'편성 시 지속 효과')+' · '+passives[i-5]+' 자동 사용을 꺼도 편성 중에는 유지돼요.'):'')+lesson);
     const payment=cost?`<div class="artCost${ready?'':' lack'}">${cost}</div>`:'';
     screen('book',level?'무공 관리':'무공 습득',top,manual,payment+row(actions),'singleArt');

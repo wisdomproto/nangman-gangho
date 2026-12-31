@@ -20,7 +20,7 @@ function piece(c,pic,path,row,x,y,w,angle=0,anchor=.5,opacity=1){
 
 // Per-fist anchors in the original pose rectangle. Entries are in profile,
 // front, rear quarter, rear, front quarter order for each punch.
-const punches={
+export const punches={
   30:[55,66,67,66],40:[47,64,66,64],50:[71,58],60:[71,56],110:[49,68,67,68],
   31:[86,64,41,72],41:[44,63,66,71],51:[85,54,35,71],61:[79,52,39,71],111:[73,69,43,71],
   74:[49,65,64,65],84:[44,62,60,62],94:[70,58],124:[49,65,64,65],

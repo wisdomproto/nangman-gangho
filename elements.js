@@ -1,8 +1,8 @@
 // Elemental state is local to each spawned enemy. These are Gangho tuning
 // values, independent of the source game's internal units and resistances.
-const fire=new Set([3,37,44,45,49,50]);
+export const fire=new Set([3,37,44,45,49,50]);
 export const electric=new Set([32,42,52,53]);
-const frost=new Map([[27,.78],[43,.66]]);
+export const frost=new Map([[27,.78],[43,.66]]);
 export function hitMark(id){
   return fire.has(id)?'火':electric.has(id)?'雷':frost.has(id)?'氷':'';
 }

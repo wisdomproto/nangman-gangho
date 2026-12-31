@@ -1,3 +1,5 @@
+import {drawChain,forgedArc} from './chain-art.js';
+import {weaponTier} from './temper.js';
 import {detailLevel,limits,simplifyEffects,skipped} from './field-performance.js';
 import {flight} from './falls.js';
 import {rareWarning,rareFx} from './rare-art.js';
@@ -379,7 +381,7 @@ function hero(c,g,lights,visibility=0,solo=false){
   const flash=unit((h.hurt-t)/.12)*((g.boss?.chief||g.boss?.master)?.51:1);
   const draw=ctx=>{
     ctx.translate(pose.dx,0);ctx.rotate(pose.tilt);ctx.scale(1+pose.squeeze,1-pose.squeeze);
-    rider(ctx,g.demoLook??g.p,g.p.ride,t,face,h.stride,h.moving,m,g.reducedMotion);
+    rider(ctx,g.demoLook??g.loadout??g.p,g.p.ride,t,face,h.stride,h.moving,m,g.reducedMotion);
   };
   const air=pose.up+(m?.air||0);
   if(visibility){
@@ -514,7 +516,7 @@ function foe(c,e,t,lights){
 }
 // The bright crest occupies the right third of the four blue frames. Keep that
 // crest on the target's torso, including when the hero is riding above the ground.
-function swordArc(c,origin,ride,dir,tx,ty,age,basic=false){
+function swordArc(c,origin,ride,dir,tx,ty,age,basic=false,tier=0,quiet=false){
   const pre=age<0,reach=pre?unit(1+age/.11):1;
   if(reach<=0)return;
   const u=unit(age/(basic?.225:.285)),fade=1-unit((u-.43)/.57);
@@ -536,7 +538,8 @@ function swordArc(c,origin,ride,dir,tx,ty,age,basic=false){
   c.translate(travel,0);
   c.rotate((len<24?dir-face:0)+(pre?-.64*(1-reach):.48*ease(u)));
   const w=span*(.56+.44*reach+.12*u),h=(.74*span+31)*(.48+.52*reach);
-  decal(c,-.33*w,0,w,h,'forces',4,0,frame,fade*reach);
+  if(tier&&atlas[tier===4?'chain-cinder':'temper-wave'])forgedArc(c,tier,w,h,pre?.19*a:.19+u*.81,quiet,reach);
+  else decal(c,-.33*w,0,w,h,'forces',4,0,frame,fade*reach);
   c.restore();
 }
 // The charge and the projectile share the same emitter for every facing
@@ -1131,19 +1134,30 @@ function drawFx(c,f,t,g){
   if(f.type==='intruderEnd')return drawAfterglow(c,f,t,g.reducedMotion,decal);
   if(f.type==='charge'&&f.action){
     const v=f.action.target;
-    if(v)swordArc(c,g.hero,g.p.ride,f.action.a,v.x,v.y-strikeHeight(v),a-f.duration);
+    if(v)swordArc(c,g.hero,g.p.ride,f.action.a,v.x,v.y-strikeHeight(v),a-f.duration,false,weaponTier(g.loadout??g.p),g.reducedMotion||g.visualLevel>=2);
     return;
   }
   if(f.type==='cut'&&f.endX!==undefined){
     if(!f.power&&(g.p.path===2||g.p.path===3)){
       const fist=g.p.path===2;
       burstArt(c,fist?'fire':'violet',f.endX,f.endY-f.lift,fist?79:88,unit(a/.225),.9);
-    }else swordArc(c,f,f.ride,f.dir,f.endX,f.endY-f.lift,a,!f.power);
+      const n=weaponTier(g.loadout??g.p);
+      if(n){
+        c.save();c.translate(f.endX,f.endY-f.lift);c.rotate(f.dir);
+        forgedArc(c,n,79,87,u,g.reducedMotion||g.visualLevel>=2);
+        c.restore();
+      }
+    }else swordArc(c,f,f.ride,f.dir,f.endX,f.endY-f.lift,a,!f.power,weaponTier(g.loadout??g.p),g.reducedMotion||g.visualLevel>=2);
     return;
   }
   const stamp=(row,w,h,frame,x=0,y=0,alpha=fade)=>decal(c,x,y,w,h,'forces',4,row,frame,alpha);
   c.save();c.translate(f.x,f.y);
   switch(f.type){
+    case 'chainArt':drawChain(c,f,u,g.reducedMotion||g.visualLevel>=2,lettering);break;
+    case 'edgeFlare':
+      c.translate(0,-f.lift);c.rotate(f.dir);c.translate(62+u*28,0);
+      forgedArc(c,f.tier,117,132,u,g.reducedMotion||g.visualLevel>=2,.9);
+      break;
     case 'rareStrike':case 'rareBreak':case 'rarePrize':
       rareFx(c,f,u,f.kind==='gold'&&(coin||prepareCoin()));break;
     case 'fieldImpact':fieldImpact(c,f,u);break;
@@ -1405,7 +1419,21 @@ function drawFx(c,f,t,g){
       break;
     case 'crush':
       hammerFist(c,f.size,1,u,g.reducedMotion);break;
-    case 'taiji':swordWheel(c,f,u,g.reducedMotion);break;
+    case 'taiji':{
+      const n=weaponTier(g.loadout??g.p);
+      if(!n||!atlas[n===4?'chain-cinder':'temper-wave']){swordWheel(c,f,u,g.reducedMotion);break}
+      c.translate(0,-24);c.rotate(f.dir);
+      const quiet=g.reducedMotion||g.visualLevel>=2;
+      for(let j=0;j<2;j++){
+        const k=unit((u-j*.083)*1.1);
+        if(k>0){
+          c.save();c.rotate((k-.5)*2.3+j*Math.PI);
+          forgedArc(c,n,f.size*.72,f.size*.69,k,quiet);
+          c.restore();
+        }
+      }
+      break;
+    }
     case 'inkCut':nineBlades(c,f,u,g.reducedMotion);break;
     case 'thunderCage':thunderCage(c,f,a,g.reducedMotion);break;
     case 'twinHit':twinImpact(c,f,u,g.reducedMotion);break;
@@ -1982,7 +2010,9 @@ export function paint(canvas,map,g,w,h,view=null){
   const jumping=g.hero.state?.id===44||!!g.lane?.riposte;
   const breathing=g.pet?.play?.id===5&&!g.preview;
   const focus=!!trance||crowdAtHero(g,queue);
-  const front=focus||jumping||!!g.endless;
+  const stroke=g.hero.state??g.hero.followThrough;
+  const crossing=stroke?.id===24&&stroke.link&&!stroke.cancelled&&t<stroke.at+stroke.wind+.63;
+  const front=focus||jumping||!!g.endless||crossing;
   const crowd=g.hunt&&!g.preview&&queue.length>=24&&atlas[foeSheet(g.info.map)];
   // During a raid the expanding wave already lights the whole ground.
   // Avoid composing a second rim mask on every rank-and-file spectator.
@@ -2032,7 +2062,7 @@ export function paint(canvas,map,g,w,h,view=null){
       drawWind(c,f,t,true,g.reducedMotion||!!f.swordStorm&&g.visualLevel>=2,decal,lit.whirlwind.sheet);
       if(f.swords)windBlades(c,f,t,true,decal,g.reducedMotion||g.visualLevel>=2);
     }
-    else if(f.type!=='dragon'&&!f.under&&!['name','text','danger','fade','ashes','contact','gather','blink','mist','finisher'].includes(f.type))drawFx(c,f,t,g);
+    else if(f.type!=='dragon'&&!f.under&&!['name','text','danger','fade','ashes','contact','gather','blink','mist','finisher','chainArt'].includes(f.type))drawFx(c,f,t,g);
   }
   for(const f of g.fx)if(f.type==='gather'&&!behindHero(f))drawFx(c,f,t,g);
   for(const f of g.fx)if(f.type==='contact'&&canSee(f))nearbyEffect(c,g,f,focus);
@@ -2040,6 +2070,7 @@ export function paint(canvas,map,g,w,h,view=null){
     drawWave(c,g,incident.wave);
     for(const f of g.fx)if(f.front)drawFx(c,f,t,g);
   }
+  for(const f of g.fx)if(f.type==='chainArt')drawFx(c,f,t,g);
   if(trance)drawTrance(c,g);
   for(const f of g.fx)if(f.type==='finisher')finishingBlow(c,f,unit((t-f.at)/f.duration));
   if(g.pet&&!g.preview)drawCompanion(c,g,lettering);

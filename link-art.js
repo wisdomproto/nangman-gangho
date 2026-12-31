@@ -53,24 +53,19 @@ export function solarMantle(c,f,pose,fade,decal,quiet,front){
   }
 }
 function sun(c,f,u,decal,quiet){
-  // A three-body collapse ends precisely on the delayed solar contact.
-  const k=unit(u*f.duration/.095),age=unit((u*f.duration-.095)/(f.duration-.095)),out=unit((1-u)*2.72);
-  c.translate(0,-36);
-  if(k<1)for(let j=0;j<3;j++){
-    const a=j*tau/3+f.dir+k*1.28,d=120*(1-k*k);
-    const x=d*Math.cos(a),y=d*Math.sin(a);
-    lance(c,'lava',x,y,a+Math.PI-.65,141,54,k);
-    decal(c,x,y,78,78,'nine-suns',4,0,k*3,k);
+  const t=u*f.duration,k=unit(t/f.delay),age=unit((t-f.delay)/.42),out=unit((1-u)*3.1);
+  c.translate(0,-26);
+  if(k<1){
+    const x=(f.start.x-f.x)*(1-k),y=(f.start.y-f.y)*(1-k)-Math.sin(k*Math.PI)*32;
+    lance(c,'lava',x,y,f.dir,88,37,k);
+    decal(c,x,y,66,66,'nine-suns',4,0,k*3,unit(k*4));
+    return;
   }
-  if(k<1)return;
-  const w=154+241*ease(age*1.52);
-  glow(c,'lava',0,0,w*1.14,w,out);
+  const w=143+104*ease(age*1.73);
+  glow(c,'lava',0,0,w,w*.92,out*.7);
   decal(c,0,0,w,w,'solar-burst',4,0,age*15,out);
-  c.save();c.rotate(.66*age);
-  decal(c,0,0,w*.89,w*.89,'nine-suns',4,2,age*3,out);
-  c.restore();
-  if(age<.54)star(c,'amber',0,0,311,unit(1-age/.54),f.dir,.44);
-  if(!quiet)spray(c,'amber',0,0,219,age,19,f.dir);
+  if(age<.47)star(c,'amber',0,0,181,unit(1-age/.47),f.dir,.44);
+  if(!quiet)spray(c,'amber',0,0,113,age,7,f.dir);
 }
 // A running fracture joins the six chains of contact points. The leading
 // edge reaches each target when that wave of damage actually resolves.

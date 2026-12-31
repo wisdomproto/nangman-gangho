@@ -1,3 +1,4 @@
+import {bladeSpeed} from './links.js';
 import {clamp,ease,tau,glow,star,lance,spray,wake} from './link-strokes.js';
 import {burstArt,frames} from './impact-art.js';
 import {trail} from './opening-arts.js';
@@ -135,15 +136,20 @@ export function bladePose(j,age,period,dir){
   return {x:p.x+entry*53*Math.cos(a),y:p.y-4-entry*(59-24*p.depth),depth:p.depth,angle,
     width:(80+18*p.depth+18*crest+height*18)*(.8+.2*Math.abs(p.depth))};
 }
-export function releasedBlade(j,age,period,dir,radius,u){
+export function releasedBlade(j,age,period,dir,radius,u,aim=null){
   const p=bladePose(j,age,period,dir);
   if(u<=0)return p;
   const before=bladePose(j,age-.025,period,dir);
-  const a=j*tau/8+age*7.8+1.94+.27*Math.sin(dir),k=clamp(u*(1.23+.06*(j%3))),v=1-k;
-  const x=radius*Math.cos(a),y=radius*Math.sin(a);
-  // Keep the original velocity for the first few frames before turning out.
-  return {x:p.x*v**3+3*k*v*v*(p.x+4*(p.x-before.x))+k*k*(3*v*.73+k)*x,
-    y:p.y*v**3+3*k*v*v*(p.y+4*(p.y-before.y))+k*k*(3*v*.73+k)*y,
+  const radial=j*tau/8+age*7.8+1.94+.27*Math.sin(dir);
+  const k=clamp(u*bladeSpeed(j)),v=1-k;
+  const x=aim?.x??radius*Math.cos(radial),y=aim?.y??radius*Math.sin(radial);
+  // Leave the funnel in eight distinct directions before turning towards
+  // the marked bodies. Even a single boss sees a fan close in around them.
+  const bow=aim?radius*.69*Math.sin(Math.PI*k)**2:0;
+  const bendX=bow*Math.cos(radial),bendY=bow*Math.sin(radial);
+  const a=aim?Math.atan2(y-p.y-radius*Math.sin(radial),x-p.x-radius*Math.cos(radial)):radial;
+  return {x:p.x*v**3+3*k*v*v*(p.x+4*(p.x-before.x))+k*k*(3*v*.73+k)*x+bendX,
+    y:p.y*v**3+3*k*v*v*(p.y+4*(p.y-before.y))+k*k*(3*v*.73+k)*y+bendY,
     width:p.width+(105-p.width)*k,depth:p.depth,
     angle:p.angle+Math.atan2(Math.sin(a-p.angle),Math.cos(a-p.angle))*k*k*(3-2*k)};
 }
@@ -172,11 +178,13 @@ export function windBlades(c,f,t,front,decal,quiet){
 export function releaseBlades(c,f,u,decal,quiet){
   const fade=clamp((1-u)*2.5);
   for(let j=0;j<8;j++){
+    const intensity=f.aims?.[j]?clamp((1-u*bladeSpeed(j))*5+1):fade;
+    if(!intensity)continue;
     const path=k=>k<0?bladePose(j,f.age+k*f.duration,f.period,f.dir):
-      releasedBlade(j,f.age,f.period,f.dir,f.radius,k);
+      releasedBlade(j,f.age,f.period,f.dir,f.radius,k,f.aims?.[j]);
     const p=path(u);
-    if(!quiet)wake(c,'amber',k=>path(u-(1-k)*.32),1,0,14,fade,9);
-    sword(c,p,f.age+f.duration*u+j*.22,fade*(1-(1-u)*.14*(1-p.depth)),decal,quiet);
+    if(!quiet)wake(c,'amber',k=>path(u-(1-k)*.32),1,0,14,intensity,9);
+    sword(c,p,f.age+f.duration*u+j*.22,intensity*(1-(1-u)*.14*(1-p.depth)),decal,quiet);
   }
   burstArt(c,'gold',0,-35,314,u,fade);
   if(!quiet)spray(c,'amber',0,-53,f.radius,u,14,f.dir);

@@ -31,6 +31,8 @@ import {castRays,linearTarget,stepRay} from './rays.js';
 import {acts,awakened,arts,books,sunHits,sunStats,techniques,dashId,enemies,blinkId,seekerId} from './codex.js';
 import {launchBlades,guideBlade} from './seeker.js';
 import {startBlink,stepBlink} from './blink.js';
+import {weaponTier} from './temper.js';
+import {resonate} from './resonance.js';
 import {hitMark,onContact,shatter,updateElements} from './elements.js';
 import {castArt,stepArt,canPursue} from './technique-effects.js';
 import {artScale,specialty,tier} from './masters.js';
@@ -99,6 +101,7 @@ export class Battle{
     this.shake=0;this.hero.hurt=0;this.hero.state=null;this.hero.followThrough=null;this.hero.dash=null;this.hero.moving=false;
     this.hero.hp=this.status.max;
     this.hero.guard=this.time+.65;this.timer=this.time+.25;this.cooldown=this.time+.19;
+    this.reactionReady={};
     this.mobs=[];this.fx=[];this.tickets=[];this.haveBoss=false;this.boss=null;this.ally=false;this.second=false;
     this.trance=newTrance();
     this.kills=0;this.combo=0;this.sweep=null;this.xpBurst=null;this.nextEnemy=this.time+.45;
@@ -194,6 +197,12 @@ export class Battle{
     const transcendent=this.preview&&this.previewAscent!==undefined?
       this.previewAscent===id:hasTranscendence(this.loadout,id);
     const action=h.state={at,wind,id,a:dir,hold,target,link,scale:castScale(id,this.status.points,link),transcendent,form:artForm(this.loadout,id)};
+    if(id>0&&art?.category==='검법'){
+      const tier=weaponTier(this.loadout);
+      if(tier)this.event(wind,()=>{
+        if(!action.cancelled)this.visual('edgeFlare',h,.285,{tier,dir:action.a,lift:this.p.ride===4?24:50});
+      });
+    }
     if(link)this.visual('linkFocus',h,wind+(id===44?.88:.28),{action,under:true});
     if(link)this.event(wind,()=>{
       if(!action.cancelled)this.linkPulse={pair:link,at:this.time};
@@ -217,7 +226,7 @@ export class Battle{
       const star=awakened(this.p,id,tier(this.p,id))&&this.trial?.unawakened!==id?'✦ ':'';
       this.visual('name',h,Math.max(.74,wind+.34),{txt:(this.style?.repeating?'환술 · ':'')+(action.transcendent?'초월 · ':star)+(link?.name??title),action});
     }
-    this.cooldown=at+wind+Math.max(hold,delay);
+    this.cooldown=at+wind+Math.max(hold,delay,link&&id===24?.42:0);
     setCast(this,action);
     if(this.travel)travelCast(this,action);
     followArt(this,action);
@@ -344,7 +353,7 @@ export class Battle{
   }
   damage(e,power,type=0,impact=null){
     if(!e||e.hp<=0||this.time<e.seal)return;
-    const dot=impact?.periodic;
+    const dot=impact?.periodic,reaction=impact?.reaction;
     // Only hunting packs take the sweep bonus. Basic hits, practice targets,
     // gates and dungeon enemies keep their own damage rules.
     if(this.hunt&&e.home&&type>=0&&!dot)power*=2.2;
@@ -358,8 +367,8 @@ export class Battle{
     if(!dot&&this.trial?.kind==='career'&&this.trial.path===1&&techniques[type]?.category==='검법')power*=1.5;
     if(e.openUntil>this.time)power*=exposure;
     const fixed=impact?.surge&&e.guest==='raid'?e.hp:e.guest==='toad'?1:impact?.finishDamage??impact?.riposte;
-    const crit=!dot&&fixed==null&&(this.trial?.critRoll?.()??Math.random())<this.status.crit;
-    const shock=!dot&&e.shocked>this.time;
+    const crit=!dot&&!reaction&&fixed==null&&(this.trial?.critRoll?.()??Math.random())<this.status.crit;
+    const shock=!dot&&!reaction&&e.shocked>this.time;
     if(e.eliteKind===0&&e.hp>e.max*.6)power*=.55;
     if(this.p.round>=2&&!this.trial){
       if(this.p.talisman===1&&!e.boss)power*=1.18;
@@ -387,9 +396,13 @@ export class Battle{
     e.hp-=raw;e.hurt=this.time+.088;
     if(e.boss&&(fixed==null||this.lane?.poise?.reserve))chargeBreak(this,e,raw);
     if(e.camp)e.camp.awake=true;
-    if(!dot&&impact?.finishDamage==null){
+    if(!dot&&!reaction&&impact?.finishDamage==null){
       react(this,e,type,crit,impact,strikeHeight(e));
-      if(!impact?.iceBreak&&!impact?.discipline)onContact(this,e,impact?.element??type,power,impact?.link);
+      if(!impact?.iceBreak&&!impact?.discipline){
+        const id=impact?.element??type;
+        onContact(this,e,id,power,impact?.link);
+        if(id>=0&&impact?.setArt==null&&!impact?.partner)resonate(this,e,id,type,impact?.link);
+      }
       if(impact?.setArt==null&&!impact?.discipline&&!impact?.iceBreak)fistContact(this,e,crit);
       if(impact?.setArt==null&&impact?.credit!=='trance'){
         const lead=linkTags[impact?.link];
@@ -426,8 +439,8 @@ export class Battle{
         this.shake=7;
       }else if(!this.arena)this.notify(this.name+' 격노!',.9);
     }
-    if(this.travel&&impact?.setArt==null&&!impact?.partner)travelContact(this,e,type,power,impact);
-    if(this.outfit&&fixed==null)setContact(this,e,crit,impact);
+    if(this.travel&&!reaction&&impact?.setArt==null&&!impact?.partner)travelContact(this,e,type,power,impact);
+    if(this.outfit&&!reaction&&fixed==null)setContact(this,e,crit,impact);
     if(e.guest)guestHit(this,e);
     if(e.hp>0)return;
     if(e.boss)this.sound('bossDown');
@@ -531,7 +544,7 @@ export class Battle{
         });
       }else if(id===16){
         hero.guard=Math.max(hero.guard,this.time+.25);
-        hero.dash={x:hero.x,y:hero.y,at:this.time,a:dir,reach:Math.min(262,dist(hero,p)+32),kick:true};
+        hero.dash={x:hero.x,y:hero.y,at:this.time,a:dir,reach:Math.min(262,dist(hero,p)+32),kick:true,pierce:true};
         if(!action.link)this.visual('wind',hero,.3,{dir});
         const struck=new Set();
         for(let i=0;i<=9;i++)this.event(.025*i,()=>{
@@ -816,6 +829,8 @@ export class Battle{
         const j=grid&&n>=0?near[n]:n;
         if(j<0){
           if(this.hero.state?.leap&&!this.hero.state.landedAt)continue;
+          // A piercing step must pass through a body, not herd it past the second cut.
+          if(this.hero.dash?.pierce)continue;
           // Pass through the striker without dragging it across the road.
           if(this.lane?.dodge?.zone.boss===a||this.lane?.riposte?.boss===a)continue;
         }
@@ -931,6 +946,8 @@ export class Battle{
         stepRay(this,f,strikeHeight);
       }else if(f.type==='volley'||f.type==='whirlwind'){
         f.step(t);
+      }else if((f.type==='linkForm'||f.type==='linkFan')&&f.seek){
+        f.seek();
       }else if(f.type==='rite'){
         stepArt(this,f);
       }else if(f.type==='seeker'){

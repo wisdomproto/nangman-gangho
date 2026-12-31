@@ -63,7 +63,7 @@ for(const pair of pairs)test(pair.name+' changes real hits only when paired',()=
     assert.equal(impacts.length>0,enabled);
     assert.ok(impacts.every(([,id])=>id===pair.id));
     if(pair.id===2)assert.equal(new Set(hits.map(h=>h.e)).size,hits.length);
-    if(pair.id===44)for(const e of g.mobs)assert.ok(hits.filter(h=>h.e===e).length<=3);
+    if(pair.id===44)for(const e of g.mobs)assert.ok(hits.filter(h=>h.e===e).length<=5); // three fronts, one return, one final eruption
   }
 });
 function linkSequence(pair){
@@ -150,8 +150,8 @@ test('Wings bend from the shoulder outward and arc endpoints never move with the
 
 test('A combined attack owns one wind-up and only its own formation',()=>{
   const forms={
-    12:{leaf:3},14:{petals:3},16:{moon:2},17:{earth:6,breaker:1},22:{claw:3},
-    24:{spark:2,bolt:1},27:{wing:10},30:{sleet:4,ice:4},31:{needle:16,nova:1},36:{meteor:7,flare:7}
+    12:{leaf:3},14:{petals:5},16:{moon:2},17:{earth:6,breaker:1},22:{claw:3},
+    24:{spark:2,bolt:1},27:{wing:10},30:{sleet:5,ice:5},31:{needle:15,nova:1},36:{meteor:7,flare:7}
   };
   const finish={26:'linkIce',4:'linkSun',40:'linkFan',44:'linkRift',2:'linkArc'};
   for(const pair of pairs){

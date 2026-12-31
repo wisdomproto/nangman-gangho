@@ -68,7 +68,7 @@ export function phantom(c,f,u,decal,g,quiet){
 // Alternate silver-gold and crimson banks. A needle's point is on the
 // collision spiral. Only the back pitches as it plunges into the centre.
 export function silverNeedle(c,f,point,time,out,quiet){
-  const n=f.index%8,gold=f.index<8,tone=gold?'amber':'rose';
+  const n=f.index%5,gold=Math.floor(f.index/5)%2===0,tone=gold?'amber':'rose';
   const phase=2.4*n+(gold?0:1.71),u=unit(time);
   const tail=.22+.18*(1+Math.sin(phase+u*5))*.5;
   const p=point(u),prev=point(unit(u-.015));

@@ -100,7 +100,8 @@ const paint={
     const shine=37+32*sin(u*8);
     stroke(c,(t,r)=>[shine+r,34*(t-.5)],2.6,'#fffde9',1);
   },
-  spiritBlade(c,u){
+  windSword(c,u){paint.spiritBlade(c,u,true)},
+  spiritBlade(c,u,gilded=false){
     // Bevel, brass guard, rippling silk and an advancing glint. The nose
     // stays registered while the two loose cords respond to the flight.
     const phase=2*PI*u;
@@ -111,12 +112,12 @@ const paint={
     }
     for(const side of [-1,1]){
       const silk=(t,r)=>[-46-t*46,r+side*(6+t*10)+sin(t*5+phase)*t*15];
-      stroke(c,silk,5,'#134e96',.9);
-      stroke(c,silk,3,'#29e7fc',1);
+      stroke(c,silk,5,gilded?'#8d071d':'#134e96',.9);
+      stroke(c,silk,3,gilded?'#ff5725':'#29e7fc',1);
     }
-    metal('#102445',[[-57,-5],[-16,-8],[66,-7],[94,0],[66,7],[-16,8],[-57,5]]);
+    metal(gilded?'#482216':'#102445',[[-57,-5],[-16,-8],[66,-7],[94,0],[66,7],[-16,8],[-57,5]]);
     metal('#fafdff',[[-18,-6],[66,-5],[91,0],[-18,6]]);
-    metal('#29bfff',[[-18,0],[87,0],[66,5],[-18,6]]);
+    metal(gilded?'#ff9a00':'#29bfff',[[-18,0],[87,0],[66,5],[-18,6]]);
     metal('#ffe591',[[-51,-4],[-14,-4],[-14,4],[-51,4]]);
     for(let i=0;i<4;i++)metal('#5d3341',[[-49+7*i,-4],[-45+7*i,-4],[-42+7*i,4],[-46+7*i,4]]);
     for(const side of [-1,1]){
@@ -125,6 +126,12 @@ const paint={
       metal('#ffcb44',[[-22,0],[-24,-12],[-14,-19],[-18,-11],[-8,-4],[-10,0]]);
       metal('#fff7bc',[[-23,-9],[-20,-11],[-8,-4],[-11,-3]]);
       c.restore();
+    }
+    if(gilded){
+      metal('#da5904',[[-22,-2],[51,0],[-22,2]]);
+      metal('#592818',[[-29,0],[-18,-10],[-6,0],[-18,10]]);
+      metal('#ffb416',[[-25,0],[-18,-7],[-10,0],[-18,7]]);
+      metal('#fb3312',[[-21,0],[-18,-4],[-14,0],[-18,4]]);
     }
     const x=-12+84*u;
     stroke(c,(t,r)=>[x+r,42*(t-.5)],2.3,'white',sin(PI*u));

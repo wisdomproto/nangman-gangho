@@ -2,7 +2,7 @@ import {refract} from './transcendent-combat.js';
 import {iceBlast,thunderChain} from './links.js';
 import {techniques,sixSwords,fingerRay} from './codex.js';
 import {burstArt} from './impact-art.js';
-import {hdStream} from './hd-effects.js';
+import {frostRay,lightningRay} from './link-rays.js';
 import {drawPrism} from './prism.js';
 import {pointPose} from './forms.js';
 
@@ -61,6 +61,7 @@ function castRays(g,id,target){
     const tip=fingertip(dir,g.p.ride);
     const dx=h.x+tip.x-ray.x,dy=h.y+tip.y+lift-ray.y;
     action.releaseAt=g.time;
+    let preceding;
     const fire=index=>{
       if(!valid())return;
       const angle=ray.angle+spread(art,index),ux=Math.cos(angle),uy=Math.sin(angle);
@@ -70,8 +71,9 @@ function castRays(g,id,target){
       // The early colours linger until the fan opens. Hit timing still ends
       // at the advancing front, and the final ray keeps its original lifetime.
       const afterglow=(art.pulses-1-index)*art.interval*.82;
-      g.visual('beam',origin,art.life+afterglow,{id,dir,index,ray,wave,angle,ux,uy,view,link:action.link,
+      const beam=g.visual('beam',origin,art.life+afterglow,{id,dir,index,ray,wave,angle,ux,uy,view,link:action.link,
         speed:art.speed,width:art.width,power,front:0,hit:new Set()});
+      if(id===2&&action.link){beam.preceding=preceding;preceding=beam}
     };
     fire(0);
     if(action.transcendent)refract(g,action,ray,art,power);
@@ -93,7 +95,7 @@ function focusRay(g,f,next,strikeHeight){
       f.count++;
       const last=f.count===fingerRay.hits;
       g.damage(e,f.power,26,{link:f.link?.name,dir:f.angle,last});
-      if(last)g.visual('fingerBreak',e,.31,{lift:strikeHeight(e),dir:f.view.a,size:e.boss?282:203});
+      if(last)g.visual(f.link?'linkIce':'fingerBreak',e,f.link?.46:.31,{lift:strikeHeight(e),dir:f.view.a,size:e.boss?282:203,finish:true});
     }
     return;
   }
@@ -141,14 +143,11 @@ function drawRay(c,f,age,decal,reduced){
   c.translate(f.view.x,f.view.y);
   c.rotate(f.view.a);
   if(f.id===2){
-    drawPrism(c,f,age,decal,reduced);
-    if(f.link){
-      const length=f.front*f.view.scale,u=age/f.duration;
-      if(!hdStream(c,'jets',1,u,length*.5,0,length,100,1-u))
-        decal(c,0,0,length,100,'thunder',4,0,3*u,1-u,0);
-    }
+    drawPrism(c,f,age,decal,reduced||!!f.link);
+    if(f.link)lightningRay(c,f,age,decal,reduced);
     return;
   }
+  if(f.link)return frostRay(c,f,age,decal,reduced);
   const front=f.front*f.view.scale,k=age/f.duration;
   const fade=1-Math.min(1,Math.max(0,(k-.53)/.47));
   const reach=Math.min(1,f.front/f.ray.length);
@@ -159,8 +158,7 @@ function drawRay(c,f,age,decal,reduced){
   const core=(reduced?6:7.2+2*Math.sin(k*Math.PI))*(.58+.42*fade);
   decal(c,0,-height*.02,front,height,'meridian-rays',4,0,phase,fade,0);
   c.save();
-  if(f.link)decal(c,0,0,front,108,'glacier',4,2,phase,fade*.85,0);
-  c.globalAlpha=fade*.88;c.fillStyle=f.link?'#27dfff':'#fd178e';
+  c.globalAlpha=fade*.88;c.fillStyle='#fd178e';
   c.fillRect(0,-core*.9,front,core*1.8);
   c.globalAlpha=fade;c.fillStyle='#fff6ff';
   c.fillRect(0,-core*.5,front,core);

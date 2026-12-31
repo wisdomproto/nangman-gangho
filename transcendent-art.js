@@ -6,9 +6,9 @@ const smooth=t=>{const k=unit(t);return k*k*(3-2*k)};
 const tau=Math.PI*2;
 const sides=['','-frontangle','-side','-backangle','-back'];
 const sheets={2:'ascension-prism',3:'ascension-eclipse',4:'ascension-dragon',48:'ascension-blades',50:'transcendent-lord'};
-export function trimAscents(keep){
+export function trimAscents(keep,pairedLord=false){
   for(const [id,name] of Object.entries(sheets)){
-    if(!keep.includes(+id))releaseArt(sides.map(s=>name+s));
+    if(!keep.includes(+id))releaseArt(sides.slice(pairedLord&&+id===50?1:0).map(s=>name+s));
   }
 }
 export function prepareAscent(id,full=true){

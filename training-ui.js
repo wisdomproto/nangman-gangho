@@ -79,7 +79,7 @@ export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}
   }
   function stopWatch(){
     if(!match)return;
-    match=null;silence();equipHD(activeDeck(field()));
+    match=null;silence();equipHD(activeDeck(field()),field().transcended,activePairs(field()));
   }
   function stop(){
     revision++;
@@ -334,7 +334,7 @@ export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}
     if(match)silence();
     paused=false;carry=0;untilUpdate=0;
     match=trainingMatch(profile,selected,mode,(...cue)=>{if(rate<=1)sound(...cue)});
-    equipHD(activeDeck(player(selected)));
+    equipHD(activeDeck(player(selected)),player(selected).transcended,activePairs(player(selected)));
     if(profile.signature!=null)loadRival(profile.signature).then(prepareSpirits).catch(()=>{});
     host.innerHTML=`<div class="hallLine">${presets('view')}${tabs()}</div>
       <div class="hallStage"><canvas width="960" height="540" aria-label="${modesKo[mode]} ${column(selected)} 자동 전투"></canvas>

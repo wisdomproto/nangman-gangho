@@ -1,4 +1,5 @@
 import {radiusFactor,directFactor} from './awakening.js';
+import {solarMantle} from './link-art.js';
 import {solarBite} from './links.js';
 import {arts} from './codex.js';
 import {dragonPose,trackDragon,releaseTime} from './dragon-rig.js';
@@ -347,13 +348,7 @@ export function drawDragon(c,f,t,decal,art,sheet,reduced){
   if(flow>.01)decal(c,f.start.x-f.x,f.start.y-f.y,72,72,fx,4,0,2.94,flow*.9);
   c.save();
   c.translate(jaw.x-f.x,jaw.y-f.y);c.rotate(f.face);c.scale(1,f.mirror);
-  if(f.solar&&pose.step>2){
-    for(let j=0;j<spine.length;j+=reduced?9:4){
-      const pos=spine[j],w=size*(1-j/spine.length*.58);
-      decal(c,pos.x,pos.y,w*1.52,w*1.33,'fissure',4,1,(age*10+j*.31)%3,.84*stream);
-    }
-    decal(c,0,0,size*1.48,size*1.48,'nine-suns',4,2,(age*8)%3,stream);
-  }
+  if(f.solar&&pose.step>2)solarMantle(c,f,pose,stream,decal,reduced,false);
   if(!reduced&&pose.step>2){
     const mid=spine[Math.floor(spine.length*.54)];
     c.save();c.translate(mid.x,mid.y);c.rotate(mid.a*.55);
@@ -367,6 +362,7 @@ export function drawDragon(c,f,t,decal,art,sheet,reduced){
   drawSpine(c,art,pose,stream,decal,reduced);
   cel(c,sheet,skull,frame,size,pitch,fade);
   paw(c,sheet,pose,p,false,fade);
+  if(f.solar&&pose.step>2)solarMantle(c,f,pose,stream,decal,reduced,true);
   if(f.converge){
     if(!reduced)scaleLight(c,f,pose,stream,decal,true);
     const charge=smooth((p-.74)/.26),tone=pearlTone(f.wing);

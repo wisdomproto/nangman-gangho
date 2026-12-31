@@ -43,13 +43,78 @@ test('Only known partners in open slots on the current preset activate',()=>{
 for(const pair of pairs)test(pair.name+' changes real hits only when paired',()=>{
   for(const enabled of [false,true]){
     const {g,hits,advance}=scene(pair,enabled);
-    g.cast(pair.id,g.mobs[0]);g.cooldown=Infinity;advance(4.5);
+    g.cast(pair.id,g.mobs[0]);g.cooldown=Infinity;
+    assert.equal(g.fx.some(f=>f.type==='linkFocus'),enabled);
+    advance(4.5);
     assert.equal(hits.length>0,enabled);
     assert.equal(g.linkPulse?.pair,enabled?pair:undefined);
     if(pair.id===2)assert.equal(new Set(hits.map(h=>h.e)).size,hits.length);
     if(pair.id===44)for(const e of g.mobs)assert.ok(hits.filter(h=>h.e===e).length<=3);
   }
 });
+function linkSequence(pair){
+  const {g,advance}=scene(pair);
+  const effects=[],visual=g.visual.bind(g);
+  g.visual=(...args)=>{
+    const f=visual(...args);
+    effects.push(f);
+    return f;
+  };
+  g.cast(pair.id,g.mobs[0]);advance(4.5);
+  return effects;
+}
+
+test('A combined attack owns one wind-up and only its own formation',()=>{
+  const forms={
+    12:{leaf:3},14:{petals:3},16:{moon:2},17:{earth:6,breaker:1},22:{claw:3},
+    24:{spark:2,bolt:1},27:{wing:10},30:{sleet:4,ice:4},31:{needle:16,nova:1},36:{meteor:7,flare:7}
+  };
+  const finish={26:'linkIce',4:'linkSun',40:'linkFan',44:'linkRift',2:'linkArc'};
+  for(const pair of pairs){
+    const fx=linkSequence(pair),focus=fx.filter(f=>f.type==='linkFocus');
+    assert.equal(focus.length,1,pair.name);
+    assert.equal(focus[0].action.link,pair);
+    if(finish[pair.id]){
+      assert.ok(fx.some(f=>f.type===finish[pair.id]),pair.name);
+      continue;
+    }
+    const counts={};
+    for(const f of fx.filter(f=>f.type==='linkForm')){
+      assert.ok(f.paired);
+      counts[f.kind]=(counts[f.kind]||0)+1;
+      if(f.path){
+        assert.ok(f.flight>0&&f.flight<f.duration);
+        for(const t of [0,.5,1]){
+          const {x,y}=f.path(t);
+          assert.ok(Number.isFinite(x)&&Number.isFinite(y));
+        }
+      }
+    }
+    assert.deepEqual(counts,forms[pair.id],pair.name);
+  }
+});
+
+test('The orbit hands off once and all three rift waves join at the landing',()=>{
+  const fx=linkSequence(pairs.find(p=>p.id===40));
+  const wind=fx.find(f=>f.type==='whirlwind'),fans=fx.filter(f=>f.type==='linkFan');
+  assert.equal(fans.length,1);
+  assert.equal(wind.swords,false);
+  assert.equal(fans[0].age,fans[0].at-wind.at);
+  assert.equal(fans[0].period,wind.period);
+  const slam=linkSequence(pairs.find(p=>p.id===44));
+  const floor=slam.find(f=>f.type==='rite'&&f.ground);
+  let previous=Array(6).fill(floor);
+  for(let beat=0;beat<3;beat++){
+    const rifts=slam.filter(f=>f.type==='linkRift'&&f.beat===beat);
+    assert.equal(rifts.length,6);
+    rifts.forEach(({x,y,dx,dy,at},i)=>{
+      assert.ok(at>previous[i].at);
+      assert.ok(Math.hypot(x-dx-previous[i].x,y-dy-previous[i].y)<1e-6);
+    });
+    previous=rifts;
+  }
+});
+
 test('Shattering doubles the shard damage only once',()=>{
   const power=[false,true].map(frozen=>{
     const {g,hits,advance}=scene(pairs.find(q=>q.id===26));
@@ -61,6 +126,17 @@ test('Shattering doubles the shard damage only once',()=>{
   });
   assert.equal(power[1],2*power[0]);
 });
+test('The last short lightning arc finishes on the last hit even below the jump limit',()=>{
+  const {g,advance,hits}=scene(pairs.find(q=>q.id===2));
+  g.mobs.length=3;
+  thunderChain(g,g.mobs[0],100);
+  advance(.26);
+  const arcs=g.fx.filter(f=>f.type==='linkArc');
+  assert.equal(hits.length,2);
+  assert.deepEqual(arcs.map(f=>f.final),[false,true]);
+  assert.ok(arcs[1].stopAt>arcs[1].at);
+});
+
 test('A chain cannot jump into a later gate wave',()=>{
   const {g,hits,advance}=scene(pairs.find(q=>q.id===2));
   thunderChain(g,g.mobs[0],100);

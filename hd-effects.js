@@ -1,6 +1,10 @@
 import {atlas,loadArt,releaseArt,artUrl} from './actors.js';
 
 const packs={
+  pair12:['leaves','curve'],pair14:['petals','plum'],pair16:['sweep','curve'],pair17:['crater','vent'],
+  pair22:['talons'],pair24:['dash','bolt','jets'],pair27:['icebreak','sleet'],pair30:['sleet','icebreak'],
+  pair31:['shock'],pair36:['meteor','sunflare'],pair26:['sleet'],pair4:['sunwheel','sunflare'],
+  pair44:['vent'],pair2:['bolt','jets'],
   finish0:['sweep'],finish1:['ink0','sweep'],
   finish2:['crater','embers'],finish3:['bolt','blitz','nova'],
   ally1:['party-stream','curve','jade'],ally4:['party-stream','curve','petals','lotus'],
@@ -154,13 +158,20 @@ export function encounterHD(trial,g){
   scene=key;region=area;
   return refresh();
 }
-export function equipHD(ids,ascended=[]){
-  equipped=ids.concat(ids.filter(id=>ascended.includes(id)).map(id=>'ascent'+id));
-  return refresh();
+// The slam always faces the ground. Keep only the frontal sheet for this pair.
+function preparePairHD(slam){
+  const packs=refresh();
+  if(!slam||typeof Image==='undefined'||atlas['transcendent-lord'])return packs;
+  return Promise.all([packs,loadArt(['transcendent-lord']).catch(()=>{})]);
 }
-export function previewHD(id,ascended=false){
+export function equipHD(ids,ascended=[],links=[]){
+  equipped=ids.concat(ids.filter(id=>ascended.includes(id)).map(id=>'ascent'+id),links.map(q=>'pair'+q.id));
+  return preparePairHD(links.some(q=>q.id===44));
+}
+export function previewHD(id,ascended=false,pair=null){
   preview=ascended?[id,'ascent'+id]:[id];
-  return refresh();
+  if(pair)preview.push('pair'+pair.id);
+  return preparePairHD(pair?.id===44);
 }
 
 // Return false only for a cold or unavailable sheet. Keep the old art while decoding.

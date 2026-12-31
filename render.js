@@ -11,6 +11,7 @@ import {drawSetShot,drawSetBurst,setAura} from './set-art.js';
 import {duelPosition} from './duel.js';
 import {rivalSprite,rivalPose} from './rival-art.js';
 import {windBlades,drawLink} from './link-art.js';
+import {chargeLink,blossomPunch,pairRite,drawPairForm} from './link-forms.js';
 import {hd} from './hd-effects.js';
 import {drawSuns,gatherSuns} from './nine-suns.js';
 import {mantle,vulnerabilityFx} from './bounty-art.js';
@@ -20,6 +21,7 @@ import {prepareDragon,drawTwinMantle,drawDragon,gatherDragon,dragonContact,drago
 import {preparePrism,prismCharge,prismHit,paintShaft} from './prism.js';
 import {drawWind} from './whirlwind.js';
 import {fingertip,drawRay} from './rays.js';
+import {chargeRays} from './link-rays.js';
 import {handForm} from './forms.js';
 import {castMotion,riposteMotion} from './choreography.js';
 import {kneel} from './stances.js';
@@ -546,6 +548,7 @@ function gathering(c,f,t,g){
   const strength=unit(k*4)*(id===44?(action.landedAt?0:1):1-unit((u-.44)/.35));
   if(id===2||id===26){
     const tip=fingertip(dir,g.p.ride),dy=t-(action.releaseAt??action.at+action.wind);
+    if(action.link)return chargeRays(c,id,tip,k,dy,dir,decal,g.reducedMotion||g.visualLevel>=2);
     if(id===2)return prismCharge(c,tip,k,dy,decal,g.reducedMotion);
     const charge=unit((k-.59)/.41);
     const energy=charge*(1-unit((dy-.09)/.124));
@@ -820,8 +823,10 @@ function bodyArt(c,f,u,reduced){
   if(out)burstArt(c,f.last?'slash':'violet',0,0,size*.53,out);
   if(u>.17&&!reduced)scatter(c,'violet',size,unit((u-.17)/.83),.48);
 }
-function rite(c,f,age,u,reduced){
+function rite(c,f,age,u,g){
+  const reduced=g.reducedMotion;
   if(f.done)return;
+  if(f.paired&&pairRite(c,f,age,u,decal,reduced||g.visualLevel>=2))return;
   const {id,size,dir}=f,k=f.phase||0;
   if(id===44&&f.impact){
     // A brief white core precedes the radial fractures and rising debris.
@@ -1339,7 +1344,7 @@ function drawFx(c,f,t,g){
       if(e.hp>0)c.translate(e.x-f.x,e.y-f.y-recoilPose(e,t).up);
       c.translate(0,-f.lift);particle(c,'embers',f.size,u,.88);break;
     }
-    case 'rite':rite(c,f,a,u,g.reducedMotion);break;
+    case 'rite':rite(c,f,a,u,g);break;
     case 'gather':gathering(c,f,t,g);break;
     case 'blink':{
       if(!g.reducedMotion){
@@ -1404,13 +1409,21 @@ function drawFx(c,f,t,g){
       }
       break;
     }
-    case 'linkForm':case 'linkFan':case 'linkArc':case 'linkSun':case 'linkRift':case 'linkIce':drawLink(c,f,u,decal,g.reducedMotion);break;
-    case 'beam':drawRay(c,f,a,decal,g.reducedMotion);break;
+    case 'linkFocus':chargeLink(c,f,t,g,decal,g.reducedMotion||g.visualLevel>=2);break;
+    case 'linkForm':
+      if(f.paired)drawPairForm(c,f,u,decal,g,g.reducedMotion||g.visualLevel>=2);
+      else drawLink(c,f,u,decal,g.reducedMotion||g.visualLevel>=2);
+      break;
+    case 'linkFan':case 'linkArc':case 'linkSun':case 'linkRift':case 'linkIce':drawLink(c,f,u,decal,g.reducedMotion||g.visualLevel>=2);break;
+    case 'beam':drawRay(c,f,a,decal,g.reducedMotion||!!f.link&&g.visualLevel>=2);break;
     case 'sun':drawSuns(c,f,t,decal,g.reducedMotion);break;
     case 'dragonBurst':dragonBurst(c,f,u,decal);break;
     case 'dragonWave':dragonWave(c,f,u,decal,g.reducedMotion);break;
-    case 'dragon':drawDragon(c,f,t,decal,lit['gold-dragon'],lit['dragon-hunt'].sheet,g.reducedMotion);break;
-    case 'inner':innerArt(c,f,a,u,g,decal);break;
+    case 'dragon':drawDragon(c,f,t,decal,lit['gold-dragon'],lit['dragon-hunt'].sheet,g.reducedMotion||!!f.solar&&g.visualLevel>=2);break;
+    case 'inner':
+      if(f.paired)blossomPunch(c,f,u,decal,g.reducedMotion||g.visualLevel>=2);
+      else innerArt(c,f,a,u,g,decal);
+      break;
     case 'wind':
       c.translate(0,-22);c.rotate(f.dir);
       if(!g.reducedMotion)cutMotion(c,0,211,u,'#a1edff',true);
@@ -1445,6 +1458,7 @@ function drawFx(c,f,t,g){
       if(f.kind===4){dragonContact(c,f,u,decal);break}
       if(f.kind===2){prismHit(c,f,u,decal,g.reducedMotion);break}
       if(f.kind===26){
+        if(f.frost){burstArt(c,'ice',0,-f.lift,f.size*1.25,u);break}
         const w=f.size*1.56;
         decal(c,0,-f.lift,w,w,'meridian-rays',4,1,.81+u*2.25,fade);break;
       }
@@ -1900,7 +1914,7 @@ export function paint(canvas,map,g,w,h,view=null){
   if(incident?.warning)warning(c,incident.warning,t,g.reducedMotion);
   for(const f of g.fx){
     if(f.under&&!f.behindCaster)drawFx(c,f,t,g);
-    if(f.swords)windBlades(c,f,t,false,decal);
+    if(f.swords)windBlades(c,f,t,false,decal,g.reducedMotion||g.visualLevel>=2);
     if(f.type==='whirlwind')drawWind(c,f,t,false,g.reducedMotion,decal,lit.whirlwind.sheet);
   }
   refract(c,g,x,y,vw,vh);
@@ -2000,7 +2014,7 @@ export function paint(canvas,map,g,w,h,view=null){
     if((f.type==='coin'||f.type==='shatter')&&!canSee(f))continue;
     if(f.type==='whirlwind'){
       drawWind(c,f,t,true,g.reducedMotion,decal,lit.whirlwind.sheet);
-      if(f.swords)windBlades(c,f,t,true,decal);
+      if(f.swords)windBlades(c,f,t,true,decal,g.reducedMotion||g.visualLevel>=2);
     }
     else if(f.type!=='dragon'&&!f.under&&!['name','text','danger','fade','ashes','contact','gather','blink','mist','finisher'].includes(f.type))drawFx(c,f,t,g);
   }

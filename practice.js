@@ -18,10 +18,11 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false,mode){
   const data={...p,step:battle.info.map*10,owned:p.owned.slice(),auto:false};
   const comparing=mode==='transcend'||mode==='ordinary';
   const ascended=comparing?mode==='transcend':hasTranscendence(p,id);
-  previewHD(id,comparing||ascended);
+  const joined=mode==='link'?pairs.find(q=>q.id===id):null;
+  const pairArt=previewHD(id,comparing||ascended,joined);
   // Let a cold preview start on the actual first cel. The live battle
   // clock is independent, and optional artwork can never block the menu.
-  const loading=ascended?prepareAscent(id):null;
+  const loading=ascended?prepareAscent(id):joined?.id===44?pairArt:null;
   let waitUntil=loading?performance.now()+800:0;
   loading?.then(()=>{waitUntil=0});
   if(mode&&!comparing)data.damageNumbers=false;
@@ -31,7 +32,7 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false,mode){
     data.decks=[[id,...Array(7).fill(null)]];
   }
   const g=new Battle(data,undefined,sound),h=g.hero;
-  if(mode)g.setLinks(mode==='link'?pairs.filter(q=>q.id===id):[]);
+  if(mode)g.setLinks(joined?[joined]:[]);
   const ray=id===2||id===26,dragon=id===4,sun=id===3;
   const dir=[0,2,4,26,44,50].includes(id)?variant*Math.PI/4:0,distance=dragon?378:id===0?130:id>=12?Math.min(174,techniques[id].range-18):200;
   if(comparing)g.previewAscent=ascended?id:null;
@@ -82,12 +83,12 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false,mode){
       id===1?center.x-189:id===3||id===8||id===9?center.x:center.x-136,
     y:offset?center.y-Math.sin(dir)*offset:id===0||id===44?center.y-dy/2:center.y
   };
-  const framing=mode&&({16:632,17:710,24:760,27:1040,30:850,31:904,36:924})[id];
+  const framing=mode&&({12:632,14:590,16:710,17:776,22:730,24:783,27:1004,30:850,31:842,36:924,40:1020,44:1370})[id];
   const prismRoom=id===2&&(ascended||comparing);
   const size=prismRoom?950:framing?framing:sun?984:dragon?(boss?956:1066):ray?(id===2?894:698):id===41?862:id===54?782:id===28?799:id===40?794:id===50?1210:id===48?900:id===44?Math.max(822,434*el.width/el.height):id===53?991:id===51?946:id===1?895:id===49?977:id>=18?Math.max(homing?795:678,techniques[id].radius*2.67+102):id===0?574:[1,2,3,4].includes(id)?710:525;
   const vh=size*el.height/el.width;
-  const lift=framing?({17:73,24:67,27:10,30:86,31:12,36:88}[id]??30):dragon?27:sun?35:ray?25:id===44?75:id===41?114:id===40?78:id===48?112:id===53||id===51?69:id===blinkId||id===seekerId?29:42;
-  const box={slam:id===44,x:center.x-size/2+(id===54&&!battle.poseOnly?65:0),y:center.y-vh*.5-lift,vw:size,vh,solo:battle.poseOnly};
+  const lift=framing?({17:82,24:80,27:12,30:76,31:19,36:45,40:38,44:68}[id]??30):dragon?27:sun?35:ray?25:id===44?75:id===41?114:id===40?78:id===48?112:id===53||id===51?69:id===blinkId||id===seekerId?29:42;
+  const box={slam:id===44,x:center.x-size/2+(id===54&&!battle.poseOnly?65:framing&&id===40?64:0),y:center.y-vh*.5-lift,vw:size,vh,solo:battle.poseOnly};
   if(prismRoom){
     // A downward shot needs room above the shoulder for the whole wheel.
     box.y-=Math.sin(dir)*77;

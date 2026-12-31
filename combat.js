@@ -192,6 +192,7 @@ export class Battle{
     const transcendent=this.preview&&this.previewAscent!==undefined?
       this.previewAscent===id:hasTranscendence(this.loadout,id);
     const action=h.state={at,wind,id,a:dir,hold,target,link,scale:castScale(id,this.status.points,link),transcendent,form:artForm(this.loadout,id)};
+    if(link)this.visual('linkFocus',h,wind+(id===44?.88:.28),{action,under:true});
     if(link)this.event(wind,()=>{
       if(!action.cancelled)this.linkPulse={pair:link,at:this.time};
     });
@@ -482,7 +483,7 @@ export class Battle{
     const hero=this.hero,art=techniques[id],dir=angle(hero,target);
     const {power,wind,radius}=art;
     const action=this.stance(id,target,dir,wind,id===14?.32:.21);
-    if(id===17)this.visual('raiseFist',target,wind,{size:radius*2.2,target,action});
+    if(id===17&&!action.link)this.visual('raiseFist',target,wind,{size:radius*2.2,target,action});
     const force=power*action.scale;
     const strike=(p,r,last=true)=>this.mobs.forEach(e=>{
       if(dist(p,e)<=r+e.r*.55)this.damage(e,force,id,{link:action.link?.name,origin:p,dir,last});
@@ -495,7 +496,7 @@ export class Battle{
       this.sound('cast',id,dir);
       if(action.link)openingLink(this,action,{x:hero.x,y:hero.y},p,dir,force);
       if(id===12){
-        this.visual('sweep',hero,.295,{dir,size:radius,kind:id});
+        if(!action.link)this.visual('sweep',hero,.295,{dir,size:radius,kind:id});
         for(const e of this.mobs){
           if(dist(hero,e)<=radius+e.r&&Math.cos(angle(hero,e)-dir)>.31)this.damage(e,force,id,{link:action.link?.name,dir});
         }
@@ -510,7 +511,7 @@ export class Battle{
         for(let n=0;n<3;n++)this.event(.094*n,()=>{
           this.beat(action,n);
           if(target.hp>0&&dist(hero,target)<200){p.x=target.x;p.y=target.y}
-          this.visual('inner',around(p,dir+Math.PI/2,13*(n-1)),n===2?.29:.155,{row:1,length:dist(hero,p),size:[109,132,175][n],face,dir,kind:id,sequence:n});
+          this.visual('inner',around(p,dir+Math.PI/2,13*(n-1)),n===2?.29:.155,{row:1,length:dist(hero,p),size:[109,132,175][n],face,dir,kind:id,sequence:n,paired:!!action.link});
           strike(p,radius,n===2);
         });
       }else if(id===15){
@@ -524,16 +525,17 @@ export class Battle{
       }else if(id===16){
         hero.guard=Math.max(hero.guard,this.time+.25);
         hero.dash={x:hero.x,y:hero.y,at:this.time,a:dir,reach:Math.min(262,dist(hero,p)+32),kick:true};
-        this.visual('wind',hero,.3,{dir});
+        if(!action.link)this.visual('wind',hero,.3,{dir});
         const struck=new Set();
         for(let i=0;i<=9;i++)this.event(.025*i,()=>{
-          if(i%3===0)this.visual('sweep',hero,.19,{dir:dir-.3,size:radius});
+          if(!action.link&&i%3===0)this.visual('sweep',hero,.19,{dir:dir-.3,size:radius});
           for(const e of this.mobs)if(!struck.has(e)&&dist(e,hero)<=radius+e.r){
             this.damage(e,force,id,{link:action.link?.name,dir});struck.add(e);
           }
         });
       }else{
-        this.visual('crush',p,.49,{size:radius*2.2,dir});
+        if(action.link&&id===17)this.visual('linkForm',p,.46,{kind:'breaker',dir,size:radius*2,paired:true});
+        else this.visual('crush',p,.49,{size:radius*2.2,dir});
         strike(p,radius);
       }
     });

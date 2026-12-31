@@ -181,7 +181,7 @@ export function castArt(g,id,target){
   };
   const size=2*r+18;
   const show=(p,width=size,duration=.48,extra={})=>
-    g.visual('rite',p,duration,{id,size:width,dir,...extra});
+    g.visual('rite',p,duration,{id,size:width,dir,paired:!!act.link,...extra});
   // Centre the hit on the bright frame. Independent outer fragments coast
   // beyond that instant, even after the target has disappeared.
   const burst=(p,width=size,duration=.55,extra={})=>{
@@ -598,7 +598,7 @@ export function castArt(g,id,target){
         const stars=[[-.86,-.39],[-.59,-.58],[-.31,-.42],[0,-.14],[.68,-.28],[.76,.36],[.13,.48]]
           .map(([x,y])=>({x:r*x,y:r*y}));
         const period=(art.span-.42)/6;
-        show(p,r*2.5,1.44,{stars,period,under:true});
+        show(p,r*2.5,1.44,{stars,period,under:!act.link});
         pulses(7,period,j=>{
           const last=j===6,q={x:p.x+stars[j].x,y:p.y+stars[j].y};
           if(act.link)starFall(g,q,base,last,j);

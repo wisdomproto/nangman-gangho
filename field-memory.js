@@ -38,5 +38,5 @@ export function trimHuntAssets(g,skin,ascents){
       key.startsWith('trance-')&&key!==tranceSheet(p.path))releaseArt([key]);
   }
   for(let i=0;i<skins.length;i++)if(i!==skin)releaseArt(formSheets(i));
-  trimAscents(ascents);
+  trimAscents(ascents,g?.links?.some(q=>q.id===44));
 }

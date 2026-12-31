@@ -170,7 +170,7 @@ function burst(g,center,radius,power,id,tag,seen){
 export function iceBlast(g,f,e,frozen){
   if(f.hit.size>3)return;
   const radius=frozen?210:170;
-  g.visual('linkIce',e,.58,{radius,dir:f.angle});
+  g.visual('linkIce',e,.58,{radius,dir:f.angle,order:f.hit.size,frozen});
   if(frozen&&e.frozen) {
     if(e.stun===e.frozen)e.stun=g.time;
     e.frozen=0;
@@ -180,7 +180,7 @@ export function iceBlast(g,f,e,frozen){
 }
 export function thunderChain(g,origin,power){
   const used=new Set([origin]),jumps=8;
-  let from=point(origin);
+  let from=point(origin),lastArc;
   const jump=n=>{
     let target=null,nearest=232;
     for(const e of g.mobs){
@@ -189,12 +189,17 @@ export function thunderChain(g,origin,power){
       if(d<nearest){nearest=d;target=e}
     }
     if(!target){
-      if(n||!valid(g,origin))return;
+      if(n||!valid(g,origin)){
+        // A short chain ends when the next search finds no target. Finish
+        // the last visible arc without adding a hit or guessing the victim.
+        if(lastArc){lastArc.final=true;lastArc.stopAt=g.time}
+        return;
+      }
       target=origin;
     }
     const to=point(target);
     used.add(target);
-    g.visual('linkArc',to,.38,{dx:from.x-to.x,dy:from.y-to.y,final:target===origin||n+1===jumps});
+    lastArc=g.visual('linkArc',to,.38,{dx:from.x-to.x,dy:from.y-to.y,order:n,final:target===origin||n+1===jumps});
     g.damage(target,power*(target===origin?1.6:1.8),32,{origin:from,link:'storm'});
     g.sound('impact',32,to.x-g.hero.x);
     from=to;
@@ -221,20 +226,23 @@ export function bladeWind(g,f,base,radius,laterWind){
   });
   laterWind(.087+4*f.period,()=>{
     f.step(g.time);
-    g.visual('linkFan',f,.4,{radius:radius*1.23});
+    f.swords=false;
+    g.visual('linkFan',f,.4,{radius:radius*1.23,age:g.time-f.at,dir:f.dir,period:f.period});
     burst(g,point(f),radius*1.23,base*.72,40,'wind');
   });
 }
 export function quake(g,floor,dir,base){
   for(let n=0;n<3;n++){
     const cracks=Array.from({length:6},(_,i)=>{
-      const a=dir+i*Math.PI/3+.13*Math.sin(n*2+i),r=104+108*n;
-      return {x:floor.x+Math.cos(a)*r,y:floor.y+Math.sin(a)*r,dir:a};
+      const angle=m=>dir+i*Math.PI/3+.13*Math.sin(m*2+i);
+      const a=angle(n),r=104+108*n,prev=Math.max(0,r-108),b=angle(n-1);
+      const x=Math.cos(a)*r,y=Math.sin(a)*r;
+      return {x:floor.x+x,y:floor.y+y,dir:a,dx:x-Math.cos(b)*prev,dy:y-Math.sin(b)*prev};
     });
     later(g,.15+n*.175,()=>{
       const seen=new Set();
       for(const q of cracks){
-        g.visual('linkRift',q,.48,{dir:q.dir,under:true,beat:n});
+        g.visual('linkRift',q,.48,{dir:q.dir,dx:q.dx,dy:q.dy,under:true,beat:n});
         burst(g,q,85,base*(.24+.13*n),50,'quake',seen);
       }
       g.sound('impact',50,0);
@@ -244,11 +252,11 @@ export function quake(g,floor,dir,base){
 }
 
 const shift=(p,a,r)=>({x:p.x+r*Math.cos(a),y:p.y+r*Math.sin(a)});
-const form=(g,p,kind,time,dir=0,size=0,path)=>g.visual('linkForm',p,time,{kind,dir,size,path});
+const form=(g,p,kind,time,dir=0,size=0,details)=>g.visual('linkForm',p,time,{kind,dir,size,paired:true,...details});
 export function starFall(g,q,base,last,j){
-  form(g,q,'meteor',.31,j%2?.48:-.48,last?270:160);
+  form(g,q,'meteor',.31,j%2?.48:-.48,last?270:160,{last,index:j});
   later(g,.31,()=>{
-    form(g,q,'flare',.52,0,last?320:198);
+    form(g,q,'flare',.52,0,last?320:198,{last,index:j});
     burst(g,q,last?145:88,base*(last?.88:.39),37,'meteor');
   });
 }
@@ -256,31 +264,33 @@ export function openingLink(g,act,start,p,a,power){
   const id=act.id,side=a+Math.PI/2;
   function hit(q,r,k,art=id,seen){burst(g,q,r,k*power,art,act.link.name,seen)}
   // The renderer samples the same world curve as the collision checks.
-  function fly(kind,path,time,r,k,seen,art=id){
-    form(g,start,kind,time,0,0,path);
+  function fly(kind,path,time,r,k,seen,art=id,index=0){
+    // Coast only the trail past the final contact. Its head uses the hit clock.
+    const after={spark:.33,moon:.24,leaf:.23,needle:.12}[kind];
+    form(g,start,kind,time+after,a,0,{path,flight:time,index});
     for(let i=1;i<=14;i++)later(g,time*i/14,()=>hit(path(i/14),r,k,art,seen));
   }
   switch(id){
     case 12:{
       const seen=new Set();
-      for(const sign of [-1,0,1])fly('leaf',t=>shift(shift(start,a,335*t),side,sign*122*t+13*Math.sin(7*t)),.41,36,.76,seen);
+      for(const sign of [-1,0,1])fly('leaf',t=>shift(shift(start,a,335*t),side,sign*122*t+13*Math.sin(7*t)),.41,36,.76,seen,id,sign);
       break;
     }
     case 14:
       for(let j=0;j<3;j++)later(g,.094*j+.048,()=>{
         const q=shift(p,side,[34,-34,0][j]);
-        form(g,q,'petals',.46,a+j*2,j===2?225:130);
+        form(g,q,'petals',.46,a+j*2,j===2?225:130,{index:j});
         hit(q,j===2?105:62,j===2?.62:.35);
       });
       break;
     case 16:
-      for(const sign of [-1,1])fly('moon',t=>shift(shift(start,a,360*t),side,sign*65*Math.sin(Math.PI*t)),.43,55,.46,new Set());
+      for(const sign of [-1,1])fly('moon',t=>shift(shift(start,a,360*t),side,sign*65*Math.sin(Math.PI*t)),.43,55,.46,new Set(),id,sign);
       break;
     case 17:{
       const seen=new Set();
       for(let j=0;j<6;j++)later(g,j*.062,()=>{
         const q=shift(start,a,55+j*62);
-        form(g,q,'earth',.49,a,140+j*24);
+        form(g,q,'earth',.49,a,140+j*24,{index:j});
         hit(q,66+j*6,.78,id,seen);
       });
       break;
@@ -294,10 +304,10 @@ export function openingLink(g,act,start,p,a,power){
         const e=pool[0];if(!e)return;
         used.add(e);
         const q=point(e),angle=a+j*2.4;
-        if(claw)form(g,q,'claw',.34,angle,173);
-        else form(g,q,'sleet',.28,j%2?.4:-.4,204);
+        if(claw)form(g,q,'claw',.41,angle,173,{index:j,action:act});
+        else form(g,q,'sleet',.28,j%2?.4:-.4,204,{index:j});
         later(g,claw?.08:.28,()=>{
-          if(!claw)form(g,q,'ice',.43,0,168);
+          if(!claw)form(g,q,'ice',.54,j%2?.4:-.4,168,{index:j});
           hit(q,claw?74:85,claw?.31:.39,claw?20:27);
         });
       });
@@ -306,16 +316,16 @@ export function openingLink(g,act,start,p,a,power){
     case 24:
       for(let j=0;j<2;j++)later(g,.17*j,()=>{
         const dir=a+(j?-.76:.76);
-        fly('spark',t=>shift(p,dir,390*t-195),.23,42,.37,new Set(),52);
+        fly('spark',t=>shift(p,dir,390*t-195),.23,42,.37,new Set(),52,j);
       });
-      later(g,.39,()=>{form(g,p,'bolt',.49,0,238);hit(p,113,.63,52)});
+      later(g,.39,()=>{form(g,p,'bolt',.57,a,238);hit(p,113,.63,52)});
       break;
     case 27:
       for(const sign of [-1,1]){
         const seen=new Set();
         for(let j=0;j<5;j++)later(g,.075*j+.1,()=>{
           const q=shift(shift(p,side,sign*j*46),a,6*j*j);
-          form(g,q,'wing',.56,a+sign*.85,117+21*j);
+          form(g,q,'wing',.60,a,117+21*j,{index:j,sign});
           hit(q,67,.42,id,seen);
         });
       }
@@ -323,7 +333,7 @@ export function openingLink(g,act,start,p,a,power){
     case 31:
       for(let j=0;j<2;j++)later(g,.42*j,()=>{
         const seen=new Set();
-        for(let n=0;n<8;n++)fly('needle',t=>shift(p,n*Math.PI/4+j*.38+(j?-1:1)*1.9*t,234*(1-t)),.53,47,.49,seen);
+        for(let n=0;n<8;n++)fly('needle',t=>shift(p,n*Math.PI/4+j*.38+(j?-1:1)*1.9*t,234*(1-t)),.53,47,.49,seen,id,n+8*j);
       });
       later(g,.96,()=>{form(g,p,'nova',.52,0,311);hit(p,152,.91)});
       break;

@@ -5,6 +5,16 @@ import {frames} from './frames.js';
 import {skins,heroHeight} from './codex.js';
 
 export const atlas={};
+// Only release decoded surfaces. The browser's HTTP cache is still usable on return.
+export function releaseArt(keys){
+  for(const key of keys){
+    const image=atlas[key];
+    if(!image)continue;
+    delete atlas[key];
+    image.close?.();
+    if(image.getContext)image.width=image.height=1;
+  }
+}
 export async function loadForms(skin){
   await loadArt(formSheets(skin).filter(key=>!atlas[key]));
 }

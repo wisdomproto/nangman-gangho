@@ -1,3 +1,4 @@
+import {limits} from './field-performance.js';
 import {atlas} from './actors.js';
 import {burstArt,frames} from './impact-art.js';
 
@@ -174,14 +175,17 @@ function draw(c,f,run,t,x,y,size,reduced,dense,opacity){
   c.restore();
 }
 
+const omitted=new WeakMap();
 const priority=f=>(f.boss?8:0)+(f.critical?4:0)+(f.finishAt!=null?2:0)+(f.style==='burn'?0:1);
 export function drawDamage(c,hits,g,{x,y,vw,vh,band,focus,title},scale){
   const {time:t,hero,reducedMotion:reduced}=g,crowd=g.info.crowd&&!g.preview;
-  const dense=hits.length>=8;
+  const dense=hits.length>=8,cap=limits(g.visualLevel);
   hits.sort((a,b)=>priority(b)-priority(a)||b.recent-a.recent);
   const placed=[];
-  let accents=0;
+  let accents=0,ordinary=0;
   for(const f of hits){
+    if(!f.boss&&ordinary>=cap.numbers){omitted.set(f,f.recent);continue}
+    if(omitted.has(f)&&omitted.get(f)===f.recent)continue;
     const run=typeset(f),finish=f.finishAt!=null;
     if(run.hidden)continue;
     run.packed??=dense||focus;
@@ -221,10 +225,11 @@ export function drawDamage(c,hits,g,{x,y,vw,vh,band,focus,title},scale){
     // Keep the full spark sequence on bosses and the first four visible
     // criticals. Lock the choice so particles never start mid-flight.
     if(f.critical&&!reduced&&t-f.recent<.36){
-      run.simple??=!f.boss&&accents>=4;
+      run.simple??=!f.boss&&accents>=cap.accents;
       if(!run.simple)accents++;
     }
     run.row=row;run.placed=true;
+    if(!f.boss)ordinary++;
     // Reserve the peak until it has passed, then release space for the next hit.
     const age=t-f.recent;
     const occupied=age<.052?1:damagePulse(age,f.critical,run.packed,reduced)/peak;

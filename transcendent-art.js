@@ -1,4 +1,4 @@
-import {atlas,loadArt} from './actors.js';
+import {atlas,loadArt,releaseArt} from './actors.js';
 import {frames,burstArt,scatter,storm} from './impact-art.js';
 
 const unit=t=>Math.min(1,Math.max(0,t));
@@ -6,6 +6,11 @@ const smooth=t=>{const k=unit(t);return k*k*(3-2*k)};
 const tau=Math.PI*2;
 const sides=['','-frontangle','-side','-backangle','-back'];
 const sheets={2:'ascension-prism',3:'ascension-eclipse',4:'ascension-dragon',48:'ascension-blades',50:'transcendent-lord'};
+export function trimAscents(keep){
+  for(const [id,name] of Object.entries(sheets)){
+    if(!keep.includes(+id))releaseArt(sides.map(s=>name+s));
+  }
+}
 export function prepareAscent(id,full=true){
   const name=sheets[id];
   if(!name)return;

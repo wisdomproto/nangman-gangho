@@ -1,3 +1,4 @@
+import {skipped} from './field-performance.js';
 import {swordColors} from './prism.js';
 import {chiefColors} from './chiefs.js';
 import {enemyColors} from './keepers.js';
@@ -11,7 +12,7 @@ const colors=['#37f6ff','#ffce74','#419bff','#ff852e','#ffc53e','#429aff','#d775
   '#86fff1','#78b8ff','#f7adff','#ff699c','#91ffff','#ffc952'];
 const hostile=['#ff5039','#ff5b33','#ea50ff','#ff8733','#ff3339'];
 const unit=v=>clamp(v,0,1);
-function lamps(g){
+function lamps(g,limit=8){
   const lights=[],h=g.hero;
   const add=(x,y,color,r,force)=>{
     if(force<.045)return;
@@ -23,6 +24,7 @@ function lamps(g){
     lights.push({x,y,color,r,force});
   };
   for(const f of g.fx){
+    if(f.type==='text'||f.type==='fade'||f.type==='ashes'||f.type==='coin'||skipped(f))continue;
     const a=g.time-f.at,k=unit(a/f.duration),pulse=Math.sin(Math.PI*k);
     const dir=f.dir||0,projection=(dist,tint,r,s)=>add(f.x+Math.cos(dir)*dist,f.y+Math.sin(dir)*dist,tint,r,s);
     switch(f.type){
@@ -106,7 +108,7 @@ function lamps(g){
     add(rock.x,rock.y,rock.raider.color,140,a*.6);
     if(rock.source.hp>0)add(rock.source.x,rock.source.y,rock.raider.color,101,a*.75);
   }
-  const top=lights.sort((a,b)=>b.force-a.force).slice(0,8);
+  const top=lights.sort((a,b)=>b.force-a.force).slice(0,limit);
   if(g.reducedMotion)for(const l of top)l.force*=.5;
   return top;
 }

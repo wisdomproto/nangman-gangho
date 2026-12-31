@@ -233,6 +233,9 @@ function paintBooks(c,g){
 // A fixed wooden library interior. Cache joinery, scrolls and floor inlay
 // at device resolution so that only the orbit and combat redraw each tick.
 let library;
+export function trimCourt(){
+  if(library){library.canvas.width=library.canvas.height=1;library=null}
+}
 function archiveCourt(c,dx,dy,vw,vh){
   const ratio=Math.min(2,c.getTransform().a),w=Math.ceil(vw+42),h=Math.ceil(vh+42);
   if(!library||library.w!==w||library.h!==h||library.ratio!==ratio){

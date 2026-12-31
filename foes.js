@@ -43,9 +43,9 @@ export function foeFrame(e,t){
 // Distant rank-and-file share a filtered copy of the current chapter's
 // run cycle and contact shadow. Keep all four poses and the planted feet.
 // Attacks, visible hits and the front rank still use the full light mask.
-let marchArt;
+const marches=new WeakMap();
 function patrolSheet(image){
-  if(marchArt?.image===image)return marchArt;
+  if(marches.has(image))return marches.get(image);
   const sheet=document.createElement('canvas');
   // The chapter sheets have different frame widths (240 to 296 px).
   const w=image.width/8,h=image.height/4,cw=Math.round(w*.75),ch=Math.round(h*.75);
@@ -58,7 +58,9 @@ function patrolSheet(image){
   const brush=shadow.getContext('2d');
   brush.fillStyle='rgba(53,31,48,.26)';
   brush.beginPath();brush.ellipse(48,16,47,14.6,0,0,Math.PI*2);brush.fill();
-  return marchArt={image,sheet,shadow,w,h,cw,ch};
+  const patrol={sheet,shadow,w,h,cw,ch};
+  marches.set(image,patrol);
+  return patrol;
 }
 export function drawPatrol(c,img,e,t){
   const {sheet,shadow,w,h,cw,ch}=patrolSheet(img);

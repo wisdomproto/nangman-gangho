@@ -22,7 +22,7 @@ import {journeyMenu} from './journey-ui.js';
 import {scrolls,journeyWeek} from './journey.js';
 import {tacticsMenu} from './tactics-ui.js';
 import {presetFor,rememberBattle} from './tactics.js';
-import {equipHD,previewHD,encounterHD} from './hd-effects.js';
+import {equipHD,previewHD,encounterHD,releaseHD} from './hd-effects.js';
 import {parryControls} from './counter-hud.js';
 import {patterns,bonus} from './chief-counter.js';
 import {skipDefeat} from './boss-defeat.js';
@@ -34,6 +34,8 @@ import {createScreenWake} from './screen-wake.js';
 import {prologue} from './cinema.js';
 import {createGifts} from './gift-ui.js';
 import {setupFeedback} from './feedback.js';
+import {sharedArt,dungeonArt,releaseOtherMaps,trimHuntAssets} from './field-memory.js';
+import {huntPacer} from './field-performance.js';
 import {fieldResolution,fieldPixels} from './field-resolution.js';
 import {returnToField} from './gifts.js';
 import {adSource} from './rewarded.js';
@@ -43,9 +45,9 @@ import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards} from './menus.js';
 import {huntLimit,huntTarget,nextHuntTarget,huntLevel,nextHuntGate,huntRoom,accrueHunt,collectHunt,canCollect,slotLevels,openSlots} from './progress.js';
 
-import {atlas,loadArt,loadForms,avatar,cell} from './actors.js';
+import {atlas,loadArt,releaseArt,loadForms,avatar,cell} from './actors.js';
 import {formSheets} from './forms.js';
-import {viewRect,paint,paintMap,prepareEffects,prepareSpirits,laneScenery} from './render.js';
+import {viewRect,paint,paintMap,prepareEffects,prepareSpirits,laneScenery,trimEncounterEffects} from './render.js';
 import {damageScale} from './damage-art.js';
 import {loadChief} from './duel-art.js';
 import {examOpening} from './exam-art.js';
@@ -56,11 +58,11 @@ import {lossReport,lossChoices,defeatBody} from './defeat.js';
 import {drawPassage} from './passage.js';
 import {reviveGate,remaining,timeLimit,hasGuard} from './challenge.js';
 import {touchBook,arenaAction,arenaReady,arenaMeter} from './arena.js';
-import {timingKick,timingProgress} from './arena-art.js';
+import {timingKick,timingProgress,trimCourt} from './arena-art.js';
 import {raidFiles,raiders} from './raiders.js';
 import {Battle} from './combat.js';
 import {switchAudio,sound,silenceArts,scoreFor} from './sound.js';
-import {clamp} from './terrain.js';
+import {clamp,trimTerrain,clearTerrain} from './terrain.js';
 
 import {awakeningExample} from './awakening.js';
 import {enterDungeon} from './village.js';
@@ -109,7 +111,7 @@ const onboarding=createOnboarding(view,p,()=>({active:!!battle&&!battle.lane,mod
 let raidRequest=0;
 const events=activities({p,show,save,refresh,sound,say,view,adAudio:active=>switchAudio(active?{...p,sound:false}:p),launch:async d=>{
   // Wait outside the battle clock. Leaving the menu cancels a pending entry.
-  const request=++raidRequest,files=d.kind==='archive'?[foeSheet(1),foeArt(1)]:raidFiles(d.kind);
+  const request=++raidRequest,files=dungeonArt(d.kind);
   if(files.some(name=>!atlas[name])){
     say(d.name+' 준비 중…',.8);
     try{await loadArt(files)}
@@ -118,7 +120,7 @@ const events=activities({p,show,save,refresh,sound,say,view,adAudio:active=>swit
       return;
     }
     if(request!==raidRequest)return;
-    for(const kind of Object.keys(raiders))if(kind!==d.kind)for(const file of raidFiles(kind))delete atlas[file];
+    for(const kind of Object.keys(raiders))if(kind!==d.kind)releaseArt(raidFiles(kind));
   }
   resetPeriods(p);
   enterDungeon(p,d);
@@ -206,7 +208,14 @@ async function toggleFullscreen(){
 // Keep combat on its fixed clock. A portrait menu covers the lower battlefield
 // completely, so allocate and draw only the exposed strip plus its round corners.
 let fieldHeight=0,layoutDirty=true,fieldWidth=0,cssW,cssH,tier=0;
-const sampleField=fieldResolution();
+const sampleField=fieldResolution(),pacer=huntPacer();
+function resumeDetail(){
+  pacer.wake(performance.now());
+  if($('auto').classList.contains('saving'))$('auto').classList.remove('saving');
+}
+for(const name of ['pointerdown','keydown','wheel','pageshow'])
+  window.addEventListener(name,resumeDetail,{capture:true,passive:true});
+document.addEventListener('visibilitychange',resumeDetail);
 function sizeField(){
   [fieldWidth,fieldHeight]=fieldPixels(cssW,cssH,devicePixelRatio,tier,touchScreen);
   layoutDirty=true;
@@ -993,7 +1002,7 @@ function menuProfile(showReset=false){
 }
 function syncMenu(saved=true){
   const reduced=battle?.reducedMotion??motionPreference.matches;
-  const values={haptics:!!p.haptics,music:p.sound&&p.music,effects:p.sound&&p.effects,damageNumbers:p.damageNumbers,screenShake:!reduced&&p.screenShake,showHints:p.showHints,showMap:p.showMap,keepAwake:screenWake.supported&&p.keepAwake};
+  const values={batterySaver:p.batterySaver,haptics:!!p.haptics,music:p.sound&&p.music,effects:p.sound&&p.effects,damageNumbers:p.damageNumbers,screenShake:!reduced&&p.screenShake,showHints:p.showHints,showMap:p.showMap,keepAwake:screenWake.supported&&p.keepAwake};
   for(const button of content.querySelectorAll('[role="switch"]:not([data-do="fullscreen"])')){
     const key=button.dataset.do.split(':')[1],enabled=values[key];
     button.disabled=(key==='screenShake'&&reduced)||(key==='keepAwake'&&!screenWake.supported);
@@ -1012,7 +1021,7 @@ function menuAvatar(){
   else loadArt([key,...aspectArt]).then(draw).catch(()=>{face.hidden=true});
 }
 function gameMenu(){
-  const option=(cmd,label,path,note='')=>`<button role="switch" data-do="${cmd}" aria-label="${label}"${note?' aria-description="'+note+'"':''}>
+  const option=(cmd,label,path,note='')=>`<button role="switch" data-do="${cmd}" aria-label="${label}"${note?' aria-description="'+note.replace('<br>',' ')+'"':''}>
     <svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>${note?'<div>'+label+'<small>'+note+'</small></div>':label}<span aria-hidden="true"></span></button>`;
   show('menu','게임 메뉴',menuProfile(true)+
     '<div class="menuOptions">'+
@@ -1024,6 +1033,7 @@ function gameMenu(){
     option('display:showHints','지령 안내','<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01"/>')+
     (canExpand?option('fullscreen','전체 화면','<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>'):'')+
     (navigator.vibrate?option('display:haptics','버튼 진동','<rect x="7" y="4" width="10" height="16" rx="2"/><path d="M4 7v10m16-10v10M1 9v6m22-6v6"/>'):'')+
+    option('display:batterySaver','자동 사냥 절전','<rect x="2" y="6" width="18" height="12" rx="3"/><path d="M22 10v4M12 8l-4 5h6l-4 4"/>','1분간 입력 없으면 30fps<br>터치하면 원래 속도로')+
     option('display:keepAwake','자동 사냥 중 화면 유지','<circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/>')+
     '</div><p id="fullscreenHint" class="hint" role="status"'+(canExpand||installed||!touchScreen?' hidden':'')+
     '>전체 화면을 지원하지 않는 브라우저에서는 홈 화면에 추가한 뒤 앱으로 열어 보세요.</p>'+
@@ -1152,13 +1162,10 @@ const note=setupFeedback(()=>{
 function crossGate(arrive,fast=false){
   if(passage)return;
   const info=stageOf(p),reduced=motionPreference.matches;
-  const sheets=[foeSheet(info.map),foeArt(info.map)];
+  const sheets=[info.act.map,foeSheet(info.map),foeArt(info.map)];
   if(info.stage===1||sheets.some(key=>!atlas[key]))loadArt(sheets).then(()=>{
     // Only keep the current battlefield decoded on memory-constrained phones.
-    for(let i=0;i<acts.length;i++)if(i!==stageOf(p).map){
-      delete atlas[foeSheet(i)];delete atlas[foeArt(i)];
-      delete atlas[chiefStance(i)];delete atlas[keeperStance(i)];
-    }
+    releaseOtherMaps(stageOf(p).map);
   }).catch(()=>say('전장 그림을 불러오지 못해 기본 모습으로 진행해요.'));
   close();
   passage={info,arrive,reduced,start:performance.now(),duration:reduced?490:info.stage===1?1900:fast?1020:1480};
@@ -1201,7 +1208,7 @@ function challenge(viaGate=false){
   const {stage,map}=stageOf(p);
   if(stage===10){
     const next=(map+1)%acts.length;
-    loadArt([foeSheet(next),foeArt(next),map%2?'armory-fist':'armory-blade']).catch(()=>{});
+    loadArt([acts[next].map,foeSheet(next),foeArt(next),map%2?'armory-fist':'armory-blade']).catch(()=>{});
   }
   if(stage===10)loadChief(map).then(prepareSpirits).catch(()=>say('두목 그림을 불러오지 못해 기본 모습으로 진행해요.'));
   if(stage===5)loadArt(map===7?[keeperStance(map),'gate-beasts']:[keeperStance(map)]).catch(()=>{});
@@ -1256,7 +1263,7 @@ function endSurvival(){
 }
 const relayBoard=relayMenu({p,content,show,save,say,refresh});
 function releaseChief(map){
-  if(map!==stageOf(p).map)delete atlas[chiefStance(map)];
+  if(map!==stageOf(p).map)releaseArt([chiefStance(map)]);
 }
 let retryRelay;
 async function enterRelay(run){
@@ -1340,8 +1347,8 @@ function journeyResult(won){
   const elapsed=battle.elapsed(),reason=battle.reason;
   returnField();
   if(run.map!==stageOf(p).map){
-    if(run.encounter==='raid'){delete atlas[foeSheet(run.map)];delete atlas[foeArt(run.map)]}
-    if(run.encounter==='chief')delete atlas[chiefStance(run.map)];
+    if(run.encounter==='raid'&&run.map!==stageOf(p).map)releaseArt([foeSheet(run.map),foeArt(run.map)]);
+    if(run.encounter==='chief')releaseArt([chiefStance(run.map)]);
   }
   journey.finish(run,won,life,reason,elapsed);
   if(reason!=='여정 포기')tactics.attach();
@@ -1458,6 +1465,7 @@ function start(){
   sound('ui');cover.hidden=true;$('battle').hidden=false;$('pause').hidden=false;
   // Hunting can continue behind a manual. Only the visible demonstration
   // contributes skill sounds while its page is open.
+  trimAfter=performance.now()+5000;
   battle=new Battle(p,say,(...cue)=>{if(!modal)sound(...cue)},false,null,{live:true});
   updateExpand();
   battle.reducedMotion=motionPreference.matches;
@@ -1468,6 +1476,9 @@ function goHome(){
   menus.stopSummon();
   if(battle?.endless)recordSurvival();
   save(p);switchAudio({...p,sound:false});battle=null;close();cover.hidden=false;$('battle').hidden=true;$('pause').hidden=true;updateExpand();
+  drawn=lastStage=null;shownSecret=undefined;
+  clearTerrain();trimCourt();trimEncounterEffects(false);
+  trimHuntAssets(null,-1,[]);releaseHD();
 }
 function command(key){
   if(modal==='gifts'&&key.startsWith('gift:'))return presents.command(key);
@@ -1906,13 +1917,33 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('pagehide',()=>{menus.stopSummon();screenWake.set(false);save(p)});
 window.addEventListener('pageshow',syncScreenWake);
+let trimAfter=0;
+function tidyField(now){
+  // Allow brief menu visits, delayed missiles and chapter preloads to finish.
+  if(!battle.hunt||battle.lane||modal||battle.state!=='fight'){
+    trimAfter=now+5000;
+    return;
+  }
+  if(now<trimAfter||battle.hunt.event||battle.trance?.active)return;
+  trimAfter=now+10000;
+  const active=deck(battle.loadout).slice(0,openSlots(battle.loadout));
+  trimHuntAssets(battle,appearance(p).skin,active.filter(id=>id!=null&&hasTranscendence(battle.loadout,id)));
+  trimTerrain(now);
+  trimCourt();
+  trimEncounterEffects(p.signature!=null||!!battle.signatureCast);
+}
 function loop(now){
   if(note.open||tactics.visible){lastTime=now;requestAnimationFrame(loop);return}
   if(passage){advancePassage(now);requestAnimationFrame(loop);return}
   // Allow a slow field frame to catch up without changing the fixed tick or
   // advancing the game through a suspended tab. Trials keep their real deadline.
   const dt=Math.min(battle?.lane&&!battle.endless?battle.lane.span+5:.2,Math.max(0,(now-lastTime)/1000));lastTime=now;
-  if(!document.hidden){paintFlames(now,battle?.reducedMotion);paintIcons(now,battle?.reducedMotion)}
+  const eligible=!!battle?.hunt&&p.auto&&p.batterySaver&&!document.hidden&&!modal&&!onboarding.busy&&
+    !pointer&&!keys.size&&battle.state==='fight'&&!battle.lane;
+  const saving=pacer.saving;
+  const present=pacer.due(now,eligible,!!(battle?.hunt?.event||battle?.trance?.active||layoutDirty));
+  if(saving!==pacer.saving)$('auto').classList.toggle('saving',pacer.saving);
+  if(!document.hidden&&present){paintFlames(now,battle?.reducedMotion);paintIcons(now,battle?.reducedMotion)}
   if(demoTick&&!document.hidden)demoTick(dt);
   if(modal==='sparring'&&!document.hidden)hall.tick(dt);
   if(preview)preview(now/1000);
@@ -1930,8 +1961,9 @@ function loop(now){
     if(modal==='trialClear')events.tickClear(dt);
     if(modal==='gifts')presents.tick();
     if(modal==='hunt'&&now-hudAt>200){updateChest();hudAt=now}
+    tidyField(now);
     const live=combatLive(),browsing=live&&!!modal;
-    const nextTier=sampleField(!modal&&!layoutDirty?dt:0);
+    const nextTier=sampleField(!modal&&!layoutDirty&&!pacer.saving?dt:0);
     if(nextTier!==tier){tier=nextTier;sizeField()}
     let advanced=false;
     if(live){
@@ -1946,14 +1978,19 @@ function loop(now){
     // Enable the level button before the guide checks the XP earned this tick.
     if(browsing)menus.sync(now/1000);
     // A high-refresh display can fire more callbacks than there are game ticks.
-    if(advanced||layoutDirty||battle!==drawn||battle.info!==lastStage){
+    // A skipped presentation never skips simulation ticks, saves or rewards.
+    // Render the opening frame even if a raid began during this very tick.
+    const updateField=pacer.saving?present||battle.hunt?.event||battle.trance?.active:advanced;
+    if(updateField||layoutDirty||battle!==drawn||battle.info!==lastStage){
+      battle.renderTier=tier;
+      battle.resting=pacer.saving;
       const refreshMap=layoutDirty||now-mapAt>=1000/15||lastStage!==battle.info;
       if(layoutDirty)fieldLayout(browsing);
       paint(canvas,p.showMap&&refreshMap?$('map'):null,battle,w,h);
       if(refreshMap)mapAt=now;
       drawn=battle;lastStage=battle.info;
       if(battle.arena)meterHud(battle);
-      if(now-hudAt>44||!live){hud();hudAt=now}
+      if(now-hudAt>(pacer.saving?98:44)||!live){hud();hudAt=now}
       else if(battle.bounty&&advanced)bountyHud.draw(battle);
       else if(advanced&&battle.lane&&(!battle.trial||battle.relay))dodgeHud(battle);
     }
@@ -1982,9 +2019,9 @@ async function enter(fitting=false){
     scoreFor(null);switchAudio(p);
   }
   const current=appearance(p),skin=skins[current.skin].id,forms=formSheets(current.skin);
-  const list=fitting?[...skins.map(s=>s.id),'mounts',...aspectArt]:ready?forms:[skin,...battleArt,...forms,'passgate','arenas','arena-arts','expeditions','expedition-items'];
+  const list=fitting?[...skins.map(s=>s.id),'mounts',...aspectArt]:ready?forms:[skin,...battleArt.filter(sharedArt),...forms,'passgate','arena-arts','expedition-items'];
   if(!fitting&&new URLSearchParams(location.search).has('intro'))list.push(foeSheet(0));
-  if(!fitting)list.push(foeSheet(stageOf(p).map),foeArt(stageOf(p).map),'defeat',tranceSheet(p.path));
+  if(!fitting)list.push(stageOf(p).act.map,foeSheet(stageOf(p).map),foeArt(stageOf(p).map),'defeat',tranceSheet(p.path));
   if(!ready||list.some(key=>!atlas[key])){
     const label=fitting?'의상 준비 중':'전장 준비 중';
     loading.hidden=false;error.hidden=true;cover.classList.add('busy');
@@ -2005,9 +2042,10 @@ async function enter(fitting=false){
       const effects=!fitting&&!ready;
       // Decode alongside the base artwork. Optional HD files must never
       // hold up a slow connection or keep a player out of combat.
-      const hdReady=effects&&Promise.all([
-        ...p.transcended.filter(id=>hasTranscendence(p,id)&&p.decks.some(d=>d.includes(id))).map(id=>prepareAscent(id)),
-        equipHD(deck({...p,preset:presetFor(p,'hunt')}).slice(0,openSlots(p)),p.transcended),
+      const initial=deck({...p,preset:presetFor(p,'hunt')}).slice(0,openSlots(p));
+      const hdReady=!fitting&&Promise.all([
+        ...p.transcended.filter(id=>hasTranscendence(p,id)&&initial.includes(id)).map(id=>prepareAscent(id)),
+        equipHD(initial,p.transcended),
         encounterHD(null,{p,info:stageOf(p)})
       ]);
       await loadArt(list,(done,total)=>progress(label,(effects?70:99)*done/total));

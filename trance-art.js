@@ -1,3 +1,4 @@
+import {limits} from './field-performance.js';
 import {atlas,rider} from './actors.js';
 import {frames,burstArt} from './impact-art.js';
 import {poseTrack} from './choreography.js';
@@ -136,7 +137,7 @@ function orbit(c,g,a,t,fade){
   // Directional echoes are sampled from the real outfit and eight-way pose bank.
   const age=t<.5?t-.22:g.time-a.beat+.02;
   if(age>0&&age<.17){
-    for(let i=2;i>0;i--){
+    for(let i=limits(g.visualLevel).ghosts;i>0;i--){
       const motion=trancePose(g,g.time-.034*i);
       if(!motion)continue;
       c.save();c.globalAlpha=(1-age/.17)*.27;

@@ -132,7 +132,9 @@ h1 img{display:block;width:100%}
 #auto{box-shadow:inset 0 3px #fff4,0 3px 0 #3b1c11;border:3px solid #542517;background:#865446;border-radius:50%;font-size:20px;text-shadow:0 2px #362417;width:63px;height:63px;margin:0 9px 23px 0;display:grid;place-content:center;gap:1px}
 #auto:before{content:'⟳';font:900 25px/.95 Arial}
 #auto.active{background:linear-gradient(#70ed8d,#059e74);border-color:#22543c;box-shadow:inset 0 2px #b2ffd2,0 3px 0 #154130}
+#auto.saving:before{content:'절전';font-family:inherit;font-size:16px;line-height:1.15;color:#fff4ad}
 #auto.awake{position:relative}
+#auto.saving.awake:after{right:-10px;top:-10px}
 #auto.awake:after{content:'';position:absolute;right:-6px;top:-6px;width:24px;height:24px;border:2px solid #ffeeaa;border-radius:50%;box-shadow:0 2px 2px #45210caa;
   background:#16594d center/18px 18px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='5.5' fill='%23ffe669'/%3E%3Cpath d='M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2' stroke='%23fff0a8' stroke-linecap='round' stroke-width='2.4'/%3E%3C/svg%3E")}
 #stick{display:none;width:108px;height:108px;position:absolute;border:3px solid #fff9;border-radius:50%;background:#45221554;transform:translate(-50%,-50%)}

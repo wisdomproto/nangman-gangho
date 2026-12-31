@@ -1,4 +1,4 @@
-import {atlas} from './actors.js';
+import {atlas,loadArt} from './actors.js';
 import {acts} from './codex.js';
 
 export const W=1920,H=2304;
@@ -23,9 +23,13 @@ function feather(c,x0,y0,x1,y1){
 // Field and skill preview are drawn back to back at different pixel scales.
 // Keep a bounded tile pool per scale so they never invalidate one another.
 const edge=480,sections=[new Map(),new Map()];
-let current=-1,layers=[];
+let current=-1,layers=[],source;
+const lastUse=[0,0],loading=new Set();
 function layout(i){
-  const act=acts[i],sheet=atlas[act.map],quarter=act.tile!==undefined;
+  const act=acts[i],quarter=act.tile!==undefined;
+  // The campaign normally preloads the next chapter. A cold transition can
+  // still draw the base terrain while the matching backdrop arrives.
+  const sheet=atlas[act.map]||atlas.groundA;
   const sw=sheet.width/(quarter?2:1),sh=sheet.height/(quarter?2:1);
   const sx=quarter?act.tile%2*sw:0,sy=quarter?Math.floor(act.tile/2)*sh:0;
   const ground=atlas[['groundA','groundB','groundC'][Math.floor(i/4)]];
@@ -129,10 +133,27 @@ function paintLayers(c,x,y,w,h){
     c.drawImage(p.image,0,0,p.w,p.h);c.restore();
   }
 }
+function freeSections(cache){
+  for(const buffer of cache.values())buffer.width=buffer.height=1;
+  cache.clear();
+}
+export function trimTerrain(now){
+  for(let i=0;i<sections.length;i++)if(now-lastUse[i]>5000)freeSections(sections[i]);
+}
+export function clearTerrain(){
+  sections.forEach(freeSections);
+  for(const image of new Set(layers.map(l=>l.image)))image.width=image.height=1;
+  current=-1;source=null;layers=[];
+}
 function ensureLayout(i){
-  if(current!==i){
-    current=i;for(const cache of sections)cache.clear();
-    layers=[];layout(i);
+  const key=acts[i].map;
+  if(!atlas[key]&&!loading.has(key)){
+    loading.add(key);
+    loadArt([key]).then(()=>loading.delete(key),()=>setTimeout(()=>loading.delete(key),10000));
+  }
+  if(current!==i||source!==atlas[key]){
+    clearTerrain();
+    current=i;source=atlas[key];layout(i);
   }
 }
 export function overview(c,i){
@@ -159,6 +180,7 @@ function section(x,y,density){
 }
 export function terrain(c,i,x,y,vw,vh){
   const d=c.canvas.width/vw>1.1?2:1;
+  lastUse[d-1]=performance.now();
   ensureLayout(i);
   // Snap both sides of every section to the same physical pixel, including at
   // fractional viewport scales. A narrow gap between adjacent images would flicker.

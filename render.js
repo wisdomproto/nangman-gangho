@@ -1,3 +1,4 @@
+import {detailLevel,limits,simplifyEffects,skipped} from './field-performance.js';
 import {flight} from './falls.js';
 import {raidScale,drawWave,drawGuest,guestSprite,drawRemains,fieldImpact,fieldBanner} from './field-art.js';
 import {trancePose,tranceLight,drawTrance,tranceTitle,titlePosition,tranceView} from './trance-art.js';
@@ -34,7 +35,7 @@ import {drawDamage,prepareDigits} from './damage-art.js';
 import {dancingCuts,craneWings,frostBreak,tidalPalm,goldenReprisal,swordWheel,hammerFist,innerArt,groundedArt,flyingArt,iceSpire,comet} from './flow-art.js';
 import {azureRig,drawPair,twinImpact} from './twin-flight.js';
 import {inkDraw,nineBlades,inkContact,thunderCage} from './finishing-arts.js';
-import {atlas,cell,shadow,rider} from './actors.js';
+import {atlas,releaseArt,cell,shadow,rider} from './actors.js';
 import {partners} from './companions.js';
 import {drawCompanion,drawBreath} from './companion-art.js';
 import {prepareRidge,ridge} from './ice-ridge.js';
@@ -176,9 +177,9 @@ export async function prepareEffects(onProgress){
   prepareDigits();prepareCoin();
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)prepareRefraction();
   const special={'gold-dragon':prepareDragon,prism:preparePrism};
-  const release=['frost-wing','silk-bell','sword-dance','glacier','thunder','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst',spiritSheet,...sheets];
-  if(atlas['arena-arts'])release.push('arena-arts');
-  const steps=['particles',...Object.keys(special),'forces','ultimates','meridians','impacts','resonance','qi','blink','seeker',...release];
+  const steps=['particles',...Object.keys(special),'forces','ultimates','meridians','impacts','resonance','qi','blink','seeker',
+    'frost-wing','silk-bell','sword-dance','glacier','thunder','fissure','sword-aura','whirlwind','wind-core','meridian-rays','dragon-burst','dragon-hunt','nine-suns','solar-burst',spiritSheet,...sheets];
+  if(atlas['arena-arts'])steps.push('arena-arts');
   let frame=performance.now();
   for(const [i,name] of steps.entries()){
     if(name==='particles')makeParticles();
@@ -204,7 +205,8 @@ export async function prepareEffects(onProgress){
       lit['jade-fault']={sheet,rows:4,count:4};
     }
     if(name==='dragon-hunt')azureRig(lit['gold-dragon'],lit[name].sheet);
-    if(special[name]||release.includes(name))delete atlas[name];
+    // The premultiplied effect is now self-contained. Don't keep the source WebP decoded too.
+    if(lit[name]&&name!=='particles')releaseArt([name]);
     onProgress?.(i+1,steps.length);
     // Let the browser present progress between CPU-heavy sprite conversions.
     if(performance.now()-frame>10){
@@ -1046,7 +1048,7 @@ function ribbon(c,s,t,alpha){
     p=q;
   }
 }
-function swords(c,f,t,reduced,mounted){
+function swords(c,f,t,reduced,mounted,level){
   if(f.done)return;
   const age=t-f.at,flying=!!f.launched,after=t-(f.launched??t);
   const wing=unit((age-.067)*2.63),vanish=unit(after/.235);
@@ -1061,7 +1063,9 @@ function swords(c,f,t,reduced,mounted){
   }
   if(flying&&!reduced){
     c.save();c.translate(-f.x,-f.y);
-    for(const s of f.blades)if(!s.done&&s.trail.length){
+    let index=0;
+    const stride=level>=3?3:level===2?2:1;
+    for(const s of f.blades)if(index++%stride===0&&!s.done&&s.trail.length){
       c.save();c.translate(s.x,s.y);ribbon(c,s,t,1);c.restore();
     }
     c.restore();
@@ -1072,7 +1076,7 @@ function swords(c,f,t,reduced,mounted){
     c.save();c.translate(x,y);c.rotate(s.dir);
     const w=s.width*(.48+.52*s.opacity);
     const fire=1.5+1.47*Math.sin(t*18+s.phase);
-    if(s.echo&&!reduced){
+    if(s.echo&&!reduced&&level<3){
       const v=unit((t-s.born)/.66);
       trail(c,'sunEdge',v,-w*.4,0,w*2.45,w*.89,s.opacity);
       burstArt(c,'gold',w*.35,0,124,v,.73);
@@ -1110,6 +1114,7 @@ function status(c,e,t){
 }
 
 function drawFx(c,f,t,g){
+  if(skipped(f)&&f.type!=='shatter')return;
   const a=f.tap?strikeAge(t-f.at):t-f.at,u=unit(a/f.duration),fade=1-unit((u-.58)/.42);
   if(f.type==='intruderEnd')return drawAfterglow(c,f,t,g.reducedMotion,decal);
   if(f.type==='charge'&&f.action){
@@ -1188,7 +1193,7 @@ function drawFx(c,f,t,g){
       if(f.element==='violet'&&!g.reducedMotion)storm(c,1,0,-85,174,84,u,fade);
       break;
     }
-    case 'volley':swords(c,f,t,g.reducedMotion,g.p.ride!==4);break;
+    case 'volley':swords(c,f,t,g.reducedMotion,g.p.ride!==4,g.visualLevel);break;
     case 'afterglow':
       if(!g.reducedMotion)ribbon(c,f,t,1-u);
       break;
@@ -1290,6 +1295,7 @@ function drawFx(c,f,t,g){
     }
     case 'shatter':{
       if(f.defeated)drawRemains(c,f,u);
+      if(skipped(f))break;
       const w=f.size*(f.defeated?3.28:2.06)*(.64+.36*ease(u*2));
       decal(c,0,-f.size*.48,f.size*1.46,f.size*1.46,'glacier',4,1,2+ease(u*2),1-u);
       decal(c,0,-f.size*.48,w,w,'glacier',4,2,ease(u*.72)*3,fade);
@@ -1411,7 +1417,7 @@ function drawFx(c,f,t,g){
       stamp(2,194,122,u*3,92,0,.68*fade);break;
     case 'sunder':
       c.translate(0,-30);
-      if(!g.reducedMotion)scatter(c,'fire',278,u);
+      if(!g.reducedMotion&&g.visualLevel<3)scatter(c,'fire',278,u);
       stamp(3,235,235,1+2*u);stamp(1,245,245,1+2*u);break;
     case 'danger':{
       if(f.raider){raidContact(c,f,u,g.reducedMotion);break}
@@ -1577,6 +1583,17 @@ function strip(c,pic,sx,sy,sw,sh,width,height,offset,top,vw){
   }
 }
 const laneTiles=[];
+export function trimEncounterEffects(keepDuel){
+  for(const tile of laneTiles)if(tile)tile.width=tile.height=1;
+  laneTiles.length=0;
+  for(const name of ['duel-spirits',...chiefSheets.map(s=>s[1])]){
+    if(keepDuel&&name==='duel-spirits')continue;
+    const img=lit[name]?.sheet;
+    if(img)img.width=img.height=1;
+    delete lit[name];
+    releaseArt([name]);
+  }
+}
 function roadTile(part){
   if(laneTiles[part])return laneTiles[part];
   const road=atlas.highways,rows=[0,253,502,751,1003,road.height];
@@ -1870,7 +1887,15 @@ export function paint(canvas,map,g,w,h,view=null){
   }
   const trance=g.state==='fight'&&g.trance?.active;
   if(trance)tranceLight(c,g,{x,y,vw,vh});
-  const lights=lamps(g);illuminate(c,lights);
+  const canSee=e=>e.x>x-150&&e.y>y-105&&e.x<x+vw+150&&e.y<y+vh+160;
+  const inPack=e=>e.x>x-64&&e.x<x+vw+64&&e.y>y-48&&e.y<y+vh+96;
+  const queue=g.mobs.filter(e=>e.home&&!e.camp.awake?inPack(e):canSee(e));
+  if(g.live&&!g.preview){
+    if(g.detail?.scene!==g.info)g.detail={scene:g.info,level:0,until:0};
+    g.visualLevel=detailLevel(g.detail,t,queue.length,g.fx.length,g.renderTier||0,g.resting);
+    simplifyEffects(g.fx,g.visualLevel,canSee);
+  }else g.visualLevel=0;
+  const lights=lamps(g,limits(g.visualLevel).lights);illuminate(c,lights);
   const incident=g.hunt?.event;
   if(incident?.warning)warning(c,incident.warning,t,g.reducedMotion);
   for(const f of g.fx){
@@ -1895,9 +1920,6 @@ export function paint(canvas,map,g,w,h,view=null){
     const sheet=z.duel.map==null?'duel-spirits':chiefSheets[z.duel.map<5?0:1][1];
     duelStrike(c,z,t,g.reducedMotion,decal,lit[sheet]?.sheet);
   }
-  const canSee=e=>e.x>x-150&&e.y>y-105&&e.x<x+vw+150&&e.y<y+vh+160;
-  const inPack=e=>e.x>x-64&&e.x<x+vw+64&&e.y>y-48&&e.y<y+vh+96;
-  const queue=g.mobs.filter(e=>e.home&&!e.camp.awake?inPack(e):canSee(e));
   // Ranged casts can land inside the viewport even when their owner is outside.
   for(const e of g.mobs){
     const a=e.cast;
@@ -1957,7 +1979,7 @@ export function paint(canvas,map,g,w,h,view=null){
         drawPatrol(c,crowd,e,t);
         if(e.hp<e.max&&e.hp>0)line(c,e.x,e.y-e.size-6,e.size*.68,3,e.hp/e.max,'#ff4d44');
       }else if(!g.endless||!drawMarcher(c,e,t)){
-        const simple=g.endless&&e.footSoldier||raiding&&!e.cast&&!e.boss&&!e.invaded&&e.eliteKind==null;
+        const simple=g.endless&&e.footSoldier||(raiding||g.visualLevel>=2)&&!e.cast&&!e.boss&&!e.invaded&&e.eliteKind==null;
         foe(c,e,t,simple?noLights:lights);
       }
       if(fade)c.globalAlpha=1;
@@ -2043,7 +2065,7 @@ export function paint(canvas,map,g,w,h,view=null){
   if(title)tranceTitle(c,g,title,lettering);
   if(incident)fieldBanner(c,g,{x,y,vw,vh},lettering);
   if(g.arena)arenaMotes(c,g,x,y,vw,vh,band);
-  else for(let i=0;i<19;i++){
+  else for(let i=0,n=limits(g.visualLevel).motes;i<n;i++){
     const px=(i*233.49+t*(13+i%6)*2)%vw,py=(i*84.43+t*(31+3*i%8))%vh;
     c.save();c.translate(x+px,y+py);c.rotate(i*6+t*2);c.fillStyle=['#ff7898bf','#5ba529bd','#fff9c2cd','#fa8257a1','#66d7ffb1','#fffbcad4','#cd6bdfd2','#ffffffcf','#d2a1ffbb','#ffb834cf'][g.info.map];
     c.beginPath();c.ellipse(0,0,2,5,0,0,tau);c.fill();c.restore();

@@ -1,4 +1,4 @@
-import {atlas,loadArt,artUrl} from './actors.js';
+import {atlas,loadArt,releaseArt,artUrl} from './actors.js';
 
 const packs={
   finish0:['sweep'],finish1:['ink0','sweep'],
@@ -108,7 +108,7 @@ async function loadSheet(name,token){
   // Older WebViews still use the regular full sheet.
   try{
     await loadArt([key]);
-    if(!requested.has(name))delete atlas[key];
+    if(!requested.has(name))releaseArt([key]);
   }catch{
     if(requested.get(name)===token)requested.delete(name);
   }
@@ -119,8 +119,7 @@ function refresh(){
   const wanted=new Set(ids.flatMap(id=>packs[id]||[]).concat(encounters[scene]||[],encounters[region]||[]));
   for(const name of requested.keys())if(!wanted.has(name)){
     requested.delete(name);
-    atlas['hd-'+name]?.close?.();
-    delete atlas['hd-'+name];
+    releaseArt(['hd-'+name]);
   }
   for(const name of wanted){
     if(requested.has(name))continue;
@@ -129,6 +128,12 @@ function refresh(){
     token.ready=loadSheet(name,token);
   }
   return Promise.all(Array.from(requested.values(),token=>token.ready));
+}
+// Clearing the request tokens also closes any late worker replies.
+export function releaseHD(){
+  equipped=[];preview=[];
+  scene=region=companion=outfit=signature=opponent=finisher=null;
+  refresh();
 }
 export function encounterHD(trial,g){
   const friend=g?.pet?'ally'+g.pet.id:null;

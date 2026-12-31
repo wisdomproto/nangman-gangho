@@ -101,11 +101,15 @@ export function raidScale(g){
   const enter=ease((g.time-v.at)/.44),exit=v.result?ease((g.time-v.result.at-.29)/.93):0;
   return 1+(g.reducedMotion?0:.39)*enter*(1-exit);
 }
+// Keep the painted wave contour intact. Thin only the extra bursts behind it.
+const waveDetail=new WeakMap();
 export function drawWave(c,g,z){
   const age=g.time-z.at,r=waveRadius(age),path=z.path,row=Math.max(0,path-1);
   const end=z.finish?g.time-z.finish:0;
   if(end>.52)return;
   const tint=hues[path];
+  if(!waveDetail.has(z))waveDetail.set(z,g.visualLevel||0);
+  const detail=waveDetail.get(z);
   c.save();c.translate(z.x,z.y-21);
   const start=(age-.005)/.57;
   if(!g.reducedMotion){
@@ -132,7 +136,7 @@ export function drawWave(c,g,z){
         storm(c,i%3?0:1,0,0,320,92,(age-.32-.11*Math.cos(i))/.51,alpha*.87);
         c.restore();
       }
-      if(!g.reducedMotion&&i%2===0){
+      if(!g.reducedMotion&&i%(detail<2?2:detail+1)===0){
         const k=unit((age-.35-i%3*.035)/.65);
         if(path===3)storm(c,2,-w*.45,0,w*1.48,74,k,alpha*.75);
         else burstArt(c,tint,-w*.39,0,w*.78,k,alpha*.85);
@@ -141,7 +145,7 @@ export function drawWave(c,g,z){
     }
   }
   if(!g.reducedMotion)for(const e of g.hunt.event.troops){
-    if(e.hp>0||e.number%7!==0)continue;
+    if(e.hp>0||e.number%(7+detail*3)!==0)continue;
     const k=(g.time-e.hurt+.088)/.31;
     if(k<0||k>=1)continue;
     burstArt(c,e.number%2===0?tint:'gold',e.x-z.x,e.y-z.y,111,k,.93);

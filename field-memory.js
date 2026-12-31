@@ -1,0 +1,42 @@
+import {atlas,releaseArt} from './actors.js';
+import {acts,skins} from './codex.js';
+import {formSheets} from './forms.js';
+import {foeSheet} from './foes.js';
+import {chiefStance,keeperStance} from './stances.js';
+import {foeArt} from './keepers.js';
+import {raidFiles,raiders} from './raiders.js';
+import {partners} from './companions.js';
+import {tranceSheet} from './trance-art.js';
+import {trimAscents} from './transcendent-art.js';
+
+// Night is also used by the endless arena and its live menu illustration.
+const backdrops=new Set(acts.map(a=>a.map).filter(name=>name!=='night'));
+export const sharedArt=key=>!backdrops.has(key);
+export function dungeonArt(kind){
+  if(kind==='archive')return [foeSheet(1),foeArt(1)];
+  return [...raidFiles(kind),kind==='chase'||kind==='mine'?'expeditions':'arenas'];
+}
+const dungeonSheets=['arenas','expeditions',...Object.keys(raiders).flatMap(raidFiles)];
+export function releaseOtherMaps(map){
+  for(const key of backdrops)if(key!==acts[map]?.map)releaseArt([key]);
+  for(let i=0;i<acts.length;i++)if(i!==map)releaseArt([foeSheet(i),foeArt(i),chiefStance(i),keeperStance(i)]);
+}
+
+// Run after settling back into ordinary hunting, or pass null on exit. HD packs have a
+// separate request lifecycle in hd-effects, including in-flight cancellation.
+export function trimHuntAssets(g,skin,ascents){
+  const {p={},info,pet}=g||{};
+  releaseOtherMaps(info?.map);
+  releaseArt(dungeonSheets);
+  releaseArt(['gate-beasts','armory-fist','armory-blade','chief-a','chief-b','duel-1','duel-2','duel-3']);
+  const rival=p.signature==null?null:'rivals-'+Math.floor(p.signature/6);
+  const partner=pet&&'party-'+partners[pet.id].key;
+  if(!g)releaseArt(['field-army','field-guests','raid-waves']);
+  for(const key of Object.keys(atlas)){
+    if(key.startsWith('stance-')||key.startsWith('rivals-')&&key!==rival||
+      key.startsWith('party-')&&key!==partner&&(!partner||key!=='party-effects')||
+      key.startsWith('trance-')&&key!==tranceSheet(p.path))releaseArt([key]);
+  }
+  for(let i=0;i<skins.length;i++)if(i!==skin)releaseArt(formSheets(i));
+  trimAscents(ascents);
+}

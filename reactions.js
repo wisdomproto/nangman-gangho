@@ -42,7 +42,7 @@ function stop(g,duration,shake){
 }
 function contact(g,where,id,dir,lift,scale=1,index=0){
   const b=blows[id]??basic;
-  return g.visual('contact',where,b.duration,{kind:id,size:b.size*scale,dir,lift,index});
+  return g.visual('contact',where,b.duration,{kind:id,size:b.size*scale,dir,lift,index,essential:!!where.boss||where.kind==null});
 }
 // Hold only the connecting swing and its victim for four 120 Hz ticks.
 // Ease back onto the original animation clock before the follow-up can land.
@@ -156,6 +156,7 @@ function react(g,e,id,crit,impact,lift){
   if(g.endless&&!impact?.tap&&!showSpark(g,e))return;
   const flash=contact(g,e,id,dir,lift+(impact?.raise??0),(crit?1.17:1)*(e.boss?1.27:1),impact?.index);
   if(impact?.partner)flash.partner=impact.partner;
+  if(impact?.tap||finish&&crit)flash.essential=true;
   if(id===24&&finish)flash.cross=true;
   if(impact?.tap){
     flash.tap=true;

@@ -185,13 +185,13 @@ test('early play and already earned rewards survive the guide reorder',()=>{
   assert.equal(claim(old,'main',0),false);
 });
 
-test('guided actions lead back to the field reward but prior completions do not lock the field',()=>{
+test('early orders can pay out in the menu or on the field without blocking prior completions',()=>{
   const p=fresh();
   record(p,'kill',20);claim(p,'main',0);
   p.xp=levelXP(p);
   assert.equal(tip(p,'character'),'[data-menu="levelUp"]');
   assert.ok(levelUp(p));
-  assert.equal(tip(p,'character'),'#close');
+  assert.equal(tip(p,'character'),'#settle');
   assert.equal(tip(p),'');
   assert.equal(tip(p,'','','0',{walked:true,summoning:true}),'');
   assert.equal(tip(p,'','','0',{walked:true}),'#taskPay');

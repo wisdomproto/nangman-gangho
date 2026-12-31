@@ -1,3 +1,4 @@
+import {cleared} from './career.js';
 import {accessible} from './chapter-unlocks.js';
 
 export const fortunes=['cave','doctor','hermit','spirit'];
@@ -5,7 +6,7 @@ export const huntInterval=1500, discoveryChance=.15, guaranteedRoll=10;
 export const spiritFriend=5;
 export const openFortunes=p=>accessible(p,'fortunes');
 // A discovery that was saved before the change can still be claimed.
-export const fortuneBookOpen=p=>openFortunes(p)||(accessible(p,'stroll')&&!!p.encounters?.found.length);
+export const fortuneBookOpen=p=>openFortunes(p)||(cleared(p)>=50&&!!p.encounters?.found.length);
 export const hasFortune=(p,id)=>fortuneBookOpen(p)&&!!p.encounters?.done.includes(id);
 export const nextFortune=p=>fortuneBookOpen(p)&&p.encounters?.found.findLast(id=>!p.encounters.done.includes(id));
 export function readEncounters(data){

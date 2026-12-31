@@ -18,6 +18,7 @@ function board(saved=true){
 
 test('Gangho shows one ad and one free challenge per dungeon with no global controls',()=>{
   const {p,screen,ui}=board();
+  p.round=2;p.step=10;
   ui.dungeons();
   assert.doesNotMatch(screen.html,/wallet|연속 도전|trialJumps|sweep:|payout/);
   const map=screen.html;
@@ -266,6 +267,8 @@ test('only the first matching dungeon victory offers the order payout',()=>{
     };
     clear();
     assert.match(screen.html,new RegExp('data-do="claimOrder:[0-9]+:'+kind+'"'));
+    assert.doesNotMatch(screen.html,/연속 도전/);
+    assert.ok(screen.html.includes('다음 층 도전'));
     clear();
     assert.doesNotMatch(screen.html,/claimOrder:/);
   }

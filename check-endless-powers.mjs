@@ -164,7 +164,7 @@ test('weekly and standard records stay separate, with single, atomic claims and 
 
 test('claim indicators match the buttons and old records count towards mutually exclusive titles',()=>{
   const p=fresh();
-  p.round=2;
+  p.round=2;p.step=5;
   p.endlessBest={kills:10100,time:42,peak:158};
   assert.equal(seasonFor(p).high,10100);
   assert.equal(wearHonor(p,3,ok),false);

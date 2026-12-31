@@ -237,7 +237,7 @@ function nextRelay(p,run){
   return g;
 }
 test('one ten-chief relay carries health and temporary attack, stores one report and pays no campaign drops',()=>{
-  const p=Object.assign(fresh(),{round:2,step:2,level:170,path:1});
+  const p=Object.assign(fresh(),{round:2,step:20,level:170,path:1});
   const snapshot=structuredClone(p);
   let run,attack,damage=0;
   for(let i=0;i<10;i++){
@@ -292,7 +292,7 @@ test('one ten-chief relay carries health and temporary attack, stores one report
 });
 
 test('relay overkill protection expires after one manual window and a skipped parry cannot earn perfect',()=>{
-  const p=Object.assign(fresh(),{round:2});
+  const p=Object.assign(fresh(),{round:2,step:20});
   for(const read of [true,false]){
     const g=nextRelay(p),b=g.boss;
     if(read)solve(g);else counterInput(g,'skip');

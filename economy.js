@@ -170,7 +170,7 @@ const equipped=p=>activeDeck(p).filter(id=>id!=null).length;
 const firstLesson=event=>opening.findIndex(row=>row[0]===event);
 // Interleave new floors without renumbering the saved opening/rotation cursor.
 // Each chapter asks for at most one floor per dungeon. Never require a sweep.
-const dungeonOrders={4:'gold',6:'xp',8:'chase',10:'mine'};
+export const dungeonOrders={4:'gold',6:'xp',8:'chase',10:'mine'};
 function nextOrder(p,cursor,previous){
   const clear=cleared(p),weaponSlot=forgeIndex(0,p.wear[0]);
   if(previous?.event==='stage'&&previous.cursor!=null){

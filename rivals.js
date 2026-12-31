@@ -52,7 +52,7 @@ export const rivals=roster.map(([name,signature,style,tint,pattern,path,...moves
 // The roster order is permanent. Older victories unlock their techniques too.
 export const rivalsOpen=p=>accessible(p,'rivals');
 // Before the chapter split a player could already have earned a technique in chapter 6.
-export const signaturesOpen=p=>rivalsOpen(p)||(accessible(p,'stroll')&&p.rivalWins>0);
+export const signaturesOpen=p=>rivalsOpen(p)||(cleared(p)>=50&&p.rivalWins>0);
 export const learnedSignature=(p,id)=>Number.isInteger(id)&&!!rivals[id]&&id<p.rivalWins&&signaturesOpen(p);
 export const forms=Object.freeze({base:'기본',focus:'일점집중',spread:'분산타격',pursuit:'추혼식'});
 export const canUseForm=(p,form)=>typeof form==='string'&&Object.hasOwn(forms,form)&&(form!=='pursuit'||hasFortune(p,'hermit'));

@@ -20,6 +20,8 @@ function tick(g,count){
 test('solo survival opens in town and advances without a clock, a clean-up pause or a gate reward',t=>{
   seeded(t);
   const p=fresh();
+  assert.doesNotMatch(village(p),/data-do="endless"/);
+  p.round=2;p.step=5;
   assert.match(village(p),/data-do="endless">무한 연무대/);
   p.routes.endless=1;
   const before=structuredClone(p),g=run(p);

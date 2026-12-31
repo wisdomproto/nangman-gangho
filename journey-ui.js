@@ -1,4 +1,4 @@
-import {journeyModes,requirement,unlocks} from './chapter-unlocks.js';
+import {journeyModes,requirement} from './chapter-unlocks.js';
 import {activeDeck,books} from './codex.js';
 import {journeyWeek,journeyOpen,journeyModeOpen,changeJourney,expedition,mapFor,paths,scrolls,scrollName,trails,orePrize,travelLoadout,isBattle,studyCost,choices} from './journey.js';
 import {presetFor} from './tactics.js';
@@ -66,7 +66,7 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back})
     if(!journeyModeOpen(p,mode))mode=0;
     const options=paths.map((v,i)=>{
       const key=journeyModes[i],open=journeyModeOpen(p,i);
-      const detail=open?unlocks[key].chapter+'장 기준':requirement(key)+' 후';
+      const detail=open?['기본','도전','최고 난도'][i]:requirement(key);
       return click('mode-'+i,v+'<small>'+detail+'</small>',mode===i?'chosen':'',!open);
     }).join('');
     const first=scrolls.slice(0,4).map((v,i)=>click('art-'+i,glyph(i)+'<span>'+scrollName(i)+'</span>',i===art?'chosen':'')).join('');

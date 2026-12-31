@@ -331,7 +331,6 @@
 .wallet,.payout,.income{display:flex;align-items:center;justify-content:center;gap:5px}
 .wallet{background:#623622;color:#ffedb5;border:2px solid #552c1b;border-radius:18px;padding:4px 12px 4px 6px;width:fit-content;margin:5px auto 14px;font-size:19px}
 .wallet .crystal{margin-left:16px}
-#view .wallet .go{min-height:35px;padding:4px 12px 6px;font-size:17px;margin-left:8px;border-radius:18px;box-shadow:inset 0 -3px #ef711b}
 #goldRoute{display:none}
 #panel:has(.trainGrid [data-cost]:disabled) #back[hidden]~#goldRoute{
   display:flex;position:absolute;top:8px;left:14px;align-items:center;gap:5px;padding:3px 12px 3px 5px;
@@ -1575,7 +1574,10 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 #view.portrait .activityList .sealRow{margin-bottom:0;min-height:var(--control)}
 #view.portrait .activityList:not([data-list=dungeons]) .sealRow{margin-bottom:8px}
 #view.portrait .activityList button.job[data-do^="claim:"]{background:linear-gradient(110deg,#fff9dd,#dcffcb);border-color:#158066;box-shadow:0 3px #288260}
-#view.portrait .job.paid .go:disabled{background:#d7edcf;color:#16534b;opacity:1;filter:none;text-shadow:none}
+#view .jobState{font-size:18px;width:92px;color:#915c37;text-align:center}
+#view .job.paid .jobState{color:#16534b}
+#view .job[data-do^="claim:"]{background:#fff7cf;border-color:#16a06b}
+#view .job[data-do^="claim:"] .go{width:auto;min-width:92px;white-space:nowrap}
 #view.portrait #panel .market .shopTools,#view.portrait #panel .market .shopTools button{min-height:var(--control)}
 #view.portrait .market .shopTools{margin-bottom:8px}
 #view.portrait .manuals .presets .pickTab{min-width:min(59px,var(--control))}
@@ -2038,10 +2040,10 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
   color:#fff5ce;border:2px solid #f5d898;border-radius:24px;background:#392520d9;box-shadow:0 2px 0 #492b219c}
 .landmark{display:flex;align-items:flex-end;justify-content:center;width:45%;height:18%;
   position:absolute;left:2%;bottom:70%;font-size:23px;line-height:1.05}
-.landmark:nth-child(even){left:auto;right:2%}
-.landmark:nth-child(3),.landmark:nth-child(4){bottom:50%}
-.landmark:nth-child(5),.landmark:nth-child(6){bottom:29.5%}
-.landmark:nth-child(n+7){bottom:4.3%}
+.landmark:is([data-place=xp],[data-place=mine],[data-place=rivals],[data-place=stroll]){left:auto;right:2%}
+.landmark:is([data-place=chase],[data-place=mine]){bottom:50%}
+.landmark:is([data-place=archive],[data-place=rivals]){bottom:29.5%}
+.landmark:is([data-place=fortunes],[data-place=stroll]){bottom:4.3%}
 .placeName{position:relative;display:flex;align-items:center;justify-content:center;gap:5px;
   min-width:125px;min-height:43px;padding:6px 15px;border:2px solid #f8d490;border-radius:12px;
   color:#fff8dd;text-shadow:0 2px 1px #201612;background:linear-gradient(#684331,#3d2420);
@@ -2050,8 +2052,9 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 .sealed .placeName{background:linear-gradient(#4e5151,#323335);color:#e6ded0;border-color:#cbb99b}
 .sealed svg{width:19px;height:19px;fill:#e8d7b4}
 .wayfarer{position:absolute;width:20%;left:40%;top:45.5%;pointer-events:none;filter:drop-shadow(0 2px 2px #73481355)}
-.townHint{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);padding:13px 22px;border-radius:28px;
-  background:#271921ed;color:#fff5d8;border:2px solid #fdcd83;white-space:nowrap;font-size:22px;pointer-events:none}
+.places .landmark.sealed{pointer-events:none;font-size:20px}
+.places .sealed .placeName{padding-inline:9px;gap:3px;white-space:nowrap}
+.places .sealed .placeName small{color:#ffe3ae}
 .townShade{display:grid;place-items:center;padding:16px;background:#22131fae}
 .leavePlace{width:100%;height:100%}
 .townSheet{position:relative;width:100%;max-width:490px;padding-bottom:78px;pointer-events:none}
@@ -2325,3 +2328,51 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 #view .ascentLead button{position:relative;font-size:22px;min-width:104px}
 #view .ascentPanel p{font-size:20px;line-height:1.4;margin:10px 0 0;color:#fff2d4;word-break:keep-all}
 #view .ascentCost{font-size:19px;color:#9ce4ff;margin-top:8px}
+
+/* First chapter. Keep the permanent navigation in place and point to one task. */
+#lessonCue{grid-column:1/-1;color:#99ffe6;font-size:17px;text-align:center;
+ padding-top:5px;border-top:1px solid #ffdf9055}
+#view.learning #guide:not(.pay):has(#lessonCue:not([hidden])) .taskLoot{display:none}
+#view.learning #guide:not(.pay) #orderNumber:after{content:'';height:2px;background:linear-gradient(90deg,#ffdf8c80,transparent)}
+#view.learning:not(.menuOpen)[data-lesson=character] #nav [data-pane=character],
+#view.learning:not(.menuOpen)[data-lesson=book] #nav [data-pane=book],
+#view.learning:not(.menuOpen)[data-lesson=gear] #nav [data-pane=gear],
+#view.learning:not(.menuOpen)[data-lesson=world] #nav [data-pane=world]{
+ background:linear-gradient(#fff4ba,#ffc04c);box-shadow:inset 0 -6px #a95021,inset 0 4px #fff4c0}
+#view.learning.portrait:not(.onRoad):has(#summonTools[hidden]) #challenge{bottom:calc(var(--drawBottom) + 1px)}
+#view.learning.portrait:not(.onRoad,.menuOpen):has(#gifts[hidden]) #streak{top:177px}
+#view.learning:not(.onRoad) #skills{display:flex}
+#view.learning #skills .locked~.locked{display:none}
+#view.learning.onRoad #skills:not(:has(.action:nth-child(5):not(.locked))){display:flex}
+#view.learning.onRoad #skills .action.locked:nth-child(5){display:none}
+#view.learning #perks:has(#adRewards[hidden]){width:fit-content}
+#view.singleDeck #panel[data-page=armory] #gearStrategy,
+#view.singleDeck #panel[data-page=library]:not(:has(.bookOrder)) #openHall{display:none}
+#view.singleDeck .manuals:not(:has(.bookOrder)) .deckGrid:has(.slotWrap:nth-child(5) .locked) .slotWrap:nth-child(n+5){display:none}
+#view.singleDeck.portrait.menuOpen #panel[data-page=library]:has(.revealTools):not(:has(.bookOrder)):has(.deckGrid .slotWrap:nth-child(5) .locked){--height:608px}
+#view.singleDeck #panel[data-page=library]:has(.revealTools):not(:has(.bookOrder)) #heading{padding-inline:57px}
+#view :is(.unownedGear,.artNotes){margin:10px 0 5px}
+#view :is(.unownedGear,.artNotes) summary{padding:11px 16px;border:2px solid #da9e5e;border-radius:14px;background:#ffedc6;color:#773911;font-size:19px;cursor:pointer}
+#view :is(.unownedGear,.artNotes)[open] summary{margin-bottom:9px}
+#view.portrait.menuOpen #panel[data-page=armory]:has(.unownedGear:not([open])):not(:has(.stockHeading+.stock>.piece:nth-child(7))){--height:750px}
+#view .armoryActions .go:only-child{flex:1;max-width:none;display:flex;justify-content:center;align-items:center;gap:8px;margin:0 12px}
+#view .foot.otherGate{margin-top:6px;padding:0}
+#view .foot.otherGate>button{background:none;box-shadow:none;border:0;color:#723a1c;font-size:18px;min-height:45px;text-shadow:none;text-decoration:underline;text-underline-offset:4px}
+#view .dojo .revealTools{display:block;width:100%;margin:12px auto 3px;min-height:48px;
+ color:#76401c;background:#ffefcd;border:2px solid #dca366;border-radius:13px;font-size:19px;box-shadow:0 2px #dca366}
+#view .dojo .dojoTip{font-size:19px;text-align:center;color:#713515;margin:5px 0 12px}
+#view .trainGrid.essentials{min-height:0}
+#view.portrait.menuOpen #panel[data-page=char]:has(.trainGrid.essentials){--height:474px}
+#view .dojo .growthTabs .pickTab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#view .growthTabs .pickTab small{font-size:15px;color:#ffdc9e}
+#view .growthTabs .pickTab[aria-pressed=true] small{color:#844019}
+.places .placeName small{font-size:16px;color:#ffdc89;border-left:1px solid #ffe9a877;padding-left:8px;margin-left:3px}
+.places .isLesson .placeName{background:linear-gradient(#13745a,#00443f);border-color:#fff3a5;box-shadow:0 0 0 2px #773911,0 4px #4f2516,0 0 18px #ffc843}
+#view.portrait.menuOpen #panel[data-page=char]:has(.trainGrid.essentials):has(.growthTabs){--height:555px}
+
+#view.menuOpen #panel[data-school] #settle{left:50%;top:4px;min-height:46px;
+  font-size:20px;padding:5px 20px;background:linear-gradient(#128771,#005b50);color:#fff7cd}
+#view.menuOpen #panel #settle:not([hidden])~:is(#gearStrategy,#openHall,#goldRoute,#flash){display:none}
+#view.menuOpen #panel #settle:not([hidden])+h2{color:transparent;text-shadow:none}
+#view.menuOpen #panel #settle:not([hidden])+h2:before,
+#view.menuOpen #panel #settle:not([hidden])+h2:after{display:none}

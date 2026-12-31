@@ -14,6 +14,7 @@ import {ascents,transcendCost,hasTranscendence,canTranscend,transcend} from './t
 import {motionIcon,mountIcons} from './transcendent-icons.js';
 import {mountFlames,joinAnimation} from './link-flame.js';
 import {requirement} from './chapter-unlocks.js';
+import {introductory,simpleBook,trainingTarget} from './guidance.js';
 import {rivals,signaturesOpen} from './rivals.js';
 import {pairs,activePairs,pairBadge,pairLevel,newPair,unlocked,changePair,maintainPairs,neededSlots} from './links.js';
 import {talismans,wearTalisman,ownsTalisman} from './invasion.js';
@@ -136,6 +137,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   const reelMode=i=>ascentPreview?.id===i?ascentPreview.mode:undefined;
   let route='',stack=[],timer,slot=0,dir=0,scene=0,animated=null,stamp='';
   let setView=false,workshop=false,attunedAt=-Infinity;
+  let moreStats=false,fullLibrary=false;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let newLessons=[],replacing=[];
   let jobPath=1,jobTier=1,report=null;
@@ -304,14 +306,14 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     for(const el of active().querySelectorAll('[data-bind]'))el.textContent=bindings[el.dataset.bind];
     for(const el of active().querySelectorAll('[data-cost]')){
       el.disabled=p.coins<Number(el.dataset.cost);
-      if(el.dataset.menu.startsWith('train:'))el.classList.toggle('notify',!el.disabled);
+      if(el.dataset.menu.startsWith('train:'))el.classList.toggle('notify',!el.disabled&&(!p.showHints||el.closest('.drill').classList.contains('guided')));
     }
     const fill=body.querySelector('.xpMeter i');if(fill)fill.style.width=Math.min(100,p.xp/xp*100)+'%';
     const levelBtn=body.querySelector('[data-menu="levelUp"]');
     if(levelBtn){levelBtn.disabled=p.xp<xp;levelBtn.classList.toggle('notify',!levelBtn.disabled)}
     // Field XP can reach the threshold while another character tab is open.
     const trainingTab=body.querySelector('[data-menu="char:0"]');
-    if(trainingTab)trainingTab.classList.toggle('notify',characterAlerts(p).tabs[0]);
+    if(trainingTab)trainingTab.classList.toggle('notify',p.xp>=xp||!!body.querySelector('.drill .go.notify:enabled'));
   }
   const purse=()=>`<span class="cash">${glyph(13)}<span data-bind="coins"></span></span>`;
   const paid=(key,label,cost,cls='')=>`<button data-menu="${key}" class="${cls}" data-cost="${cost}">${label}</button>`;
@@ -327,7 +329,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   }
   function home(section,shortcut=''){
     reset();dir=0;scene=0;
-    if(section==='character')attribute=-1;
+    if(section==='character'){attribute=-1;moreStats=false}
+    if(section==='book'&&simpleBook(p)){bookView=0;fullLibrary=false}
     if(section==='book'&&mainJob(p).event==='arts')bookView=0;
     if(section==='gear'){
       workshop=shortcut==='craft'&&bountyOpen(p);
@@ -517,19 +520,27 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       <button id="levelSource" data-do="levelSource" hidden></button>`+(cost?note(cost):'');
     const center=[training,growth,elevation,career][i]();
     panel.dataset.branch=String(i);
-    const barTabs=tabRow('char',tabs,i,'',characterAlerts(p).tabs);
+    const alerts=characterAlerts(p),job=mainJob(p),early=introductory(p);
+    const shown=early?Math.max(i+1,p.path||job.event==='career'||p.step>=5?4:p.step>=2||p.rank?3:p.step||job.event==='points'?2:1):4;
+    const meanings=['금화','포인트','관문','시험'];
+    const nav=tabs.slice(0,shown).map((t,k)=>t+'<small>'+meanings[k]+'</small>');
+    const barTabs=shown===1?'':tabRow('char',nav,i,'growthTabs',alerts.tabs.map((v,k)=>v&&(!early||job.route===['char','points','realm','career'][k])));
     screen('character','캐릭터',i===3?careerStrip():summary,center,barTabs,i===3?'cultivate trials':'cultivate');
   }
   function training(){
     const display=(s,i)=>[fmt(Math.round(s.attack*28)),fmt(s.max),pct(s.critPower),pct(s.crit),pct(1-s.resist),fmt(Math.round(s.speed))][i];
-    const current=stats(p),job=mainJob(p);
-    return `<div class="trainGrid">${powerNames.map((n,i)=>{
+    const current=stats(p),job=mainJob(p),focus=trainingTarget(job);
+    const starter=introductory(p)&&p.step<4&&!p.training.slice(2).some(Boolean)&&focus<2;
+    const count=starter&&!moreStats?2:powerNames.length;
+    const cue=starter&&!moreStats?'<div class="dojoTip">'+(job.event==='level'&&job.count<job.goal?
+      '경험치가 차면 위에서 레벨을 올려요.':'금화로 공격력과 체력을 높여요.')+'</div>':'';
+    return cue+`<div class="trainGrid${count===2?' essentials':''}">${powerNames.slice(0,count).map((n,i)=>{
       const k=p.training[i],cost=fee(p,i),training=p.training.slice();
-      const target=job.route==='char'&&job.slot===i&&k<job.goal;
+      const target=focus===i;
       training[i]++;const next=stats({...p,training});
       return `<div class="drill${target?' guided':''}">${jewel(6+i)}<div><span>Lv.${k}${target?' / '+job.goal:''}</span> ${n}<strong>${display(current,i)} <i>›</i> ${k<trainingMax[i]?display(next,i):'최대'}</strong></div>
         ${k===trainingMax[i]?go('','최대 수련',false):paid('train:'+i,'수련 '+cash(cost),cost,'go coinBtn')}</div>`;
-    }).join('')}</div>`;
+    }).join('')}</div>`+(starter?btn('moreStats',moreStats?'기본 수련만 보기 ˄':'다른 능력치 4종 보기 ˅','revealTools'):'');
   }
   function growth(){
     const {stage,levels,filled,total,carry,ready,bonus}=growthState(p);
@@ -861,7 +872,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     }).join('')}</div>`;
     const missing=order.filter(id=>!bag[id]);
     return `<div class="stockHeading"><b>보유 ${owned.length} / ${order.length}</b><span>장착 중 · 높은 등급순</span></div>`+
-      grid(owned)+(missing.length?`<div class="stockHeading"><b>미보유 ${missing.length}</b></div>`+grid(missing):'');
+      grid(owned)+(missing.length?`<details class="unownedGear"><summary>미보유 장비 ${missing.length}종</summary>${grid(missing)}</details>`:'');
   }
   function relicBook(){
     const items=talismans.map(({name,gate,effect},j)=>{
@@ -896,9 +907,10 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       ${gearIcon(s,p.wear[s])}${name}${better[s]?'<i>⬆</i>':''}</button>`).join('')}
       <button data-menu="setView" aria-pressed="${setView}">${crest(art?.id??g)}세트</button></div>`;
     const inventory=setView?outfitBook(workshop):stock(g,p.bag[slot]);
-    const actionBar=`<div class="armoryActions">${btn('forge:'+forgeIndex(slot,g),jewel(12)+'강화','smallAction'+(forgeAlerts(p).any?' notify':''))}
-      ${go('merge','합성',!!plan.count,plan.count?'notify':'')}
-      ${btn('collection',jewel(14)+'도감','smallAction')}
+    const simple=introductory(p)&&p.step<5;
+    const actionBar=`<div class="armoryActions">${btn('forge:'+forgeIndex(slot,g),jewel(12)+'강화',(simple&&!plan.count?'smallAction go':'smallAction')+(forgeAlerts(p).any?' notify':''))}
+      ${!simple||plan.count?go('merge','합성',!!plan.count,plan.count?'notify':''):''}
+      ${simple?'':btn('collection',jewel(14)+'도감','smallAction')}
       ${p.round>=2?btn('talismans',relicIcon(p.talisman||1)+'법보','smallAction lawBook'):''}</div>`;
     const hunt=gearFor(p,presetFor(p,'hunt')),different=!sameGear(hunt,p.wear);
     const shortcut=document.getElementById('gearStrategy');
@@ -1052,9 +1064,11 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const {stage,cap,progress,bonus,ready,max,available}=forgeAlerts(p);
     const {s,worn}=forgeDisplay(p,slot),l=p.forge[slot],limit=l>=cap;
     const cost=forgeFee(p,slot),name=forgeNames[slot],chance=forgeOdds(p,slot);
+    const order=introductory(p)?mainJob(p):null;
+    const focus=order?.event==='forge'&&order.count<order.goal?order.slot??forgeIndex(0,p.wear[0]):-1;
     const nodes=[0,4,3,2,1,5].map(i=>{
       const {s,id,owned}=forgeDisplay(p,i);
-      return `<button class="forgeNode grade${gearGrade(id)}${owned?'':' absent'}${available[i]?' notify':''}" data-menu="forgeSlot:${i}" aria-pressed="${slot===i}">
+      return `<button class="forgeNode grade${gearGrade(id)}${owned?'':' absent'}${available[i]&&(focus<0||focus===i)?' notify':''}" data-menu="forgeSlot:${i}" aria-pressed="${slot===i}">
         ${gearIcon(s,id)}<span>${forgeNames[i]} +${p.forge[i]}</span></button>`;
     }).join('');
     const wheel=`<div class="forgeWheel">${nodes}
@@ -1129,10 +1143,12 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const open=activeDeck(p),linked=activePairs(p),freshPair=pairs.findIndex(q=>newPair(p,q));
     const candidate=pairs.findIndex(q=>unlocked(p,q)&&open.includes(q.id)&&open.includes(q.partner)&&!linked.includes(q));
     const focus=candidate>=0?candidate:freshPair>=0?freshPair:Math.max(0,pairs.indexOf(linked[0]));
+    const basic=simpleBook(p);
+    const offerLink=!basic||fullLibrary||freshPair>=0||candidate>=0||linked.length||mainJob(p).event==='pair';
     const barTop=editing?head(target>=0?'아래에서 무공 선택':'장착할 자리 선택','편성 '+(p.preset+1)):
       head('편성 '+open.filter(i=>i!==null).length+'/'+open.length+
-        btn('links:'+focus,candidate>=0?'조합 가능':freshPair<0?'조합 '+linked.length:'새 조합','pairOpen'+(freshPair<0?'':' notify'))+
-        '<button class="lineageHelp" data-menu="legacy" aria-label="무공 등급과 계보, 보유 효과" title="무공 등급과 계보, 보유 효과">?</button>',tabRow('preset',presetNames,p.preset,'presets'));
+        (offerLink?btn('links:'+focus,candidate>=0?'조합 가능':freshPair<0?'조합 '+linked.length:'새 조합','pairOpen'+(freshPair<0?'':' notify')):'')+
+        '<button class="lineageHelp" data-menu="legacy" aria-label="무공 등급과 계보, 보유 효과" title="무공 등급과 계보, 보유 효과">?</button>',basic&&!fullLibrary?'':tabRow('preset',presetNames,p.preset,'presets'));
     const cells=deck(p).map((id,k)=>{
       if(k>=open.length)return `<div class="slotWrap"><button class="deckCell empty locked" disabled
         aria-label="${k+1}번 무공 칸 · Lv.${slotLevels[k]}에 열림"><i>Lv.${slotLevels[k]}</i></button></div>`;
@@ -1154,6 +1170,11 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   }
   const bookTabs=['전체','보유','두목','소탕'];
   function bookList(){
+    if(simpleBook(p)&&!fullLibrary){
+      // Always include actionable manuals, then just the next row of previews.
+      let upcoming=0;
+      return studyOrder.filter(i=>p.owned[i]||requirements(p,i).ready||upcoming++<4);
+    }
     if(bookView===0)return studyOrder;
     if(bookView===1)return rankedArts(p);
     return studyOrder.filter(id=>artRole(id)===bookTabs[bookView])
@@ -1175,7 +1196,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       const status=level?'Lv.'+level+(on>=0?' '+(on+1)+'번 칸 장착 중':' 보유 중, 미장착'):'미습득';
       const quick=pos<0&&level&&on<0?`<button class="slotStep plus" data-menu="equip:${i}" aria-label="${b.name} ${rankLabel(i)} 장착">+</button>`:'';
       const key=pos<0?'detail:'+i:'put:'+i+':'+pos;
-      const card=`<button class="spell ${!level?'sealed ':''}${on>=0?'slotted ':''}${(req.ready||ascension)&&pos<0?'available notify':''}"
+      const alert=ascension||req.ready&&(!p.showHints||req.fund!=='insight');
+      const card=`<button class="spell ${!level?'sealed ':''}${on>=0?'slotted ':''}${alert&&pos<0?'available notify':''}"
         aria-label="${b.name} ${rankLabel(i)} ${b.kind} ${status} ${pos>=0?'선택':(level&&!ascension?'비급 ':'')+label+' 상세'}" data-menu="${key}">
         ${skillIcon(i,tag)}${meter}</button>`;
       return '<div class="slotWrap">'+card+quick+'</div>';
@@ -1251,11 +1273,13 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   function library(){
     const n=p.owned.filter(Boolean).length,job=mainJob(p);
     const title=job.event==='mastery'?'무공 레벨 합계 '+job.count+' / '+job.goal:'무공 · Lv.'+p.level;
+    const basic=simpleBook(p);
     const hiddenLesson=bookView!==0&&nextLesson(p)!==undefined;
     const secret=signaturesOpen(p)?`<button class="secretSlot${p.signature==null&&p.rivalWins?' notify':''}" data-do="signatures">절기　${rivals[p.signature]?.signature??'＋'}</button>`:'';
     const tools=`<div class="subhead bookTools"><strong>습득 ${n} / ${books.length}</strong>${secret}
-      ${tabRow('bookView',bookTabs,bookView,'bookOrder',[hiddenLesson])}${chip(14,'공용 비급 '+p.insight)}</div>`;
-    screen('book',title,formation()+tools,scrolls(),tacticsNav(p),'manuals');
+      ${!basic||fullLibrary?tabRow('bookView',bookTabs,bookView,'bookOrder',[hiddenLesson]):''}${!basic||p.insight?chip(14,'공용 비급 '+p.insight):''}</div>`;
+    const more=basic?btn('fullLibrary',fullLibrary?'간단히 보기 ˄':'무공 전체 보기 ˅','revealTools'):'';
+    screen('book',title,formation()+tools,fullLibrary?more+scrolls():scrolls()+more,basic&&!fullLibrary?'':tacticsNav(p),'manuals');
   }
   function place(i){
     const active=assigned(p,i),b=books[i];
@@ -1340,7 +1364,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       <span>${tempered(p,i)?'전투 효과 +1단계 적용 중':level<awakeningLevel?'Lv.5 각성 후 사용 가능':'기존 각성에 더해 전투 효과 +1단계'}</span></div>
       ${tempered(p,i)?'<b>✦</b>':go('temper:'+i,'진각성',canTemper(p,i),'green'+(canTemper(p,i)?' notify':''))}
     </div>`:'';
-    const asc=ascents[i],exalted=hasTranscendence(p,i),eligible=canTranscend(p,i);
+    const asc=p.round>=2&&level>0&&ascents[i],exalted=hasTranscendence(p,i),eligible=canTranscend(p,i);
     const showing=reelMode(i)?reelMode(i)==='transcend':exalted;
     const compareBar=asc?`<div class="ascentTabs">
       ${pick('compareBase:'+i,tempered(p,i)?'진각성':'기본',!showing)}${pick('compareHigh:'+i,exalted?'✦ 초월':'✦ 초월 미리보기',showing)}
@@ -1352,14 +1376,20 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       <p>${asc.note}</p>
       ${tempered(p,i)&&!exalted?`<div class="ascentCost">소환석 ${fmt(p.stones)} / ${fmt(transcendCost.stones)}</div>`:''}
     </section>`:'';
-    const manual=compareBar+(mode==='link'?head(combined.name,'조합 시연 · 두 무공 강화 적용'):'')+loop+upgrade+(exalted?'':temper)+wake+linkInfo+block(line((isSupport(i)&&!is?'편성 시 ':'')+showPower(Math.max(1,actual)+plus),metric)+
+    const short=simpleBook(p)&&!fullLibrary&&!combined;
+    const timing=i>=18||i===4?line('준비 '+a.wind+'초 · 연출 약 '+a.span+'초',i===30?'최대 '+a.hits+'발':'사거리 '+a.range):'';
+    const reaction=reactionInfo(i)?`<div class="condition">연계 · ${reactionInfo(i)}</div>`:'';
+    const lockedLink=short&&pairIndex>=0&&!unlocked(p,pairs[pairIndex]);
+    const optional=short?timing+reaction+(lockedLink?linkInfo:''):'';
+    const extra=optional?'<details class="artNotes"><summary>무공 상세 정보</summary>'+optional+'</details>':'';
+    const manual=compareBar+(mode==='link'?head(combined.name,'조합 시연 · 두 무공 강화 적용'):'')+loop+upgrade+(exalted?'':temper)+wake+(lockedLink?'':linkInfo)+block(line((isSupport(i)&&!is?'편성 시 ':'')+showPower(Math.max(1,actual)+plus),metric)+
       (artRole(i)?line(artRole(i)==='두목'?'두목 특화':'일반 적 특화','피해 +'+Math.round((specialty(i,artRole(i)==='두목')-1)*100)+'%'):'')+
       (!isSupport(i)?line('강화당 기본 위력 +'+Math.round(100*artRate(i))+'%',level?'다음 '+showPower(combatLevel(p,i,level+1)):'습득 Lv.'+lv):'')+
-      (i>=18||i===4?line('준비 '+a.wind+'초 · 연출 약 '+a.span+'초',i===30?'최대 '+a.hits+'발':'사거리 '+a.range):'')+
+      (short?'':timing)+
       `<p>${formNote(i,form,a)}${sun?' (최대 '+sun.heal+' 회복)':''}</p>`+
       (statusText(i)?`<div class="condition">${statusText(i)}</div>`:'')+
-      (reactionInfo(i)?`<div class="condition">연계 · ${reactionInfo(i)}</div>`:'')+
-      (isSupport(i)?note((is?'지속 효과 적용 중':'편성 시 지속 효과')+' · '+passives[i-5]+' 자동 사용을 꺼도 편성 중에는 유지돼요.'):'')+lesson);
+      (short?'':reaction)+
+      (isSupport(i)?note((is?'지속 효과 적용 중':'편성 시 지속 효과')+' · '+passives[i-5]+' 자동 사용을 꺼도 편성 중에는 유지돼요.'):'')+lesson)+extra;
     const payment=cost?`<div class="artCost${ready?'':' lack'}">${cost}</div>`:'';
     screen('book',level?'무공 관리':'무공 습득',top,manual,payment+row(actions),'singleArt');
     demo(preview,turns?dir:tracks?scene:0,mode);
@@ -1629,6 +1659,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     if(op!=='learnNow'&&op!=='upgrade')sound('ui');
     switch(op){
       case 'back':previous();return;
+      case 'moreStats':moreStats=!moreStats;render(0);return;
+      case 'fullLibrary':fullLibrary=!fullLibrary;bookView=0;render(0);return;
       case 'char':
         if(i===3)chooseExam();
         navigate('char:'+i,route.startsWith('char:'));return;
@@ -1685,7 +1717,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
           const slot=opensSlot(p)?' · '+openSlots(p)+'번 무공 칸 열림':'';
           refresh();render();sound(unlocked?'learn':'up');
           if(unlocked)navigate('learnable');
-          else info(p.level===2?'전직 시험 개방 · 캐릭터 → 전직에서 사부에게 도전하세요':'연우 Lv.'+p.level+' 달성! · 성장 포인트 +1'+slot);
+          else info(p.level===2&&!introductory(p)?'전직 시험 개방 · 캐릭터 → 전직에서 사부에게 도전하세요':'연우 Lv.'+p.level+' 달성! · 성장 포인트 +1'+slot);
           if(drawLevel(p)>oldLevel)info('소환 레벨 상승! Lv.'+oldLevel+' → Lv.'+drawLevel(p)+(slot||' · 상위 등급 확률 상승'));
         }
         return;
@@ -1781,7 +1813,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         p.talisman=i;refresh();render();sound('up');info(talismans[i-1].name+' 장착');return;
       }
       case 'compareBase':case 'compareHigh':
-        if(route!=='art:'+i||!ascents[i])return;
+        if(route!=='art:'+i||p.round<2||!p.owned[i]||!ascents[i])return;
         ascentPreview={id:i,mode:op==='compareHigh'?'transcend':'ordinary'};
         render();return;
       case 'transcend':{

@@ -1,4 +1,4 @@
-import {requirement} from './chapter-unlocks.js';
+import {orderSections as section,inlineClaim} from './guidance.js';
 import {village} from './village.js';
 import {archiveRun,awardManual,campaignGate,trainingCost,resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claim,claimAll,offers,available,rewardTicket,trials,dungeon,complete,dailyKeys} from './economy.js';
 import {save,titles,canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarget,
@@ -123,9 +123,9 @@ function showPayout(view,reward,all,order){
 }
 function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
   let cancel=null,dungeonOrigin='';
-  let climbKind='',countdown=null,lockTimer;
+  let climbKind='',countdown=null;
   function book(mode,html,message='',{key=mode,tabs='',footer=''}={}){
-    const wallet=mode==='jobs'?`<div class="wallet">${icon('gold')}${fmt(p.coins)}냥 ${icon('crystal')}${fmt(p.stones)}${btn('shop','장비 소환 ›',true,'')}</div>`:'';
+    const wallet=mode==='jobs'?`<div class="wallet">${icon('gold')}${fmt(p.coins)}냥 ${icon('crystal')}${fmt(p.stones)}</div>`:'';
     const title={jobs:'임무',dungeons:'강호',supply:'광고 보상'}[mode];
     show(mode,title,`<div class="activity">
       ${wallet}${tabs}<div class="activityList" data-list="${key}">${html}</div>
@@ -213,19 +213,24 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     const tabs=`<div class="tabs">${Object.entries(modes).map(([k,name])=>{
       return `<button data-do="jobs:${k}" aria-pressed="${key===k}" class="tab ${key===k?'on':''} ${ready.includes(k)?'notify':''}">${name}</button>`;
     }).join('')}</div>`;
-    const rows=lists[key].map((j,i)=>{
+    // Preserve claim IDs when grouping available rewards above unfinished ones.
+    const times=(k,j)=>!claimable(j)?0:k==='repeat'?Math.floor(j.count/j.goal):1;
+    const counts=ready.map(k=>lists[k].reduce((n,j)=>n+times(k,j),0));
+    const total=counts.reduce((a,b)=>a+b,0);
+    const rows=lists[key].map((j,i)=>({j,i,rank:claimable(j)?0:j.paid?2:1}))
+      .sort((a,b)=>a.rank-b.rank).map(({j,i})=>{
       const pay=claimable(j),next=!j.paid&&!pay&&j.event==='ad';
-      const label=j.paid?'완료':next?'보상 보기':'진행 중';
+      const count=times(key,j);
       const tag=pay?'button':'div',cmd='claim:'+key+':'+i;
       return `<${tag} class="job ${j.paid?'paid':''}" ${pay?`data-do="${cmd}"`:''}>
-        <span><strong>${j.n?'제'+j.n+'회 · ':''}${j.name}</strong>
+        <span><strong>${j.n?'제'+j.n+'회 · ':''}${j.name}${count>1?' · '+count+'회분':''}</strong>
         <span class="taskBar"><span style="width:${Math.min(100,100*j.count/j.goal)}%"></span><b>${Math.min(j.count,j.goal)} / ${j.goal}</b></span></span>
         <span class="income">${prize(j)}</span>
-        ${pay?'<span class="go green">받기</span>':btn(next?'supply':cmd,label,next,next?'':'green')}
+        ${pay?'<span class="go green">받기</span>':next?btn('supply','보상 보기',true,''):'<span class="jobState">'+(j.paid?'✓ 수령':'진행 중')+'</span>'}
       </${tag}>`;
     }).join('');
-    const footer=`<div class="questBar"><span>${ready.length?ready.map(k=>modes[k]).join(' · ')+' 보상':'받을 보상이 없어요'}</span>
-      ${btn('claimAll:'+key,'모두 받기',ready.length)}</div>`;
+    const footer=`<div class="questBar"><span>${ready.length?ready.map((k,i)=>modes[k]+' '+counts[i]).join(' · '):'받을 보상이 없어요'}</span>
+      ${btn('claimAll:'+key,'모두 받기'+(total?' · '+total+'건':''),ready.length)}</div>`;
     book('jobs',(key==='daily'?sealRow():'')+rows+`<p>${holidays[key]}</p>`,message,{key,tabs,footer});
   }
   function dungeons(message='',focus='',guided=false){
@@ -462,16 +467,6 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       return receive('daily',Number(key),false,null,true);
     }
     if(op==='jobs')jobs(key);
-    if(op==='locked'){
-      const note=view.querySelector('.townHint');
-      if(note){
-        note.textContent=requirement(key)+' 후 열려요.';
-        note.hidden=false;
-        clearTimeout(lockTimer);
-        lockTimer=setTimeout(()=>note.hidden=true,2200);
-      }
-      return;
-    }
     if(op==='dungeons')return dungeons('',key);
     if(op==='trialInfo'&&Object.hasOwn(trials,key))return trialInfo(key);
     if((op==='claim'||op==='claimAll')&&Object.hasOwn(modes,key))return receive(key,op==='claim'?Number(index):undefined);
@@ -513,7 +508,8 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     const lesson=saved&&((d.level>=17&&d.kind==='xp')||(d.kind==='gold'&&p.step>=97))&&resultOrder(p,d.kind);
     const auto=!lesson&&climbKind===d.kind&&saved;
     const order=lesson||(saved&&!auto&&d.level===1&&resultOrder(p,d.kind));
-    const next=btn((auto?'climb:':'trial:')+d.kind,auto?(d.level+1)+'층 시작 · 3초':'도전');
+    const guided=order&&p.showHints&&p.round===1&&p.step<=10;
+    const next=btn((auto?'climb:':'trial:')+d.kind,auto?(d.level+1)+'층 시작 · 3초':guided?'다음 층 도전 ›':'도전');
     const continuous=!auto&&saved?btn('climb:'+d.kind,'연속 도전',true,''):'';
     const reward=(p.activities.seals>seals?'강호패 +1 · ':'')+d.reward+' +'+fmt(amount)+(v?'냥':'');
     show('trialClear',d.name+' · '+d.level+'층',
@@ -526,7 +522,8 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       <div class="trialRecord"><span>${elapsed}초</span><span>${record}</span><span>소탕 열쇠 ${left}개</span></div>
       ${saved?'':'<div role="alert">기기에 저장하지 못했어요. 저장 공간을 확인해 주세요.</div>'}
       ${order?orderButton(order):''}
-      <div class="foot">${btn('dungeons:'+d.kind,auto?'연속 중단':'돌아가기',true,'')}${continuous}${next}</div>`);
+      ${guided?'<div class="foot otherGate">'+next+'</div>':
+        '<div class="foot">'+btn('dungeons:'+d.kind,auto?'연속 중단':'돌아가기',true,'')+continuous+next+'</div>'}`);
     if(auto)countdown={left:3,kind:d.kind,level:d.level,button:view.querySelector('[data-do="climb:'+d.kind+'"]')};
     sound(v?'goldClear':'towerClear');
     const stage=view.querySelector('#content .trialWon');
@@ -554,9 +551,7 @@ export {activities};
 // First-time field and menu guidance.
 const nav=name=>'#nav [data-pane="'+name+'"]';
 const command=name=>'[data-menu="'+name+'"]';
-const section={draw:'shop',level:'character',attack:'character',health:'character',train:'character',points:'character',
-  realm:'character',career:'character',seal:'entry',artLevel:'book',slotArt:'book',pair:'book',
-  stage:'',forge:'gear',wear:'gear',towerWeapon:'gear',bossSet:'gear',bossPair:'book',arts:'book',loadout:'book',mastery:'book',gold:'world',xp:'world',chase:'world',mine:'world'};
+
 export const forgeTarget=(p,job)=>!job?.lesson&&job?.slot!=null?job.slot:forgeIndex(0,p.wear[0]);
 
 // Only point at actions the player can take. All taps still go through the
@@ -572,7 +567,7 @@ export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,w
     if(modal==='dungeons'&&job.fundTraining&&event==='gold')return '[data-do="claimOrder:'+job.n+':gold"]';
     if(modal!==home&&!(trial&&modal==='dungeons'))return '';
     if(detail)return ['forge','art','learnable'].includes(detail)?'.popupClose':'';
-    return '#close';
+    return inlineClaim(p,job,modal)?'#settle':'#close';
   }
   if(event==='seal'){
     if(modal==='dungeons'&&job.route==='sealDungeon')return '[data-do="'+(job.sweep?'sweep:':'trial:')+job.kind+'"]';
@@ -781,6 +776,7 @@ export function guideCopy(p,job,key){
         '금화와 강화석은 계속 쌓여요.\n임무와 연무탑에서 경험치를 더 얻어요.',
         gate+' 돌파 시 한도 Lv.'+level+' · '+remaining+'관문 남음'];
     }
+    case 'settle':return [job.name+' 완료!',(job.gold?'금화 '+fmt(job.gold)+'냥과 ':'')+'소환석 '+fmt(job.stones)+'개를 받아요.'];
     case 'guide':
       return event==='kill'
         ? ['첫 지령 완료!', '여기서 금화와 소환석을 받으면\n다음 지령이 열려요.']
@@ -1085,6 +1081,7 @@ export function createOnboarding(view,p,state,stopInput){
     }
     const root=dialog||view;
     let el=selector&&root.querySelector(selector);
+    if(selector==='#settle'&&el?.hidden)el=view.querySelector('#close');
     if(modal==='dungeons'&&!el&&selector&&Object.hasOwn(trials,job.event))
       el=root.querySelector('[data-do="dungeons:'+job.event+'"]');
     if(job.event==='pair'&&dialog?.dataset.detail==='pairPick'&&el?.disabled){

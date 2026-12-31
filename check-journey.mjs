@@ -12,7 +12,7 @@ const act=(p,action,value)=>changeJourney(p,action,value,ok);
 const index=(p,kind)=>mapFor(p.journey.week)[p.journey.run.step].findIndex(v=>v.kind===kind);
 function player(art=0,mode=0){
   const p=fresh();
-  p.step=50;p.level=49;
+  p.step=50;p.round=2;p.level=49;
   assert.ok(act(p,'start',{art,mode}));
   return p;
 }
@@ -38,13 +38,13 @@ function choose(p){
   assert.ok(act(p,'pick',r.offer[0]));
 }
 
-test('Chapter 5 unlock and Korean Monday rollover, retaining only permanent rewards',()=>{
+test('Second round chapter 1 unlock and Korean Monday rollover, retaining only permanent rewards',()=>{
   const sunday=Date.parse('2032-03-07T23:59:59+09:00'),monday=sunday+1000;
   assert.equal(journeyWeek(monday),journeyWeek(sunday)+1);
-  const p=fresh();p.step=49;
+  const p=fresh();p.step=9;p.round=2;
   assert.equal(journeyOpen(p),false);
   assert.equal(act(p,'start',{art:0,mode:0}),false);
-  p.step=50;
+  p.step=10;
   assert.ok(journeyOpen(p));
   const s=p.journey=readJourney({owned:[1],trail:1,iron:3},sunday);
   assert.ok(changeJourney(p,'start',{art:3,mode:0},ok,sunday));
@@ -57,7 +57,7 @@ test('Chapter 5 unlock and Korean Monday rollover, retaining only permanent rewa
   assert.deepEqual(p.journey,clean);
   assert.equal(clean.run,null);
   assert.deepEqual([clean.iron,clean.owned,clean.trail],[3,[1],1]);
-  p.round=2;p.step=0;
+  p.round=3;p.step=0;
   assert.ok(journeyOpen(p));
 });
 
@@ -105,7 +105,7 @@ test('Full health never consumes coins, a cave can be passed and a duplicate sel
 test('Complete seven nodes, craft, replay without farming, lose and restart',()=>{
   const p=player(1),ore=p.ore,before=[p.xp,p.coins,p.step];
   for(const first of [true,false]){
-    if(!first){p.round=2;assert.ok(act(p,'start',{art:0,mode:2}))}
+    if(!first)assert.ok(act(p,'start',{art:0,mode:2}));
     for(let i=0;i<6;i++){
       assert.equal(p.journey.run.step,i);
       if(i===1||i===4){

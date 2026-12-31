@@ -6,7 +6,7 @@ import {accessible} from './chapter-unlocks.js';
 export const sameGear=(a,b)=>a===b||!!a&&!!b&&a.length===b.length&&a.every((id,s)=>id===b[s]);
 export const validGear=wear=>Array.isArray(wear)&&wear.length===4&&
   [0,1,2,3].every(s=>Number.isInteger(wear[s])&&!!gearArts[wear[s]]);
-export const unlockedGear=(p,id)=>Number.isInteger(id)&&!!gearArts[id]&&(!isRelic(id)||accessible(p,'asura'));
+export const unlockedGear=(p,id)=>Number.isInteger(id)&&!!gearArts[id]&&(!isRelic(id)||accessible(p,'hunt'));
 export const ownsGear=(p,wear)=>validGear(wear)&&wear.every((id,s)=>unlockedGear(p,id)&&p.bag[s][id]>0);
 export const setPieces=id=>[id,id,id,id];
 

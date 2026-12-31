@@ -1,10 +1,10 @@
-import {cleared} from './career.js';
+import {accessible} from './chapter-unlocks.js';
 import {acts,enemies} from './codex.js';
 
 // Marks describe ONE run, in encounter order. Never combine perfects across attempts.
 export const relayCount=10,relaySeconds=30,healPercent=15,attackPercent=8;
 export const relayTitle='천하무쌍',relayAura='쌍룡승천';
-export const relayOpen=p=>cleared(p)>=100;
+export const relayOpen=p=>accessible(p,'relay');
 export const perfects=marks=>marks.filter(Boolean).length;
 export const crowned=s=>s?.best?.marks?.length===relayCount&&s.best.marks.every(v=>v===true);
 const validTime=(ms,n)=>Number.isSafeInteger(ms)&&ms>=n&&ms<=n*relaySeconds*1000;

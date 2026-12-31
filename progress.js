@@ -2,7 +2,7 @@ import {autoLook,restoreLook} from './attire.js';
 import {talismans,ownsTalisman,seedInvasion} from './invasion.js';
 import {readBest,seasonFor} from './endless-season.js';
 import {gearArts,setOwned,relics,isRelic,firstRelic} from './gear-arts.js';
-import {accessible} from './chapter-unlocks.js';
+import {accessible,restoreRoutes} from './chapter-unlocks.js';
 import {worldAlert} from './village.js';
 import {readRelay,relayOpen} from './relay.js';
 import {readBounty} from './bounty.js';
@@ -40,7 +40,7 @@ export function forgeDisplay(p,i){
 }
 export const gearOrder=gear[0].map((_,id)=>id).sort((a,b)=>gearGrade(a)-gearGrade(b));
 const equipmentOrder=gearOrder.concat(relics.map((_,i)=>i+firstRelic));
-export const inventoryOrder=p=>accessible(p,'asura')?equipmentOrder:gearOrder;
+export const inventoryOrder=p=>accessible(p,'hunt')?equipmentOrder:gearOrder;
 export {canFuse,mythicFusionLevel} from './codex.js';
 export const saveKey='gangho-journey-v1';
 const empty=n=>Array(n).fill(0);
@@ -54,7 +54,7 @@ export const nextHuntTarget=p=>huntTargets[Math.min(huntTargets.length-1,Math.fl
 export const huntTarget=p=>p.huntLoot.target??nextHuntTarget(p);
 const emptyHunt=()=>({kills:0,target:null,at:null,elapsed:0,carry:0,coins:0,xp:0,ore:0,stones:0});
 export function fresh(){
-  const player={encounters:readEncounters(),signature:null,signatureForms:{},rivalWins:0,step:0,round:1,level:1,xp:0,xpRemainder:0,coins:500,stones:1000,activities:ledger(),school:2,insight:0,skin:0,look:autoLook,ride:4,auto:true,sound:true,music:true,effects:true,damageNumbers:true,screenShake:true,
+  const player={legacyRoutes:[],encounters:readEncounters(),signature:null,signatureForms:{},rivalWins:0,step:0,round:1,level:1,xp:0,xpRemainder:0,coins:500,stones:1000,activities:ledger(),school:2,insight:0,skin:0,look:autoLook,ride:4,auto:true,sound:true,music:true,effects:true,damageNumbers:true,screenShake:true,
     autoArts:techniques.map(()=>true),fieldKills:0,continuous:false,owned:books.map((_,i)=>Number(i===12||i===13)),pages:empty(books.length),bag:parts.map(bagRow),wear:empty(4),
     draws:0,summon:defaultSummon(),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
     optionTarget:'A',optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
@@ -66,6 +66,7 @@ export function restore(){
   try{
     const prior=JSON.parse(localStorage.getItem(saveKey)||'{}');
     const p=Object.assign(fresh(),prior);
+    restoreRoutes(p,prior);
     seedInvasion(p);
     if(!ownsTalisman(p,p.talisman))p.talisman=ownsTalisman(p,1)?1:0;
     if(prior.cinders===undefined&&p.round>=2){
@@ -153,7 +154,7 @@ export function restore(){
         return [...known,...Array(8).fill(null)].slice(0,8);
       });
     }
-    const made=accessible(p,'asura')&&p.bag.some(row=>row.length>firstRelic);
+    const made=accessible(p,'hunt')&&p.bag.some(row=>row.length>firstRelic);
     p.bag=(made?equipment:gear).map((names,s)=>names.map((_,id)=>
       isRelic(id)?Number(p.bag[s]?.[id]===1):p.bag[s]?.[id]??0));
     p.wear=p.wear.map((id,s)=>isRelic(id)&&!p.bag[s][id]?0:id);
@@ -425,7 +426,7 @@ export function best(p){
   return changed;
 }
 export function craftRelic(p,slot,id,commit=save){
-  if(!accessible(p,'asura')||!isRelic(id)||!Number.isInteger(slot)||!parts[slot]||
+  if(!accessible(p,'hunt')||!isRelic(id)||!Number.isInteger(slot)||!parts[slot]||
     p.bag[slot][id]||!Number.isSafeInteger(p.bounty.souls)||p.bounty.souls<1)return false;
   const bag=equipment.map((row,s)=>row.map((_,n)=>p.bag[s][n]??0));
   bag[slot][id]=1;
@@ -435,14 +436,14 @@ export function craftRelic(p,slot,id,commit=save){
   return true;
 }
 export function equipSet(p,id){
-  if(isRelic(id)&&!accessible(p,'asura'))return false;
+  if(isRelic(id)&&!accessible(p,'hunt'))return false;
   if(!Number.isInteger(id)||!gearArts[id]||setOwned(p,id)!==4||p.wear.every(item=>item===id))return false;
   p.wear=parts.map(()=>id);
   storeObsoleteDrop(p);
   return true;
 }
 export function equip(p,i,id){
-  if(!p.bag[i]?.[id]||isRelic(id)&&!accessible(p,'asura'))return false;
+  if(!p.bag[i]?.[id]||isRelic(id)&&!accessible(p,'hunt'))return false;
   p.wear[i]=id;storeObsoleteDrop(p);return true;
 }
 export function equipTowerWeapon(p,plan){
@@ -614,9 +615,16 @@ export function rollGrade(level,roll=Math.random()){
   return drawWeights[level-1].findIndex(weight=>(ticket-=weight)<0);
 }
 export const canDraw=(p,n=1)=>!p.summon.pending&&(n===1||n===10)&&p.stones>=drawCost*n;
-export function menuAlerts(p){
-  return {character:characterAlerts(p).any,book:pairs.some(q=>newPair(p,q))||books.some((_,i)=>requirements(p,i).ready||canTemper(p,i)||canTranscend(p,i)),
-    gear:gearAlert(p)||partnerNotice(p),world:worldAlert(p),shop:!!p.summon.pending||canDraw(p)};
+export function menuAlerts(p,{guided=false}={}){
+  const {any,level,tabs,newPaths}=characterAlerts(p);
+  // Training, other schools and universal manuals are always available in their
+  // menus. On the field only signal the active school and concrete upgrades.
+  const character=guided?level||tabs[1]||tabs[2]||(p.path?newPaths[p.path]:tabs[3]):any;
+  const book=pairs.some(q=>newPair(p,q))||books.some((_,i)=>{
+    const req=requirements(p,i);
+    return (req.ready&&(!guided||req.fund!=='insight'))||canTemper(p,i)||canTranscend(p,i);
+  });
+  return {character,book,gear:gearAlert(p)||partnerNotice(p),world:worldAlert(p),shop:!!p.summon.pending||(!guided&&canDraw(p))};
 }
 export function compareDraw(p,{slot,id}){
   const worn=p.wear[slot],wear=p.wear.slice();

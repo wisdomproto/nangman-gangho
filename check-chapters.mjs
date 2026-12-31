@@ -14,25 +14,27 @@ import {bountyRun,finishBounty,wanted} from './bounty.js';
 
 const yes=()=>true;
 function stage(n){
-  return {...fresh(),step:Math.min(99,n),won:n===100};
+  return {...fresh(),round:n>100?2:1,step:n>100?n-100:Math.min(99,n),won:n===100};
 }
-const rules=['stroll','rivals','fortunes','pass','awakening','asura'];
+const rules=['rivals','fortunes','awakening','hunt','endless','stroll','relay','pass','asura'];
+const gates=[60,70,90,100,105,110,120,130,150];
 const trip=(p,mode)=>changeJourney(p,'start',{mode,art:0},yes);
-test('Exactly one new introduction at each first-round chapter end from 5-10 to 10-10',()=>{
+test('Core lessons precede one optional activity at a time across the two campaigns',()=>{
   const p=fresh();
-  for(let n=1;n<=100;n++){
-    p.step=Math.min(99,n);p.won=n===100;
-    const due=n>=50&&n%10===0;
-    assert.equal(queueUnlock(p,n),due);
-    assert.equal(!!unlockMessage(p.round,n),due);
-    assert.equal(queueUnlock(p,n),false);
-    assert.deepEqual(rules.filter(key=>accessible(p,key)),rules.slice(0,Math.max(0,Math.floor(n/10)-4)));
-    assert.equal(nextUnlock(p)?.chapter,n===100?undefined:Math.max(5,Math.floor(n/10)+1));
+  for(let n=1;n<=200;n++){
+    const gate=(n-1)%100+1;
+    Object.assign(p,{round:n>100?2:1,step:Math.min(99,gate),won:gate===100});
+    const due=gates.includes(n);
+    assert.equal(queueUnlock(p,gate),due);
+    assert.equal(!!unlockMessage(p.round,gate,p),due);
+    assert.equal(queueUnlock(p,gate),false);
+    assert.deepEqual(rules.filter(key=>accessible(p,key)),rules.filter((_,i)=>n>=gates[i]));
+    assert.equal(nextUnlock(p)?.gate,gates.find(gate=>gate>n));
   }
   assert.deepEqual(p.activities.chapterOrders.map(q=>q.key),rules);
-  p.round=2;p.step=0;p.won=false;
+  p.round=3;p.step=0;p.won=false;
   assert.equal(queueUnlock(p,100),false);
-  assert.equal(unlockMessage(2,50),'');
+  assert.equal(unlockMessage(3,50),'');
   assert.equal(nextUnlock(p),undefined);
   assert.ok(rules.every(k=>accessible(p,k)));
   for(const key of rules){
@@ -43,10 +45,10 @@ test('Exactly one new introduction at each first-round chapter end from 5-10 to 
   assert.equal(mainJob(p).n,1);
 });
 test('The training order stays live behind a new introduction, including reload and failed save',()=>{
-  const p=stage(50);
+  const p=stage(110);
   const normal=mainJob(p);
   record(p,normal.event,6);
-  assert.ok(queueUnlock(p,50));
+  assert.ok(queueUnlock(p,10));
   assert.ok(!readTour(p,'pass',yes));
   assert.ok(!readTour(p,'stroll',()=>false));
   assert.equal(claim(p,'main',0),false);
@@ -60,7 +62,7 @@ test('The training order stays live behind a new introduction, including reload 
     assert.equal(restored.stones,p.stones+100);
     assert.deepEqual(mainJob(restored),{...normal,count:9});
     assert.equal(claim(restored,'main',0),false);
-    assert.equal(queueUnlock(restored,50),false);
+    assert.equal(queueUnlock(restored,10),false);
   });
 });
 function withStorage(fn){
@@ -69,14 +71,14 @@ function withStorage(fn){
   try{fn()}finally{delete globalThis.localStorage}
 }
 test('Travel difficulty requires the actual last win, and an existing run can still be finished',()=>{
-  for(const [mode,n] of [50,80,100].entries()){
+  for(const [mode,n] of [110,130,150].entries()){
     assert.ok(!journeyModeOpen(stage(n-1),mode));
     assert.ok(!trip(stage(n-1),mode));
     assert.ok(trip(stage(n),mode));
   }
-  const p=stage(100);
+  const p=stage(150);
   assert.ok(trip(p,2));
-  p.step=51;p.won=false;
+  p.step=11;p.won=false;
   assert.ok(changeJourney(p,'enter',0,yes));
   assert.ok(changeJourney(p,'abandon',null,yes));
   assert.ok(!trip(p,2));
@@ -93,7 +95,7 @@ test('Previous techniques and discoveries remain usable without granting further
   assert.ok(!openFortunes(p));
   fieldFortune(p,()=>0);
   assert.equal(p.encounters.kills,0);
-  assert.match(village(p),/data-do="locked:rivals"/);
+  assert.doesNotMatch(village(p),/data-do="rivals"/);
   assert.match(village(p),/data-do="fortune:book"/);
   p.step=60;
   assert.ok(rivalsOpen(p));
@@ -162,7 +164,8 @@ test('The Gangho tab follows the last visible badge, including resets and chapte
     assert.equal(menuAlerts(p).world,expected);
     assert.equal(/class="(?:placeName|toHunt) notify"/.test(village(p)),expected);
   };
-  check(true);
+  check(false);
+  p.step=12;check(true);
   for(const kind of ['gold','xp','chase','mine'])enterDungeon(p,{kind,level:1});
   check(true); // Only the archive remains.
   enterDungeon(p,{kind:'archive',level:1});
@@ -174,8 +177,7 @@ test('The Gangho tab follows the last visible badge, including resets and chapte
   assert.ok(complete(p,'gold',1,true));
   check(false);
   p.step=49;check(false);
-  p.step=50;check(true);
-  p.journey.claimed=true;check(false);
+  p.step=50;check(false);
   p.step=60;check(true);
   p.rivalWins=1;check(false);
   p.step=70;p.encounters.found.push('doctor');check(true);
@@ -183,6 +185,8 @@ test('The Gangho tab follows the last visible badge, including resets and chapte
   p.step=99;p.won=true;check(true);
   for(const id of wanted(p.bounty.week))assert.ok(finishBounty(p,bountyRun(p,id),22,yes));
   check(false);
+  p.round=2;p.won=false;p.step=10;check(true);
+  p.journey.claimed=true;check(false);
   resetPeriods(p,Date.now()+86400000);
   check(true);
 });

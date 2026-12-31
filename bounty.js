@@ -20,7 +20,7 @@ export const targets=[
     attack:'양쪽부터 얼음검이 떨어지고 빙벽이 닫혀요.',tip:'운기 버튼을 놓지 말고 열기를 끝까지 채우세요. 놓으면 열기가 식어요.'}
 ].map((v,id)=>({...v,id,name:acts[v.map].boss,place:acts[v.map].name}));
 export const auras=['금오의 불꽃','청명 빙익','자월의 비단'];
-export const bountyOpen=p=>accessible(p,'asura');
+export const bountyOpen=p=>accessible(p,'hunt');
 export const prizeStones=2000;
 const cycle=[0,7,1,6,3,4,2,5];
 export function wanted(week){

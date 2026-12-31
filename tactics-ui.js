@@ -7,6 +7,8 @@ import {discipline} from './discipline.js';
 import {amount,pct,sourceIcon} from './training-ui.js';
 import {sourceName} from './damage-source.js';
 import {bountyOpen} from './bounty.js';
+import {accessible} from './chapter-unlocks.js';
+import {showDungeon} from './guidance.js';
 import {applyPlans,routes,presetFor,usable,battleReport,totals} from './tactics.js';
 
 const seconds=n=>n.toFixed(1)+'초';
@@ -52,8 +54,8 @@ function setup(p,draft,plans){
       <button data-plan="${i}" class="planEdit${fixed?' fixed':''}" aria-label="편성 ${i+1} 장비 변경 · ${wearName(wear)} ${fixed?'고정':'연동'}">
         ${gearTag(wear)}<small>${fixed?'고정':'연동'} ›</small></button></div>`;
   }).join('');
-  const sections=[['전장',['hunt','gate','boss','endless','journey',...(bountyOpen(p)?['bounty']:[])]],['던전',['gold','xp','chase','mine','archive']],['대련',['career','rival','hermit']]];
-  const rows=sections.map(([title,keys])=>`<h4>${title}</h4>`+keys.map(k=>{
+  const sections=[['전장',['hunt','gate','boss',...(accessible(p,'endless')?['endless']:[]),...(accessible(p,'stroll')?['journey']:[]),...(bountyOpen(p)?['bounty']:[])]],['던전',['gold','xp','chase','mine','archive'].filter(k=>showDungeon(p,k))],['대련',['career',...(accessible(p,'rivals')?['rival']:[]),...(accessible(p,'fortunes')?['hermit']:[])]]];
+  const rows=sections.filter(([,keys])=>keys.length).map(([title,keys])=>`<h4>${title}</h4>`+keys.map(k=>{
     const buttons=[-1,0,1,2].map(i=>{
       const name=i===-1?k==='boss'?'소탕과 동일':'기본':i+1;
       return `<button data-route="${k}" data-choice="${i}" aria-label="${routes[k]} · ${i===-1?name:'편성 '+name}"
@@ -248,7 +250,7 @@ export function tacticsMenu({view,p,battle,save,refresh,sound,onPlans}){
   });
   function attach(){
     const r=p.battleLog[0];
-    if(!r||view.querySelector('#overlay').hidden)return;
+    if(!r||view.querySelector('#overlay').hidden||view.querySelector('#content .foot.otherGate'))return;
     const first=totals(r.phases).rows[0];
     const best=first?safe(label(first.key,r))+' · '+amount(first.damage):'피해 기여도';
     const button=`<button class="reviewFight" data-strategy="reports">${icon} 전투 분석 <span>${best}</span> ›</button>`;

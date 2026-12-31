@@ -9,18 +9,22 @@ import {village} from './village.js';
 
 const ok=()=>true;
 const fail=()=>false;
-const veteran=()=>Object.assign(fresh(),{round:2});
+const veteran=()=>Object.assign(fresh(),{round:2,step:20});
 const win=(n,ms,miss=-1)=>({won:true,marks:Array.from({length:n},(_,i)=>i!==miss),ms});
 
-test('relay unlock is the 10-10 win, not reaching the gate, and follows future rounds',()=>{
+test('relay opens after the second campaign’s chapter 2 and follows future rounds',()=>{
   const p=Object.assign(fresh(),{step:99});
   assert.equal(relayFight(p),null);
   assert.doesNotMatch(village(p),/relay:home/);
   assert.equal(recordRelay(p,win(10,9500),ok),null);
   p.won=true;
+  assert.ok(!relayOpen(p));
+  Object.assign(p,{round:2,step:19,won:false});
+  assert.equal(relayFight(p),null);
+  p.step++;
   assert.ok(relayOpen(p));
   assert.match(village(p),/relay:home/);
-  Object.assign(p,{round:2,step:0,won:false});
+  Object.assign(p,{round:3,step:0,won:false});
   assert.equal(relayFight(p).level,1);
   assert.match(village(p),/relay:home/);
 });

@@ -1,3 +1,4 @@
+import {rares,rareSlot} from './rare-events.js';
 import {bounds,clamp} from './terrain.js';
 
 const tau=2*Math.PI;
@@ -48,7 +49,7 @@ function surround(g,v){
 }
 
 export function startFieldEvent(g,kind){
-  const f=g.hunt,def=fieldEvents[kind];
+  const f=g.hunt,rare=rares[kind],def=fieldEvents[kind]??rare;
   if(!f||f.event||!def||g.preview||g.trial||g.state!=='fight'||g.trance.active)return false;
   const h=g.hero,t=g.time,count=kind==='raid'?armySize:kind==='storm'?0:1;
   const v=f.event={kind,name:def.name,at:t,startY:h.y,end:t+def.span,count,kills:0,coins:0,troops:[],
@@ -60,7 +61,11 @@ export function startFieldEvent(g,kind){
       const d=h.x>960?-1:1;
       const p={x:h.x+137*d,y:h.y+(h.y>1170?-75:75)};
       const hp=kind==='toad'?20:g.hunt.health[0]*(kind==='master'?19:7);
-      const e=enlist(g,v,p,kind==='master'?99:85,hp);
+      const e=enlist(g,v,p,rare?.size??(kind==='master'?99:85),rare?g.hunt.health[0]*rare.hp:hp);
+      if(rare){
+        e.rare=v.rare=rare;v.next=t+1.04;
+        e.stagger=0;e.r=rare.index===1?27:20;
+      }
       e.entry=t;e.wake=e.seal=t+.34;
       e.angle=facing(e,h);v.camp.x=p.x;v.camp.y=p.y;
     }
@@ -90,7 +95,11 @@ function stop(g,v,success){
   const bonus={raid:['stones',100+10*k,'소환석'],master:['ore',3+k,'강화석'],
     thief:['coins',380+60*k,'금화'],storm:['stones',110+10*k,'소환석']}[v.kind];
   let text='시간 종료';
-  if(success&&bonus){
+  if(success&&v.rare){
+    const [key,base,step,name]=v.rare.loot,value=base+step*k;
+    loot[key]+=value;text='전리품에 '+name+' +'+value;
+    g.visual('rarePrize',v.troops[0],.85,{kind:v.kind});
+  }else if(success&&bonus){
     const [key,value,name]=bonus;
     loot[key]+=value;text='전리품에 '+name+' +'+value;
   }else if(v.kind==='toad')text='전리품에 금화 +'+v.coins;
@@ -104,7 +113,8 @@ function stop(g,v,success){
     }
   }
   v.warning=null;
-  if(success)g.sound('up');
+  if(v.rare)v.troops[0].tell=null;
+  if(success)g.sound(v.rare?'rareLoot':'up');
 }
 
 export function guestHit(g,e){
@@ -234,6 +244,8 @@ function schedule(g,dt){
   if(!g.live||g.browsing||g.trial||g.preparingFieldArt)return;
   const clock=g.fieldClock??={left:28,bag:Object.keys(fieldEvents)};
   clock.left-=dt;
+  const rare=rareSlot(g,clock);
+  if(rare){startFieldEvent(g,rare);return}
   if(clock.left>0||g.trance.active||g.hero.dash||g.hero.state?.leap)return;
   if(!clock.bag.length){
     // Shuffle once per cycle.
@@ -251,6 +263,7 @@ function schedule(g,dt){
   clock.last=clock.bag.shift();
   startFieldEvent(g,clock.last);
   clock.left=75+Math.random()*30;
+  clock.rolled=false;clock.wait=null;clock.rollAt=clock.left-24-Math.random()*18;
 }
 export function stepField(g,dt){
   const v=g.hunt.event;

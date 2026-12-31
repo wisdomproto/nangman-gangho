@@ -227,7 +227,7 @@ export function castArt(g,id,target){
     act.facing=a;
     const hand=offset(start,a,Math.min(36,distance(start,p)*.42));
     const end=offset(start,a,art.range+74);
-    g.sound('cast',id,a);
+    g.sound(act.link?'linkCast':'cast',id,a);
     if(act.link)openingLink(g,act,start,p,a,base);
     switch(id){
       case 54:

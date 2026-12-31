@@ -26,7 +26,7 @@ const pending=new Map();
 const hotSheets=new Set(['young','lord','jade','gauntlets','dragon-palm','vestments','mantles','silk-flame',
   'badges','edge-flow','hand-forms','omens','raid-waves','fall-bursts','wind-kick','impact-bloom','impact-wisp']);
 async function readSprite(key){
-  if((hotSheets.has(key)||/^(trance|field|pose|slam|point|stomp|foes|foe-arts)-/.test(key))&&
+  if((hotSheets.has(key)||/^(trance|field|rare|pose|slam|point|stomp|foes|foe-arts)-/.test(key))&&
      typeof createImageBitmap==='function'&&globalThis.AbortSignal?.timeout){
     try{
       const res=await fetch(artUrl(key),{signal:AbortSignal.timeout(15000)});

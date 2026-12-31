@@ -57,6 +57,7 @@ import {foeArt} from './keepers.js';
 import {lossReport,lossChoices,defeatBody} from './defeat.js';
 import {drawPassage} from './passage.js';
 import {reviveGate,remaining,timeLimit,hasGuard} from './challenge.js';
+import {touchRare} from './rare-events.js';
 import {touchBook,arenaAction,arenaReady,arenaMeter} from './arena.js';
 import {timingKick,timingProgress,trimCourt} from './arena-art.js';
 import {raidFiles,raiders} from './raiders.js';
@@ -1010,7 +1011,7 @@ function menuProfile(showReset=false){
 }
 function syncMenu(saved=true){
   const reduced=battle?.reducedMotion??motionPreference.matches;
-  const values={batterySaver:p.batterySaver,haptics:!!p.haptics,music:p.sound&&p.music,effects:p.sound&&p.effects,damageNumbers:p.damageNumbers,screenShake:!reduced&&p.screenShake,showHints:p.showHints,showMap:p.showMap,keepAwake:screenWake.supported&&p.keepAwake};
+  const values={batterySaver:p.batterySaver,haptics:!!p.haptics,combatHaptics:!!p.combatHaptics,music:p.sound&&p.music,effects:p.sound&&p.effects,damageNumbers:p.damageNumbers,screenShake:!reduced&&p.screenShake,showHints:p.showHints,showMap:p.showMap,keepAwake:screenWake.supported&&p.keepAwake};
   for(const button of content.querySelectorAll('[role="switch"]:not([data-do="fullscreen"])')){
     const key=button.dataset.do.split(':')[1],enabled=values[key];
     button.disabled=(key==='screenShake'&&reduced)||(key==='keepAwake'&&!screenWake.supported);
@@ -1041,6 +1042,7 @@ function gameMenu(){
     option('display:showHints','지령 안내','<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01"/>')+
     (canExpand?option('fullscreen','전체 화면','<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>'):'')+
     (navigator.vibrate?option('display:haptics','버튼 진동','<rect x="7" y="4" width="10" height="16" rx="2"/><path d="M4 7v10m16-10v10M1 9v6m22-6v6"/>'):'')+
+    (navigator.vibrate?option('display:combatHaptics','전투 진동','<path d="m14 2-9 12h6l-1 8 9-12h-6z"/>','치명타 · 조합 타격 · 보스 격파'):'')+
     option('display:batterySaver','자동 사냥 절전','<rect x="2" y="6" width="18" height="12" rx="3"/><path d="M22 10v4M12 8l-4 5h6l-4 4"/>','1분간 입력 없으면 30fps<br>터치하면 원래 속도로')+
     option('display:keepAwake','자동 사냥 중 화면 유지','<circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/>')+
     '</div><p id="fullscreenHint" class="hint" role="status"'+(canExpand||installed||!touchScreen?' hidden':'')+
@@ -1462,6 +1464,18 @@ function showLoss(report){
   $('close').focus({preventScroll:true});
 }
 // Stream the visitors while the first field is already playable.
+let nextPulse=0;
+function battleCue(name,id,arg){
+  if(modal)return;
+  sound(name,id,arg);
+  if(!p.combatHaptics||!navigator.vibrate||document.hidden)return;
+  const finish=name==='bossDown'||name==='rareLoot';
+  if(!finish&&name!=='critical'&&name!=='linkHit')return;
+  const now=performance.now();
+  if(!finish&&now<nextPulse)return;
+  nextPulse=now+(finish?620:300);
+  navigator.vibrate(finish?[32,46,60]:name==='critical'?12:23);
+}
 function loadFieldArt(g,retry=true){
   g.preparingFieldArt=true;
   loadArt(['field-army','field-guests','raid-waves']).then(()=>{g.preparingFieldArt=false}).catch(()=>{
@@ -1474,9 +1488,14 @@ function start(){
   // Hunting can continue behind a manual. Only the visible demonstration
   // contributes skill sounds while its page is open.
   trimAfter=performance.now()+5000;
-  battle=new Battle(p,say,(...cue)=>{if(!modal)sound(...cue)},false,null,{live:true});
+  battle=new Battle(p,say,battleCue,false,null,{live:true});
   updateExpand();
   battle.reducedMotion=motionPreference.matches;
+  battle.prepareRare=async key=>{
+    releaseArt(Object.keys(atlas).filter(k=>k.startsWith('rare-')&&k!==key));
+    await loadArt([key]);
+    if(!battle)releaseArt([key]);
+  };
   loadFieldArt(battle);
   presents.welcome(()=>{if(p.won)ending();else introduce()});
 }
@@ -1847,9 +1866,10 @@ view.addEventListener('pointerdown',e=>{
 },{capture:true,passive:true});
 canvas.addEventListener('pointerdown',e=>{
   if(!battle||modal||pointer||battle.lane?.parry||battle.lane?.defeat)return;
-  if(battle.arena?.archive){
+  if(battle.arena?.archive||battle.hunt?.event?.rare){
     const rect=canvas.getBoundingClientRect(),box=viewRect(battle,w,h);
-    if(touchBook(battle,box.x+(e.clientX-rect.left)*box.vw/rect.width,box.y+(e.clientY-rect.top)*box.vh/rect.height)){
+    const touch=battle.arena?.archive?touchBook:touchRare;
+    if(touch(battle,box.x+(e.clientX-rect.left)*box.vw/rect.width,box.y+(e.clientY-rect.top)*box.vh/rect.height)){
       hud();return;
     }
   }

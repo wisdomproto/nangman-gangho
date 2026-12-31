@@ -1,13 +1,24 @@
-// The battle score and the mono skill bank have independent controls.
-// Each 1.5 s slot holds a release and a contact. See tools/skill_audio.py.
+// The battle score and the two mono effects banks have independent buses.
+// skills.mp3 holds 1.5 s attack/contact pairs. See tools/skill_audio.py.
 let audio,music,bed,mix,effects,enabled=false,withMusic=true,withEffects=true;
-let loading,bank,giftCue,sequence=0;
+let loading,bank,giftCue,combatBank,sequence=0,heavyUntil=0,retryCombatAt=0;
+// combat-cues.mp3 • slots 0–14 are keyed by the lead, then three
+// ambushes, a critical, a boss defeat and the elite treasure flourish.
+const leadSlots=[12,14,16,17,22,24,27,30,31,36,26,4,40,44,2];
+function loadCombat(){
+  if(combatBank||audio.currentTime<retryCombatAt)return;
+  combatBank=fetch('/murim/combat-cues.mp3')
+    .then(r=>{if(!r.ok)throw Error('combat audio');return r.arrayBuffer()})
+    .then(raw=>audio.decodeAudioData(raw))
+    .catch(()=>{combatBank=null;retryCombatAt=audio.currentTime+15;return null});
+}
 function loadGift(){
   return giftCue??=fetch('/murim/gift.mp3')
     .then(r=>{if(!r.ok)throw Error();return r.arrayBuffer()})
     .then(raw=>audio.decodeAudioData(raw)).catch(()=>{giftCue=null;return null});
 }
 const voices=new Set(),recent=new Map();
+const intervals={critical:.16,linkHit:.092,impact:.043,shatter:.092,rupture:.092};
 const windup=[
   [58,[1,27,36,42,43,48,53]],       // suspended steel
   [59,[5,31,39]],              // inward pull
@@ -101,6 +112,7 @@ export function switchAudio(p){
     bed=audio.createGain();bed.gain.value=.31;bed.connect(mix);
   }
   if(!audio)return;
+  if(enabled&&withEffects)loadCombat();
   if(enabled&&withEffects&&!bank){
     loadGift();
     bank=preloadCues().then(raw=>raw&&audio.decodeAudioData(raw)).catch(()=>null);
@@ -111,10 +123,12 @@ export function switchAudio(p){
   if(!withEffects)silenceArts();
   playScore();
 }
-function duck(t){
+function duck(t,heavy=false){
+  if(!heavy&&t<heavyUntil)return;
+  if(heavy)heavyUntil=t+.32;
   bed.gain.cancelScheduledValues(t);
-  bed.gain.setTargetAtTime(.22,t,.026);
-  bed.gain.setTargetAtTime(.31,t+.22,.16);
+  bed.gain.setTargetAtTime(heavy?.135:.22,t,.026);
+  bed.gain.setTargetAtTime(.31,t+(heavy?.36:.22),.16);
 }
 function stopVoice(v){
   v.gain.gain.setTargetAtTime(0,audio.currentTime,.009);
@@ -125,12 +139,22 @@ export function silenceArts(){
   sequence++;recent.clear();
   for(const v of voices)stopVoice(v);
 }
-function sample(id,hit,volume,pitch,pan){
-  if(!bank)return;
+function sample(id,hit,volume,pitch,pan,special=false,priority=0){
+  if(special)loadCombat();
+  const buffer=special?combatBank:bank;
+  if(!buffer)return;
   const stamp=sequence,at=audio.currentTime;
-  bank.then(data=>{
+  buffer.then(data=>{
     if(!data||stamp!==sequence||document.hidden||!enabled||!withEffects||audio.currentTime-at>.28)return;
-    if(voices.size>=18)stopVoice(voices.values().next().value);
+    if(voices.size>=18){
+      let victim;
+      for(const v of voices){
+        if(!victim||v.priority<victim.priority)victim=v;
+        if(!victim.priority)break;
+      }
+      if(victim.priority>priority)return;
+      stopVoice(victim);
+    }
     const node=audio.createBufferSource(),gain=audio.createGain();
     node.buffer=data;node.playbackRate.value=pitch;
     gain.gain.value=volume;node.connect(gain);
@@ -138,8 +162,9 @@ function sample(id,hit,volume,pitch,pan){
       const position=audio.createStereoPanner();position.pan.value=pan;
       gain.connect(position).connect(effects);
     }else gain.connect(effects);
-    const voice={node,gain};voices.add(voice);node.onended=()=>voices.delete(voice);
-    node.start(audio.currentTime,1.5*id+(hit?.934:.009),hit?.548:.91);
+    const voice={node,gain,priority};voices.add(voice);node.onended=()=>voices.delete(voice);
+    if(special)node.start(audio.currentTime,2.2*id+(hit?1.67:0),hit?.48:1.63);
+    else node.start(audio.currentTime,1.5*id+(hit?.934:.009),hit?.548:.91);
   });
 }
 function chime(t,frequencies){
@@ -188,15 +213,26 @@ export function sound(name,id=-1,arg=0){
   if(name==='summon'){chime(t,[523,784,1047,1319]);return}
   if(name==='rare'){chime(t,[988,1175,1480,1976]);return}
   if(name==='up'||name==='ui'){chime(t,name==='ui'?[740,988]:[587,740,880,1175]);return}
-  const key=name+id;
+  const key=name==='critical'?name:name+id;
   const previous=recent.get(key),interval=t-(previous?.at??-1);
   // Coalesce hits on groups. Six closely spaced sword rays share a lighter
   // release sound so that the audio stays below the rest of the battle.
-  if(interval<(name==='impact'?.043:name==='shatter'||name==='rupture'?.092:.026))return;
+  if(interval<(intervals[name]??.026))return;
   const n=previous&&interval<.48?previous.n+1:0;
   recent.set(key,{at:t,n});
   const pitch=[1,1.06,.952,1.123,.91,1.04][n%6];
   const slot=id<0?53:id===54?0:id>=52?id+10:id;
+  if(name==='linkCast'||name==='linkHit'){
+    const track=leadSlots.indexOf(id),hit=name==='linkHit';
+    if(track<0||(!combatBank&&t<retryCombatAt))return sound(hit?'impact':'cast',id,arg);
+    if(!hit)duck(t,id===44||id===4||id===40);
+    sample(track,hit,hit?(n?.23:.34):.63,hit?pitch:1,hit?Math.max(-.4,Math.min(.4,arg/700)):.16*Math.cos(arg),true,hit?0:2);
+    return;
+  }
+  if(name==='critical'){sample(18,false,.24,pitch,0,true);return}
+  if(name==='bossDown'){duck(t,true);sample(19,false,.83,1,0,true,3);return}
+  if(name==='rareAttack'){duck(t);sample(15+id,false,.59,1,.26*Math.cos(arg),true,2);return}
+  if(name==='rareLoot'){sample(20,false,.7,1,0,true,2);return}
   if(name==='swordEnd'){
     sample(41,true,.42,1.08,0);sample(48,true,.32,.79,0);return;
   }

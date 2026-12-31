@@ -123,15 +123,25 @@ button.unit b::after{content:"  ›";color:#ffd898}
  .pref select,.pref button{padding:8px}
 }
 @media(max-width:385px){#moves i{display:none}.chaps button{font-size:12px}}
+.isRare #moves{grid-template-rows:repeat(3,1fr)}
+.isRare #moves i{background-size:1200% 500%;background-position:36.36% 50%}
+.isRare #fight{touch-action:manipulation;cursor:pointer}
+@media(max-width:760px){
+ nav button{font-size:clamp(11px,3.2vw,15px)}
+ #bearings{grid-template-columns:repeat(4,1fr)}
+ .isRare #moves{grid-template-rows:1fr}
+ .isRare #moves button{flex-direction:column}
+}
 </style>
 </head>
 <body>
 <main>
 <header><div><small>낭만강호</small><h1>전장 도감</h1></div>
-<nav><button data-mode="one">전장별</button><button data-mode="attack">공격 시연</button><button data-mode="raid">던전</button><button data-mode="all">전장 40종</button><button data-mode="loss">패배 연출</button></nav></header>
+<nav><button data-mode="one">전장별</button><button data-mode="attack">공격 시연</button><button data-mode="raid">던전</button><button data-mode="rare">희귀 정예</button><button data-mode="all">전장 40종</button><button data-mode="loss">패배 연출</button></nav></header>
 <section id="foes">
 <div class="chaps" id="chapters"></div>
 <div class="chaps" id="dungeons" hidden></div>
+<div class="chaps" id="bearings" aria-label="공격 방향" hidden></div>
 <div id="stages"></div>
 <div id="demo" hidden>
 <article class="stage">
@@ -163,7 +173,8 @@ import {keeperStance} from '../../stances.js';
 import {lossReport,lossChoices,defeatBody} from '../../defeat.js';
 import {trials,dungeon} from '../../economy.js';
 import {encounterHD} from '../../hd-effects.js';
-import {foePreview,raidPreview} from '../../foe-preview.js';
+import {rares,canRiposte} from '../../rare-events.js';
+import {foePreview,raidPreview,rarePreview} from '../../foe-preview.js';
 import {raiders,raidFiles} from '../../raiders.js';
 import {impactArt} from '../../impact-art.js';
 import {regionSkills,foeArt} from '../../keepers.js';
@@ -186,6 +197,10 @@ function addButton(root,text,fn){
 const select=(node,yes)=>node.setAttribute('aria-pressed',String(yes));
 const attack=(i,j)=>{location.hash='attack-'+(i+1)+'-'+(j+1)};
 const raid=(kind,i,how='normal')=>{location.hash='dungeon-'+kind+'-'+(i+1)+(how==='normal'?'':'-'+how)};
+let guest='gold',heading=4;
+const hunt=(kind,dir)=>{location.hash='rare-'+kind+'-'+dir};
+const bearings=['동 →','남동 ↘','남 ↓','남서 ↙','서 ←','북서 ↖','북 ↑','북동 ↗'].map((label,i)=>
+  addButton('bearings',label,()=>hunt(guest,i)));
 const dungeonTabs=Object.keys(raiders).map(kind=>addButton('dungeons',trials[kind].name,()=>raid(kind,row,action==='sweep'?'normal':action)));
 for(const key of ['normal','sweep','answer'])$(key).onclick=()=>raid(court,row,key);
 const choose=i=>{if(mode==='attack')attack(i,move);else location.hash='map-'+(i+1)};
@@ -193,6 +208,7 @@ const chapters=acts.map((act,i)=>addButton('chapters',act.name,()=>choose(i)));
 const frames=poses.map((pose,i)=>addButton('frames',pose,()=>{playing=false;forced=i;clock=[0,.38,.49,.61,.75,.96,1.68,1.9][i];redraw()}));
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   if(b.dataset.mode==='attack')attack(region,move);
+  else if(b.dataset.mode==='rare')hunt(guest,heading);
   else if(b.dataset.mode==='raid')raid(court,row,action);
   else location.hash=b.dataset.mode==='one'?'map-'+(region+1):b.dataset.mode;
 });
@@ -217,6 +233,26 @@ function stage(i){
   });
   $('stages').append(el);
 }
+function setupRare(){
+  const spec=rares[guest];
+  $('moves').replaceChildren();
+  for(const [kind,r] of Object.entries(rares)){
+    const b=addButton('moves','',()=>hunt(kind,heading));
+    b.innerHTML='<i></i><div><small>'+r.name+'</small>'+r.attack+'</div>';
+    b.firstChild.style.backgroundImage='url("'+artUrl('rare-'+kind)+'")';
+    select(b,kind===guest);
+  }
+  bearings.forEach((b,i)=>select(b,heading===i));
+  $('technique').innerHTML='<em>희귀</em>'+spec.attack;
+  $('attacker').textContent=spec.name;
+  $('hint').textContent='반격 표시가 뜨면 정예를 눌러 공격을 끊어 보세요. 실전에서는 '+spec.span+'초 안에 처치하면 '+spec.loot[3]+'을 얻어요.';
+  demo=rarePreview(guest,heading,reduced,demoSound);
+}
+$('fight').onpointerdown=e=>{
+  if(!demo?.touch||!demo.box)return;
+  const r=$('fight').getBoundingClientRect(),{x,y,vw,vh}=demo.box;
+  if(demo.touch(x+(e.clientX-r.left)*vw/r.width,y+(e.clientY-r.top)*vh/r.height))redraw();
+};
 function setupRaid(){
   const list=raiders[court],skill=list[row];
   $('moves').replaceChildren();
@@ -261,7 +297,13 @@ function drawDemo(){
   const shake=reduced?0:g.shake*.51;
   // Leave headroom for the wing tips throughout the bank, even on a sweep.
   const follow=(reduced?demo.jumpHeight:g.boss?.cast?.air||0)*.34+(g.arena&&court==='xp'&&row===3?30:0);
-  paint(canvas,null,g,canvas.width,canvas.height,{x:center-vw*.5+shake*Math.sin(clock*176),y:1000-vh*.70-follow+shake*Math.cos(clock*143),vw,vh});
+  demo.box={x:center-vw*.5+shake*Math.sin(clock*176),y:1000-vh*(mode==='rare'?.64:.70)-follow+shake*Math.cos(clock*143),vw,vh};
+  paint(canvas,null,g,canvas.width,canvas.height,demo.box);
+  if(mode==='rare'){
+    const e=g.hunt.event.troops[0];
+    $('phase').textContent=e.stagger>g.time?'반격 성공':canRiposte(e,g.time)?'반격 가능':e.tell?.fired?'발동':e.moving?'접근':e.tell?'준비':'회수';
+    $('time').textContent=clock.toFixed(2)+'초';return;
+  }
   const hits=beats.filter(t=>t<=clock).length;
   const contact=g.arena?(action==='answer'?responses[court]:'타격'):hits+'차 판정 / '+beats.length;
   $('phase').textContent=!hits?'준비':clock>beats.at(-1)+.38?'마무리':contact;
@@ -279,7 +321,7 @@ $('audio').onclick=()=>{
 function redraw(){
   $('play').textContent=playing?'일시 정지':'재생';
   $('scrub').value=clock*1000;
-  if(mode==='attack'||mode==='raid')return drawDemo();
+  if(mode==='attack'||mode==='raid'||mode==='rare')return drawDemo();
   for(const {ctx:c,e} of actors){
     const img=atlas[foeSheet(e.region)];if(!img)continue;
     const duration=enemies[e.kind].charge;
@@ -336,7 +378,9 @@ async function display(){
   const hash=location.hash.slice(1),id=++revision;
   const parts=/^attack-(10|[1-9])-([1-5])$/.exec(hash);
   const trial=/^dungeon-(gold|xp|chase|mine)-([1-4])(?:-(sweep|answer))?$/.exec(hash);
-  mode=trial?'raid':parts?'attack':['loss','all'].includes(hash)?hash:'one';
+  const visitor=/^rare-(gold|chest|mask)-([0-7])$/.exec(hash);
+  if(visitor){guest=visitor[1];heading=+visitor[2]}
+  mode=visitor?'rare':trial?'raid':parts?'attack':['loss','all'].includes(hash)?hash:'one';
   if(trial){
     court=trial[1];row=+trial[2]-1;action=trial[3]||'normal';
     if(court!=='xp'&&action==='sweep')action='normal';
@@ -345,13 +389,15 @@ async function display(){
   if(mode==='one')region=Math.min(9,Math.max(0,(parseInt(hash.slice(4))||1)-1));
   document.querySelectorAll('nav button').forEach(b=>select(b,b.dataset.mode===mode));
   document.body.classList.toggle('isAll',mode==='all');
-  const showing=mode==='attack'||mode==='raid';
+  const showing=mode==='attack'||mode==='raid'||mode==='rare';
+  document.body.classList.toggle('isRare',!!visitor);
+  $('bearings').hidden=!visitor;
   document.body.classList.toggle('isAttack',showing);
   document.body.classList.toggle('isRaid',!!trial);
-  $('dungeons').hidden=$('response').hidden=!trial;$('chapters').hidden=!!trial;
+  $('dungeons').hidden=$('response').hidden=!trial;$('chapters').hidden=!!trial||!!visitor;
   dungeonTabs.forEach((b,i)=>select(b,Object.keys(raiders)[i]===court));
   silenceArts();demo=null;$('scrub').max=2999;$('demo').hidden=$('strike').hidden=$('audio').hidden=!showing;
-  $('strike').textContent=trial?(action==='answer'?'대응 순간':'타격 순간'):'다음 타격';
+  $('strike').textContent=visitor?'발동 순간':trial?(action==='answer'?'대응 순간':'타격 순간'):'다음 타격';
   $('strike').disabled=$('scrub').disabled=showing;
   $('warning').textContent='';$('loss').hidden=mode!=='loss';$('foes').hidden=mode==='loss';
   if(mode==='loss'){await loadArt(['defeat']);replay();return}
@@ -359,16 +405,16 @@ async function display(){
   chapters.forEach((b,i)=>select(b,i===region));
   if(showing){
     $('warning').textContent='공격 준비 중…';
-    const assets=trial?[...raidFiles(court),court==='mine'||court==='chase'?'expeditions':'arenas',
+    const assets=visitor?['rare-'+guest,'groundA',acts[0].map,'badges','forces','impacts']:trial?[...raidFiles(court),court==='mine'||court==='chase'?'expeditions':'arenas',
       'expedition-items','arena-arts','forces','impacts']:[foeSheet(region),foeArt(region),'highways','horizons'];
-    if(!trial&&move>=3)assets.push(keeperStance(region));
-    if(!trial&&region===4)assets.push('wingbeats');
-    if(!trial&&region===7)assets.push('gate-beasts');
+    if(parts&&move>=3)assets.push(keeperStance(region));
+    if(parts&&region===4)assets.push('wingbeats');
+    if(parts&&region===7)assets.push('gate-beasts');
     await loadArt([...assets,...impactArt,'young','cast','omens','objects']);
     if(id!==revision)return;
     $('strike').disabled=$('scrub').disabled=false;
     $('warning').textContent='';forced=-1;clock=0;
-    if(trial)setupRaid();else setupDemo();
+    if(visitor)setupRare();else if(trial)setupRaid();else setupDemo();
     $('scrub').max=Math.round(demo.duration*1000);
     if(!playing)clock=demo.beats[0]+offset();
     redraw();return;

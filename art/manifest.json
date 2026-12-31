@@ -981,6 +981,21 @@
     "sha256": "80de4d0262fee5b7d85d19bcfb4ba63040fa3d0bd04b16ed045b6956864e1915",
     "versioned": true
   },
+  "rare-chest.webp": {
+    "bytes": 706808,
+    "sha256": "ae2b94a52c85fbfb7e8cb0ea8656b9561e4fab961201750c9b427de7bbe29446",
+    "versioned": true
+  },
+  "rare-gold.webp": {
+    "bytes": 946510,
+    "sha256": "bd76ef06b80ded166a70050dc2076194d46b782e038b249712a01f24d0cef8a2",
+    "versioned": true
+  },
+  "rare-mask.webp": {
+    "bytes": 839912,
+    "sha256": "5bfb718054c306f6657fde082495bc2383823cf25a9c15c596c9e135ab7303da",
+    "versioned": true
+  },
   "relic-break.webp": {
     "bytes": 438558,
     "sha256": "a03934fc2ab73684d2f4067d37a1b8c737e6ead3172e68d1c04be125670a1352",

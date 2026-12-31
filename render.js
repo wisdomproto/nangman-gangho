@@ -1,5 +1,6 @@
 import {detailLevel,limits,simplifyEffects,skipped} from './field-performance.js';
 import {flight} from './falls.js';
+import {rareWarning,rareFx} from './rare-art.js';
 import {raidScale,drawWave,drawGuest,guestSprite,drawRemains,fieldImpact,fieldBanner} from './field-art.js';
 import {trancePose,tranceLight,drawTrance,tranceTitle,titlePosition,tranceView} from './trance-art.js';
 import {appearance} from './attire.js';
@@ -1143,6 +1144,8 @@ function drawFx(c,f,t,g){
   const stamp=(row,w,h,frame,x=0,y=0,alpha=fade)=>decal(c,x,y,w,h,'forces',4,row,frame,alpha);
   c.save();c.translate(f.x,f.y);
   switch(f.type){
+    case 'rareStrike':case 'rareBreak':case 'rarePrize':
+      rareFx(c,f,u,f.kind==='gold'&&(coin||prepareCoin()));break;
     case 'fieldImpact':fieldImpact(c,f,u);break;
     case 'crater':drawRemains(c,f,u);break;
     case 'riposteHit':drawRiposteHit(c,f,u,g.reducedMotion,decal);break;
@@ -1921,7 +1924,10 @@ export function paint(canvas,map,g,w,h,view=null){
   }else g.visualLevel=0;
   const lights=lamps(g,limits(g.visualLevel).lights);illuminate(c,lights);
   const incident=g.hunt?.event;
-  if(incident?.warning)warning(c,incident.warning,t,g.reducedMotion);
+  if(incident?.warning){
+    if(incident.rare)rareWarning(c,incident.warning,t);
+    else warning(c,incident.warning,t,g.reducedMotion);
+  }
   for(const f of g.fx){
     if(f.under&&!f.behindCaster)drawFx(c,f,t,g);
     if(f.swords)windBlades(c,f,t,false,decal,g.reducedMotion||g.visualLevel>=2);

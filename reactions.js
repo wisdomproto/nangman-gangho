@@ -141,7 +141,7 @@ function react(g,e,id,crit,impact,lift){
   e.recoil={at:g.time,span:swirl?.233:Math.max(.16,stun+.07),dir,up:e.boss?0:up,carry,sign,
     tilt:(e.boss?.09:.135+Math.abs(distance)*.0022)*(finish?1.1:1)};
   // Bosses still flash and lean into a blow. Their scripted attacks are never displaced.
-  if(!e.boss){
+  if(!e.boss&&!e.rare){
     e.stun=Math.max(e.stun||0,g.time+stun);
     if(push){
       e.slide={at:g.time,span:swirl?.225:stun*.91,swirl,x:Math.cos(dir)*push,y:Math.sin(dir)*push,progress:0};

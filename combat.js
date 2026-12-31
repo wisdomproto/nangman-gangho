@@ -1,3 +1,5 @@
+import {stepRare} from './rare-events.js';
+import {linkTags} from './damage-source.js';
 import {stepField,moveGuest,guestHit,lostField} from './field-events.js';
 import {fall,bump,sweepBeat} from './falls.js';
 import {newTrance,buildMomentum,stepTrance} from './trance.js';
@@ -389,7 +391,11 @@ export class Battle{
       react(this,e,type,crit,impact,strikeHeight(e));
       if(!impact?.iceBreak&&!impact?.discipline)onContact(this,e,impact?.element??type,power,impact?.link);
       if(impact?.setArt==null&&!impact?.discipline&&!impact?.iceBreak)fistContact(this,e,crit);
-      if(impact?.setArt==null&&impact?.credit!=='trance')this.sound('impact',type,e.x-this.hero.x);
+      if(impact?.setArt==null&&impact?.credit!=='trance'){
+        const lead=linkTags[impact?.link];
+        this.sound(lead!=null?'linkHit':'impact',lead??type,e.x-this.hero.x);
+        if(crit)this.sound('critical');
+      }
     }
     // On the raid opener, sample the labels only. Every soldier still takes a real hit.
     const label=impact?.surge&&e.number%13!==0?{}:this.text(e,String(raw),dot?'burn':shock?'shock':crit?'crit':'normal',undefined,impact?.sunIndex!==undefined);
@@ -424,6 +430,7 @@ export class Battle{
     if(this.outfit&&fixed==null)setContact(this,e,crit,impact);
     if(e.guest)guestHit(this,e);
     if(e.hp>0)return;
+    if(e.boss)this.sound('bossDown');
     // A phase change can rescue a boss. Celebrate only a confirmed defeat,
     // keeping the running total when a flurry lands the last hit.
     if(!e.ore){
@@ -493,7 +500,7 @@ export class Battle{
       action.releaseAt=this.time;
       const p={x:target.x,y:target.y};
       const face=Math.cos(dir)<0?-1:1;
-      this.sound('cast',id,dir);
+      this.sound(action.link?'linkCast':'cast',id,dir);
       if(action.link)openingLink(this,action,{x:hero.x,y:hero.y},p,dir,force);
       if(id===12){
         if(!action.link)this.visual('sweep',hero,.295,{dir,size:radius,kind:id});
@@ -561,7 +568,7 @@ export class Battle{
     if(!action.hold)this.visual('charge',origin,wind,{id,a,action:id===0?action:null});
     this.event(wind,()=>{
       if(action.cancelled||((id===3||id===4)&&wave!==this.lane?.group))return;
-      this.sound('cast',id,action.a);
+      this.sound(action.link?'linkCast':'cast',id,action.a);
       const hit=(e,n,impact)=>this.damage(e,n*mult,impact?.link==='sun'?3:id,action.link?{link:action.link.name,...impact}:impact);
       if(roaming){origin.x=h.x;origin.y=h.y}
       if(id===0){
@@ -760,6 +767,7 @@ export class Battle{
   }
   updateFoe(e,dt){
     if(e.intruder)return stepIntruder(this,e,dt);
+    if(e.rare)return stepRare(this,e,dt);
     if(e.ore||e.bound>this.time){e.slide=null;return}
     const h=this.hero,d=dist(e,h),kind=enemies[e.kind],t=this.time;
     if(e.frozen>t||displace(this,e))return;

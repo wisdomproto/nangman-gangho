@@ -33,7 +33,8 @@ export function trimHuntAssets(g,skin,ascents){
   const partner=pet&&'party-'+partners[pet.id].key;
   if(!g)releaseArt(['field-army','field-guests','raid-waves']);
   for(const key of Object.keys(atlas)){
-    if(key.startsWith('stance-')||key.startsWith('rivals-')&&key!==rival||
+    if(key.startsWith('rare-')&&key!=='rare-'+g?.hunt?.event?.kind&&key!=='rare-'+g?.fieldClock?.wait?.kind||
+      key.startsWith('stance-')||key.startsWith('rivals-')&&key!==rival||
       key.startsWith('party-')&&key!==partner&&(!partner||key!=='party-effects')||
       key.startsWith('trance-')&&key!==tranceSheet(p.path))releaseArt([key]);
   }

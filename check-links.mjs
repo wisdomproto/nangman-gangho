@@ -51,11 +51,17 @@ test('Only known partners in open slots on the current preset activate',()=>{
 for(const pair of pairs)test(pair.name+' changes real hits only when paired',()=>{
   for(const enabled of [false,true]){
     const {g,hits,advance}=scene(pair,enabled);
+    const sounds=[];
+    g.sound=(name,id)=>sounds.push([name,id]);
     g.cast(pair.id,g.mobs[0]);g.cooldown=Infinity;
     assert.equal(g.fx.some(f=>f.type==='linkFocus'),enabled);
     advance(4.5);
     assert.equal(hits.length>0,enabled);
     assert.equal(g.linkPulse?.pair,enabled?pair:undefined);
+    assert.deepEqual(sounds.filter(([name])=>name==='linkCast'),enabled?[['linkCast',pair.id]]:[]);
+    const impacts=sounds.filter(([name])=>name==='linkHit');
+    assert.equal(impacts.length>0,enabled);
+    assert.ok(impacts.every(([,id])=>id===pair.id));
     if(pair.id===2)assert.equal(new Set(hits.map(h=>h.e)).size,hits.length);
     if(pair.id===44)for(const e of g.mobs)assert.ok(hits.filter(h=>h.e===e).length<=3);
   }

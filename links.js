@@ -201,7 +201,6 @@ export function thunderChain(g,origin,power){
     used.add(target);
     lastArc=g.visual('linkArc',to,.38,{dx:from.x-to.x,dy:from.y-to.y,order:n,final:target===origin||n+1===jumps});
     g.damage(target,power*(target===origin?1.6:1.8),32,{origin:from,link:'storm'});
-    g.sound('impact',32,to.x-g.hero.x);
     from=to;
     if(n+1<jumps&&target!==origin)later(g,.085,()=>jump(n+1));
   };
@@ -211,7 +210,6 @@ export function solarBite(g,center,f){
   const pointOfImpact=point(center);
   g.visual('linkSun',center,.67,{dir:f.dir});
   later(g,.095,()=>{
-    g.sound('impact',3,center.x-g.hero.x);
     for(const e of g.mobs){
       if(valid(g,e)&&e.camp===f.camp&&distance(e,pointOfImpact)<=165+e.r)
         f.hit(e,335,{origin:pointOfImpact,link:'sun',glance:true});
@@ -250,7 +248,6 @@ export function quake(g,floor,dir,base){
         g.visual('linkRift',q,.48,{dir:q.dir,branch,dx:q.dx,dy:q.dy,under:true,beat:n});
         burst(g,q,85,base*(.24+.13*n),50,'quake',seen);
       }
-      g.sound('impact',50,0);
       if(!g.reducedMotion)g.shake=Math.max(g.shake,2+n);
     });
   }

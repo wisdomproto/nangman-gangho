@@ -59,7 +59,7 @@ export function fresh(){
     draws:0,summon:defaultSummon(),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
     optionTarget:'A',optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
     journey:readJourney(),bounty:readBounty(),relay:readRelay(),endlessBest:null,endlessSeason:seasonFor({}),routes:{},presetGear:[null,null,null],battleLog:[],huntLoot:emptyHunt(),seenPairs:{},legacyAwakened:[],artForms:[{},{},{}],linkedArts:[[],[],[]],preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,bonds:empty(partners.length),metFriends:0,
-    cinders:0,talisman:0,temper:[],transcended:[],showHints:true,showMap:false,haptics:false,keepAwake:true,batterySaver:true,challengeTaught:false,huntCapTaught:false,xpCurve:2};
+    cinders:0,talisman:0,temper:[],transcended:[],showHints:true,showMap:false,haptics:false,combatHaptics:false,keepAwake:true,batterySaver:true,challengeTaught:false,huntCapTaught:false,xpCurve:2};
   resetPeriods(player);return player;
 }
 export function restore(){

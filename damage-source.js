@@ -6,7 +6,7 @@ import {rivals} from './rivals.js';
 
 import {friends,partners} from './companions.js';
 
-const linkTags={ice:26,sun:4,wind:40,quake:44,storm:2,meteor:36,
+export const linkTags={ice:26,sun:4,wind:40,quake:44,storm:2,meteor:36,
   ...Object.fromEntries(pairs.map(q=>[q.name,q.id]))};
 export function source(id,impact){
   // Secondary hits sometimes use the partner's element or another technique's hit effect.

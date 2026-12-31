@@ -1,3 +1,4 @@
+import {rareSprite,rareSignal} from './rare-art.js';
 import {atlas} from './actors.js';
 import {recoilPose} from './reactions.js';
 import {burstArt,scatter,storm} from './impact-art.js';
@@ -51,6 +52,7 @@ function soldier(c,e,size,t,dead,x,y){
   tile(c,left?army.left:army.right,e.flank,left?3-n:n,x,y-size*.405,size*1.16,size*1.03);
 }
 export function guestSprite(c,e,size,t,dead=false){
+  if(e.rare)return rareSprite(c,e,size,t,dead);
   if(e.guest==='raid')return soldier(c,e,size,t,dead,0,0);
   const row=e.guest==='toad'?1:e.guest==='master'?2:0;
   let n=row===0?walk[Math.floor(e.stride*4)%4]:e.pose||0;
@@ -177,8 +179,12 @@ function ribbon(c,w,h){
   glint.addColorStop(0,'#ffd87700');glint.addColorStop(.5,'#ffde80');glint.addColorStop(1,'#ffd87700');
   c.fillStyle=glint;for(const y of [h,-h])c.fillRect(-w,y,2*w,1.6);
 }
-function instruction(v){
+function instruction(v,t){
   if(v.result)return v.result.text;
+  if(v.rare){
+    if(v.warning&&!v.warning.fired)return '적을 눌러 '+v.rare.attack+' 차단!';
+    return v.troops[0].stagger>t?'반격 성공! 지금 공격하세요':v.rare.loot[3]+' 획득 기회 · 시간 내 처치!';
+  }
   if(v.kind==='raid')return v.wave?'마교 대습격   '+v.kills+' / '+v.count:'무아지경을 눌러 격파!';
   if(v.kind==='toad')return v.coins?'누적 금화 +'+v.coins:'때릴 때마다 금화 획득!';
   if(v.kind==='thief')return '도망치기 전에 처치!';
@@ -189,6 +195,8 @@ function instruction(v){
 export function fieldBanner(c,g,{x,y,vw,vh},lettering){
   const v=g.hunt.event,t=g.time,z=v.wave;
   if(g.peek||g.dock)return;
+  if(v.rare)rareSignal(c,v,t,lettering,g.reducedMotion);
+  if(g.showcase)return;
   const result=v.result,age=t-v.at,finish=result?t-result.at:0;
   const opacity=unit(age*7)*unit((2.35-finish)*3);
   const scale=Math.min(vw/500,vh/730);
@@ -196,9 +204,19 @@ export function fieldBanner(c,g,{x,y,vw,vh},lettering){
   // the camera stops before the hero does, so put the ribbon below the action.
   const tall=vh>vw*1.8;
   const y0=tall?.29:.17;
-  const anchor=vh*y0+y;
   const lift=tall&&v.startY<(v.kind==='raid'?820:640)?1:0;
-  c.save();c.translate(x+vw*.5,anchor+vh*.32*lift);
+  const portraitRare=v.rare&&vh>vw*1.42;
+  let anchor=vh*(portraitRare?(lift?.62:.33):y0+.32*lift)+y;
+  if(v.rare&&!v.result){
+    const e=v.troops[0];
+    // Reserve the enemy's head and the counter target, including its jump.
+    const top=e.y-e.size-69,bottom=e.y+19;
+    if(anchor+34*scale>top&&anchor-34*scale<bottom){
+      const alternate=y+vh*(portraitRare?(lift?.33:.62):.87);
+      if(alternate-34*scale>bottom||alternate+34*scale<top)anchor=alternate;
+    }
+  }
+  c.save();c.translate(x+vw*.5,anchor);
   c.scale(scale,scale);c.globalAlpha=opacity;
   if(z?.finish&&result.success){
     const flash=g.reducedMotion?0:Math.sin(unit(finish/.27)*Math.PI);
@@ -212,11 +230,11 @@ export function fieldBanner(c,g,{x,y,vw,vh},lettering){
     c.restore();
     lettering(c,result.text,0,34,19,'#94ffdd','#301628');
   }else{
-    ribbon(c,140,31);
+    ribbon(c,v.rare?176:140,31);
     const status=result?(result.success?'완료':'종료'):v.kind==='raid'?v.kills+' / '+v.count:Math.ceil(v.end-t)+'초';
     const style=z&&!result&&tranceStyles[z.path];
-    lettering(c,style?'무아지경  ·  '+style.name:v.name+'   '+status,0,-4,22,style?.color||'#ffdb83','#37111b');
-    lettering(c,instruction(v),0,19,18,result?'#94ffdd':'#fff5de','#301628');
+    lettering(c,style?'무아지경  ·  '+style.name:(v.rare?'희귀 · ':'')+v.name+'   '+status,0,-4,22,style?.color||'#ffdb83','#37111b');
+    lettering(c,instruction(v,t),0,19,18,result?'#94ffdd':'#fff5de','#301628');
     if(!result){
       const frac=style?v.kills/v.count:unit((v.end-t)/(v.end-v.at));
       c.fillStyle=style?.color||(frac>.25?'#ffca54':'#ff6541');c.fillRect(-86,29,172*frac,3);

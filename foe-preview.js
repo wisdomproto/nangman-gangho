@@ -1,3 +1,5 @@
+import {rares,touchRare} from './rare-events.js';
+import {startFieldEvent} from './field-events.js';
 import {Battle} from './combat.js';
 import {laneClear} from './challenge.js';
 import {fresh} from './progress.js';
@@ -83,4 +85,26 @@ export function raidPreview(kind,row,{reduced=false,sound,counter=false,sweep=fa
   const width={gold:391,xp:530,chase:563,mine:499}[kind];
   return {g,width,center:1000,jumpHeight:0,beats:[counter?response:impact],duration:impact+.85,
     seek:t=>playTo(g,t,reset)};
+}
+
+export function rarePreview(kind,heading,reduced=false,sound=()=>{}){
+  const p=Object.assign(fresh(),{step:2,auto:false,damageNumbers:false});
+  const g=new Battle(p),spec=rares[kind],dir=heading*Math.PI/4;
+  const reach=spec.reach,span=reach+spec.speed*.45;
+  const x=Math.cos(dir),y=Math.sin(dir),center=960;
+  const width=505+Math.abs(y)*(kind==='chest'?120:284);
+  let e;
+  function reset(){
+    g.preview=false;g.time=0;g.begin(true);g.reducedMotion=reduced;g.showcase=true;
+    g.cooldown=Infinity;g.mobs=[];g.hunt.groups=[];g.hunt.refill=Infinity;g.pet=null;
+    Object.assign(g.hero,{x:center+x*reach*.5,y:1000+y*reach*.5,angle:dir+Math.PI,guard:0});
+    g.sound=()=>{};startFieldEvent(g,kind);g.sound=sound;
+    const v=g.hunt.event;v.next=.5;e=v.troops[0];
+    Object.assign(e,{x:g.hero.x-x*span,y:g.hero.y-y*span,angle:dir,stride:0,wake:0});
+    g.preview=true;
+  }
+  reset();
+  const beats=[.5+spec.wind];
+  return {g,center,width,beats,duration:beats[0]+.83,jumpHeight:0,
+    seek:t=>playTo(g,t,reset),touch:(x,y)=>touchRare(g,x,y)};
 }

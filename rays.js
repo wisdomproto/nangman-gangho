@@ -5,7 +5,6 @@ import {burstArt} from './impact-art.js';
 import {hdStream} from './hd-effects.js';
 import {drawPrism} from './prism.js';
 import {pointPose} from './forms.js';
-import {artScale} from './masters.js';
 
 // Each ray has its own direction and one advancing hit front. Positions are
 // ground coordinates. A mount raises the muzzle in the view, never the hitbox.
@@ -51,7 +50,7 @@ const spread=(art,i)=>art.spread?(i*2/(art.pulses-1)-1)*art.spread:0;
 function castRays(g,id,target){
   const h=g.hero,art=profile(id),spec=techniques[id],wave=g.lane?.group;
   const action=g.stance(id,target,Math.atan2(target.y-h.y,target.x-h.x),spec.wind,spec.hold);
-  const power=spec.power*artScale(id,g.status.points[id]);
+  const power=spec.power*action.scale;
   const valid=()=>!action.cancelled&&wave===g.lane?.group&&g.state==='fight';
   g.event(spec.wind,()=>{
     if(!valid())return;
@@ -93,7 +92,7 @@ function focusRay(g,f,next,strikeHeight){
       if(e.hp<=0||e.seal>g.time)break;
       f.count++;
       const last=f.count===fingerRay.hits;
-      g.damage(e,f.power,26,{dir:f.angle,last});
+      g.damage(e,f.power,26,{link:f.link?.name,dir:f.angle,last});
       if(last)g.visual('fingerBreak',e,.31,{lift:strikeHeight(e),dir:f.view.a,size:e.boss?282:203});
     }
     return;
@@ -109,7 +108,7 @@ function focusRay(g,f,next,strikeHeight){
   for(const {e,d} of contacts){
     f.hit.add(e);
     const frozen=e.frozen>g.time;
-    g.damage(e,f.power,26,{dir:f.angle,last:false});
+    g.damage(e,f.power,26,{link:f.link?.name,dir:f.angle,last:false});
     if(f.link)iceBlast(g,f,e,frozen);
     if(e.hp<=0)continue;
     f.front=Math.max(1,Math.min(ray.length,d));
@@ -133,7 +132,7 @@ function stepRay(g,f,strikeHeight){
     f.hit.add(e);
     if(f.link&&!ray.chained){ray.chained=true;thunderChain(g,e,f.power)}
     const offset=f.view.dy*(1-1.38*Math.max(0,along)/ray.length);
-    g.damage(e,f.power,f.id,{dir:f.angle,raise:Math.min(e.size*.4,-offset),index:f.index});
+    g.damage(e,f.power,f.id,{link:f.link?.name,dir:f.angle,raise:Math.min(e.size*.4,-offset),index:f.index});
   }
   f.front=next;
 }

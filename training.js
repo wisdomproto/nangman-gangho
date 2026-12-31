@@ -46,7 +46,8 @@ export function trainingWear(profile,i){
 export function compareForms(profile,preset,id){
   if(!paths[id]||!canAwaken(profile,id)||!profile.owned[id]||!activeDeck({...profile,preset}).includes(id))return null;
   const p=copyFormation(profile,preset);
-  p.autoArts[id]=true;
+  const pair=activePairs(p).find(q=>q.id===id||q.partner===id);
+  p.autoArts[pair?.id??id]=true;
   const owned=tier(p,id);
   p.owned[id]=Math.max(p.owned[id],awakeningLevel*(awakeningLevel+1)/2);
   p.study={preset,id,level:tier(p,id),preview:owned<awakeningLevel};
@@ -117,7 +118,7 @@ export function trainingMatch(profile,preset,mode,sound){
   if(unawakened!=null)game.status.points[unawakened]=tier(p,unawakened);
   // Keep equipped arts with zero direct damage visible (defence, healing, disabled auto-cast).
   const include=key=>{report.rows[key]={damage:0,hits:0}};
-  for(const id of activeDeck(p))if(id!=null)include('art:'+id);
+  for(const id of activeDeck(p))if(id!=null&&!game.paired[id])include('art:'+id);
   for(const pair of game.links)include('pair:'+pair.id);
   include('basic');
   if(game.style)include('career');

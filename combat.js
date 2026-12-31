@@ -12,7 +12,7 @@ import {summonPartner,followPartner,queueDuet} from './companion-combat.js';
 import {aidFromCave,doctorPulse} from './fortune-combat.js';
 import {stepSignature} from './signature.js';
 import {resetStyle,followArt,fistContact,replayArt} from './discipline.js';
-import {activePairs,openingLink} from './links.js';
+import {activePairs,castScale,openingLink} from './links.js';
 import {relaySlow,chargeBreak,stepBreak,startFinish,stepFinish} from './guard-break.js';
 import {armDodge,advanceRiposte,counterSpeed,exposure} from './riposte.js';
 import {makeLane,constrain,entrance,laneClear,bossStep,resolve,remaining} from './challenge.js';
@@ -60,7 +60,7 @@ export class Battle{
     const wear=this.live?gearFor(this.p,preset):this.p.wear;
     const profile=preset===this.p.preset&&wear===this.p.wear?this.p:{...this.p,preset,wear};
     this.loadout=examProfile(this.travel?travelLoadout(profile,this.trial):profile,this.trial);
-    this.links=activePairs(this.loadout);
+    this.setLinks(activePairs(this.loadout));
     this.status=stats(this.loadout);
     if(this.relay)this.status.attack*=1+this.trial.boost/100;
     syncSet(this,this.loadout.wear);
@@ -167,17 +167,31 @@ export class Battle{
     else if(this.hunt)e.hp=e.max=this.hunt.health[1];
     return e;
   }
+  setLinks(links){
+    const old=this.paired;
+    this.links=links;
+    this.paired=[];
+    // Joining and splitting must never reset an outstanding cooldown.
+    for(const pair of links){
+      const {id,partner}=pair;
+      this.paired[id]=this.paired[partner]=pair;
+      this.cds[id]=this.cds[partner]=Math.max(this.cds[id],this.cds[partner]);
+    }
+    if(this.pending>=0&&old?.[this.pending]!==this.paired[this.pending])this.pending=-1;
+    const echo=this.style?.echo;
+    if(echo&&old?.[echo.id]!==this.paired[echo.id])this.style.echo=null;
+  }
+  artDelay(id){
+    return (this.paired[id]?.cd??techniques[id].cd)*this.status.cooldown*(this.time<this.endless?.raging ? .3 : 1);
+  }
   // Charge, emission and recovery share one pose clock. During a release
   // neither steering nor a new automatic cast can steal the stance.
-  artDelay(id){
-    return techniques[id].cd*this.status.cooldown*(this.time<this.endless?.raging ? .3 : 1);
-  }
   stance(id,target,dir,wind,delay){
     const h=this.hero,at=this.time,art=techniques[id],hold=art?.hold||0;
-    const link=this.links.find(pair=>pair.id===id);
+    const link=this.paired[id];
     const transcendent=this.preview&&this.previewAscent!==undefined?
       this.previewAscent===id:hasTranscendence(this.loadout,id);
-    const action=h.state={at,wind,id,a:dir,hold,target,link,transcendent,form:artForm(this.loadout,id)};
+    const action=h.state={at,wind,id,a:dir,hold,target,link,scale:castScale(id,this.status.points,link),transcendent,form:artForm(this.loadout,id)};
     if(link)this.event(wind,()=>{
       if(!action.cancelled)this.linkPulse={pair:link,at:this.time};
     });
@@ -191,6 +205,7 @@ export class Battle{
     }
     if(art){
       this.cds[id]=at+this.artDelay(id);
+      if(link)this.cds[link.partner]=this.cds[id];
       if(transcendent&&id!==50)this.visual('visage',h,wind+({4:.54,2:.55,48:.42,3:.85}[id]),
         {id,casting:action,under:true,behindCaster:true,group:this.lane?.group,ride:this.p.ride});
       if(this.endless)ascendedCast(this,action);
@@ -398,6 +413,7 @@ export class Battle{
         e.brokenUntil=0;
         this.ally=true;this.hero.guard=this.time+2.6;this.hero.hp=this.status.max;
         this.cds[4]=0;
+        if(this.paired[4])this.cds[this.paired[4].partner]=0;
         this.notify('사저 소하  ·  지금이야, 연우야!',2.65);
         this.visual('sunder',e,1.1);
         this.shake=7;
@@ -467,9 +483,9 @@ export class Battle{
     const {power,wind,radius}=art;
     const action=this.stance(id,target,dir,wind,id===14?.32:.21);
     if(id===17)this.visual('raiseFist',target,wind,{size:radius*2.2,target,action});
-    const force=power*artScale(id,this.status.points[id]);
+    const force=power*action.scale;
     const strike=(p,r,last=true)=>this.mobs.forEach(e=>{
-      if(dist(p,e)<=r+e.r*.55)this.damage(e,force,id,{origin:p,dir,last});
+      if(dist(p,e)<=r+e.r*.55)this.damage(e,force,id,{link:action.link?.name,origin:p,dir,last});
     });
     this.event(wind,()=>{
       if(action.cancelled)return;
@@ -481,7 +497,7 @@ export class Battle{
       if(id===12){
         this.visual('sweep',hero,.295,{dir,size:radius,kind:id});
         for(const e of this.mobs){
-          if(dist(hero,e)<=radius+e.r&&Math.cos(angle(hero,e)-dir)>.31)this.damage(e,force,id,{dir});
+          if(dist(hero,e)<=radius+e.r&&Math.cos(angle(hero,e)-dir)>.31)this.damage(e,force,id,{link:action.link?.name,dir});
         }
       }else if(id===13){
         const length=dist(hero,p);
@@ -513,7 +529,7 @@ export class Battle{
         for(let i=0;i<=9;i++)this.event(.025*i,()=>{
           if(i%3===0)this.visual('sweep',hero,.19,{dir:dir-.3,size:radius});
           for(const e of this.mobs)if(!struck.has(e)&&dist(e,hero)<=radius+e.r){
-            this.damage(e,force,id,{dir});struck.add(e);
+            this.damage(e,force,id,{link:action.link?.name,dir});struck.add(e);
           }
         });
       }else{
@@ -523,6 +539,11 @@ export class Battle{
     });
   }
   cast(id,target){
+    const pair=this.paired[id];
+    if(pair){
+      id=pair.id;
+      if(!this.style?.repeating&&this.cds[id]>this.time)return;
+    }
     if(id===2||id===26){castRays(this,id,target);return}
     if(id>=18){castArt(this,id,target);return}
     if(id>=12){this.castFirst(id,target);return}
@@ -533,13 +554,13 @@ export class Battle{
     const origin={x:h.x,y:h.y},a=angle(h,target);
     const roaming=this.hunt&&!this.preview,wave=this.lane?.group;
     const add=Math.max(0,(this.status.points[id]||1)-1);
-    const mult=artScale(id,this.status.points[id]||1);
     const action=this.stance(id,target,a,wind,art ? .32 : .29);
+    const mult=action.scale;
     if(!action.hold)this.visual('charge',origin,wind,{id,a,action:id===0?action:null});
     this.event(wind,()=>{
       if(action.cancelled||((id===3||id===4)&&wave!==this.lane?.group))return;
       this.sound('cast',id,action.a);
-      const hit=(e,n,impact)=>this.damage(e,n*mult,impact?.link==='sun'?3:id,impact);
+      const hit=(e,n,impact)=>this.damage(e,n*mult,impact?.link==='sun'?3:id,action.link?{link:action.link.name,...impact}:impact);
       if(roaming){origin.x=h.x;origin.y=h.y}
       if(id===0){
         const victim=this.aimSword(action);
@@ -602,6 +623,7 @@ export class Battle{
     return action.target;
   }
   request(i){
+    i=this.paired[i]?.id??i;
     if(this.lane?.parry)return;
     if(this.state!=='fight'||(this.lane&&this.time<this.lane.entry))return;
     if(this.lane?.finishing)return;
@@ -710,7 +732,7 @@ export class Battle{
     // Out-of-range and unavailable arts don't block the next ready slot.
     const distant=field&&(!group?.live||!close);
     const options=this.p.auto?activeDeck(this.loadout).filter(id=>{
-      if(id===null||!this.loadout.autoArts[id]||this.cds[id]>this.time||controlled&&id===blinkId)return false;
+      if(id===null||this.paired[id]?.partner===id||!this.loadout.autoArts[id]||this.cds[id]>this.time||controlled&&id===blinkId)return false;
       if(!distant)return true;
       if(!group?.live||!field.prey||id!==blinkId&&id!==seekerId&&!canPursue(id))return false;
       return dist(h,field.prey)<=techniques[id].range+field.prey.r;
@@ -721,7 +743,7 @@ export class Battle{
     for(const i of options){
       if(i>=0&&(!assigned(this.loadout,i)||this.cds[i]>this.time))continue;
       if(i===8&&i!==this.pending&&!this.mobs.some(m=>m.cast&&!m.cast.done))continue;
-      if(i===9&&i!==this.pending&&h.hp>this.status.max*.85&&this.cds.filter(d=>d>this.time+2).length<2)continue;
+      if(i===9&&i!==this.pending&&h.hp>this.status.max*.85&&this.cds.filter((d,n)=>this.paired[n]?.partner!==n&&d>this.time+2).length<2)continue;
       // -1 also represents a basic attack, never a queued manual cast.
       const manual=i>=0&&i===this.pending;
       // Get close enough for both the hero and the group to be visible.

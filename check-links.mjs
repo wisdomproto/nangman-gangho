@@ -19,7 +19,9 @@ function scene(pair,enabled=true){
   }
   const hits=[],hit=g.damage.bind(g);
   g.damage=(e,n,id,impact)=>{
-    if(impact?.link)hits.push({e,n,id,tag:impact.link});
+    // Only collect the secondary blasts and arcs here. The direct hits now
+    // carry the same combination credit for the battle report.
+    if((impact?.glance&&impact.link)||impact?.link==='storm')hits.push({e,n,id,tag:impact.link});
     hit(e,n,id,impact);
   };
   const advance=seconds=>{for(let i=0;i<seconds*120;i++)g.tick(1/120)};
@@ -77,6 +79,53 @@ test('Removing a member disables the next cast without affecting other pairs',()
   assert.deepEqual(g.links.map(q=>q.id),[2]);
   g.cast(26,g.mobs[0]);
   assert.equal(g.hero.state.link,undefined);
+});
+
+test('Either slot queues the same cast, one cooldown survives splitting and rejoining',()=>{
+  for(const q of pairs){
+    const {g}=scene(q),{id,partner}=q;
+    g.request(partner);assert.equal(g.pending,id,q.name);
+    g.request(id);assert.equal(g.pending,id,q.name);
+    g.cooldown=0;
+    g.moveHero(1/120);
+    const action=g.hero.state,ready=g.cds[id];
+    assert.equal(action?.link,q,q.name);
+    assert.equal(g.pending,-1);
+    assert.equal(ready,g.time+q.cd*g.status.cooldown);
+    assert.equal(g.cds[partner],ready);
+    assert.equal(g.artDelay(id),g.artDelay(partner));
+    g.request(partner);assert.equal(g.pending,-1);
+    g.cast(partner,g.mobs[0]);
+    assert.equal(g.hero.state,action);
+    assert.ok(changePair(g.p,q,false,[],()=>true));g.refresh();
+    assert.equal(g.paired[id],undefined);
+    assert.equal(g.cds[partner],ready);
+    g.cds[id]=0;
+    g.request(id);assert.equal(g.pending,id);
+    assert.ok(changePair(g.p,q,true,[],()=>true));g.refresh();
+    assert.equal(g.pending,-1);
+    assert.equal(g.cds[id],ready);
+  }
+});
+
+test('Either rank strengthens the shared attack and a cancelled link restores the partner',()=>{
+  const q=pairs.find(q=>q.id===26),{g}=scene(q);
+  const fire=()=>{
+    g.cds.fill(0);g.cast(q.partner,g.mobs[0]);
+    return g.hero.state;
+  };
+  const base=fire();
+  assert.equal(base.link,q);
+  g.p.owned[q.partner]=21;g.refresh();
+  const stronger=fire();assert.ok(stronger.scale>base.scale);
+  g.p.owned[q.id]=21;g.refresh();
+  assert.ok(fire().scale>stronger.scale);
+  assert.ok(changePair(g.p,q,false,[],()=>true));g.refresh();
+  const solo=fire();
+  assert.equal(solo.id,q.partner);
+  assert.equal(solo.link,undefined);
+  assert.equal(g.cds[q.id],0);
+  assert.ok(g.cds[q.partner]>0);
 });
 
 test('Every pair unlocks exactly at its combined art level, either member can lead',()=>{

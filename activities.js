@@ -801,7 +801,7 @@ export function guideCopy(p,job,key){
     case 'pairEquip':{
       const q=pairs[i];
       return [q.name+' 조합 추천',books[q.id].name+' + '+books[q.partner].name+'\n'+
-        (neededSlots(p,q)?'교체할 칸을 고르면 두 무공이 연결돼요.':'연결하면 '+books[q.id].name+'을 쓸 때 발동해요.')];
+        (neededSlots(p,q)?'교체할 칸을 고르면 두 무공이 연결돼요.':'합치면 두 무공 대신 강력한 '+q.name+' 하나를 써요.')];
     }
     case 'pairSwap':{
       const id=activeDeck(p)[Number(key.split(':')[2])];
@@ -809,7 +809,7 @@ export function guideCopy(p,job,key){
       if(link)return [books[id].name+' 교체',link.name+' 조합이 풀려요.\n마지막에 조합하기를 눌러 확정해요.'];
       return ['교체할 무공을 골라요', (count?'기존 조합을 살릴 칸을 골랐어요.':'이 칸에 새 조합을 넣어 봐요.')+'\n뺀 무공은 다시 장착할 수 있어요.'];
     }
-    case 'pairConfirm':return [pairs[i].name+' 조합 완성','두 무공이 나란히 배치돼요.\n불꽃 테두리로 연결을 확인해요.'];
+    case 'pairConfirm':return [pairs[i].name+' 조합 완성','두 칸이 하나의 버튼으로 합쳐져요.\n두 무공을 강화할수록 더 강해져요.'];
     case 'autoDraw':return ['자동 소환','장비마다 소환석 '+fmt(drawCost)+'개를 써요.\n전장에서 소환 중지를 눌러 멈춰요.'];
     case 'character':
       if(event==='level')return ['레벨을 올릴 시간이에요','적을 잡으면 경험치가 바로 쌓여요.\n캐릭터에서 직접 레벨을 올려요.'];

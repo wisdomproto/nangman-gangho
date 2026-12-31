@@ -1,24 +1,29 @@
-import {tier} from './masters.js';
-import {activeDeck,deck,rankedArts} from './codex.js';
+import {artScale,tier} from './masters.js';
+import {activeDeck,deck,rankedArts,techniques} from './codex.js';
 
-// First art is the trigger. The partner remains independently usable.
+// One cast uses the lead choreography and both ranks. Force accounts for each
+// sequence's hit count and the partner's lost independent casts.
+export function castScale(id,points,pair){
+  const lead=artScale(id,points[id]||1);
+  return pair?pair.force*(lead+artScale(pair.partner,points[pair.partner]||1))/2:lead;
+}
 export const pairs=[
-  {id:12,partner:13,name:'낙엽참',effect:'세 갈래 잎새 검기가 적을 관통해요. 같은 적은 한 번만 베어요.'},
-  {id:14,partner:15,name:'매화폭권',effect:'주먹이 닿은 자리에 매화가 세 번 피어나요. 마지막 꽃은 더 넓게 폭발해요.'},
-  {id:16,partner:18,name:'월영비각',effect:'발끝에서 초승달 두 개가 갈라져 날아가고 다시 만나 두 번 벨 수 있어요.'},
-  {id:17,partner:19,name:'파천권',effect:'주먹 앞에서 지면이 차례로 솟아올라 일직선으로 적을 휩쓸어요.'},
-  {id:22,partner:20,name:'귀영살',effect:'축지한 자리에서 그림자 세 개가 가까운 적을 나눠 덮쳐요. 한 명만 있으면 공격이 집중돼요.'},
-  {id:24,partner:52,name:'뇌광십자',effect:'두 검로를 따라 번개가 흐르고 교차점에 벼락이 떨어져요.'},
-  {id:27,partner:28,name:'빙익천파',effect:'좌우로 퍼지는 얼음 날개를 따라 빙주가 솟아요. 양쪽 날개에 각각 한 번씩 맞아요.'},
-  {id:30,partner:11,name:'설화검우',effect:'적을 나눠 노린 서리검 네 자루가 차례로 떨어져 얼음 파편을 퍼뜨려요.'},
-  {id:31,partner:33,name:'만침귀원',effect:'두 차례 은침이 안으로 휘감기며 적을 꿰뚫고 중심에서 한 번 더 폭발해요.'},
-  {id:36,partner:37,name:'칠성화겁',effect:'일곱 별마다 불덩이가 떨어져요. 마지막 별은 더 크게 폭발하며 화상을 입혀요.'},
-  {id:26,partner:43,name:'빙화쇄성',effect:'탄지신통이 처음 맞힌 적 3명까지 얼음 파편이 터져요. 빙결된 적은 얼음을 깨며 파편 피해가 2배가 돼요.'},
-  {id:4,partner:3,name:'태양화룡',effect:'세 용이 태양의 불꽃을 두르고, 마지막으로 물어뜯은 자리에 화염 폭발과 화상을 남겨요.'},
-  {id:40,partner:48,name:'만검회풍',effect:'회오리 안에서 비검 여덟 자루가 회전해요. 돌풍 사이에 네 번 더 베고 마지막에는 바깥으로 쇄도해요.'},
-  {id:44,partner:50,name:'천마지진',effect:'착지한 자리에서 여섯 갈래 균열이 세 번 뻗어요. 갈라지는 지점을 따라 적이 다시 맞아요.'},
-  {id:2,partner:32,name:'육맥뇌광',effect:'여섯 검기가 처음 맞힌 적에서 뇌격이 갈라져 가까운 적을 네 번까지 타격해요. 주변에 적이 없으면 첫 대상에 낙뢰가 떨어져요.'}
-].map((q,i)=>({...q,group:Math.floor(i/5),need:3+2*Math.floor(i/5)}));
+  {id:12,force:2.2,partner:13,name:'낙엽참',effect:'세 갈래 잎새 검기가 적을 관통해요. 같은 적은 한 번만 베어요.'},
+  {id:14,force:2.7,partner:15,name:'매화폭권',effect:'주먹이 닿은 자리에 매화가 세 번 피어나요. 마지막 꽃은 더 넓게 폭발해요.'},
+  {id:16,force:2.3,partner:18,name:'월영비각',effect:'발끝에서 초승달 두 개가 갈라져 날아가고 다시 만나 두 번 벨 수 있어요.'},
+  {id:17,force:1.85,partner:19,name:'파천권',effect:'주먹 앞에서 지면이 차례로 솟아올라 일직선으로 적을 휩쓸어요.'},
+  {id:22,force:2.3,partner:20,name:'귀영살',effect:'축지한 자리에서 그림자 세 개가 가까운 적을 나눠 덮쳐요. 한 명만 있으면 공격이 집중돼요.'},
+  {id:24,force:2.2,partner:52,name:'뇌광십자',effect:'두 검로를 따라 번개가 흐르고 교차점에 벼락이 떨어져요.'},
+  {id:27,force:2.25,partner:28,name:'빙익천파',effect:'좌우로 퍼지는 얼음 날개를 따라 빙주가 솟아요. 양쪽 날개에 각각 한 번씩 맞아요.'},
+  {id:30,force:2.15,partner:11,name:'설화검우',effect:'적을 나눠 노린 서리검 네 자루가 차례로 떨어져 얼음 파편을 퍼뜨려요.'},
+  {id:31,force:2.85,partner:33,name:'만침귀원',effect:'두 차례 은침이 안으로 휘감기며 적을 꿰뚫고 중심에서 한 번 더 폭발해요.'},
+  {id:36,force:2.95,partner:37,name:'칠성화겁',effect:'일곱 별마다 불덩이가 떨어져요. 마지막 별은 더 크게 폭발하며 화상을 입혀요.'},
+  {id:26,force:2.8,partner:43,name:'빙화쇄성',effect:'탄지신통이 처음 맞힌 적 3명까지 얼음 파편이 터져요. 빙결된 적은 얼음을 깨며 파편 피해가 2배가 돼요.'},
+  {id:4,force:1.75,partner:3,name:'태양화룡',effect:'세 용이 태양의 불꽃을 두르고, 마지막으로 물어뜯은 자리에 화염 폭발과 화상을 남겨요.'},
+  {id:40,force:12,partner:48,name:'만검회풍',effect:'회오리 안에서 비검 여덟 자루가 회전해요. 돌풍 사이에 네 번 더 베고 마지막에는 바깥으로 쇄도해요.'},
+  {id:44,force:9.8,partner:50,name:'천마지진',effect:'착지한 자리에서 여섯 갈래 균열이 세 번 뻗어요. 멀리 뻗을수록 균열이 더 강하게 터져요.'},
+  {id:2,force:2.4,partner:32,name:'육맥뇌광',effect:'여섯 검기가 처음 맞힌 적에서 뇌격이 갈라져 가까운 적을 여덟 번까지 타격해요. 주변에 적이 없으면 첫 대상에 낙뢰가 떨어져요.'}
+].map((q,i)=>({...q,cd:Math.round((techniques[q.id].cd+techniques[q.partner].cd)*5)/10,group:Math.floor(i/5),need:3+2*Math.floor(i/5)}));
 export const pairLevel=(p,q)=>tier(p,q.id)+tier(p,q.partner);
 export const unlocked=(p,q)=>!!(p.owned[q.id]&&p.owned[q.partner]&&pairLevel(p,q)>=q.need);
 export const newPair=(p,q)=>unlocked(p,q)&&!p.seenPairs?.[q.id];
@@ -142,11 +147,11 @@ export function changePair(p,q,enable,removed,save){
   return true;
 }
 // One number per active pair in this preset, independent of slot order.
-export function pairBadge(index,trigger){
+export function pairBadge(index){
   if(index<0)return '';
   return '<span class="pairBadge pair'+index+'" aria-hidden="true">'+
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M9 14l6-5M9 8l4-4a5 5 0 0 1 7 7l-4 4M15 16l-4 4a5 5 0 0 1-7-7l4-4"/></svg>'+
-    (index+1)+(trigger?'<span class="pairTrigger"></span>':'')+'</span>';
+    (index+1)+'</span>';
 }
 const valid=(g,e)=>e.hp>0&&!(e.seal>g.time);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -164,17 +169,17 @@ function burst(g,center,radius,power,id,tag,seen){
 }
 export function iceBlast(g,f,e,frozen){
   if(f.hit.size>3)return;
-  const radius=frozen?145:98;
+  const radius=frozen?210:170;
   g.visual('linkIce',e,.58,{radius,dir:f.angle});
   if(frozen&&e.frozen) {
     if(e.stun===e.frozen)e.stun=g.time;
     e.frozen=0;
   }
   g.sound('shatter');
-  burst(g,point(e),radius,f.power*(frozen?1.4:.7),26,'ice');
+  burst(g,point(e),radius,f.power*(frozen?3:1.5),26,'ice');
 }
 export function thunderChain(g,origin,power){
-  const used=new Set([origin]);
+  const used=new Set([origin]),jumps=8;
   let from=point(origin);
   const jump=n=>{
     let target=null,nearest=232;
@@ -189,11 +194,11 @@ export function thunderChain(g,origin,power){
     }
     const to=point(target);
     used.add(target);
-    g.visual('linkArc',to,.38,{dx:from.x-to.x,dy:from.y-to.y,final:target===origin||n===3});
-    g.damage(target,power*(target===origin?1.6:.8),32,{origin:from,link:'storm'});
+    g.visual('linkArc',to,.38,{dx:from.x-to.x,dy:from.y-to.y,final:target===origin||n+1===jumps});
+    g.damage(target,power*(target===origin?1.6:1.8),32,{origin:from,link:'storm'});
     g.sound('impact',32,to.x-g.hero.x);
     from=to;
-    if(n<3&&target!==origin)later(g,.085,()=>jump(n+1));
+    if(n+1<jumps&&target!==origin)later(g,.085,()=>jump(n+1));
   };
   later(g,.05,()=>jump(0));
 }
@@ -230,7 +235,7 @@ export function quake(g,floor,dir,base){
       const seen=new Set();
       for(const q of cracks){
         g.visual('linkRift',q,.48,{dir:q.dir,under:true,beat:n});
-        burst(g,q,85,base*.24,50,'quake',seen);
+        burst(g,q,85,base*(.24+.13*n),50,'quake',seen);
       }
       g.sound('impact',50,0);
       if(!g.reducedMotion)g.shake=Math.max(g.shake,2+n);

@@ -31,7 +31,7 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false,mode){
     data.decks=[[id,...Array(7).fill(null)]];
   }
   const g=new Battle(data,undefined,sound),h=g.hero;
-  if(mode)g.links=mode==='link'?pairs.filter(q=>q.id===id):[];
+  if(mode)g.setLinks(mode==='link'?pairs.filter(q=>q.id===id):[]);
   const ray=id===2||id===26,dragon=id===4,sun=id===3;
   const dir=[0,2,4,26,44,50].includes(id)?variant*Math.PI/4:0,distance=dragon?378:id===0?130:id>=12?Math.min(174,techniques[id].range-18):200;
   if(comparing)g.previewAscent=ascended?id:null;
@@ -148,6 +148,9 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false,mode){
       const hp=Math.ceil(techniques[id].power*g.status.attack*artScale(id,g.status.points[id])*g.status.critPower*hits);
       for(const e of g.mobs)e.hp=e.max=Math.max(e.max,hp);
     }
+    g.cds.fill(0);
+    const pair=g.paired[id];
+    if(pair)for(const e of g.mobs)if(e.hp>1)e.hp=e.max=Math.ceil(e.max*pair.force);
     const primary=g.mobs[0];
     g.cast(id,primary);g.cooldown=Infinity;
     if(!boss&&homing&&variant===1){

@@ -75,7 +75,7 @@ export function refract(g,act,ray,art,power){
     show('focus',p,.405,{tips});
     later(.405,()=>{
       show('prism',p,.535);
-      for(const e of targets(p,151))g.damage(e,power*2.4,2,{origin:p,last:true});
+      for(const e of targets(p,151))g.damage(e,power*2.4,2,{origin:p,link:act.link?.name,last:true});
     });
   });
 }

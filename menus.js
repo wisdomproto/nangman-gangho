@@ -1137,15 +1137,15 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       const key=moving>=0?'put:'+moving+':'+k:target>=0||!book?'choose:'+k:'detail:'+id;
       const pair=linked.find(q=>q.id===id||q.partner===id);
       const leader=pair&&pair.id===id;
-      const text=book?skillIcon(id)+formBadge(p,id)+(leader?'<span class="firstArt" aria-hidden="true">▶</span>':''):'<i>+</i>';
+      const text=book?skillIcon(id)+formBadge(p,id):'<i>+</i>';
       const chain=leader&&!editing?`<button class="bondKey" data-menu="links:${pairs.indexOf(pair)}"
-        aria-label="${pair.name} 조합 정보와 해제">${pairBadge(linked.indexOf(pair),false)}</button>`:'';
+        aria-label="${pair.name} 조합 정보와 해제">${pairBadge(linked.indexOf(pair))}</button>`:'';
       const fire=leader?'<canvas class="pairFlame" aria-hidden="true"></canvas>':'';
       const mark=target===k||moving===id;
       const remove=!editing&&book?`<button class="slotStep minus" data-menu="remove:${id}" aria-label="${k+1}번 ${book.name} 해제">−</button>`:'';
       const prompt=moving>=0?(book?'교체':'장착'):!book?'무공 고르기':'상세';
       return `<div class="slotWrap" data-art="${id??''}">${fire}<button class="deckCell${book?'':' empty'}${mark?' moving':''}" data-menu="${key}"
-        aria-label="${k+1}번 ${book?book.name+' '+rankLabel(id):'빈칸'} ${pair?pair.name+(pair.id===id?' 자동 발동':' 연결'):''} ${prompt}" ${mark||target>=0&&book?'disabled':''}>${text}</button>${remove}${chain}</div>`;
+        aria-label="${k+1}번 ${book?book.name+' '+rankLabel(id):'빈칸'} ${pair?pair.name+' 조합 중':''} ${prompt}" ${mark||target>=0&&book?'disabled':''}>${text}</button>${remove}${chain}</div>`;
     }).join('');
     return `<div class="formation${moving>=0?' placing':''}">${barTop}<div class="deckGrid">${cells}</div></div>`;
   }
@@ -1199,7 +1199,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     if(!changePair(p,q,enable,removed,save)){info('조합 조건과 저장 공간을 확인해 주세요');return}
     refresh();returnToBook();
     joinAnimation(body,before,activeDeck(p),q,enable,starts);
-    info(q.name+(enable?' 조합 완료 · '+books[q.id].name+' 사용 시 발동':' 조합 해제 · 장착 유지'));
+    info(q.name+(enable?' 조합 완료 · 두 칸이 하나로 합쳐졌어요':' 조합 해제 · 장착 유지'));
     sound(enable?'learn':'equip');
   }
   function linkPage(index,solo){
@@ -1219,8 +1219,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const view='<div class="linkPair">'+ids.map(card).join('<b>+</b>')+'</div>'+
       head(pair.name,'레벨 합계 '+total+'/'+pair.need+' · '+(ready?'연결 완료':unlearned!==undefined?'습득 필요':total<pair.need?(pair.need-total)+' 부족':'조합 가능'))+
       '<div class="spar"><canvas id="demonstration" width="900" height="540" aria-label="'+pair.name+' 미리보기"></canvas></div>'+
-      '<div class="linkDesc"><b>▶ '+books[pair.id].name+' 사용 시 '+pair.name+' 자동 발동</b><br>'+pair.effect+
-      '<small>'+(ready?'해제해도 두 무공은 그대로 장착돼요.':replace?'조합하려면 교체할 무공 '+replace+'개를 선택하세요.':'조합하면 두 무공이 나란히 장착돼요. 재료 소모 없음')+'</small></div>';
+      '<div class="linkDesc"><b>조합기 하나로 발동 · 재사용 '+Number((pair.cd*stats(p).cooldown).toFixed(1))+'초</b><br>'+pair.effect+
+      '<small>'+(ready?'두 무공의 강화가 모두 적용돼요. 해제하면 다시 따로 써요.':replace?'조합하려면 교체할 무공 '+replace+'개를 선택하세요.':'두 무공이 나란히 장착돼요. 어느 쪽을 강화해도 조합기가 강해져요.')+'</small></div>';
     const action=ready?go('pairOff:'+index,'조합 해제',true,'releaseArt'):unlearned!==undefined?go('detail:'+unlearned,books[unlearned].name+' 보기'):
       total<pair.need?go('detail:'+low,books[low].name+' 보기'):go('pairEquip:'+index,replace?'교체 후 조합 ›':'조합하기',true,'green');
     screen('book','무공 조합',header,view,row(go('links:'+index+':'+(solo?0:1),solo?'조합 시연':'기본 시연',true,'secondary')+action),'linkBook');
@@ -1265,19 +1265,27 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       scrolls(i),row(go('back','취소',true,'secondary')),'manuals choosing');
   }
   const directionalHeight=(id,d)=>d%4===0?(id===4?666:id===2?492:360):d%2&&id!==4?756:900;
+  function artPreview(i){
+    const pair=activePairs(p).find(q=>q.id===i||q.partner===i);
+    const mode=reelMode(i);
+    return {pair,id:mode?i:pair?.id??i,mode:mode||(pair?'link':undefined)};
+  }
   function detail(i){
     const a=techniques[i],b=books[i],r=requirements(p,i),is=assigned(p,i);
     const {have,level,need,left,lv,slot:s,grade,equipment,ready,stage,reached,trained,prior,item,advanced,copies}=r;
-    const on=level?pick('auto:'+i,'자동 사용 '+(p.autoArts[i]?'켬':'끔'),p.autoArts[i]):'';
+    const {pair:combined,id:preview,mode}=artPreview(i);
+    const trigger=combined?.id??i;
+    const on=level?pick('auto:'+trigger,(combined?'조합 자동 ':'자동 사용 ')+(p.autoArts[trigger]?'켬':'끔'),p.autoArts[trigger]):'';
     const top=`<div class="manualTitle"><button data-menu="adjacent:-1" aria-label="이전 무공">‹</button>
       ${skillIcon(i)}<div><h3>${gradeBadge(artGrade(i))}${b.name}</h3>
-      <small>${b.kind}${level?' Lv.'+level:''} · 재사용 ${Number((a.cd*stats(p).cooldown).toFixed(1))}초</small></div>${on}
+      <small>${b.kind}${level?' Lv.'+level:''} · 재사용 ${Number(((combined?.cd??a.cd)*stats(p).cooldown).toFixed(1))}초</small></div>${on}
       <button data-menu="adjacent:1" aria-label="다음 무공">›</button></div>`;
-    const tracks=i===seekerId||[30,38,39,48,51].includes(i);
-    const caption=i===seekerId||i===30||i===39||i===48?'분산 추적':'이동 표적';
-    const turns=[0,2,4,26,44,50].includes(i),height=i===2||i===4||i===26?directionalHeight(i,dir):i===3||i===50?704:i===40?468:[48,49,51,53].includes(i)?609:i===44?540:i===43?423:360;
+    const tracks=preview===seekerId||[30,38,39,48,51].includes(preview);
+    const caption=preview===seekerId||[30,39,48].includes(preview)?'분산 추적':'이동 표적';
+    const turns=[0,2,4,26,44,50].includes(preview),height=[2,4,26].includes(preview)?directionalHeight(preview,dir):
+      mode==='link'?540:preview===3||preview===50?704:preview===40?468:[48,49,51,53].includes(preview)?609:preview===44?540:preview===43?423:360;
     const hear=p.sound&&p.effects;
-    const loop=`<div class="spar"><button data-do="audio:effects" class="hear" aria-pressed="${hear}">효과음 ${hear?'켬':'끔'}</button><canvas id="demonstration" width="900" height="${height}" aria-label="${b.name} 시연"></canvas>${turns?btn('turn:'+i,'방향 바꾸기 ⟳'):tracks?btn('pursuit:'+i,(scene?pursuitScenes[scene]:caption)+' ⟳','pursuit'):''}</div>`;
+    const loop=`<div class="spar"><button data-do="audio:effects" class="hear" aria-pressed="${hear}">효과음 ${hear?'켬':'끔'}</button><canvas id="demonstration" width="900" height="${height}" aria-label="${mode==='link'?combined.name:b.name} 시연"></canvas>${turns?btn('turn:'+i,'방향 바꾸기 ⟳'):tracks?btn('pursuit:'+i,(scene?pursuitScenes[scene]:caption)+' ⟳','pursuit'):''}</div>`;
     const actual=combatLevel(p,i,level),sun=i===3?sunStats(actual):null;
     const form=artForm(p,i);
     const wake=awakenings[i]?formPicker(p,i):advanced?'<div class="awakenHint'+(awakened(p,i,level)?' lit':'')+'">'+
@@ -1323,7 +1331,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     }
     const pairIndex=pairs.findIndex(q=>q.id===i||q.partner===i);
     const linkInfo=pairIndex<0?'':btn('links:'+pairIndex,'✦ '+pairs[pairIndex].name+' · '+
-      (activePairs(p).includes(pairs[pairIndex])?books[pairs[pairIndex].id].name+' 사용 시 자동 발동':unlocked(p,pairs[pairIndex])?'조합하기':'조합 보기')+' ›','pairInfo'+(newPair(p,pairs[pairIndex])?' notify':''));
+      (activePairs(p).includes(pairs[pairIndex])?'조합 중 · 상세':unlocked(p,pairs[pairIndex])?'조합하기':'조합 보기')+' ›','pairInfo'+(newPair(p,pairs[pairIndex])?' notify':''));
     const temper=p.round>=2&&level>0&&canAwaken(p,i)?`<div class="emberLine">
       ${cinderIcon}<div><strong>${tempered(p,i)?'진각성 완료':'각성석 '+p.cinders+' / '+temperCost+'개'}</strong>
       <span>${tempered(p,i)?'전투 효과 +1단계 적용 중':level<awakeningLevel?'Lv.5 각성 후 사용 가능':'기존 각성에 더해 전투 효과 +1단계'}</span></div>
@@ -1341,7 +1349,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       <p>${asc.note}</p>
       ${tempered(p,i)&&!exalted?`<div class="ascentCost">소환석 ${fmt(p.stones)} / ${fmt(transcendCost.stones)}</div>`:''}
     </section>`:'';
-    const manual=compareBar+loop+upgrade+(exalted?'':temper)+wake+linkInfo+block(line((isSupport(i)&&!is?'편성 시 ':'')+showPower(Math.max(1,actual)+plus),metric)+
+    const manual=compareBar+(mode==='link'?head(combined.name,'조합 시연 · 두 무공 강화 적용'):'')+loop+upgrade+(exalted?'':temper)+wake+linkInfo+block(line((isSupport(i)&&!is?'편성 시 ':'')+showPower(Math.max(1,actual)+plus),metric)+
       (artRole(i)?line(artRole(i)==='두목'?'두목 특화':'일반 적 특화','피해 +'+Math.round((specialty(i,artRole(i)==='두목')-1)*100)+'%'):'')+
       (!isSupport(i)?line('강화당 기본 위력 +'+Math.round(100*artRate(i))+'%',level?'다음 '+showPower(combatLevel(p,i,level+1)):'습득 Lv.'+lv):'')+
       (i>=18||i===4?line('준비 '+a.wind+'초 · 연출 약 '+a.span+'초',i===30?'최대 '+a.hits+'발':'사거리 '+a.range):'')+
@@ -1350,7 +1358,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       (isSupport(i)?note((is?'지속 효과 적용 중':'편성 시 지속 효과')+' · '+passives[i-5]+' 자동 사용을 꺼도 편성 중에는 유지돼요.'):'')+lesson);
     const payment=cost?`<div class="artCost${ready?'':' lack'}">${cost}</div>`:'';
     screen('book',level?'무공 관리':'무공 습득',top,manual,payment+row(actions),'singleArt');
-    demo(i,turns?dir:tracks?scene:0,reelMode(i));
+    demo(preview,turns?dir:tracks?scene:0,mode);
 }
   function source(i){
     const {item,slot:s,grade,equipment,copies,advanced}=requirements(p,i);
@@ -1549,7 +1557,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const q=pairs.find(link=>link.id===id);
     const title=head('10-10 · 두목용 조합','편성 '+(preset+1));
     const members=[id,q.partner].map(i=>`<div class="linkMember">${skillIcon(i)}<span>${books[i].name}<small>Lv.${tier(p,i)}${upgrade?.art===i?' → '+(upgrade.level+1):''}</small></span></div>`);
-    const effect='<div class="linkDesc"><b>'+books[id].name+' 사용 시 '+q.name+' 발동</b><br>'+q.effect+'</div>';
+    const effect='<div class="linkDesc"><b>두 칸을 합쳐 '+q.name+' 하나로 발동</b><br>'+q.effect+'</div>';
     const swap=removed.length?line('교체',books[removed[0]].name+' → '+books[from.includes(id)?q.partner:id].name):'';
     const spend=upgrade?line(books[upgrade.art].name+' 강화',artCost(requirements(p,upgrade.art))):line('조합 비용','재료 소모 없음');
     screen('book',job.name,title,'<div class="linkPair">'+members.join('<b>+</b>')+'</div>'+effect+
@@ -1935,14 +1943,18 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       case 'choose':if(i>=0&&i<openSlots(p))navigate(key,route.startsWith('choose:'));return;
       case 'put':finishSlot(i,j);return;
       case 'remove':if(assigned(p,i))finishSlot(i,deck(p).indexOf(i),true);return;
-      case 'turn':
+      case 'turn':{
+        const {id,mode}=artPreview(i);
         dir=(dir+1)%8;
-        if(i===2||i===4||i===26)active().querySelector('#demonstration').height=directionalHeight(i,dir);
-        demo(i,dir,reelMode(i));return;
-      case 'pursuit':
+        if(id===2||id===4||id===26)active().querySelector('#demonstration').height=directionalHeight(id,dir);
+        demo(id,dir,mode);return;
+      }
+      case 'pursuit':{
+        const {id,mode}=artPreview(i);
         scene=(scene+1)%pursuitScenes.length;
-        active().querySelector('.pursuit').textContent=(scene||i===seekerId||i===30||i===39||i===48?pursuitScenes[scene]:'이동 표적')+' ⟳';
-        demo(i,scene,reelMode(i));return;
+        active().querySelector('.pursuit').textContent=(scene||id===seekerId||[30,39,48].includes(id)?pursuitScenes[scene]:'이동 표적')+' ⟳';
+        demo(id,scene,mode);return;
+      }
       case 'artForm':{
         if(route!=='art:'+i||artForm(p,i)===forms[j])return;
         const previous=p.artForms[p.preset];

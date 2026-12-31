@@ -98,7 +98,7 @@ export function joinAnimation(root,before,after,pair,enable,starts){
       {transform:'translate('+(-delta*8)+'px,0) scale(.9)',filter:'brightness(1.9)',offset:.72},
       {transform:'scale(1.12)',offset:.86},{transform:'none',filter:'brightness(1)'}
     ],{duration:790,easing:'ease-in-out'});
-    for(const tag of cell.querySelectorAll('.slotStep,.bondKey,.firstArt,.pairFlame')){
+    for(const tag of cell.querySelectorAll('.slotStep,.bondKey,.pairFlame')){
       tag.animate([{opacity:0,scale:'.8'},{opacity:1,scale:'1.1',filter:'brightness(1.9)'},{opacity:1,scale:'1'}],
         {delay:460,duration:430,fill:'backwards'});
     }

@@ -45,7 +45,7 @@ for(const mode of modes)test('Training '+mode+' replay matches precomputation an
   assert.equal(r.total,r.kills*targetHealth(p)+a.game.mobs.reduce((n,e)=>n+e.max-e.hp,0));
   if(mode==='boss'){
     assert.equal(r.kills,0);
-    for(const key of ['career','moon','signature','pair:4','art:4'])assert.ok(r.rows[key]?.damage>0,key);
+    for(const key of ['career','moon','signature','pair:4'])assert.ok(r.rows[key]?.damage>0,key);
   }else assert.ok(r.kills>0);
   for(const key in r.rows)assert.ok(sourceName(key,p,a.game.style),key);
   assert.deepEqual(p,before);
@@ -72,7 +72,7 @@ test('Combination burn belongs to its source even after the direct strike has en
   const r=m.step(hz*2);
   assert.equal(r.rows['pair:4'].hits,4);
   assert.equal(r.rows['pair:4'].damage,r.total);
-  assert.equal(r.rows['art:3'].hits,0);
+  assert.equal(r.rows['art:3'],undefined);
 });
 
 test('Disabled and defensive techniques remain visible with zero direct damage',()=>{
@@ -83,13 +83,56 @@ test('Disabled and defensive techniques remain visible with zero direct damage',
   for(const id of [12,8,9])assert.deepEqual(r.rows['art:'+id],{damage:0,hits:0});
 });
 
-test('All martial combinations are credited separately from their component arts',()=>{
+test('The shared auto toggle controls both slots while linked',()=>{
+  const p=setup(26,43);
+  p.linkedArts[0]=[26];
+  p.autoArts[26]=false;
+  const off=trainingMatch(p,0,'boss').step(10*hz);
+  assert.equal(off.rows['pair:26'].hits,0);
+  assert.equal(off.rows['art:43'],undefined);
+  p.autoArts[26]=true;p.autoArts[43]=false;
+  const on=trainingMatch(p,0,'boss').step(10*hz);
+  assert.ok(on.rows['pair:26'].hits>0);
+  assert.equal(on.rows['art:43'],undefined);
+});
+
+test('Four simultaneous combinations share their timers through Taoist echoes',()=>{
+  const p=setup(12,13,40,48,26,43,44,50);
+  p.linkedArts[0]=[12,40,26,44];
+  p.path=3;p.career.levels[2]=9;
+  const m=trainingMatch(p,0,'boss'),g=m.game,stance=g.stance.bind(g);
+  let echoes=0;
+  g.stance=(id,...args)=>{
+    if(g.style?.repeating)echoes++;
+    if(id>=0)assert.ok(p.linkedArts[0].includes(id));
+    return stance(id,...args);
+  };
+  const r=m.step(duration*hz);
+  assert.ok(echoes>0);
+  assert.equal(g.links.length,4);
+  for(const q of g.links){
+    assert.ok(r.rows['pair:'+q.id].damage>0);
+    assert.equal(g.cds[q.id],g.cds[q.partner]);
+  }
+  assert.ok(!Object.keys(r.rows).some(k=>k.startsWith('art:')));
+});
+
+test('All martial combinations are credited as one technique',()=>{
   for(const q of pairs){
     const p=setup(q.id,q.partner);
     p.linkedArts[0]=[q.id];
-    const r=trainingMatch(p,0,'boss').step(duration*hz);
-    assert.ok(r.rows['pair:'+q.id]?.damage>0,q.name);
+    const m=trainingMatch(p,0,'boss'),casts=new Set(),stance=m.game.stance.bind(m.game);
+    m.game.stance=(id,...args)=>{
+      if(id>=0)casts.add(id);
+      return stance(id,...args);
+    };
+    const r=m.step(duration*hz);
+    assert.deepEqual([...casts],[q.id],q.name);
+    p.linkedArts[0]=[];
+    const solo=trainingMatch(p,0,'boss').step(duration*hz);
+    const separate=solo.rows['art:'+q.id].damage+solo.rows['art:'+q.partner].damage;
+    assert.ok(r.rows['pair:'+q.id]?.damage>1.5*separate,q.name);
     assert.equal(sourceName('pair:'+q.id,p),q.name);
-    assert.deepEqual(Object.keys(r.rows).filter(k=>k.startsWith('art:')),['art:'+q.id,'art:'+q.partner]);
+    assert.deepEqual(Object.keys(r.rows).filter(k=>k.startsWith('art:')),[]);
   }
 });

@@ -97,7 +97,10 @@ export function replayArt(g){
   if(!target)return false;
   const ready=g.cds[id];
   s.echo=null;s.repeating=true;
-  try{g.cast(id,target)}finally{s.repeating=false;g.cds[id]=ready}
+  try{g.cast(id,target)}finally{
+    s.repeating=false;g.cds[id]=ready;
+    if(g.paired[id])g.cds[g.paired[id].partner]=ready;
+  }
   if(g.hero.state)g.hero.state.auto=true;
   return true;
 }

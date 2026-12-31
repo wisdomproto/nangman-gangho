@@ -28,7 +28,7 @@ test('Hunt, normal packs, gate boss and return use independent presets, preservi
   assert.deepEqual(activeDeck(g.loadout),p.decks[1]);
   assert.deepEqual(g.links.map(q=>q.id),[44,40]);
   g.request(26);assert.equal(g.pending,-1);
-  g.request(50);assert.equal(g.pending,50);
+  g.request(50);assert.equal(g.pending,44); // Both slots queue 천마지진.
   g.begin(true,true);
   assert.equal(g.loadout.preset,0);
   const initial=g.stance(4,g.mobs[0],0,.1,.1);

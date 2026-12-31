@@ -221,7 +221,9 @@ export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}
   function contribution(){
     const reports=results[mode],keys=new Set(reports.flatMap(r=>Object.keys(r.rows)));
     const score=key=>sortBy===null?reports.reduce((s,r)=>s+(r.rows[key]?.damage??0),0):reports[sortBy]?.rows[key]?.damage??0;
-    const pinned=profile.study&&'art:'+profile.study.id;
+    const study=profile.study?.id;
+    const pair=activePairs(profile).find(q=>q.id===study||q.partner===study);
+    const pinned=pair?'pair:'+pair.id:profile.study&&'art:'+study;
     const first=key=>profile.gearStudy?key.startsWith('set:'):key===pinned;
     const sorted=[...keys].sort((a,b)=>Number(first(b))-Number(first(a))||score(b)-score(a));
     const style=discipline(profile.path,1);
@@ -292,7 +294,7 @@ export function trainingHall({p,show,content,sound,field=()=>p,silence,back,say}
       <b>${duration}초 자동 전투</b><p>편성별 장비와 현재 동료, 전직, 절기, 기연을 적용해요. 치명타 판정에 쓰는 난수 순서는 편성마다 같아요. 자동 사용을 꺼 둔 무공은 시전하지 않아요.</p>
       <b>보스전 · 한 명에게 집중</b><p>쓰러지지 않는 보스를 상대해요. 총피해를 ${duration}으로 나누면 초당 피해예요.</p>
       <b>다수전 · ${targets}명 유지</b><p>현재 관문 일반 적 기준으로 한 명당 체력은 ${amount(targetHealth(profile))}이에요. 적이 쓰러지면 새 적이 합류해요. 남은 체력보다 큰 피해는 남은 만큼만 세요.</p>
-      <b>무공별 기여도</b><p>각 무공의 피해를 그 편성의 총피해로 나눈 값이에요. 화상은 원래 무공에, 조합 추가타는 조합에 포함해요. 절기와 전직의 추가 피해는 따로 세요.</p>
+      <b>무공별 기여도</b><p>각 무공의 피해를 그 편성의 총피해로 나눈 값이에요. 화상은 불을 붙인 무공에 포함해요. 조합 중에는 첫 타격부터 추가 피해까지 조합기 하나로 집계해요. 절기와 전직의 추가 피해는 따로 세요.</p>
       <b>0과 — 의 차이</b><p>0은 직접 준 피해가 없다는 뜻이에요. 방어와 회복은 피해에 더하지 않아요. — 는 해당 항목이 없다는 뜻이에요.</p>
       <b>수련장 규칙</b><p>상대는 공격하지 않아요. 전투와 같은 단위로 표시하되 숫자 연출용 끝자리는 빼요. 경험치와 재화, 지령, 사냥 실적에는 영향이 없어요.</p>
       </div>${foot(compareBtn())}`;

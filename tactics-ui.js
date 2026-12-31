@@ -149,7 +149,7 @@ function breakdown(r,index,prior){
     <h4>피해 기여도 <span>${s.hits.toLocaleString('ko-KR')}회 적중 · 치명타 ${pct(s.hits?100*s.crits/s.hits:0)}</span></h4>
     <div class="damageList">${rows||'<p>적중한 공격이 없어요.</p>'}</div>
     ${empty.length?'<p>직접 피해 없음 · '+empty.join(', ')+'</p>':''}
-    <p>적의 남은 체력을 넘긴 피해는 제외해요. 조합기 피해는 두 무공과 따로 집계해요.</p>`;
+    <p>적의 남은 체력을 넘긴 피해는 제외해요. 조합한 두 무공의 피해는 조합기 하나로 집계해요.</p>`;
 }
 
 function history(records,pos,phase){

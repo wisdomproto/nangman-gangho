@@ -450,8 +450,15 @@ function orderSpells(){
     entry.exalted=exalted;entry.charm=charm;entry.pair=pair;entry.pairIndex=pairIndex;
     entry.el.querySelector('.pairBadge')?.remove();
     entry.el.querySelector('.pairFlame')?.remove();
-    if(pair&&pair.id===id){
-      entry.el.insertAdjacentHTML('beforeend',pairBadge(pairIndex,true)+'<canvas class="pairFlame" aria-hidden="true"></canvas>');
+    entry.el.querySelector('.pairPic')?.remove();
+    const joined=pair?.id===id,secondary=pair?.partner===id;
+    entry.el.classList.toggle('joined',joined);
+    setHidden(entry.el,secondary);
+    if(joined){
+      const partner=books[pair.partner];
+      entry.el.querySelector('.pic').insertAdjacentHTML('afterend',
+        '<span aria-hidden="true" class="pic glyph pairPic g'+partner.icon+'"></span>');
+      entry.el.insertAdjacentHTML('beforeend',pairBadge(pairIndex)+'<canvas class="pairFlame" aria-hidden="true"></canvas>');
     }
     entry.id=id;
     changed=true;
@@ -459,7 +466,7 @@ function orderSpells(){
     el.title=locked?(k+1)+'번 무공 칸 · Lv.'+slotLevels[k]+'에 열림':
       b?(k+1)+' · '+b.name+' · '+techniques[id].note:(k+1)+'번 칸에 무공 편성';
     if(charm!=null)el.title+=' · '+scrolls[charm].name;
-    if(pair)el.title+=' · '+pair.name+' · '+books[pair.id].name+' 사용 시 자동 발동';
+    if(joined)el.title=(k+1)+'·'+(k+2)+'번 '+pair.name+' · '+b.name+' + '+books[pair.partner].name+' · 재사용 '+Number(battle.artDelay(id).toFixed(1))+'초';
     el.setAttribute('aria-label',pair||charm!=null?el.title:b?.name||el.title);
     el.classList.toggle('empty',!b);
     el.classList.toggle('locked',locked);el.disabled=locked;
@@ -467,7 +474,7 @@ function orderSpells(){
     el.querySelector('.pic').innerHTML=exalted?motionIcon(id):'';
     if(exalted)el.setAttribute('aria-label','초월 · '+el.getAttribute('aria-label'));
     el.querySelector('.pic').className=b?'pic glyph g'+b.icon:'pic blankIcon';
-    el.querySelector('.caption').textContent=b?.name||'';
+    el.querySelector('.caption').textContent=pair?.name??b?.name??'';
   });
   if(changed){mountIcons($('skills'));mountFlames($('skills'));equipHD(deck(battle.loadout).slice(0,count),battle.loadout.transcended)}
 }
@@ -860,6 +867,7 @@ function hud(){
   orderSpells();signatureHud(g);tranceHud(g);
   const pulse=g.linkPulse&&g.time-g.linkPulse.at<.5?g.linkPulse.pair:null;
   controls.forEach(({el,shade,number,id:i,pair})=>{
+    if(el.hidden)return;
     el.classList.toggle('linkFire',pair===pulse);
     if(i===-2)return;
     const left=i<0||i===dashId&&el.dataset.move?0:g.cds[i]-g.time,cool=left>0;

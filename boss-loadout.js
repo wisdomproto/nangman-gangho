@@ -48,7 +48,7 @@ function choosePair(p,preset){
   if(links.some(q=>q.id===26||q.id===30))return;
   for(const q of finishers){
     const ids=[q.id,q.partner];
-    if(!ids.every(id=>p.owned[id]&&p.autoArts[id]&&!linked.has(id))||!ids.some(id=>deck.includes(id)))continue;
+    if(!p.autoArts[q.id]||!ids.every(id=>p.owned[id]&&!linked.has(id))||!ids.some(id=>deck.includes(id)))continue;
     const need=neededSlots(profile,q);
     const spare=deck.filter(id=>id!=null&&id!==26&&!linked.has(id)&&!ids.includes(id))
       .sort((a,b)=>tier(p,a)-tier(p,b));
@@ -99,7 +99,7 @@ export function bossState(p,job){
   if(activePairs(profile).some(q=>q.id===plan?.id))return 1;
   if(!plan||preset!==plan.preset||!sameSlots(plan.from,activeDeck(profile)))return -1;
   const q=finishers.find(q=>q.id===plan.id);
-  if(!q||!p.autoArts[q.id]||!p.autoArts[q.partner])return -1;
+  if(!q||!p.autoArts[q.id])return -1;
   if(plan.upgrade){
     const {art,level,have}=plan.upgrade,r=requirements(p,art);
     if(!r.ready||r.level!==level||r.have!==have)return -1;

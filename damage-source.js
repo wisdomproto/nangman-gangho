@@ -6,12 +6,13 @@ import {rivals} from './rivals.js';
 
 import {friends,partners} from './companions.js';
 
-const linkTags={ice:26,sun:4,wind:40,quake:44,storm:2,meteor:36};
+const linkTags={ice:26,sun:4,wind:40,quake:44,storm:2,meteor:36,
+  ...Object.fromEntries(pairs.map(q=>[q.name,q.id]))};
 export function source(id,impact){
   // Secondary hits sometimes use the partner's element or another technique's hit effect.
   const tag=impact?.link??impact?.burnLink;
   if(tag){
-    const leader=linkTags[tag]??pairs.find(q=>q.name===tag)?.id;
+    const leader=linkTags[tag];
     if(leader!==undefined)return 'pair:'+leader;
   }
   const key=impact?.credit??id;

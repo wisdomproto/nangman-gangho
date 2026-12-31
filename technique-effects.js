@@ -6,7 +6,6 @@ import {skyBlades,apparition,crush,pursuitCamp} from './transcendent-combat.js';
 import {erupt} from './rupture.js';
 import {summon} from './volley.js';
 import {techniques,slamFlight} from './codex.js';
-import {artScale} from './masters.js';
 import {atlas} from './actors.js';
 import {startPair,advancePair,pawY} from './twin-flight.js';
 import {burstArt,scatter,slashArt} from './impact-art.js';
@@ -108,7 +107,7 @@ export function castArt(g,id,target){
   const art=techniques[id],h=g.hero,dir=angle(h,target),wave=g.lane?.group;
   const act=g.stance(id,target,dir,art.wind,id===34||id===54?art.span:Math.max(.20,art.hold));
   if(id===34)h.combo=act;
-  const base=art.power*artScale(id,g.status.points[id]),r=art.radius;
+  const base=art.power*act.scale,r=art.radius;
   const bank=new Map();
   const later=(dt,fn)=>g.event(dt,()=>{if(wave===g.lane?.group&&g.state==='fight')fn()});
   const strike=(e,origin,impact={})=>{
@@ -133,7 +132,7 @@ export function castArt(g,id,target){
       id===36&&impact.last?1+n*.15:
       id===37&&impact.last&&e.burn?1.75:
       impact.thunder?1.6:(bonus||impact.perfect)?1.5:impact.iceBreak?0.4:id===30?1+n*.1:1;
-    const hit={origin,last:n+1===art.hits,...impact};
+    const hit={origin,link:act.link?.name,last:n+1===art.hits,...impact};
     if(breaksIce){hit.iceBreak=true;hit.lock=.24}
     let modifier=1;
     if(id===48&&impact.aimedAt){

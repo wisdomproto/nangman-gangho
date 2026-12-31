@@ -1,4 +1,4 @@
-import {introductory,fieldLesson,simpleBook,inlineClaim,orderSections,nextDungeon} from './guidance.js';
+import {introductory,fieldLesson,simpleBook,inlineClaim,detailClaim,orderSections,nextDungeon} from './guidance.js';
 import {tranceAllowed,tranceSpan,tranceStyles,unleash} from './trance.js';
 import {tranceBadge,tranceSheet} from './trance-art.js';
 import {appearance,aspectArt,wearLook} from './attire.js';
@@ -41,7 +41,7 @@ import {fieldResolution,fieldPixels} from './field-resolution.js';
 import {returnToField} from './gifts.js';
 import {adSource} from './rewarded.js';
 import {coachGate,coachTower,campaignGate,mainJob,offers,available,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
-import {adIcon,activities,createOnboarding,forgeTarget,resultOrder,orderButton,levelSource} from './activities.js';
+import {adIcon,activities,createOnboarding,forgeTarget,resultOrder,orderButton,levelSource,chestGold,resumeTraining} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards} from './menus.js';
 import {huntLimit,huntTarget,nextHuntTarget,huntLevel,nextHuntGate,huntRoom,accrueHunt,collectHunt,canCollect,slotLevels,openSlots} from './progress.js';
@@ -712,7 +712,7 @@ function roadHud(g){
   if(warning||hunt)write($('bossWarning'),hunt||(g.boss?.cast?.art?.revenge?'마기 · ':'')+l.spell);
 }
 
-let lastChest='';
+let lastChest='',returnToTraining=false;
 function updateChest(){
   const h=accrueHunt(p),ready=canCollect(h);
   const chest=$('huntChest');
@@ -733,9 +733,20 @@ function updateChest(){
     h.elapsed>=huntLimit?'12시간 보너스가 가득 찼어요. 금화와 강화석은 계속 쌓여요.':'접속하지 않아도 보너스 경험치는 최대 12시간 쌓여요.');
   $('takeHunt').disabled=!ready;
 }
-function openChest(){
-  if(!battle||modal||battle.lane||!canCollect(accrueHunt(p)))return;
+function openChest(resume=false){
+  if(!battle||battle.lane||modal&&!(resume&&modal==='character')||!canCollect(accrueHunt(p)))return;
+  returnToTraining=resume;
   sound('ui');showChest();
+}
+function leaveChest(collected){
+  const resume=returnToTraining;
+  returnToTraining=false;
+  close();
+  if(resume){
+    menus.home('character');
+    const job=mainJob(p);
+    if(collected&&job.route==='char'&&job.count<job.goal)onboarding.request(job);
+  }
 }
 function bonusButton(id,label){
   const left=available(p,id);
@@ -824,6 +835,11 @@ function hud(){
   setHidden($('xpRoute'),!source);
   if(source)write($('xpRoute'),xpLabel);
   if(modal==='character'){
+    const funds=$('goldRoute'),loot=chestGold(p);
+    if(funds.dataset.source!==(loot?'hunt':'gold')){
+      funds.dataset.source=loot?'hunt':'gold';
+      funds.lastChild.textContent=loot?'전리품 받기 ›':'황금전 ›';
+    }
     const help=$('levelSource');
     if(help){
       setHidden(help,!source);
@@ -1112,6 +1128,7 @@ function confirmReset(){
   location.reload();
 }
 function dismiss(){
+  if(modal==='hunt')return leaveChest(false);
   if(modal==='dungeons'&&content.querySelector('.townShade'))return events.dungeons();
   if(modal==='gifts')return presents.dismiss();
   if(modal==='reset')gameMenu();
@@ -1573,6 +1590,7 @@ function goHome(){
 function command(key){
   if(modal==='gifts'&&key.startsWith('gift:'))return presents.command(key);
   const [op,value]=key.split(':'),i=Number(value);
+  if(op==='claimDetail')return claimMenuOrder(i,true);
   if(op==='audio'){changeAudio(value);return}
   if(op!=='claim'&&op!=='claimAll')sound('ui');
   switch(op){
@@ -1583,7 +1601,7 @@ function command(key){
         back:message=>{showChest();$('huntError').hidden=false;write($('huntError'),message)},
         success:()=>{
           $('battle').inert=$('system').inert=false;
-          close();say('전리품 2배 수령 · 사냥 경험치 한도 적용',2);
+          leaveChest(true);say('전리품 2배 수령 · 사냥 경험치 한도 적용',2);
         }
       });break;
     }
@@ -1603,7 +1621,7 @@ function command(key){
       const loot=collectHunt(p);
       if(loot===false){$('huntError').hidden=false;return}
       if(!loot)return;
-      close();sound('up');
+      leaveChest(true);sound('up');
       say('전리품 수령 · 금화 +'+loot.coins+(loot.xp?' · 추가 경험치 +'+loot.xp:'')+
         (loot.ore?' · 강화석 +'+loot.ore:'')+(loot.stones?' · 소환석 +'+loot.stones:''),2);
       break;
@@ -1622,6 +1640,13 @@ function command(key){
     }
     case 'advance':{storyCountdown=0;const cb=afterScene;afterScene=null;cb?.();break}
     case 'resume':close();break;
+    case 'resumeTraining':{
+      if(modal!=='trialClear')return;
+      const job=resumeTraining(p,value);
+      if(!job||job.n!==Number(key.split(':')[2]))return;
+      close();menus.home('character');onboarding.request(job);
+      break;
+    }
     case 'prepare':{
       if(modal!=='defeat')return;
       const route=key.slice('prepare:'.length);
@@ -1642,7 +1667,9 @@ function command(key){
     case 'levelSource':{
       const job=mainJob(p);
       if(modal!=='character'||job.event!=='level'||job.count>=job.goal)return;
-      if(!levelSource(p,readyXPQuest(p)))return;
+      const source=levelSource(p,readyXPQuest(p));
+      if(!source)return;
+      if(source==='hunt')return openChest(true);
       close();
       onboarding.request(job);
       followGuide();
@@ -1793,10 +1820,13 @@ content.onclick=e=>{
   else if(el?.dataset.do)command(el.dataset.do);
 };
 $('close').onclick=dismiss;
-$('goldRoute').onclick=()=>command('dungeons:gold');
-$('settle').onclick=()=>{
+$('goldRoute').onclick=()=>chestGold(p)?openChest(true):command('dungeons:gold');
+$('settle').onclick=()=>claimMenuOrder(Number($('settle').dataset.order));
+function claimMenuOrder(n,detail=false){
   const job=mainJob(p);
-  if(!inlineClaim(p,job,modal)||$('settle').dataset.order!==String(job.n)||view.querySelector('.itemVeil'))return;
+  const dialog=view.querySelector('.itemVeil');
+  if(job.n!==n||!inlineClaim(p,job,modal))return;
+  if(detail?!detailClaim(p,job,modal,dialog?.dataset.detail):!!dialog)return;
   events.claimMain(present=>{
     const next=mainJob(p);
     if(orderSections[next.event]===modal&&next.count<next.goal){
@@ -1807,12 +1837,12 @@ $('settle').onclick=()=>{
     else close();
     present();
   });
-};
+}
 overlay.onclick=e=>{if(e.target===overlay&&!$('close').hidden)dismiss()};
 $('profile').onclick=()=>menus.home('profile');
 $('pause').onclick=pause;
 $('openMap').onclick=openMap;
-$('huntChest').onclick=openChest;
+$('huntChest').onclick=()=>openChest();
 $('gifts').onclick=()=>{if(battle&&!modal&&!battle.lane)presents.home()};
 let shownJob=0,shownCount=-1,guideLock=0,lastHunt=-1,lastDay=-1,lastLevel=-1,lastDiscoveries=-1;
 $('guide').onclick=()=>{
@@ -1852,7 +1882,7 @@ function visitUnlock(go){
 function followGuide(route){
   const job=mainJob(p),mission=!route;
   if(route==='questXP'||(mission&&job.event==='level'&&p.xp<levelXP(p))){
-    if(mission&&levelSource(p,false)==='hunt')return openChest();
+    if(mission&&levelSource(p,false)==='hunt')return openChest(true);
     const tab=readyXPQuest(p);
     if(tab)return events.jobs(tab);
     if(!mission)return events.jobs('daily');
@@ -1872,7 +1902,7 @@ function followGuide(route){
   if(route==='jobs')return events.jobs();
   if(route==='shop')return menus.home('shop',mission&&(job.retryGate||job.fundTraining)?'order':'');
   if(route==='char'){
-    if(mission&&job.slot!=null&&p.coins<fee(p,job.slot)&&canCollect(p.huntLoot))return openChest();
+    if(mission&&job.slot!=null&&p.coins<fee(p,job.slot)&&chestGold(p))return openChest(true);
     return menus.home('character');
   }
   if(route==='companion'||route==='pairGear')return menus.home('gear',route);

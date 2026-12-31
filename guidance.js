@@ -53,6 +53,15 @@ export function nextDungeon(p){
 export const inlineClaim=(p,job,modal)=>p.showHints&&p.round===1&&!job.paid&&job.count>=job.goal&&
   ['character','book','gear'].includes(modal)&&orderSections[job.event]===modal;
 
+// Only show a receipt on the result of the current action. Keep the normal
+// close button and all the original actions, including equipping a new art.
+const receiptDialogs={
+  forge:['forge'],art:['arts','mastery','slotArt','artLevel'],learnable:['level'],
+  fused:['fusion'],ascended:['realm'],examEnd:['career']
+};
+export const detailClaim=(p,job,modal,detail)=>inlineClaim(p,job,modal)&&
+  !!receiptDialogs[detail]?.includes(job.event);
+
 export function trainingTarget(job){
   if(job.route==='char'&&job.slot!=null&&job.count<job.goal)return job.slot;
   return -1;

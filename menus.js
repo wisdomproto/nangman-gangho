@@ -16,7 +16,7 @@ import {ascents,transcendCost,hasTranscendence,canTranscend,transcend} from './t
 import {motionIcon,mountIcons} from './transcendent-icons.js';
 import {mountFlames,joinAnimation} from './link-flame.js';
 import {requirement} from './chapter-unlocks.js';
-import {introductory,simpleBook,trainingTarget} from './guidance.js';
+import {introductory,simpleBook,trainingTarget,detailClaim} from './guidance.js';
 import {rivals,signaturesOpen} from './rivals.js';
 import {pairs,activePairs,pairBadge,pairLevel,newPair,unlocked,changePair,maintainPairs,neededSlots} from './links.js';
 import {talismans,wearTalisman,ownsTalisman} from './invasion.js';
@@ -227,14 +227,27 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       node.inert=false;delete node.dataset.obscured;
     }
   }
-  function showDialog(title,contents){
+  function showDialog(section,title,contents){
     const name=route.split(':')[0];
+    const job=mainJob(p);
     dialog=document.createElement('div');
     dialog.className='itemVeil';dialog.dataset.detail=name;
     dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');
     dialog.setAttribute('aria-label',title);
     dialog.innerHTML=`<div class="popupBody">${contents}<div class="dialogNotice" role="status" hidden></div></div>
       <button class="popupClose" data-menu="back" aria-label="팝업 닫기">×</button>`;
+    if(detailClaim(p,job,section,name)){
+      const receipt=`<button class="go green" id="claimDetail" data-do="claimDetail:${job.n}">지령 ${job.n} 완료 · 보상 받기 ›</button>`;
+      const confirm=dialog.querySelector('.rail .barActions > [data-menu="back"]:only-child');
+      if(confirm)confirm.outerHTML=receipt;
+      else{
+        const bar=document.createElement('div');
+        bar.className='dialogExit';
+        bar.innerHTML=receipt;
+        bar.append(dialog.querySelector('.popupClose'));
+        dialog.append(bar);
+      }
+    }
     dialog.onclick=e=>{
       if(e.target===dialog){command('back');return}
       body.onclick(e);
@@ -270,7 +283,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   function screen(section,title,top,center,foot='',classes=''){
     const page=`<div class="dojo ${classes}">${top?`<div class="pin">${top}</div>`:''}<div class="shelf">${center}</div>${foot?`<div class="rail">${foot}</div>`:''}</div>`;
     if(isDialog(route)){
-      showDialog(title,page);mountFlames(dialog);mountIcons(dialog);
+      showDialog(section,title,page);mountFlames(dialog);mountIcons(dialog);
       for(const c of dialog.querySelectorAll('[data-portrait]'))paintAvatar(c,0);
       animated=dialog.querySelector('.setShowcase .animated')||animated;
       stamp='';sync(0);return;

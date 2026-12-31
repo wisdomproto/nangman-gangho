@@ -1158,6 +1158,23 @@ function claim(p,key,i,time=Date.now()){
   payJob(p,key,job,1);
   return job;
 }
+// A single explicit tap can also settle opening milestones the player
+// already achieved. Never consume a battle, detour, or chapter introduction.
+export function claimGuidedOrder(p,time=Date.now()){
+  const receipt=claim(p,'main',0,time);
+  if(!receipt||p.round!==1||p.step>=10||receipt.unlock||receipt.cursor==null)return receipt;
+  let cursor=receipt.cursor;
+  while(p.activities.journey?.cursor<opening.length){
+    const next=mainJob(p);
+    if(!claimable(next)||next.cursor==null||next.cursor<=cursor||!['arts','loadout','draw'].includes(next.event)||
+      next.practice||next.coach||next.discovery||next.fundTraining)break;
+    payJob(p,'main',next,1);
+    cursor=next.cursor;
+    (receipt.alsoClaimed??=[]).push(next.name);
+    for(const k of ['gold','stones','xp'])receipt[k]=(receipt[k]||0)+(next[k]||0);
+  }
+  return receipt;
+}
 function payJob(p,key,job,times){
   if(key==='main'&&job.unlock){
     p.activities.chapterOrders.shift();

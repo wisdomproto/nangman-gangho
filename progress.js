@@ -854,7 +854,7 @@ export function collectHunt(p,now=Date.now(),double=false){
     loot.xp+=Math.min(h.xp,huntRoom(p));
   }
   // Persist both halves of the transfer together. Keep partial timed drops.
-  const next={...p,huntLoot:{...emptyHunt(),at:Math.max(now,h.at),carry:(h.elapsed+h.carry)%600000}};
+  const next={...p,huntChestTaught:true,huntLoot:{...emptyHunt(),at:Math.max(now,h.at),carry:(h.elapsed+h.carry)%600000}};
   for(const key of Object.keys(loot))next[key]+=loot[key];
   if(!save(next))return false;
   Object.assign(p,next);

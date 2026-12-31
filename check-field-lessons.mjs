@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fresh,save,restore,roll,optionFee,selectOptions,combine,applyPairGear} from './progress.js';
-import {mainJob,record,claim,archiveRun,awardManual} from './economy.js';
+import {fresh,save,restore,roll,optionFee,selectOptions,combine,applyPairGear,gain,huntTarget,collectHunt} from './progress.js';
+import {mainJob,record,claim,archiveRun,awardManual,claimGuidedOrder} from './economy.js';
 import {choosePartner} from './companions.js';
 import {fieldLessonOrder,canCombine,keepLine,learned,matchingGear,matchingPlan} from './field-lessons.js';
-import {firstStep,guideCopy} from './activities.js';
-import {inlineClaim} from './guidance.js';
+import {firstStep,guideCopy,firstChest,chestGold,resumeTraining,activities} from './activities.js';
+import {inlineClaim,detailClaim} from './guidance.js';
 import {prepareBossTest} from './training-ui.js';
 
 const repeat={event:'train',slot:0,goal:3,stones:500,cursor:40};
@@ -14,6 +14,115 @@ const task=(p,order=repeat,previous=prev)=>fieldLessonOrder(p,p.step,order,previ
 const enter=(p,...args)=>{p.activities.journey=task(p,...args);return mainJob(p)};
 const tap=(p,...args)=>firstStep(p,mainJob(p),...args,{requested:true});
 const settle=p=>claim(p,'main',0);
+
+test('one chest tip at the first real payout, with no change to the outstanding order',t=>{
+  const p=fresh(),now=Date.now();
+  const target=huntTarget(p);
+  for(let i=0;i<target-1;i++)gain(p,false,true,now);
+  assert.equal(firstChest(p),false);
+  gain(p,false,true,now);
+  const before=mainJob(p),coins=p.coins;
+  assert.equal(firstChest(p),true);
+  assert.equal(firstChest({...p,showHints:false}),false);
+  assert.equal(firstChest({...p,fieldKills:target+1}),false);
+  assert.equal(firstChest({...p,huntChestTaught:true}),false);
+  assert.equal(chestGold(p),true);
+  assert.equal(p.coins,coins);
+  globalThis.localStorage={setItem(){throw new Error('storage full')}};
+  t.after(()=>delete globalThis.localStorage);
+  assert.equal(collectHunt(p,now),false);
+  assert.equal(firstChest(p),true);
+  globalThis.localStorage={setItem(){}};
+  const reward=collectHunt(p,now);
+  assert.equal(p.coins,coins+reward.coins);
+  assert.equal(p.huntChestTaught,true);
+  assert.deepEqual(mainJob(p),before);
+  assert.equal(collectHunt(p,now),null);
+  for(let i=0;i<target;i++)gain(p,false,true,now);
+  assert.equal(firstChest(p),false);
+  assert.equal(chestGold(p),true);
+});
+
+test('the active training order points at its own funding shortcut inside the menu',()=>{
+  const p=fresh(),mode={requested:true};
+  p.coins=0;
+  p.activities.journey={event:'train',slot:0,cursor:40,goal:2,stones:500};
+  Object.assign(p.huntLoot,{kills:150,target:150,coins:300});
+  const job=mainJob(p);
+  assert.equal(firstStep(p,job,'character','','0',mode),'#goldRoute');
+  assert.match(guideCopy(p,job,'goldRoute')[0],/300냥/);
+  assert.equal(firstStep(p,job,'hunt','','0',mode),'#takeHunt');
+  p.coins=300;
+  assert.equal(firstStep(p,job,'character','','0',mode),'[data-menu="train:0"]');
+});
+
+test('the gold dungeon only offers to resume an affordable, unfinished training order',()=>{
+  const p=fresh(),mode={requested:true};
+  p.step=21;p.coins=75;p.training[0]=35;
+  p.activities.journey={event:'train',slot:0,cursor:55,goal:36,stones:500};
+  const job=mainJob(p);
+  assert.equal(firstStep(p,job,'character','','0',mode),'#goldRoute');
+  assert.match(guideCopy(p,job,'goldRoute')[0],/2,233냥/);
+  assert.equal(firstStep(p,job,'dungeons','','0',mode),'[data-do="trial:gold"]');
+  assert.equal(resumeTraining(p,'gold'),undefined);
+  p.coins+=5320;
+  assert.deepEqual(resumeTraining(p,'gold'),job);
+  assert.equal(resumeTraining(p,'xp'),undefined);
+  p.training[0]++;
+  assert.equal(resumeTraining(p,'gold'),undefined);
+  p.activities.journey={event:'level',cursor:52,goal:2,stones:500};
+  assert.equal(resumeTraining(p,'xp'),undefined);
+  p.xp=63;
+  assert.deepEqual(resumeTraining(p,'xp'),mainJob(p));
+  assert.equal(resumeTraining({...p,showHints:false},'xp'),undefined);
+});
+
+test('settling the lesson also pays a pre-equipped art, once, and still requires the next gate',()=>{
+  const p=fresh();
+  p.step=2;p.level=3;p.owned[14]=1;p.decks[0][2]=14;
+  p.activities.index=7;
+  p.activities.journey={cursor:6,event:'arts',goal:3,stones:500,tutorial:true};
+  const original=structuredClone(p);
+  const fail=activities({p,save:()=>false,say:()=>{},refresh:()=>assert.fail('unsaved reward')});
+  fail.claimMain();
+  assert.deepEqual(p,original);
+  const receipt=claimGuidedOrder(p);
+  assert.deepEqual(receipt.alsoClaimed,['무공 3개 편성']);
+  assert.equal(receipt.stones,1000);
+  assert.equal(p.stones,original.stones+1000);
+  assert.equal(mainJob(p).name,'1-3 돌파');
+  assert.equal(claimGuidedOrder(p),false);
+  original.decks[0][2]=null;
+  assert.equal(claimGuidedOrder(original).stones,500);
+  assert.equal(mainJob(original).event,'loadout');
+});
+
+test('auto-learned and already summoned milestones keep their full payouts without additional taps',()=>{
+  const p=fresh();p.level=6;p.step=6;
+  p.owned[14]=p.owned[15]=1;
+  p.activities.journey={cursor:17,event:'level',goal:6,stones:500,gold:240};
+  const award=claimGuidedOrder(p);
+  assert.deepEqual(award.alsoClaimed,['무공 4종 습득']);
+  assert.equal(award.gold,240);
+  assert.equal(mainJob(p).event,'loadout');
+  p.step=7;p.training[3]=1;p.draws=20;
+  p.activities.journey={cursor:21,event:'train',goal:1,slot:3,stones:500};
+  const reward=claimGuidedOrder(p);
+  assert.deepEqual(reward.alsoClaimed,['장비 5회 소환']);
+  assert.equal(reward.stones,1500);
+  assert.equal(p.draws,20);
+});
+
+test('only the matching result popup offers the single order receipt',()=>{
+  const p=fresh();
+  const job={event:'forge',goal:1,count:1};
+  assert.ok(detailClaim(p,job,'gear','forge'));
+  assert.ok(!detailClaim(p,job,'gear','merge'));
+  assert.ok(!detailClaim(p,job,'book','forge'));
+  assert.ok(!detailClaim(p,{...job,count:0},'gear','forge'));
+  assert.ok(!detailClaim({...p,showHints:false},job,'gear','forge'));
+  assert.ok(detailClaim(p,{...job,event:'mastery'},'book','art'));
+});
 
 test('a new companion follows the first armor upgrade without skipping 1-6 or duplicating rewards',t=>{
   let raw;
@@ -52,8 +161,8 @@ test('only spare copies allow the one-time batch lesson, which preserves the reg
   assert.equal(tap(p,'gear','merge','0'),'[data-menu="combine"]');
   assert.equal(combine(p),1);
   assert.equal(p.bag[0][1],1);
-  assert.equal(tap(p,'gear','fused','0'),'[data-menu="back"]');
-  assert.match(guideCopy(p,mainJob(p),'back')[1],/장비 창/);
+  assert.equal(tap(p,'gear','fused','0'),'#claimDetail');
+  assert.match(guideCopy(p,mainJob(p),'claimDetail')[0],/합성 완료/);
   assert.equal(mainJob(p).count,1);
   p.bag[0][1]=5;
   assert.equal(task(p),repeat);

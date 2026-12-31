@@ -161,3 +161,27 @@ for(let rank=1;rank<=lastRank;rank++){
 assert.equal(cleared,27);assert.equal(schoolRank(p,1),lastRank);
 assert.ok(ids.every(id=>!prepareExam(p,id)));assert.ok(!characterAlerts(p).tabs[3]);
 console.log('27 duels, independent ranks, unlock order, retry, legacy credits, loan equipment and storage failures passed.');
+
+// The first job order lands just before 2-5. The old instructor died to
+// the first multi-hit cast on this four-art loadout.
+{
+  const novice=fresh();
+  Object.assign(novice,{level:10,step:14,wear:[2,31,26,7],friend:2,metFriends:6});
+  novice.wear.forEach((item,slot)=>novice.bag[slot][item]=1);
+  novice.training=[27,4,0,2,0,0];novice.growth[0]=7;
+  novice.forge[0]=novice.forge[1]=2;
+  novice.owned[14]=1;novice.owned[18]=6;
+  put(novice,14,2);put(novice,18,3);
+  for(const path of ids){
+    const run=prepareExam(novice,path);
+    const times=[];
+    for(let i=0;i<9;i++){
+      const g=fight(novice,run);
+      assert.equal(g.state,'won');
+      assert.ok(g.second&&g.lane.turn>=3);
+      times.push(g.lane.span-remaining(g));
+    }
+    const median=times.sort((a,b)=>a-b)[4];
+    assert.ok(median>=9&&median<=16,run.name+' took '+median);
+  }
+}

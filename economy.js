@@ -881,10 +881,26 @@ function gateRetry(p,c,reason){
   const next=c.used.at(-1)==='retryTrain'?draw||train:train||draw;
   if(next)return {...next,retryGate:c.goal===60?'6-10':'8-10'};
 }
+// A short first setback should lead to an upgrade visible on the next try.
+// Never force a draw or buy extra dungeon keys to retry an early gate.
+function earlyRetry(p,c,reason){
+  const hurt=reason==='체력 소진',slot=hurt?1:forgeIndex(0,p.wear[0]);
+  const step=hurt?'retryArmor':'retryWeapon';
+  const retryGate=Math.ceil(c.goal/10)+'-'+(c.goal%10||10);
+  if(!c.used.includes(step)){
+    const limit=Math.min(p.forge[slot]+3,forgeState(p).cap);
+    for(let goal=limit;goal>p.forge[slot];goal--){
+      if(p.ore>=oreFor(p,slot,goal))return {event:'forge',slot,goal,step,retryGate};
+    }
+  }
+  const train=retryTraining(p,c,hurt);
+  if(train)return {...train,retryGate};
+}
 // Other purchases can make a once-affordable detour unaffordable. Always
 // leave the original gate playable, and keep a completed receipt claimable.
 function availableCoach(p,task){
   if(!task?.retryGate)return !!task;
+  if(task.event==='forge')return p.ore>=oreFor(p,task.slot,task.goal);
   return task.event==='draw'?p.stones>=(task.goal-(p.draws-task.startDraws))*drawCost:
     affordable(p,task.slot,task.goal);
 }
@@ -897,9 +913,10 @@ export function coachGate(p,reason){
   const c=a.coach;
   if(availableCoach(p,c.task))return;
   delete c.task;
-  if(p.round===1&&(j.goal===60||j.goal===80)){
-    c.losses=(c.losses??c.used.length)+1;
-    const next=c.losses>=3&&gateRetry(p,c,reason);
+  const early=[15,20,24,25].includes(j.goal);
+  if(p.round===1&&(early||j.goal===60||j.goal===80)){
+    if(!early)c.losses=(c.losses??c.used.length)+1;
+    const next=early?earlyRetry(p,c,reason):c.losses>=3&&gateRetry(p,c,reason);
     if(next){
       c.task={...next,coach:true,cursor:j.cursor,stones:500,gold:500,xp:0};
       return;

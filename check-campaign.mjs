@@ -1,9 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fresh,reward,restore,save} from './progress.js';
+import {chapterStats,challengeStats} from './challenge.js';
 import {campaignGate,resetPeriods,claim,claimAll,record,complete,rewardTicket,gateXP,listJobs} from './economy.js';
 
 const day=86400000,start=Date.parse('2031-01-06T10:00:00+09:00');
+test('early gate tuning never buffs the crowd, first chapter, field or second journey',()=>{
+  for(let step=0;step<30;step++){
+    const base=chapterStats(step),gate=challengeStats(step);
+    assert.deepEqual(challengeStats(step,2),chapterStats(step,2));
+    if([14,19,24].includes(step)){
+      assert.ok(gate.boss>base.boss);
+      assert.deepEqual(gate,{...base,boss:gate.boss});
+    }else if(step===23){
+      assert.ok(gate.guard>base.guard);
+      assert.deepEqual(gate,{...base,guard:gate.guard});
+    }else assert.deepEqual(gate,base);
+  }
+});
+
 test('mid and final bosses grant a 20% premium over the preceding gate',()=>{
   for(let step=15;step<=100;step+=5)assert.equal(gateXP(step),gateXP(step-1)*1.2);
   assert.equal(gateXP(95),13200000);

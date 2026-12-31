@@ -459,8 +459,55 @@ test('an active preparation order is visible on gate failure, with level-up stil
   assert.ok(list[0][1].includes(mainJob(p).name));
   assert.equal(list[1][0],'char');
   assert.equal(lossChoices(p,{kind:'mine'})[0][0],'char');
-  p.forge[0]++;
+  const {goal}=mainJob(p);
+  assert.ok(goal>1);
+  for(let i=1;i<=goal;i++){
+    assert.equal(lossChoices(p,{kind:'gate'})[0][0],'coach');
+    assert.ok(enhance(p,0));
+  }
   assert.ok(!lossChoices(p,{kind:'gate'}).some(([route])=>route==='coach'));
+});
+
+test('early setbacks use the equipped weapon for timeouts and armor for deaths, within the ore budget',()=>{
+  for(const gate of [15,20,24,25]){
+    for(const hurt of [false,true]){
+      const p=atGate(gate),initial=structuredClone(p.activities.journey);
+      p.wear[0]=12;p.bag[0][12]=1;
+      const slot=hurt?1:5;
+      p.ore=10; // Exactly two strikes, both guaranteed.
+      coachGate(p,hurt?'체력 소진':'시간 초과');
+      const j=mainJob(p);
+      assert.deepEqual([j.event,j.slot,j.goal],['forge',slot,2]);
+      assert.equal(j.retryGate,Math.ceil(gate/10)+'-'+(gate%10||10));
+      assert.ok(guideCopy(p,j,'strike')[0].includes(j.name));
+      const choices=lossChoices(p,{kind:'gate'});
+      assert.equal(choices[0][1],j.name);
+      assert.ok(!choices.some(([key])=>key==='forge'||key==='armor'));
+      assert.ok(enhance(p,slot));
+      assert.equal(claim(p,'main',0),false);
+      assert.ok(enhance(p,slot));
+      assert.equal(p.ore,0);
+      assert.ok(claim(p,'main',0));
+      assert.deepEqual(p.activities.journey,initial);
+      assert.equal(claim(p,'main',0),false);
+    }
+  }
+});
+
+test('early retries release an unaffordable upgrade and offer a short training detour',()=>{
+  const p=atGate(20);
+  p.ore=80;p.coins=10000;p.forge[0]=5;
+  coachGate(p,'시간 초과');
+  assert.equal(mainJob(p).goal,8);
+  p.ore=0;
+  assert.equal(mainJob(p).event,'stage');
+  coachGate(p,'시간 초과');
+  const j=mainJob(p);
+  assert.equal(j.event,'train');
+  assert.equal(j.slot,2);
+  assert.ok(j.goal>p.training[2]);
+  p.coins=0;
+  assert.equal(mainJob(p).event,'stage');
 });
 
 test('the guided attack drill quotes exactly the price for all missing ranks',()=>{

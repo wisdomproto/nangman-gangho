@@ -906,7 +906,7 @@ export function guideCopy(p,job,key){
         let cost=0;
         for(let rank=p.training[i];rank<goal;rank++)cost+=trainingCost(rank,i);
         if(job.retryGate){
-          const goalText=i===1||i===4?'두목의 공격을 더 버텨요.':'시간 안에 두목을 쓰러뜨려요.';
+          const goalText=i===1||i===4?'적의 공격을 더 버텨요.':'시간 안에 적을 모두 쓰러뜨려요.';
           return [job.retryGate+' · '+stat+' Lv.'+goal,goalText+'\n총 '+fmt(cost)+'냥 · '+(goal-count>1?'길게 누르세요':'한 번 더 눌러요')];
         }
         if(job.towerLesson)return [job.towerFloor+'층 · '+stat+' Lv.'+goal,
@@ -940,6 +940,10 @@ export function guideCopy(p,job,key){
     case 'forge':case 'forgeSlot':return [forgeNames[part]+' 강화','지령에 표시된 종류를 골라요.\n같은 종류로 바꿔도 강화는 유지돼요.'];
     case 'strike':{
       const cost='강화석 '+forgeFee(p,part)+'개';
+      if(job.retryGate){
+        const effect=part===1?'최대 체력을 높여 더 오래 버텨요.':'공격력을 높여 제한 시간 안에 돌파해요.';
+        return [job.retryGate+' · '+forgeNames[part]+' 강화 +'+goal,effect+'\n'+cost+' 소모 · 성공 확률 '+forgeOdds(p,part)+'%'];
+      }
       if(job.practice&&p.activities.journey?.goal===90){
         const effect=job.equippedWeapon?'착용한 무기의 공격력을 높여요.':
           ['','방어구로 최대 체력을 높여요.','옥패로 무공을 더 자주 써요.','반지로 치명타 피해를 높여요.'][part];

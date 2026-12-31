@@ -804,7 +804,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     screen('character',run.name,'',lead+block(line('일대일 대련',run.span+'초 안에 '+run.target+' 격파')+
         line('사부의 무공',signature.name+' 외 '+(run.arts.length-1)+'종')+
         line(weapon.label,gear[0][weapon.id])+line('시험 중 효과',s.school.condition)+line('첫 승리',examReward(s)))+
-      note(s.title+(s.rank>1?' 칭호 · ':' 전직 개방 · ')+paths[s.path][1]+'<br>시험이 끝나면 원래 장비로 돌아와요.'),
+      note(s.title+(s.rank>1?' 칭호 · ':' 전직 개방 · ')+paths[s.path][1]+
+        (s.rank===1?'<br>첫 시험에서는 부족한 공격력을 보충해요.':'')+'<br>시험이 끝나면 원래 장비로 돌아와요.'),
       row(go('back','돌아가기',true,'secondary')+go('beginExam','시작하기')),'examDialog');
   }
   function examResult(run,reason,seconds){

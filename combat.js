@@ -75,6 +75,9 @@ export class Battle{
       this.pending=-1;
     }
     if(this.trial?.kind==='career'){
+      // The first lesson opens as early as Lv.2 with only two arts.
+      // A sparring floor keeps it winnable then, without scaling the master.
+      if(this.trial.rank===1)this.status.attack=Math.max(5,this.status.attack);
       if(this.trial.path===2)this.status.crit=Math.min(1,this.status.crit+.20);
       if(this.trial.path===3)this.status.cooldown*=.80;
     }

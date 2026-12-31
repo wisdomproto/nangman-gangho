@@ -90,8 +90,9 @@ export function lossChoices(p,report){
     const icon=prep.route==='dungeons'?'world':prep.art!=null||prep.event==='bossPair'?'book':
       ['char','career','realm'].includes(prep.route)?'character':'gear';
     if(prep.retryGate){
-      const label=prep.event==='draw'?'장비 '+(prep.goal-prep.count)+'회 소환':prep.name+' Lv.'+prep.goal;
-      return [['coach',label,icon],prep.route==='char'?art:character,gear];
+      const label=prep.event==='draw'?'장비 '+(prep.goal-prep.count)+'회 소환':
+        prep.event==='forge'?prep.name:prep.name+' Lv.'+prep.goal;
+      return [['coach',label,icon],prep.route==='char'?art:character,prep.event==='forge'?art:gear];
     }
     const direct=['coach',prep.finalBoss&&prep.event==='train'?prep.name+' Lv.'+prep.goal:'돌파 준비 · '+prep.name,icon];
     if(prep.route==='char'&&!level)return [direct,art,gear];

@@ -49,9 +49,17 @@ export function chapterStats(step,round=1){
 }
 export function challengeStats(step,round=1){
   const stats=chapterStats(step,round);
-  // Keep the 30-second race. Leave later rounds and the hermit duel
-  // on the chapter curve, even when the last cleared gate was 7-10.
-  if(round===1&&step===69)stats.boss*=.88;
+  // Tune only the first journey's timed gates. Keep the packs, field,
+  // hermit duel and later journeys on the shared chapter curve.
+  if(round===1){
+    switch(step+1){
+      case 15:stats.boss=37500;break;
+      case 20:stats.boss=95000;break;
+      case 24:stats.guard=65000;break;
+      case 25:stats.boss=203000;break;
+      case 70:stats.boss*=.88;break;
+    }
+  }
   return stats;
 }
 // Four encounters per campaign gate. A boss takes the fourth slot.

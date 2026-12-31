@@ -20,8 +20,8 @@ export const schools=[null,
 // Combos land a different number of hits, especially in the second phase.
 // These values never scale with the player's equipment or combat power.
 export const exams=[
-  [  2, 0, [      1550,.78], [      1550,.78], [      1550,.78]],
-  [ 12, 5, [     91000,7.5], [     91000,7.5], [     91000,7.5]],
+  [  2, 0, [     16000,.65], [     14500,.65], [     14500,.65]],
+  [ 12, 5, [    126000,7.5], [    126000,7.5], [    126000,7.5]],
   [ 26,14, [    395000, 16], [    395000, 16], [    395000, 16]],
   [ 41,25, [   2010000, 30], [   2140000, 32], [   1670000, 21]],
   [ 58,40, [   5600000, 56], [   5600000, 56], [   5600000, 46]],

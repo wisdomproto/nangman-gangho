@@ -12,7 +12,9 @@ import {duelPosition} from './duel.js';
 import {rivalSprite,rivalPose} from './rival-art.js';
 import {drawLink} from './link-art.js';
 import {windBlades} from './sword-gale.js';
-import {chargeLink,blossomPunch,pairRite,drawPairForm} from './link-forms.js';
+import {chargeLink,pairRite,drawPairForm} from './link-forms.js';
+import {blossomPunch} from './link-blossoms.js';
+import {shadowPass} from './link-shadows.js';
 import {hd} from './hd-effects.js';
 import {drawSuns,gatherSuns} from './nine-suns.js';
 import {mantle,vulnerabilityFx} from './bounty-art.js';
@@ -538,6 +540,7 @@ function swordArc(c,origin,ride,dir,tx,ty,age,basic=false){
 }
 // The charge and the projectile share the same emitter for every facing
 // and mount. When aiming upwards, take the glow past the head silhouette.
+const linkedSpark={22:'violet',24:'violet',36:'fire'};
 const handHeight=[49,40,43,43,18];
 const reachAt=dir=>46+17*Math.max(0,-Math.sin(dir));
 const gatherRows=[-1,4,0,1,1,5,3,2];
@@ -618,7 +621,7 @@ function gathering(c,f,t,g){
     const element=[21,33,45].includes(id)?'plum':[20,23,37,49].includes(id)?'fire':
       [18,24,25,27,30,36,38,43].includes(id)?'ice':[22,34,39,47].includes(id)?'jade':
       [31,42,46,53].includes(id)?'violet':'gold';
-    burstArt(c,element,0,0,w*1.16,.32*(1-k)+.055+.89*unit(after/.13),strength);
+    burstArt(c,(action.link&&linkedSpark[id])||element,0,0,w*1.16,.32*(1-k)+.055+.89*unit(after/.13),strength);
     c.restore();return;
   }
   if(id===seekerId){
@@ -935,7 +938,9 @@ function rite(c,f,age,u,g){
       rider(c,g.p,f.ride,f.at+dt,dir,0,false,castMotion({state:f.action},f.at+.108*fraction));
       c.restore();
     }
-    c.rotate(dir);trail(c,'slip',u,size*.5,0,size*1.14,156);
+    c.rotate(dir);
+    if(f.paired)shadowPass(c,size,age,u);
+    else trail(c,'slip',u,size*.5,0,size*1.14,156);
     return;
   }
   if(id===23){
@@ -1519,6 +1524,10 @@ function drawFx(c,f,t,g){
         const spark=electric.has(f.kind);
         const sheet=spark?'thunder':f.kind===50?'fissure':'glacier';
         decal(c,0,-f.lift,f.size*1.32,f.size*1.32,sheet,4,spark?3:2,3*u,fade);
+        break;
+      }
+      if(f.ignited){
+        burstArt(c,'gold',0,-f.lift,f.size*1.12,u,.85);
         break;
       }
       if(f.kind>=18){

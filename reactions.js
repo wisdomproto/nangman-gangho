@@ -156,6 +156,7 @@ function react(g,e,id,crit,impact,lift){
   if(g.endless&&!impact?.tap&&!showSpark(g,e))return;
   const flash=contact(g,e,id,dir,lift+(impact?.raise??0),(crit?1.17:1)*(e.boss?1.27:1),impact?.index);
   if(id===26&&impact?.link)flash.frost=true;
+  if(id===36&&impact?.link)flash.ignited=true;
   if(impact?.partner)flash.partner=impact.partner;
   if(impact?.tap||finish&&crit)flash.essential=true;
   if(id===24&&finish)flash.cross=true;

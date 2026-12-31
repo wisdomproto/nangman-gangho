@@ -6,6 +6,11 @@ import {lessonGear,books,combatLevel,requirements} from './codex.js';
 import {Battle} from './combat.js';
 import {bladePose,releasedBlade,galePoint} from './sword-gale.js';
 import {slamPose} from './quake-rig.js';
+import {firePath} from './link-embers.js';
+import {sleetPath,wingJoint} from './link-frost.js';
+import {moonPoint} from './link-blossoms.js';
+import {shadowPose} from './link-shadows.js';
+import {conductor} from './link-storm.js';
 import {dragonPose,trackDragon} from './dragon-rig.js';
 
 function scene(pair,enabled=true){
@@ -66,6 +71,76 @@ function linkSequence(pair){
   g.cast(pair.id,g.mobs[0]);advance(4.5);
   return effects;
 }
+
+test('The moons share their collision front while their trailing horns fold independently',()=>{
+  const fx=linkSequence(pairs.find(q=>q.id===16)).filter(f=>f.kind==='moon');
+  assert.equal(fx.length,2);
+  assert.deepEqual(fx[0].path(0),fx[1].path(0));
+  for(const f of fx){
+    for(const t of [0,.25,.5,.75,1]){
+      assert.deepEqual(moonPoint(f.path,f.index,t,f.dir,0),f.path(t));
+    }
+    const span=t=>{
+      const a=moonPoint(f.path,f.index,t,f.dir,1),b=moonPoint(f.path,f.index,t,f.dir,-1);
+      return Math.hypot(a.x-b.x,a.y-b.y);
+    };
+    assert.ok(span(.5)>span(1));
+  }
+});
+
+test('Each claw has its own attack pose at contact, independent of the original windup',()=>{
+  const attacks=linkSequence(pairs.find(q=>q.id===22)).filter(f=>f.kind==='claw');
+  assert.equal(attacks.length,3);
+  const frames=new Set();
+  for(const f of attacks){
+    const poses=[.012,.058,.08,.16,.235].map(t=>shadowPose(f.index,t,f.dir));
+    assert.equal(new Set(poses.map(p=>p.frame)).size,5);
+    assert.ok(poses.every(p=>p.facing===f.dir));
+    frames.add(poses[2].frame);
+  }
+  assert.equal(frames.size,3);
+});
+
+test('Distinct sky paths meet the original marks, with hot contact only on linked stars',()=>{
+  for(const [path,count,y] of [[firePath,7,-13],[sleetPath,4,-23]]){
+    const starts=new Set();
+    for(let i=0;i<count;i++){
+      starts.add(path(i,0).x);
+      assert.ok(Math.abs(path(i,1).x)<1e-6);
+      assert.ok(Math.abs(path(i,1).y-y)<1e-6);
+      assert.ok(path(i,1).y-path(i,.75).y>path(i,.25).y-path(i,0).y);
+    }
+    assert.equal(starts.size,count);
+  }
+  for(const enabled of [true,false]){
+    const pair=pairs.find(q=>q.id===36),{g,advance}=scene(pair,enabled);
+    const contacts=[],visual=g.visual.bind(g);
+    g.visual=(...args)=>{
+      const f=visual(...args);
+      if(f.type==='contact'&&f.kind===36)contacts.push(f);
+      return f;
+    };
+    g.cast(36,g.mobs[0]);advance(2);
+    assert.ok(contacts.length);
+    assert.ok(contacts.every(f=>!!f.ignited===enabled));
+  }
+});
+
+test('Wings bend from the shoulder outward and arc endpoints never move with the flicker',()=>{
+  for(let j=1;j<5;j++){
+    const a=wingJoint(j,.31,1),b=wingJoint(j,.31,-1);
+    assert.equal(a.x,b.x);
+    assert.equal(a.y,-b.y);
+    assert.ok(wingJoint(j,.04,1).y<wingJoint(j,.4,1).y);
+  }
+  const loops=[0,.34,1].map(t=>conductor(243,29,3,t));
+  assert.equal(new Set(loops.map(path=>path(.42).y)).size,3);
+  for(const path of loops){
+    assert.equal(path(0).x,0);
+    assert.equal(path(1).x,243);
+    assert.ok(Math.abs(path(0).y)+Math.abs(path(1).y)<1e-8);
+  }
+});
 
 test('A combined attack owns one wind-up and only its own formation',()=>{
   const forms={

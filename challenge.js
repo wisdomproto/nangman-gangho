@@ -9,6 +9,7 @@ import {bountyCast} from './bounty-combat.js';
 import {chapterBoss} from './chiefs.js';
 import {offerCounter} from './chief-counter.js';
 import {damageZone,resolveDodge} from './riposte.js';
+import {breakStage} from './breakage.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const midY=1000;
@@ -227,6 +228,7 @@ function resolve(g){
       }
     }else if(z.duel){
       const final=z.duel.last===z.impact;
+      if(z.duel.transformed)breakStage(g,z,final);
       if(!g.reducedMotion)g.shake=Math.max(g.shake,final?(z.duel.grand?8:4):2);
       if(z.duel.sounded!==z.impact){
         z.duel.sounded=z.impact;

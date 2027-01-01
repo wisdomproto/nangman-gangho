@@ -89,9 +89,10 @@ p{font:14px/1.5 system-ui;color:#d3bcd1;margin-top:12px;word-break:keep-all}
 <script type="module">
 import {loadArt,releaseArt} from '../../actors.js';
 import {furySheets,furyMoves,enterFury,advanceFury} from '../../fury.js';
+import {sceneSheets} from '../../breakage.js';
 import {encounterHD} from '../../hd-effects.js';
 import {impactArt} from '../../impact-art.js';
-import {paint,prepareSpirits} from '../../render.js';
+import {paint,prepareSpirits,prepareDuelEffects} from '../../render.js';
 import {fresh,prepareExam} from '../../progress.js';
 import {schools,exams} from '../../career.js';
 import {Battle} from '../../combat.js';
@@ -217,11 +218,12 @@ async function selectTier(initial=false){
     toggle(false);ready=false;$('notice').hidden=false;$('notice').textContent='두목 준비 중…';
     const map=rank-1;
     if(phase===3){
-      try{await loadArt(furySheets(map))}
+      try{await loadArt([...furySheets(map),...sceneSheets(map)])}
       catch{if(id===loading)$('notice').textContent='다시 불러오려면 두목을 누르세요';return}
       if(id!==loading){if(map!==rank-1||phase!==3)releaseArt(furySheets(map));return}
     }
-    for(let i=0;i<10;i++)if(i!==map||phase!==3)releaseArt(furySheets(i));
+    const keep=phase===3?sceneSheets(map):[];
+    for(let i=0;i<10;i++)if(i!==map||phase!==3)releaseArt([...furySheets(i),...sceneSheets(i).filter(key=>!keep.includes(key))]);
   }
   $('notice').hidden=true;ready=true;
   profile.step=boss?rank*10-1:exams[rank-1][1];
@@ -271,9 +273,10 @@ try{
   }
   const poses=boss?acts.map((_,i)=>chiefStance(i)):[1,2,3].map(masterStance);
   await loadArt([...poses,...impactArt,...(boss?chiefSheets.flat():duelSheets),'young','cast','omens','highways','horizons','objects','groundA','groundB','groundC',
-    'forces','ultimates','impacts','qi','fissure','glacier','thunder','gate-beasts','twin-spirits','wingbeats'],
+    'forces','ultimates','impacts','qi','fissure','glacier','thunder','gate-beasts','twin-spirits','wingbeats','silk-flame'],
     (n,total)=>$('notice').textContent='무공 준비 중　'+Math.round(n*100/total)+'%');
   prepareSpirits();
+  await prepareDuelEffects();
   if(boss)buttons('teacher',3,i=>['1페이즈','격노 · 54%','2페이즈 · 폭주'][i],i=>{phase=i+1;selectTier()});
   else buttons('teacher',3,i=>'<i style="--pos:0 '+(schools[i+1].portrait/3*100)+'%"></i><span>'+schools[i+1].mentor+'<small>'+schools[i+1].weapon+'</small></span>',i=>{path=i+1;selectTier()});
   buttons('tiers',boss?acts.length:exams.length,i=>boss

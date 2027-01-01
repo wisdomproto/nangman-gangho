@@ -1,4 +1,5 @@
 import {radiusFactor} from './awakening.js';
+import {fracture} from './breakage.js';
 
 const dist=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
 // Three curved seams leave the stamped foot together. Their common endpoint is
@@ -11,6 +12,7 @@ function converge(g,foot,enemy,art,strike,later){
   const previous=[foot,foot,foot];
   const pulse=(stage,final=false)=>{
     if(valid(mark))Object.assign(aim,{x:mark.x,y:mark.y});
+    if(final)fracture(g,aim.x,aim.y,212);
     const radius=art.radius*(final?.96:radiusFactor(50,'focus'));
     g.visual('eruption',aim,final?.69:.37,{size:final?330:176+stage*8,stage,under:true});
     for(const e of g.mobs)if(dist(aim,e)<=radius+e.r*.42)
@@ -45,6 +47,7 @@ function erupt(g,h,a,art,strike,later,form,enemy){
     for(const e of g.mobs)if(!seen.has(e)&&dist(q,e)<=r+.42*e.r&&strike(e,q,{last,returning,foot}))seen.add(e);
   };
   const pop=(q,stage,branchIndex=0)=>{
+    if(!stage||stage===2&&branchIndex%2===0)fracture(g,q.x,q.y,stage?135:208);
     g.visual('eruption',q,stage>3?.39:.52,{size:(stage===0?194:154+25*(stage>3?7-stage:stage))*(wide?1.15:1),stage,branchIndex,under:true});
   };
   pop(foot,0);hit(foot,radius,new Set(),false);

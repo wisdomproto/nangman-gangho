@@ -1,9 +1,11 @@
 import {finishRatio} from './guard-break.js';
+import {openRuin} from './breakage.js';
 
 // The half-life rotation (and Soha's rescue) still happens first. At low
 // life each chapter chief can shed its first form once, on the real HP bar.
 export const furyThreshold=.30;
-export const furySheets=i=>['fury-'+(i+1),'glare-'+(i+1),'wrath-'+(i+1)];
+export const furyActorSheets=i=>['fury-'+(i+1),'glare-'+(i+1),'wrath-'+(i+1)];
+export const furySheets=i=>[...furyActorSheets(i),'ruin-'+(i+1),'wreck-'+(i+1)];
 // Title, challenge, opening technique, posture, cue, following technique,
 // posture, cue. The two signatures alternate with the existing rage book.
 export const furies=[
@@ -44,6 +46,7 @@ export function enterFury(g,show=g.live){
   l.hazards=l.hazards.filter(z=>z.boss!==b||z.hit);
   // Nothing in this cut spends guard, exposure, break or the mission timer.
   if(show){
+    openRuin(g);
     const quiet=!!g.reducedMotion;
     l.fury={age:0,quiet,span:quiet?.82:1.86,side:g.hero.x<b.x?-1:1};
     g.sound('windup',furies[b.chief.map][4],.54);

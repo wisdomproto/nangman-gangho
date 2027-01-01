@@ -106,6 +106,26 @@
     "sha256": "d61b7cafc277980d6f9b80a19d43de4939304ca618c0b8d2c548e133fdd0ac77",
     "versioned": true
   },
+  "breach-ice.webp": {
+    "bytes": 458288,
+    "sha256": "23f0bfa6e35012ae6cdd588820234c39474be4fc53f7a43f319d9ce3b322f704",
+    "versioned": true
+  },
+  "breach-lava.webp": {
+    "bytes": 318072,
+    "sha256": "e8252507975e9e7a6a88a8b85e3bb20d51a189dcd8fb2f6e70b626cff17a5e2f",
+    "versioned": true
+  },
+  "breach-stone.webp": {
+    "bytes": 339012,
+    "sha256": "cd56d5e05781df37931ee83a086e2d36c4224cd8d6dba6f4cda9c86e3a0c0587",
+    "versioned": true
+  },
+  "breach-wood.webp": {
+    "bytes": 370342,
+    "sha256": "9cd6a8891262fd895d58047ff061a0c464cc9cf806e2dbf11cd3faef2077d14e",
+    "versioned": true
+  },
   "cast.webp": {
     "bytes": 695474,
     "sha256": "b3689ecbcb676149015a4f3109bb64eeb6eb49c334a3c622c0279ed6afd71936"
@@ -1235,6 +1255,56 @@
     "sha256": "b6af330c00d993d01d675f661a2a155ba4588c5b95cb6ca820e7062ded0f7bb2",
     "versioned": true
   },
+  "ruin-1.webp": {
+    "bytes": 490518,
+    "sha256": "81cd599772bb09c537e9b51234575f6bed5fd3399f83c8d55135bf35a400c023",
+    "versioned": true
+  },
+  "ruin-10.webp": {
+    "bytes": 428094,
+    "sha256": "004fd7b5755f88e590300ad00ec93701c30fb99eef410f481b52df65570e4e82",
+    "versioned": true
+  },
+  "ruin-2.webp": {
+    "bytes": 517522,
+    "sha256": "b731181104d815b7b45f749b46dca76ecedfc9f04a89600bb833284ea7bdf763",
+    "versioned": true
+  },
+  "ruin-3.webp": {
+    "bytes": 370256,
+    "sha256": "6031362f86c22bbe5a87b44c7e220002b20d2db227b2e81baaf4f95b00b8f6ef",
+    "versioned": true
+  },
+  "ruin-4.webp": {
+    "bytes": 446262,
+    "sha256": "4c4b2d9aee63f8632257948ba9cdfef112f5d3cbb6d6d671b15d8e03ad729d1e",
+    "versioned": true
+  },
+  "ruin-5.webp": {
+    "bytes": 384460,
+    "sha256": "8f6d97d0b467b32ee74cff876199dc0d17c365b79a9adaa2e306d07116afc5d2",
+    "versioned": true
+  },
+  "ruin-6.webp": {
+    "bytes": 468714,
+    "sha256": "068f2f68e0032275feb3f399c4b711f10945e4f62611d6856ac8d484e4faa543",
+    "versioned": true
+  },
+  "ruin-7.webp": {
+    "bytes": 544774,
+    "sha256": "76c5d1eef92f381fbedfa9bcbcb6261f2ac1ac87d990d6805aa2027ccb25ed9c",
+    "versioned": true
+  },
+  "ruin-8.webp": {
+    "bytes": 406896,
+    "sha256": "2241c63cfe414f5de0d7254d047467ecc28170f3f862310ee816d865ace45f50",
+    "versioned": true
+  },
+  "ruin-9.webp": {
+    "bytes": 367836,
+    "sha256": "254eb01a4bb4e3b1900ce13d94e88cd0ca21245dc5a48f25c16cb669952d9ab5",
+    "versioned": true
+  },
   "scene.webp": {
     "bytes": 319034,
     "sha256": "a68c6d681e64d86a84658b4d8d84d5385ee4c45e3b08b509879217bd93e07609"
@@ -1289,6 +1359,26 @@
   "spirit-motion.webp": {
     "bytes": 271042,
     "sha256": "b27c0f11772ad7932abba6d60fedbe95ab1bb133ddc3baf238ba023e03866325",
+    "versioned": true
+  },
+  "squall-petals.webp": {
+    "bytes": 384412,
+    "sha256": "73377d405aa3e347c545500967e4418e5dfdac270a89398d5281f65bcd1c3a80",
+    "versioned": true
+  },
+  "squall-rift.webp": {
+    "bytes": 379082,
+    "sha256": "eeda1a887a2284abee3f651e95078d254a74068c9908292c5881348a79bac004",
+    "versioned": true
+  },
+  "squall-surf.webp": {
+    "bytes": 408224,
+    "sha256": "43bf162fc4809593b58fe3b8259f429354a9cd927b9d86b95bad5a088bca5cff",
+    "versioned": true
+  },
+  "squall-venom.webp": {
+    "bytes": 344838,
+    "sha256": "5cf4ca8b88a2fc08b70d1ab4ad103a4bc29d59b4e4e613460f376a181f255e03",
     "versioned": true
   },
   "stance-chase.webp": {
@@ -1613,6 +1703,56 @@
   "wrath-9.webp": {
     "bytes": 417694,
     "sha256": "86829ce39dbf0655850dee068b185cbfa4d680db7ee22105bda209b70b71ece9",
+    "versioned": true
+  },
+  "wreck-1.webp": {
+    "bytes": 98000,
+    "sha256": "16eaa5f923fd8fd793fd489a07fb3a284cc320caa1325d42ef1238bfff812b86",
+    "versioned": true
+  },
+  "wreck-10.webp": {
+    "bytes": 89036,
+    "sha256": "63cf236b1a19648fd259626afdbd7f5652058a8f252b80a1069c271ebe49ef25",
+    "versioned": true
+  },
+  "wreck-2.webp": {
+    "bytes": 137986,
+    "sha256": "9546942e4b395c20fbe1fc42f024aaa2b6586213c0ae0088f2b2a35b9eb7dbde",
+    "versioned": true
+  },
+  "wreck-3.webp": {
+    "bytes": 91672,
+    "sha256": "7cfd953b76b64f31575be1c90aafc505e9db2f274006c9af9fb74f246859209e",
+    "versioned": true
+  },
+  "wreck-4.webp": {
+    "bytes": 111796,
+    "sha256": "ef3f02fbd07a0113fe23cd128a7b465d2c91c4e2a263f76ec9be8794d0c83d86",
+    "versioned": true
+  },
+  "wreck-5.webp": {
+    "bytes": 124134,
+    "sha256": "509430b6ebbed93c6e43cb7a5c4eda1bf16442f92ccc561ec7c85416516c1d4d",
+    "versioned": true
+  },
+  "wreck-6.webp": {
+    "bytes": 125334,
+    "sha256": "c1e0b21c3d97ed69727acb9a8173556dc0cce57223688c647b4690bd83050c8a",
+    "versioned": true
+  },
+  "wreck-7.webp": {
+    "bytes": 131630,
+    "sha256": "1be752dead0c875bbf3ef84609b86d4da2777f7f7e19aa2271f8a2828a879656",
+    "versioned": true
+  },
+  "wreck-8.webp": {
+    "bytes": 123718,
+    "sha256": "fddf68a9773be44173a642f298afa598ec759d3923d8bc4722243a2faf8693cf",
+    "versioned": true
+  },
+  "wreck-9.webp": {
+    "bytes": 88346,
+    "sha256": "ede4e6cec5a5e8a5934d8497de6f5ce66259293b4e2970f60ab6b65d271a2b8d",
     "versioned": true
   },
   "young.webp": {

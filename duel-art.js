@@ -5,6 +5,7 @@ import {duelPosition} from './duel.js';
 import {masterStance,chiefStance,duelStance,drawStance,furyCell} from './stances.js';
 import {furyColors,furyFlecks,furyPose,wrathStrike} from './fury-art.js';
 import {furySheets} from './fury.js';
+import {sceneSheets} from './breakage.js';
 import {chiefColors as aura} from './chiefs.js';
 import {cel,flap,rushSpirit,streamers} from './spirit-flight.js';
 import {cutMotion} from './technique-effects.js';
@@ -29,7 +30,7 @@ const fragmentsFor=a=>a.transformed?furyFlecks[a.map]:a.art.revenge&&a.map===5?'
   a.art.revenge&&a.map===1?'feather':chiefFragments[a.map]??mentorFragments[a.path];
 export function loadChief(map,fury=false){
   const files=[...chiefSheets[map<5?0:1],chiefStance(map)];
-  if(fury)files.push(...furySheets(map));
+  if(fury)files.push(...furySheets(map),...sceneSheets(map));
   return loadArt(map in beastRows?[...files,'gate-beasts']:files);
 }
 

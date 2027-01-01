@@ -379,7 +379,7 @@ export function fieldAir(c,g,x,y,vw,vh,n){
   const id=g.info.map,fx=prepare(id),t=g.time;
   const scale=Math.min(vw/530,vh/870),w=vw/scale,h=vh/scale;
   c.save();c.translate(x,y);c.scale(scale,scale);
-  if(id===4)rain(c,t,w,h,Math.max(8,n)*4);
+  if(id===4||id===5&&g.lane?.ruin)rain(c,t,w,h,Math.max(8,n)*4);
   else if(id===5)glints(c,t,w,h,n*2);
   else{
     const lift=id===2||id===8||id===9,grove=id===6,snow=id===7;

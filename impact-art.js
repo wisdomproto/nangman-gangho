@@ -72,7 +72,9 @@ function slashRow(color,straight=false,large=false){
   // Keep the native frame size. Large finishers magnify this cached row.
   const img=atlas[key],s=img.width/6;
   const row=document.createElement('canvas');row.width=img.width;row.height=s;
-  const ctx=row.getContext('2d');
+  // Read the tint source on the CPU. A GPU readback here can stall the
+  // first slash until every queued battle frame finishes rasterizing.
+  const ctx=row.getContext('2d',{willReadFrequently:true});
   ctx.drawImage(img,0,(straight?1:key==='hd-curve'?0:3)*s,img.width,s,0,0,row.width,row.height);
   const pixels=ctx.getImageData(0,0,row.width,row.height),p=pixels.data;
   const rgb=parseInt(color.slice(1),16);

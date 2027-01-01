@@ -35,7 +35,8 @@ import {createScreenWake} from './screen-wake.js';
 import {prologue,prepareOpening,chapterFilm} from './cinema.js';
 import {createGifts} from './gift-ui.js';
 import {setupFeedback} from './feedback.js';
-import {unlockedSheets,sharedArt,dungeonArt,releaseOtherMaps,trimHuntAssets} from './field-memory.js';
+import {unlockedSheets,sharedArt,dungeonArt,releaseOtherMaps,trimHuntAssets,heavyFloor} from './field-memory.js';
+import {sceneSheets} from './breakage.js';
 import {huntPacer,menuPacer} from './field-performance.js';
 import {fieldResolution,fieldPixels} from './field-resolution.js';
 import {returnToField} from './gifts.js';
@@ -53,7 +54,7 @@ import {formSheets} from './forms.js';
 import {viewRect,paint,paintMap,prepareEffects,prepareSpirits,laneScenery,trimEncounterEffects} from './render.js';
 import {damageScale} from './damage-art.js';
 import {loadChief} from './duel-art.js';
-import {furySheets,furyThreshold,furies} from './fury.js';
+import {furyActorSheets,furySheets,furyThreshold,furies} from './fury.js';
 import {examOpening} from './exam-art.js';
 import {foeSheet} from './foes.js';
 import {chiefStance,keeperStance} from './stances.js';
@@ -345,6 +346,8 @@ function markGrowth(){
 }
 function warmGrowth(){
   const missing=unlockedSheets(p).filter(key=>!atlas[key]);
+  const floor=heavyFloor(battle?.loadout||p,battle?.info.map??stageOf(p).map);
+  if(floor&&!atlas[floor])missing.push(floor);
   if(missing.length)loadArt(missing).catch(()=>{}); // Retry on the next loadout refresh.
 }
 function refresh(){
@@ -1162,7 +1165,7 @@ function pause(){
     foot(action('audio:music','배경음악 '+(p.sound&&p.music?'켬':'끔'),p.sound&&p.music?'green':'secondary')+
       action('audio:effects','효과음 '+(p.sound&&p.effects?'켬':'끔'),p.sound&&p.effects?'green':'secondary'))+
     hint('전장을 드래그해 이동해요. 자동 모드에선 손을 떼면 다시 적을 찾아가요.<br>수동 모드에서는 기본 공격만 자동으로 나가요.')+
-    (chapterChief?hint('폭주 · 두목 체력이 금색 표시('+Math.round(furyThreshold*100)+'%)까지 떨어지면 모습과 공격이 바뀌어요. 변신 중에는 전투 시간이 멈춰요.'):'')+
+    (chapterChief?hint('폭주 · 두목 체력이 금색 표시('+Math.round(furyThreshold*100)+'%)까지 떨어지면 두목과 전장이 변해요. 변신 중에는 전투 시간이 멈춰요.'):'')+
     (battle.relay?hint('파훼 · '+patterns[battle.info.map].name+'<br>'+patterns[battle.info.map].hint+'. 파훼에 성공하면 두목 체력 12%에서 2초간 마무리 기회가 생겨요. 마무리를 직접 누르면 완벽 격파!<br>남은 체력으로 다음 상대와 싸워요. 완벽 격파마다 최대 체력의 15%를 회복하고 이번 연전 공격력이 8%씩 올라요.'):
     battle.lane&&!battle.trial&&battle.elite?hint((battle.info.stage===10?'필살기 파훼 · '+patterns[battle.info.map].name+'<br>'+patterns[battle.info.map].hint+'. 첫 필살기를 끊으면 무력화 게이지가 '+Math.round(100*bonus)+'% 차요. 파훼 중에는 전투 시간이 멈춰요. 파훼에 성공한 뒤 마무리 일격으로 두목을 쓰러뜨리면 완벽 격파가 돼요.<br><br>':'')+'완벽 회피 · '+counters[p.path||0].name+'<br>공격 범위 안에서 게이지가 금빛이 될 때 경공을 누르세요. 자동 전투 중에도 직접 눌러야 해요.<br>마지막 '+windowSeconds+'초에 피하면 반격으로 보스 최대 체력의 '+Math.round(counterRatio*100)+'%를 깎고, '+opening+'초 동안 보스가 받는 피해가 '+exposurePercent+'% 늘어요.<br><br>무력화 · '+finishers[p.path||0].name+'<br>보스에게 피해를 주면 무력화가 쌓이고 완벽 회피로 '+Math.round(perfectBonus*100)+'%가 더 차요. 가득 차면 '+breakSeconds+'초간 경공 자리에 마무리 버튼이 나타나요. 누르면 보스 최대 체력의 '+Math.round(finishRatio*100)+'%만큼 피해를 줘요.'):
     battle.endless?arenaHint(battle.endless):battle.bounty?hint(remnants[battle.bounty.id].tip+'<br>약점을 공략하면 3.2초간 2.4배 피해를 줘요.'):battle.travel?hint('이번 여정에만 적용되는 효과예요.<br>'+battle.trial.picks.map(i=>scrolls[i].name+' · '+scrolls[i].text).join('<br>')):
@@ -1263,6 +1266,8 @@ function crossGate(arrive,fast=false){
   if(passage)return;
   const info=stageOf(p),reduced=motionPreference.matches;
   const sheets=[info.act.map,foeSheet(info.map),foeArt(info.map)];
+  const floor=heavyFloor(battle.loadout,info.map);
+  if(floor)sheets.push(floor);
   if(info.stage===1||sheets.some(key=>!atlas[key]))loadArt(sheets).then(()=>{
     // Only keep the current battlefield decoded on memory-constrained phones.
     releaseOtherMaps(stageOf(p).map);
@@ -1365,8 +1370,10 @@ function endSurvival(){
   endlessBoard(score);
 }
 const relayBoard=relayMenu({p,content,show,save,say,refresh});
-function releaseChief(map){
+function releaseChief(map,next){
   releaseArt(furySheets(map));
+  const keep=next==null?[heavyFloor(p,stageOf(p).map)]:sceneSheets(next);
+  releaseArt(sceneSheets(map).filter(key=>!keep.includes(key)));
   if(map!==stageOf(p).map)releaseArt([chiefStance(map)]);
 }
 let retryRelay;
@@ -1389,11 +1396,11 @@ async function enterRelay(run){
   }
   retryRelay=null;
   announcement=0;battle.begin(true,true,d,1.65);close();
-  // Decode just the next stance while this duel runs. A failed prefetch
-  // can be retried at the boundary without spending combat time.
+  // Warm the next opponent, but don't keep two complete arenas decoded.
+  // The next backdrop loads at the boundary, off the combat clock.
   const next=d.map+1;
-  if(next<relayCount)loadChief(next,true).then(()=>{
-    if(battle?.trial!==d&&battle?.trial?.map!==next)releaseChief(next);
+  if(next<relayCount)Promise.all([loadChief(next),loadArt(furyActorSheets(next))]).then(()=>{
+    if(battle?.trial!==d&&battle?.trial?.map!==next)releaseChief(next,battle?.lane?battle.info.map:null);
   }).catch(()=>{});
 
 }
@@ -1413,7 +1420,7 @@ function settleRelay(){
     return;
   }
   if(result.won&&!result.complete){
-    releaseChief(battle.info.map);
+    releaseChief(battle.info.map,battle.info.map+1);
     enterRelay({...result,report:battle.lastReport});
     return;
   }

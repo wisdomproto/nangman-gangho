@@ -6,6 +6,7 @@ import {formSheets} from './forms.js';
 import {foeSheet} from './foes.js';
 import {chiefStance,keeperStance} from './stances.js';
 import {furySheets} from './fury.js';
+import {floorSheet,heavyArt,sceneSheets} from './breakage.js';
 import {foeArt} from './keepers.js';
 import {raidFiles,raiders} from './raiders.js';
 import {partners} from './companions.js';
@@ -17,6 +18,9 @@ const backdrops=new Set(acts.map(a=>a.map).filter(name=>name!=='night'));
 // A fresh run needs none of these high-resolution atlases. Warm them
 // once at the forge/lesson that enables them, before the next combat.
 export const growthSheets=['temper-steel','temper-wave','chain-storm','chain-cinder'];
+export function heavyFloor(p,map){
+  if(p?.decks?.[p.preset]?.some(heavyArt))return floorSheet(map);
+}
 export function unlockedSheets(p){
   const sheets=new Set(chainSheets(p));
   for(const index of [0,4,5]){
@@ -35,6 +39,8 @@ export function dungeonArt(kind){
 const dungeonSheets=['arenas','expeditions',...Object.keys(raiders).flatMap(raidFiles)];
 export function releaseOtherMaps(map){
   for(const key of backdrops)if(key!==acts[map]?.map)releaseArt([key]);
+  const keep=map==null?[]:sceneSheets(map);
+  for(const key of Object.keys(atlas))if(/^(breach|squall)-/.test(key)&&!keep.includes(key))releaseArt([key]);
   for(let i=0;i<acts.length;i++)if(i!==map)releaseArt([foeSheet(i),foeArt(i),chiefStance(i),keeperStance(i),...furySheets(i)]);
 }
 
@@ -48,9 +54,11 @@ export function trimHuntAssets(g,skin,ascents){
   const rival=p.signature==null?null:'rivals-'+Math.floor(p.signature/6);
   const partner=pet&&'party-'+partners[pet.id].key;
   const returning=g?.growthAt!==undefined&&g.time-g.growthAt<1.16;
+  const floor=heavyFloor(g?.loadout||p,info?.map);
   if(!g)releaseArt(['field-army','field-guests','raid-waves']);
   for(const key of Object.keys(atlas)){
-    if(/^(fury|wrath|glare)-/.test(key)||key.startsWith('rise-')&&!returning||
+    if(/^(fury|wrath|glare|ruin|wreck|squall)-/.test(key)||key.startsWith('breach-')&&key!==floor||
+      key.startsWith('rise-')&&!returning||
       key.startsWith('rare-')&&key!=='rare-'+g?.hunt?.event?.kind&&key!=='rare-'+g?.fieldClock?.wait?.kind||
       key.startsWith('stance-')||key.startsWith('rivals-')&&key!==rival||
       key.startsWith('party-')&&key!==partner&&(!partner||key!=='party-effects')||

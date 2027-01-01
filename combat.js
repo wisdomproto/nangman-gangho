@@ -97,6 +97,7 @@ export class Battle{
     this.moonCount=0;this.moonReady=0;this.nextPulse=0;this.pet=null;this.partnerReady=0;this.duetAt=0;
     this.signatureCast=null;this.signatureReady=this.time;this.nextSignatureScan=0;
     this.fieldSlow=0;this.nextFieldBeat=0;this.dustUntil=0;this.debutZoom=0;
+    this.scars=null;
     this.hunt=null;this.lane=null;this.arena=null;this.endless=null;this.reason='';this.refresh();
     const {act,map,stage}=stageOf(this.p);
     this.info={act,map,stage,crowd:trial?0:this.p.round>1?9:map};

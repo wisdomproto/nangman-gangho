@@ -63,6 +63,7 @@ import {strikeHeight} from './combat.js';
 import {W,H,terrain,clamp,overview} from './terrain.js';
 import {returnAura} from './power-rise.js';
 import {weatherLevel,fieldLight,fieldAir} from './atmosphere.js';
+import {drawRuin,drawFaults} from './ruin-art.js';
 
 const tau=Math.PI*2;
 // Scale the camera lead and world-space labels with the gate view. The road,
@@ -262,6 +263,16 @@ export function decal(c,x,y,w,h,img,n,row,f,alpha=1,anchor=.5){
 export function prepareSpirits(){
   for(const name of ['duel-spirits',...chiefSheets.map(s=>s[1])]){
     if(!lit[name]&&atlas[name])prepareSheet(name,4);
+  }
+}
+// The standalone inspector does not run the game's full loading sequence.
+// Don't force synchronous GPU readback in the middle of the first dash.
+export async function prepareDuelEffects(){
+  for(const name of ['impacts','forces','ultimates','glacier','fissure','thunder','qi']){
+    if(lit[name]||!atlas[name])continue;
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    prepareSheet(name,name==='ultimates'?5:4);
+    releaseArt([name]);
   }
 }
 // Bake small, independently timed particle flipbooks once, off the combat clock.
@@ -1931,12 +1942,13 @@ export function paint(canvas,map,g,w,h,view=null){
   c.imageSmoothingQuality='low';
   const {x,y,vw,vh}=view||viewRect(g,w,h);
   c.setTransform(canvas.width/vw,0,0,canvas.height/vh,0,0);
+  const ruined=g.lane?.ruin&&drawRuin(c,g,x,y,vw,vh,strip);
   if(g.endless)moonCourt(c,x,y,vw,vh);
   else if(g.arena)court(c,g,x,y,vw,vh);
-  else if(g.lane)laneScenery(c,g,x,y,vw,vh);
+  else if(g.lane){if(!ruined)laneScenery(c,g,x,y,vw,vh)}
   else terrain(c,g.info.map,x,y,vw,vh);
   const weather=weatherLevel(g);
-  if(weather>=0)fieldLight(c,g,x,y,vw,vh,weather);
+  if(weather>=0&&!ruined)fieldLight(c,g,x,y,vw,vh,weather);
   c.translate(-x,-y);
   if(g.lane?.defeat){
     c.imageSmoothingQuality='medium';
@@ -1967,6 +1979,7 @@ export function paint(canvas,map,g,w,h,view=null){
     g.visualLevel=detailLevel(g.detail,t,queue.length,g.fx.length,g.renderTier||0,g.resting);
     simplifyEffects(g.fx,g.visualLevel,canSee);
   }else g.visualLevel=0;
+  if(g.scars)drawFaults(c,g,x,y,vw,vh);
   const lights=lamps(g,limits(g.visualLevel).lights);illuminate(c,lights);
   const incident=g.hunt?.event;
   if(incident?.warning){
@@ -2135,7 +2148,10 @@ export function paint(canvas,map,g,w,h,view=null){
   }
   const visibility=front?0:heroVisibility(g);
   if(visibility>.01)hero(c,g,lights,visibility);
-  if(weather>=0&&weather<4)fieldAir(c,g,x,y,vw,vh,limits(weather).motes);
+  if(ruined&&!g.reducedMotion&&!g.resting){
+    const level=Math.max(g.renderTier||0,g.visualLevel||0);
+    if(level<2)fieldAir(c,g,x,y,vw,vh,level?4:7);
+  }else if(weather>=0&&weather<4)fieldAir(c,g,x,y,vw,vh,limits(weather).motes);
   if(g.bounty)vulnerabilityFx(c,g);
   if(g.arena)arenaFlare(c,g,decal,line,lettering);
   const band=g.arena&&timingBand(g,vw,vh);

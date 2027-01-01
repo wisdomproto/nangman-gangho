@@ -1,4 +1,6 @@
 import {growthSheets} from './field-memory.js';
+import {loadArt} from './actors.js';
+import {floorSheet,heavyArt} from './breakage.js';
 import {aspectArt} from './attire.js';
 import {ascents,hasTranscendence} from './transcend.js';
 import {prepareAscent} from './transcendent-art.js';
@@ -21,6 +23,7 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false,mode){
   const ascended=comparing?mode==='transcend':hasTranscendence(p,id);
   const joined=mode==='link'?pairs.find(q=>q.id===id):null;
   const pairArt=previewHD(id,comparing||ascended,joined);
+  if(heavyArt(id))loadArt([floorSheet(battle.info.map)]).catch(()=>{});
   // Let a cold preview start on the actual first cel. The live battle
   // clock is independent, and optional artwork can never block the menu.
   const loading=ascended?prepareAscent(id):joined?.id===44?pairArt:null;

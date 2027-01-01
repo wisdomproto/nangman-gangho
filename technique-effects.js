@@ -4,6 +4,7 @@ import {launchWind} from './whirlwind.js';
 import {directFactor} from './awakening.js';
 import {skyBlades,apparition,crush,pursuitCamp} from './transcendent-combat.js';
 import {erupt} from './rupture.js';
+import {fracture} from './breakage.js';
 import {summon} from './volley.js';
 import {techniques,slamFlight} from './codex.js';
 import {atlas} from './actors.js';
@@ -703,6 +704,7 @@ export function castArt(g,id,target){
           if(act.cancelled||h.state!==act)return;
           act.landedAt=g.time;
           const floor=point(h);
+          fracture(g,floor.x,floor.y,248);
           if(act.link)quake(g,floor,a,base);
           show(floor,2*r,.52,{under:true,ground:true});
           show(floor,2*r,.48,{impact:true,under:true});

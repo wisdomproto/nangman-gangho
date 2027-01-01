@@ -26,7 +26,7 @@ import {temperHint} from './temper.js';
 import {reactionInfo} from './resonance.js';
 import {statusText} from './elements.js';
 import {mainJob,dungeon} from './economy.js';
-import {growthCap,growthRate,growthNames,growthBonus,growthState,investGrowth,advanceGrowth,refundGrowth,characterAlerts} from './progress.js';
+import {growthCap,growthRate,growthNames,growthBonus,growthState,investGrowth,advanceGrowth,refundGrowth,characterAlerts,trainingAlerts} from './progress.js';
 import {prepareExam,trialWeapon,commitCareer} from './progress.js';
 import {examState,currentRank,lastRank,schoolRank,licensed,pathTitle,careerWin,careerBonus} from './career.js';
 import {playMenuEffect,playAscension,playUpgrade,playReveal} from './menu-effects.js';
@@ -39,7 +39,7 @@ import {duetDelay} from './companion-combat.js';
 import {loadDuel} from './duel-art.js';
 import {playExamResult} from './exam-art.js';
 import {prepareSpirits} from './render.js';
-import {save,stats,tier,deck,activeDeck,openSlots,slotLevels,assigned,put,learn,levelXP,levelUp,huntLevel,nextHuntGate,huntRoom,xpBonus,xpPerArt,studyOrder,syllabus,bookGroups,artGrade,rankedArts,requirements,nextLesson,
+import {save,stats,tier,deck,activeDeck,openSlots,slotLevels,assigned,put,learn,levelXP,levelUp,huntLevel,nextHuntGate,huntRoom,xpBonus,xpPerArt,studyOrder,syllabus,bookGroups,artGrade,rankedArts,requirements,manualAlert,
  parts,equipment as gear,inventoryOrder,craftRelic,variantOffset,gearLine,gearGrade,gearBonus,mythicFusionLevel,gearNames,gearPercent,setName,setSkill,sets,grades,equip,equipSet,equipTowerWeapon,applyBossPlan,best,recommended,combine,fusionPlan,salvage,salvageValue,
  forgeFee,forgeOdds,enhance,optionFee,optionTargets,optionPlan,startOptionRoll,optionTables,optionLevel,optionGrade,paths,ranks,titles,friends,friendAvailable,cleared,fee,spare,train,roll,selectOptions,
  forgeIndex,forgeStep,forgeNames,forgeState,forgeDisplay,forgeValue,advanceForge,forgeAlerts,gearAlert,
@@ -344,14 +344,19 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     for(const el of active().querySelectorAll('[data-bind]'))el.textContent=bindings[el.dataset.bind];
     for(const el of active().querySelectorAll('[data-cost]')){
       el.disabled=p.coins<Number(el.dataset.cost);
-      if(el.dataset.menu.startsWith('train:'))el.classList.toggle('notify',!el.disabled&&(!p.showHints||el.closest('.drill').classList.contains('guided')));
+      if(el.dataset.menu.startsWith('train:'))el.classList.toggle('notify',!el.disabled);
     }
     const fill=body.querySelector('.xpMeter i');if(fill)fill.style.width=Math.min(100,p.xp/xp*100)+'%';
     const levelBtn=body.querySelector('[data-menu="levelUp"]');
     if(levelBtn){levelBtn.disabled=p.xp<xp;levelBtn.classList.toggle('notify',!levelBtn.disabled)}
     // Field XP can reach the threshold while another character tab is open.
     const trainingTab=body.querySelector('[data-menu="char:0"]');
-    if(trainingTab)trainingTab.classList.toggle('notify',p.xp>=xp||!!body.querySelector('.drill .go.notify:enabled'));
+    const more=body.querySelector('[data-menu="moreStats"]');
+    if(trainingTab||more){
+      const available=trainingAlerts(p);
+      trainingTab?.classList.toggle('notify',p.xp>=xp||available.some(Boolean));
+      more?.classList.toggle('notify',!moreStats&&available.findIndex(Boolean)>=2);
+    }
   }
   const purse=()=>`<span class="cash">${glyph(13)}<span data-bind="coins"></span></span>`;
   const paid=(key,label,cost,cls='')=>`<button data-menu="${key}" class="${cls}" data-cost="${cost}">${label}</button>`;
@@ -562,11 +567,11 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       <button id="levelSource" data-do="levelSource" hidden></button>`+(cost?note(cost):'');
     const center=[training,growth,elevation,career][i]();
     panel.dataset.branch=String(i);
-    const alerts=characterAlerts(p),job=mainJob(p),early=introductory(p);
-    const shown=early?Math.max(i+1,p.path||job.event==='career'||p.step>=5?4:p.step>=2||p.rank?3:p.step||job.event==='points'?2:1):4;
+    const alerts=characterAlerts(p,{guided:p.showHints});
+    const shown=Math.max(i+1,alerts.tabs.length);
     const meanings=['금화','포인트','관문','시험'];
     const nav=tabs.slice(0,shown).map((t,k)=>t+'<small>'+meanings[k]+'</small>');
-    const barTabs=shown===1?'':tabRow('char',nav,i,'growthTabs',alerts.tabs.map((v,k)=>v&&(!early||job.route===['char','points','realm','career'][k])));
+    const barTabs=shown===1?'':tabRow('char',nav,i,'growthTabs',alerts.tabs);
     screen('character','캐릭터',i===3?careerStrip():summary,center,barTabs,i===3?'cultivate trials':'cultivate');
   }
   function training(){
@@ -1108,11 +1113,9 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const {stage,cap,progress,bonus,ready,max,available}=forgeAlerts(p);
     const {s,worn}=forgeDisplay(p,slot),l=p.forge[slot],limit=l>=cap;
     const cost=forgeFee(p,slot),name=forgeNames[slot],chance=forgeOdds(p,slot);
-    const order=introductory(p)?mainJob(p):null;
-    const focus=order?.event==='forge'&&order.count<order.goal?order.slot??forgeIndex(0,p.wear[0]):-1;
     const nodes=[0,4,3,2,1,5].map(i=>{
       const {s,id,owned}=forgeDisplay(p,i);
-      return `<button class="forgeNode grade${gearGrade(id)}${owned?'':' absent'}${available[i]&&(focus<0||focus===i)?' notify':''}" data-menu="forgeSlot:${i}" aria-pressed="${slot===i}">
+      return `<button class="forgeNode grade${gearGrade(id)}${owned?'':' absent'}${available[i]?' notify':''}" data-menu="forgeSlot:${i}" aria-pressed="${slot===i}">
         ${gearIcon(s,id)}<span>${forgeNames[i]} +${p.forge[i]}</span></button>`;
     }).join('');
     const wheel=`<div class="forgeWheel">${nodes}
@@ -1224,8 +1227,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     return studyOrder.filter(id=>artRole(id)===bookTabs[bookView])
       .sort((a,b)=>Number(!!p.owned[b])-Number(!!p.owned[a]));
   }
-  function scrolls(pos=-1){
-    const ids=pos>=0?rankedArts(p):bookList();
+  function scrolls(ids,pos=-1){
     const slots=activeDeck(p);
     const items=ids.map(i=>{
       const b=books[i];
@@ -1240,7 +1242,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       const status=level?'Lv.'+level+(on>=0?' '+(on+1)+'번 칸 장착 중':' 보유 중, 미장착'):'미습득';
       const quick=pos<0&&level&&on<0?`<button class="slotStep plus" data-menu="equip:${i}" aria-label="${b.name} ${rankLabel(i)} 장착">+</button>`:'';
       const key=pos<0?'detail:'+i:'put:'+i+':'+pos;
-      const alert=ascension||req.ready&&(!p.showHints||req.fund!=='insight');
+      const alert=ascension||req.ready;
       const card=`<button class="spell ${!level?'sealed ':''}${on>=0?'slotted ':''}${alert&&pos<0?'available notify':''}"
         aria-label="${b.name} ${rankLabel(i)} ${b.kind} ${status} ${pos>=0?'선택':(level&&!ascension?'비급 ':'')+label+' 상세'}" data-menu="${key}">
         ${skillIcon(i,tag)}${meter}</button>`;
@@ -1318,12 +1320,14 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const n=p.owned.filter(Boolean).length,job=mainJob(p);
     const title=job.event==='mastery'?'무공 레벨 합계 '+job.count+' / '+job.goal:'무공 · Lv.'+p.level;
     const basic=simpleBook(p);
-    const hiddenLesson=bookView!==0&&nextLesson(p)!==undefined;
+    const ids=bookList();
+    const hiddenLesson=bookView!==0&&studyOrder.some(i=>!ids.includes(i)&&manualAlert(p,i));
     const secret=signaturesOpen(p)?`<button class="secretSlot${p.signature==null&&p.rivalWins?' notify':''}" data-do="signatures">절기　${rivals[p.signature]?.signature??'＋'}</button>`:'';
     const tools=`<div class="subhead bookTools"><strong>습득 ${n} / ${books.length}</strong>${secret}
       ${!basic||fullLibrary?tabRow('bookView',bookTabs,bookView,'bookOrder',[hiddenLesson]):''}${!basic||p.insight?chip(14,'공용 비급 '+p.insight):''}</div>`;
     const more=basic?btn('fullLibrary',fullLibrary?'간단히 보기 ˄':'무공 전체 보기 ˅','revealTools'):'';
-    screen('book',title,formation()+tools,fullLibrary?more+scrolls():scrolls()+more,basic&&!fullLibrary?'':tacticsNav(p),'manuals');
+    const list=scrolls(ids);
+    screen('book',title,formation()+tools,fullLibrary?more+list:list+more,basic&&!fullLibrary?'':tacticsNav(p),'manuals');
   }
   function place(i){
     const active=assigned(p,i),b=books[i];
@@ -1333,7 +1337,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   }
   function choose(i){
     screen('book','무공 편성',formation(-1,i)+head(i+1+'번 칸에 장착','보유 무공 · 높은 등급순'),
-      scrolls(i),row(go('back','취소',true,'secondary')),'manuals choosing');
+      scrolls(rankedArts(p),i),row(go('back','취소',true,'secondary')),'manuals choosing');
   }
   const directionalHeight=(id,d)=>d%4===0?(id===4?666:id===2?492:360):d%2&&id!==4?756:900;
   function artPreview(i){

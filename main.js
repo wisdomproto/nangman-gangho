@@ -327,10 +327,10 @@ function markQuests(){
 }
 function markGrowth(){
   menus.summonBadge();
-  const flags=menuAlerts(p,{guided:p.showHints}),opening=introductory(p);
+  const flags=menuAlerts(p,{guided:p.showHints});
   for(const btn of menuButtons){
     const key=btn.dataset.pane;
-    if(key in flags)btn.classList.toggle('notify',!opening&&flags[key]);
+    if(key in flags)btn.classList.toggle('notify',flags[key]);
   }
   // A comparison needs a decision. An affordable draw is already shown by its count.
   $('shop').classList.toggle('notify',flags.shop);
@@ -821,8 +821,9 @@ function hud(){
   view.classList.toggle('boosted',showTimers);
   if(showTimers)write(bonuses,active.join('\n'));
   const discoveries=p.encounters.found.length;
-  if(day!==lastDay||discoveries!==lastDiscoveries){
-    lastDay=day;lastDiscoveries=discoveries;
+  // A running summon can unlock a manual or a gear upgrade before it stops.
+  if(day!==lastDay||discoveries!==lastDiscoveries||p.draws!==lastDraws){
+    lastDay=day;lastDiscoveries=discoveries;lastDraws=p.draws;
     markGrowth();
   }else if(p.kills!==lastHunt||p.level!==lastLevel){
     markQuests();
@@ -1856,7 +1857,7 @@ $('pause').onclick=pause;
 $('openMap').onclick=openMap;
 $('huntChest').onclick=()=>openChest();
 $('gifts').onclick=()=>{if(battle&&!modal&&!battle.lane)presents.home()};
-let shownJob=0,shownCount=-1,guideLock=0,lastHunt=-1,lastDay=-1,lastLevel=-1,lastDiscoveries=-1;
+let shownJob=0,shownCount=-1,guideLock=0,lastHunt=-1,lastDay=-1,lastLevel=-1,lastDiscoveries=-1,lastDraws=-1;
 $('guide').onclick=()=>{
   if(!battle||modal||battle.lane||performance.now()<guideLock)return;
   if(events.claimMain()){

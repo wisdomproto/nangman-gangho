@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fresh,restore,save,resetProgress,levelUp,levelXP,train,menuAlerts} from './progress.js';
+import {fresh,restore,save,resetProgress,levelUp,levelXP,train,menuAlerts,characterAlerts,investGrowth,
+  learn,requirements,manualAlert,forgeAlerts,forgeFee,enhance} from './progress.js';
 import {mainJob,record,claim,claimAll} from './economy.js';
 import {fieldLesson,inlineClaim,introductory,simpleBook,showDungeon,trainingTarget} from './guidance.js';
 import {firstStep,activities} from './activities.js';
@@ -14,6 +15,52 @@ function storage(t){
   t.after(()=>delete globalThis.localStorage);
 }
 const field=p=>fieldLesson(p,mainJob(p),p.xp>=levelXP(p));
+const alerts=p=>menuAlerts(p,{guided:p.showHints});
+
+test('the guided 1-4 field shows and clears each actionable growth badge independently',()=>{
+  const p=Object.assign(fresh(),{step:3,level:2,coins:0,ore:0,rank:1,metFriends:2});
+  investGrowth(p,0);
+  const quiet={character:false,book:false,gear:false,world:false,shop:false};
+  assert.ok(introductory(p));
+  assert.deepEqual(alerts(p),{...quiet,book:true});
+  p.xp=levelXP(p);
+  p.ore=forgeFee(p,1);
+  assert.deepEqual(alerts(p),{...quiet,character:true,book:true,gear:true});
+  assert.equal(characterAlerts(p,{guided:true}).tabs[0],true);
+  assert.ok(learn(p,14));
+  assert.equal(alerts(p).book,false);
+  assert.ok(enhance(p,1));
+  assert.equal(alerts(p).gear,false);
+  assert.ok(levelUp(p));
+  assert.deepEqual(characterAlerts(p,{guided:true}).tabs,[false,true,false]);
+  assert.ok(alerts(p).character);
+  assert.ok(investGrowth(p,0));
+  assert.deepEqual(alerts(p),quiet);
+});
+
+test('the first hunt marks affordable training, mixed manual costs and individual forge slots',()=>{
+  const p=Object.assign(fresh(),{coins:35,ore:0});
+  assert.ok(alerts(p).character);
+  assert.ok(train(p,0));
+  assert.ok(!alerts(p).character);
+  p.pages[12]=1;
+  assert.ok(!alerts(p).book);
+  p.insight=1;
+  assert.equal(requirements(p,12).fund,'insight');
+  assert.ok(alerts(p).book&&manualAlert(p,12)&&!manualAlert(p,13));
+  assert.ok(learn(p,12,'insight'));
+  assert.ok(!manualAlert(p,12));
+  assert.ok(alerts(p).book,'the upgrade also unlocked a new pair');
+  p.seenPairs[12]=true;
+  assert.ok(!alerts(p).book);
+  p.forge.fill(1);p.forge[2]=0;
+  p.ore=forgeFee(p,2);
+  assert.ok(alerts(p).gear);
+  assert.deepEqual(forgeAlerts(p).available,[false,false,true,false,false,false]);
+  assert.ok(enhance(p,2));
+  assert.ok(!alerts(p).gear);
+  assert.ok(!field(p).summon&&!field(p).boosts);
+});
 
 test('level, train, then challenge, with one receipt in the right menu per order',t=>{
   storage(t);

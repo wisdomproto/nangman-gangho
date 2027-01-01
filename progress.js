@@ -7,6 +7,7 @@ import {readBest,seasonFor} from './endless-season.js';
 import {gearArts,setOwned,relics,isRelic,firstRelic} from './gear-arts.js';
 import {accessible,restoreRoutes} from './chapter-unlocks.js';
 import {worldAlert} from './village.js';
+import {introductory} from './guidance.js';
 import {readRelay,relayOpen} from './relay.js';
 import {readBounty} from './bounty.js';
 import {readJourney} from './journey.js';
@@ -268,13 +269,20 @@ export function commitCareer(p,next){
   if(!next||!save(next))return false;
   Object.assign(p,next);return true;
 }
-export function characterAlerts(p){
+export const trainingAlerts=p=>p.training.map((n,i)=>n<trainingMax[i]&&p.coins>=fee(p,i));
+export function characterAlerts(p,{guided=false}={}){
   const level=p.xp>=levelXP(p);
   const growth=spare(p)>0||growthState(p).ready;
   const rank=cleared(p)>=ranks[p.rank+1];
   const newPaths=paths.map((_,id)=>id>0&&examState(p,id).open);
-  const training=p.training.some((n,i)=>n<trainingMax[i]&&p.coins>=fee(p,i));
-  const tabs=[level||training,growth,rank,newPaths.some(Boolean)];
+  const career=guided&&p.path?newPaths[p.path]:newPaths.some(Boolean);
+  const tabs=[level||trainingAlerts(p).some(Boolean),growth,rank,career];
+  // Count only tabs the player can open. Earned points are usable even at 1-1.
+  if(guided&&introductory(p)){
+    const job=mainJob(p);
+    tabs.length=p.path||job.event==='career'||p.step>=5?4:
+      p.step>=2||p.rank||rank?3:p.step||job.event==='points'||p.level>1?2:1;
+  }
   return {level,tabs,newPaths,any:tabs.some(Boolean)};
 }
 function rollOption(level){
@@ -610,16 +618,12 @@ export function rollGrade(level,roll=Math.random()){
   return drawWeights[level-1].findIndex(weight=>(ticket-=weight)<0);
 }
 export const canDraw=(p,n=1)=>!p.summon.pending&&(n===1||n===10)&&p.stones>=drawCost*n;
+export const manualAlert=(p,i)=>requirements(p,i).ready||canTemper(p,i)||canTranscend(p,i);
 export function menuAlerts(p,{guided=false}={}){
-  const {any,level,tabs,newPaths}=characterAlerts(p);
-  // Training, other schools and universal manuals are always available in their
-  // menus. On the field only signal the active school and concrete upgrades.
-  const character=guided?level||tabs[1]||tabs[2]||(p.path?newPaths[p.path]:tabs[3]):any;
-  const book=pairs.some(q=>newPair(p,q))||books.some((_,i)=>{
-    const req=requirements(p,i);
-    return (req.ready&&(!guided||req.fund!=='insight'))||canTemper(p,i)||canTranscend(p,i);
-  });
-  return {character,book,gear:gearAlert(p)||partnerNotice(p),world:worldAlert(p),shop:!!p.summon.pending||(!guided&&canDraw(p))};
+  const character=characterAlerts(p,{guided}).any;
+  const book=pairs.some(q=>newPair(p,q))||studyOrder.some(i=>manualAlert(p,i));
+  const world=(!guided||!introductory(p))&&worldAlert(p);
+  return {character,book,gear:gearAlert(p)||partnerNotice(p),world,shop:!!p.summon.pending||(!guided&&canDraw(p))};
 }
 export function compareDraw(p,{slot,id}){
   const worn=p.wear[slot],wear=p.wear.slice();

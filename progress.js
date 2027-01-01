@@ -58,8 +58,9 @@ export const nextHuntTarget=p=>huntTargets[Math.min(huntTargets.length-1,Math.fl
 export const huntTarget=p=>p.huntLoot.target??nextHuntTarget(p);
 const emptyHunt=()=>({kills:0,target:null,at:null,elapsed:0,carry:0,coins:0,xp:0,ore:0,stones:0});
 export function fresh(){
+  // Actual releases only. Learning a manual and linking arts have their own flags.
   const player={legacyRoutes:[],encounters:readEncounters(),signature:null,signatureForms:{},rivalWins:0,step:0,round:1,level:1,xp:0,xpRemainder:0,coins:500,stones:1000,activities:ledger(),school:2,insight:0,skin:0,look:autoLook,ride:4,auto:true,sound:true,music:true,effects:true,damageNumbers:true,screenShake:true,
-    autoArts:techniques.map(()=>true),fieldKills:0,continuous:false,owned:books.map((_,i)=>Number(i===12||i===13)),pages:empty(books.length),bag:parts.map(bagRow),wear:empty(4),
+    debuts:{},autoArts:techniques.map(()=>true),fieldKills:0,continuous:false,owned:books.map((_,i)=>Number(i===12||i===13)),pages:empty(books.length),bag:parts.map(bagRow),wear:empty(4),
     draws:0,summon:defaultSummon(),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
     optionTarget:'A',optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
     journey:readJourney(),bounty:readBounty(),relay:readRelay(),endlessBest:null,endlessSeason:seasonFor({}),routes:{},presetGear:[null,null,null],battleLog:[],huntLoot:emptyHunt(),seenPairs:{},legacyAwakened:[],artForms:[{},{},{}],linkedArts:[[],[],[]],preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,bonds:empty(partners.length),metFriends:0,
@@ -70,6 +71,7 @@ export function restore(){
   try{
     const prior=JSON.parse(localStorage.getItem(saveKey)||'{}');
     const p=Object.assign(fresh(),prior);
+    if(!p.debuts||typeof p.debuts!=='object'||Array.isArray(p.debuts))p.debuts={};
     restoreRoutes(p,prior);
     seedInvasion(p);
     if(!ownsTalisman(p,p.talisman))p.talisman=ownsTalisman(p,1)?1:0;

@@ -16,7 +16,7 @@ const clamp=x=>Math.max(0,Math.min(1,x));
 
 // Blend consecutive paintings using continuous time. Feather only the part
 // of the interval near a change so fine highlights keep their sharpness.
-function sample(c,index,draw){
+export function sample(c,index,draw){
   const i=Math.floor(index),p=clamp((index-i-.13)/.74);
   const mix=p*p*(3-2*p),alpha=c.globalAlpha;
   if(mix<1){

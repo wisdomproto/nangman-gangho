@@ -44,6 +44,7 @@ import {coachGate,coachTower,campaignGate,mainJob,offers,available,resetPeriods,
 import {adIcon,activities,createOnboarding,forgeTarget,resultOrder,orderButton,levelSource,chestGold,resumeTraining} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards} from './menus.js';
+import {createDebuts} from './debuts.js';
 import {playReveal} from './menu-effects.js';
 import {huntLimit,huntTarget,nextHuntTarget,huntLevel,nextHuntGate,huntRoom,accrueHunt,collectHunt,canCollect,slotLevels,openSlots} from './progress.js';
 
@@ -88,7 +89,11 @@ const p=restore(),view=$('view'),cover=$('cover'),canvas=$('field');
 const overlay=$('overlay'),content=$('content'),panel=$('panel');
 let battle=null,modal='',lastTime=0,accum=0,w,h,scale,ready=false,announcement=0;
 let draft,preview,pointer=null,afterScene=null,demoTick=null,repeatDemo=null;
-const menus=createMenus({p,show,refresh,sound,say,exit:close,openBounty:()=>bounties.home(null),openStudy:(id,back)=>hall.open(id,back),
+const debuts=createDebuts({view,p,save,sound,game:()=>battle,
+  visible:()=>!modal&&!passage&&!onboarding.busy,
+  frame:()=>({w,h,scale,box:()=>viewRect(battle,w,h)})});
+const menus=createMenus({p,show,refresh,sound,say,acquired:debuts.acquired,previewPrize:debuts.previewPrize,
+  exit:close,openBounty:()=>bounties.home(null),openStudy:(id,back)=>hall.open(id,back),
   launchExam(run){
     announcement=0;battle.begin(true,true,run);close();
   },
@@ -345,7 +350,7 @@ function refresh(){
   warmGrowth();
   avatar($('face'),p,p.ride,0,'face');
   battle?.refresh();
-  if(battle){hud();markGrowth()}
+  if(battle){hud();markGrowth();debuts.prepare(battle.loadout,battle.links)}
   updateStart();
   if($('menuFace'))avatar($('menuFace'),p,p.ride,0,'face');
   $('auto').classList.toggle('active',p.auto);
@@ -1472,6 +1477,7 @@ function next(){
   if(p.step===99)p.won=true;else p.step++;
   queueUnlock(p,clearedNow);
   save(p);
+  debuts.acquired(loot);
   const proceed=present=>{
     if(p.won){ending();return}
     crossGate(()=>{
@@ -1580,6 +1586,8 @@ function start(){
   // contributes skill sounds while its page is open.
   trimAfter=performance.now()+5000;
   battle=new Battle(p,say,battleCue,false,null,{live:true});
+  battle.reserveTitle=debuts.windup;
+  battle.onRelease=debuts.release;
   updateExpand();
   battle.reducedMotion=motionPreference.matches;
   battle.prepareRare=async key=>{
@@ -1593,6 +1601,7 @@ function start(){
   else presents.welcome(()=>{if(p.won)ending();else introduce()});
 }
 function goHome(){
+  debuts.clear();
   menus.stopSummon();
   if(battle?.endless)recordSurvival();
   save(p);switchAudio({...p,sound:false});battle=null;close();cover.hidden=false;$('battle').hidden=true;$('pause').hidden=true;updateExpand();
@@ -2091,6 +2100,7 @@ function tidyField(now){
   trimEncounterEffects(p.signature!=null||!!battle.signatureCast);
 }
 function loop(now){
+  debuts.tick(now);
   if(note.open||tactics.visible){lastTime=now;requestAnimationFrame(loop);return}
   if(passage){advancePassage(now);requestAnimationFrame(loop);return}
   // Allow a slow field frame to catch up without changing the fixed tick or
@@ -2115,7 +2125,7 @@ function loop(now){
         button.textContent=button.textContent.replace(/\d+초$/,Math.ceil(storyCountdown)+'초');
       }
     }
-    menus.tickSummon(dt,!modal&&!battle.lane&&!onboarding.busy);
+    menus.tickSummon(dt,!modal&&!battle.lane&&!onboarding.busy&&!debuts.treasure);
     if(modal==='trialClear')events.tickClear(dt);
     if(modal==='gifts')presents.tick();
     if(modal==='hunt'&&now-hudAt>200){updateChest();hudAt=now}
@@ -2206,6 +2216,7 @@ async function enter(fitting=false){
       // Decode alongside the base artwork. Optional HD files must never
       // hold up a slow connection or keep a player out of combat.
       const hunt={...p,preset:presetFor(p,'hunt')},initial=deck(hunt).slice(0,openSlots(p));
+      debuts.prepare(hunt,activePairs(hunt));
       const hdReady=!fitting&&Promise.all([
         ...p.transcended.filter(id=>hasTranscendence(p,id)&&initial.includes(id)).map(id=>prepareAscent(id)),
         equipHD(initial,p.transcended,activePairs(hunt)),

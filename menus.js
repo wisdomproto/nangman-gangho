@@ -136,7 +136,7 @@ const oneBased=n=>(Math.floor((n-1)/10)+1)+'-'+((n-1)%10+1);
 const presetNames=['1','2','3'];
 const pursuitScenes=['분산 추적','표적 전환','집중 공격'];
 
-export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openBounty,openStudy}){
+export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openBounty,openStudy,acquired=()=>{},previewPrize=()=>{}}){
   const body=document.getElementById('content'),panel=document.getElementById('panel');
   const back=document.getElementById('back'),pop=document.getElementById('flash');
   const skillIcon=(id,tag=null)=>artIcon(id,tag,hasTranscendence(p,id));
@@ -1007,6 +1007,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const smith=forgeAlerts(p);
     if(isRelic(g)&&!amount){
       const spend=p.bounty.souls>0;
+      if(spend)previewPrize([{slot:s,id:g}]);
       const action=spend?go('craft:'+s+':'+g,'마혼석 1개로 제작'):go('goBounty','추적전으로');
       screen('gear',n,title,detail,`<div class="craftBalance">${soulCount(p)}<span>제작 후 직접 장착해요</span></div>`+
         row(go('back','돌아가기',true,'secondary')+action),'pieceDetail crafting');
@@ -1052,6 +1053,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   }
   function merge(){
     const plan=fusionPlan(p),single=plan.steps.length===1;
+    previewPrize(plan.list);
     const icon=(s,id)=>`<span class="material grade${gearGrade(id)}">${gearIcon(s,id)}</span>`;
     const plate=({slot:s,id,n,fromPrevious})=>{
       const copies=Array(3).fill(icon(s,id)).join('<i>+</i>');
@@ -1524,7 +1526,10 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     elapsed=0;
     const result=auto.step();
     summonBadge();
-    if(auto.run.drops.length)showDraws(auto.run.drops);
+    if(auto.run.drops.length){
+      showDraws(auto.run.drops);
+      acquired(auto.run.drops);
+    }
     if(result==='running')return;
     refresh();
     const run=auto.run,r=p.summon.pending;
@@ -1683,6 +1688,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   }
   function compare(){
     const r=p.summon.pending;
+    if(r)previewPrize([r]);
     const {id,slot:s}=r,{wear,worn,before,after,difference}=compareDraw(p,r);
     const status=auto.afterComparison?btn('stopDraw','선택 후 계속 소환 · 중지','stopAfterCompare'):parts[s]+' · 착용 장비';
     const top=head('장비 비교',status)+
@@ -1937,6 +1943,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       case 'craft':{
         if(route!=='gear:'+i+':'+j||!isRelic(j)||p.bag[i]?.[j])return;
         if(!craftRelic(p,i,j)){info('제작하지 못했어요. 마혼석과 저장 공간을 확인하세요.');return}
+        acquired([{slot:i,id:j}]);
         refresh();sound('rare');
         if(stack.at(-1)?.route==='sets:'+j||stack.at(-1)?.route==='setStats:'+j)previous();
         else render(0);
@@ -1967,6 +1974,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       case 'useBossPlan':{
         if(!bossPreview||bossPreview.n!==i||route!==bossPreview.event)return;
         const {plan,event}=bossPreview;
+        const made=event==='bossSet'?p.bag.flatMap((row,slot)=>row[plan.id]?[]:[{slot,id:plan.id}]):[];
         const starts=[...dialog.querySelectorAll('.linkMember .glyph')].map(el=>el.getBoundingClientRect());
         const ok=applyBossPlan(p,bossPreview);
         bossPreview=null;
@@ -1976,7 +1984,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         if(event==='bossSet'){
           const art=gearArts[plan.id];
           info(art.set+' 세트 완성 · '+art.name+' 발동');
-          playMenuEffect(active(),'fusion',sound,gearIcon(0,plan.id));
+          if(!acquired(made))playMenuEffect(active(),'fusion',sound,gearIcon(0,plan.id));
         }else{
           const q=pairs.find(link=>link.id===plan.id);
           if(plan.preset===p.preset)joinAnimation(body,plan.from,activeDeck(p),q,true,starts);
@@ -2031,7 +2039,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         if(!combine(p,plan))return;
         const {slot:s,id}=plan.steps[0];
         fused={count:plan.count,list:plan.list};refresh();navigate('fused',true);
-        playMenuEffect(active(),'fusion',sound,gearIcon(s,id));return;
+        if(!acquired(plan.list))playMenuEffect(active(),'fusion',sound,gearIcon(s,id));
+        return;
       }
       case 'salvage':if(salvageValue(p,i,j))navigate(key);return;
       case 'breakOne':{
@@ -2154,6 +2163,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         const name=gear[r.slot][r.id],value=saleValue(p,r);
         const before=fullSet(p.wear);
         if(!auto.decide(a)){info('저장 공간을 확인해 주세요');return}
+        if(a!=='sell')acquired([r]);
         sound(a==='equip'?'equip':'up');
         const after=fullSet(p.wear);
         const change=before!==after?(after?after.name+' 발동':before.name+' 해제'):'기존 장비 보관';

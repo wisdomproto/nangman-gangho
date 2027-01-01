@@ -67,6 +67,7 @@ function castRays(g,id,target){
       const angle=ray.angle+spread(art,index),ux=Math.cos(angle),uy=Math.sin(angle);
       const vx=ux-dx/ray.length,vy=uy-1.38*dy/ray.length;
       const view={x:tip.x,y:tip.y,a:Math.atan2(vy,vx),scale:Math.hypot(vx,vy),dy};
+      if(!index)g.onRelease?.(action);
       if(!action.link||index===0)g.sound(action.link?'linkCast':'cast',id,angle);
       // The early colours linger until the fan opens. Hit timing still ends
       // at the advancing front, and the final ray keeps its original lifetime.

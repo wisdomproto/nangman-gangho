@@ -555,6 +555,14 @@
 .gearArt.tiger{background-image:url('/murim/art/armory-tiger.webp')}
 .gearArt.lotus{background-image:url('/murim/art/armory-lotus.webp')}
 .gearArt.fist{background-image:url('/murim/art/armory-fist.webp')}
+.debutStage{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+.debutStage canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
+button.treasureStage{z-index:80;pointer-events:auto;transition:none;background:radial-gradient(ellipse at center,#421637b8,#190d20eb 74%)}
+button.treasureStage:enabled:is(:hover,:active){filter:none;scale:1}
+.treasureStage .glyph{opacity:0;position:absolute;left:50%;top:50%;width:119px;height:119px;transform-origin:0 0;
+  border-radius:23px;border:4px solid #fff3ad;box-shadow:0 0 0 4px #a2480b,0 0 0 7px #ffd660,0 0 32px 6px #ffac30}
+.treasureStage.mythic .glyph{box-shadow:0 0 0 4px #a11132,0 0 0 7px #ffbd49,0 0 30px 7px #ff2640}
+.treasureStage .jewel{background-image:url('/murim/art/vault.webp');background-size:605% 605%;background-position:var(--x) var(--y);background-repeat:no-repeat}
 #view .dojo .ore{filter:hue-rotate(66deg) saturate(1.2)}
 #view .dojo .shelf .jobnote{margin-block:5px}
 #view:is(.compact,:not(.portrait)).menuOpen #panel[data-page=armory] .rack{

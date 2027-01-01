@@ -30,6 +30,7 @@ export function startBlink(g,target){
   act.struck=new Set();act.camp=target.camp;
   if(g.hunt)g.hunt.vx=g.hunt.vy=0;
   leap(g,act,target);
+  g.onRelease?.(act);
 }
 
 // The next victim is chosen at the end of each strike, after deaths and

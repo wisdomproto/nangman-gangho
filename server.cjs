@@ -23,11 +23,7 @@ for (const name of ['masters','duels','foes']) {
   const page = 'inspection/' + name + '/';
   for (const url of [page,page+'index.html']) routes.set('/murim/'+url,page+'index.html');
 }
-for (const name of fs.readdirSync(__dirname)) {
-  if (/^[\w-]+\.ttf$/.test(name) || name === 'OFL.txt' || name === 'game.webmanifest') {
-    routes.set('/murim/' + name, name);
-  }
-}
+routes.set('/murim/game.webmanifest','game.webmanifest');
 
 const inbox=path.join(require('node:os').homedir(),'.nangman-gangho','feedback');
 const localInbox={
@@ -55,8 +51,8 @@ http.createServer(async (request, response) => {
     return;
   }
   const url = request.url.split('?')[0];
-  // New scripts, stylesheets, sound banks and WebP sheets can appear while the local server is running.
-  const file = /^\/murim\/(?:art\/[\w-]+\.webp|[\w-]+\.(?:js|css|mp3))$/.test(url) ? url.slice('/murim/'.length) : routes.get(url);
+  // New art, fonts and their licences can arrive after the local server starts.
+  const file = /^\/murim\/(?:art\/[\w-]+\.webp|[\w-]+\.(?:js|css|mp3|ttf)|OFL(?:-[\w-]+)?\.txt)$/.test(url) ? url.slice('/murim/'.length) : routes.get(url);
   if (!file) return response.writeHead(404).end();
   const full = path.join(__dirname, file);
   fs.stat(full, (error, info) => {

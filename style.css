@@ -1,4 +1,6 @@
 @font-face{font-family:Jua;src:url('/murim/Jua-Regular.ttf') format('truetype');font-display:swap}
+@font-face{font-family:Brush;src:url('/murim/Brush.ttf') format('truetype');font-display:swap}
+@font-face{font-family:Seal;src:url('/murim/Seal.ttf') format('truetype');font-display:swap}
 :root{color-scheme:light;--espresso:#48251c;--st:#49231c;--gold:#ffd36a;--jade:#19a788}
 :root{
   --inset-top:env(safe-area-inset-top,0px);--inset-right:env(safe-area-inset-right,0px);

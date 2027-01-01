@@ -39,13 +39,29 @@ const tracks={
 let theme='field',change=0,currentBurst,finishedBurst;
 // Only the current chapter has an ambient buffer. Keep it through a gate
 // transition and fade it below the music during a boss or trance.
-let region=-1,air=null,riseBank;
+let region=-1,air=null,riseBank,debutBank;
 const intensity=[.20,.22,.26,.11,.28,.29,.14,.26,.29,.26];
 function clip(file){
   return fetch('/murim/'+file+'.mp3').then(r=>{
     if(!r.ok)throw Error('missing '+file);
     return r.arrayBuffer();
   }).then(data=>audio.decodeAudioData(data));
+}
+// Independent one-shots. A muted game must still mark the actual art release.
+function loadDebut(){
+  return debutBank??=clip('debut').catch(()=>{debutBank=null;return null});
+}
+function debutCue(chest,accent){
+  const at=audio.currentTime;
+  loadDebut().then(buffer=>{
+    if(!buffer||!enabled||!withEffects||document.hidden||audio.currentTime-at>.15)return;
+    const node=audio.createBufferSource(),gain=audio.createGain();
+    node.buffer=buffer;
+    node.playbackRate.value=accent?.91:1;
+    gain.gain.value=chest?.72:.68;
+    node.connect(gain).connect(effects);
+    node.start(audio.currentTime,chest?1.6:0,chest?2.3:1.4);
+  });
 }
 function stopAir(){
   if(air?.node){
@@ -177,7 +193,7 @@ export function switchAudio(p){
     bed=audio.createGain();bed.gain.value=.31;bed.connect(mix);
   }
   if(!audio)return;
-  if(enabled&&withEffects){loadCombat();loadRise()}
+  if(enabled&&withEffects){loadCombat();loadRise();loadDebut()}
   if(enabled&&withEffects&&!bank){
     loadGift();
     bank=preloadCues().then(raw=>raw&&audio.decodeAudioData(raw)).catch(()=>null);
@@ -243,6 +259,7 @@ function chime(t,frequencies){
 }
 export function sound(name,id=-1,arg=0){
   if(!audio||!enabled||!withEffects||document.hidden)return;
+  if(name==='debut'||name==='treasure')return debutCue(name==='treasure',id>0);
   if(name==='rise'||name==='polish'||name==='surge')return riseCue(name,Math.max(1,id));
   const t=audio.currentTime;
   if(name==='gift'){

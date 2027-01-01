@@ -1712,7 +1712,7 @@ function numbers(c,g,view,rect){
   const hits=[],scale=g.lane?.stats?gateScale:1;
   const {x,y,vw,vh}=rect;
   for(const f of g.fx){
-    if(f.type==='name'&&!view&&!g.peek){drawFx(c,f,g.time,g);continue}
+    if(f.type==='name'&&!view&&!g.peek&&!f.action.debut){drawFx(c,f,g.time,g);continue}
     if(f.type!=='text'||f.x<x-24||f.x>x+vw+24||f.y<y-30||f.y>y+vh+155)continue;
     if(g.p.damageNumbers===false&&f.style!=='heal')continue;
     if(f.recent==null)drawFx(c,f,g.time,g);
@@ -1813,7 +1813,12 @@ function signature(c,z,t,reduced){
   c.restore();
 }
 export function viewRect(g,w,h){
-  return tranceView(g,baseView(g,w,h));
+  const view=tranceView(g,baseView(g,w,h));
+  if(!g.debutZoom||g.peek||g.reducedMotion||g.lane?.defeat||g.lane?.finishing||g.lane?.parry)return view;
+  // Crop towards the hero inside the original rectangle. Pointer hit testing
+  // uses the same camera even during the brief push in.
+  const {x,y,vw,vh}=view,k=g.debutZoom;
+  return {...view,x:x+k*clamp(g.hero.x-x,0,vw),y:y+k*clamp(g.hero.y-y-30,0,vh),vw:vw*(1-k),vh:vh*(1-k)};
 }
 function baseView(g,w,h){
   const t=g.time,shake=g.reducedMotion||g.p.screenShake===false?0:g.shake;

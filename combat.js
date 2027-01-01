@@ -95,7 +95,7 @@ export class Battle{
     this.outfit=null;this.setReady=this.time;this.setSeed=739;
     this.moonCount=0;this.moonReady=0;this.nextPulse=0;this.pet=null;this.partnerReady=0;this.duetAt=0;
     this.signatureCast=null;this.signatureReady=this.time;this.nextSignatureScan=0;
-    this.fieldSlow=0;this.nextFieldBeat=0;this.dustUntil=0;
+    this.fieldSlow=0;this.nextFieldBeat=0;this.dustUntil=0;this.debutZoom=0;
     this.hunt=null;this.lane=null;this.arena=null;this.endless=null;this.reason='';this.refresh();
     const {act,map,stage}=stageOf(this.p);
     this.info={act,map,stage,crowd:trial?0:this.p.round>1?9:map};
@@ -227,7 +227,10 @@ export class Battle{
       const blessing=this.travel&&this.trial.picks.find(k=>scrolls[k].id===id);
       const title=blessing!=null?'강호행 · '+scrolls[blessing].name:paths[id]?.[action.form]?.[0]??books[id].name;
       const star=awakened(this.p,id,tier(this.p,id))&&this.trial?.unawakened!==id?'✦ ':'';
-      this.visual('name',h,Math.max(.74,wind+.34),{txt:(this.style?.repeating?'환술 · ':'')+(action.transcendent?'초월 · ':star)+(link?.name??title),action});
+      action.title=link?.name??title;
+      if(!this.reserveTitle?.(action)){
+        this.visual('name',h,Math.max(.74,wind+.34),{txt:(this.style?.repeating?'환술 · ':'')+(action.transcendent?'초월 · ':star)+action.title,action});
+      }
     }
     this.cooldown=at+wind+Math.max(hold,delay,link&&id===24?.42:0);
     setCast(this,action);
@@ -252,6 +255,7 @@ export class Battle{
     const action=this.stance(id,target,dir,art.wind,.19);
     this.event(art.wind,()=>{
       if(action.cancelled)return;
+      this.onRelease?.(action);
       this.sound('cast',id,dir);
       const pulse=(p,size,duration,row=id-5,sequence=0)=>this.visual('inner',p,duration,{row,size,face,dir,sequence});
       const heal=n=>{
@@ -520,6 +524,7 @@ export class Battle{
       action.releaseAt=this.time;
       const p={x:target.x,y:target.y};
       const face=Math.cos(dir)<0?-1:1;
+      this.onRelease?.(action);
       this.sound(action.link?'linkCast':'cast',id,dir);
       if(action.link)openingLink(this,action,{x:hero.x,y:hero.y},p,dir,force);
       if(id===12){
@@ -588,6 +593,7 @@ export class Battle{
     if(!action.hold)this.visual('charge',origin,wind,{id,a,action:id===0?action:null});
     this.event(wind,()=>{
       if(action.cancelled||((id===3||id===4)&&wave!==this.lane?.group))return;
+      if(art)this.onRelease?.(action);
       this.sound(action.link?'linkCast':'cast',id,action.a);
       const hit=(e,n,impact)=>this.damage(e,n*mult,impact?.link==='sun'?3:id,action.link?{link:action.link.name,...impact}:impact);
       if(roaming){origin.x=h.x;origin.y=h.y}

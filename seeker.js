@@ -33,6 +33,7 @@ export function launchBlades(g,target){
       const hand={x:h.x+reach*Math.cos(act.a),y:h.y+reach*Math.sin(act.a)};
       const blade=g.visual('seeker',hand,art.lifetime,{dir,target:victim,cast,side,ride:g.p.ride});
       cast.blades.push(blade);
+      if(cast.blades.length===1)g.onRelease?.(act);
       g.sound('cast',seekerId,dir);
     });
   }

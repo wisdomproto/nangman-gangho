@@ -164,6 +164,36 @@
     "bytes": 215258,
     "sha256": "788e2489966cc141b4f894e5143fd7f4355b936169987b9e3f95f6c6f556beb2"
   },
+  "debut-burst.webp": {
+    "bytes": 604630,
+    "sha256": "a08b43dad635b82ae921764a6cb024f34f8cab74e67e9b0f2333983aadb3a0fd",
+    "versioned": true
+  },
+  "debut-chest.webp": {
+    "bytes": 436502,
+    "sha256": "014dc6af71a37a6ad28157f033251acdceee6edd950ac8c2b752b616720e68d4",
+    "versioned": true
+  },
+  "debut-crown.webp": {
+    "bytes": 739852,
+    "sha256": "a1684133e002769f7741858912c725be56e32f164cd417b587d9004da03f22ed",
+    "versioned": true
+  },
+  "debut-glints.webp": {
+    "bytes": 297756,
+    "sha256": "b6d0c09c153041044d5fcc15ad8fb57b5ba5789ef15544ff85d86a71f60c9570",
+    "versioned": true
+  },
+  "debut-ink.webp": {
+    "bytes": 450664,
+    "sha256": "00d6d7ee6cd013f065c8857f4dd5c43ceb138294c530b7126aeb8bdd61bce027",
+    "versioned": true
+  },
+  "debut-spirit.webp": {
+    "bytes": 541358,
+    "sha256": "25a60b6923a57dbc9782019af6248b85d4087af047a904b654ec4abbfd091d66",
+    "versioned": true
+  },
   "defeat.webp": {
     "bytes": 506860,
     "sha256": "a0277bbdb873a3d292528adb84bd3856aeeb16d21ce6085df5e79a59d28244bc",

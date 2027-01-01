@@ -124,6 +124,26 @@
 .tripRecovery span i{position:absolute;inset:0 auto 0 0;background:#baff67}
 .tripRecovery span i+i{background:#23d3ad}
 .tripRecovery small{display:block;color:#daf9e5;margin-top:6px}
+.tripLesson{position:relative;margin:12px 0 4px;padding:12px 15px;border:2px solid #c88737;border-radius:14px;
+  background:linear-gradient(110deg,#fff9e2,#ffe5a4);box-shadow:inset 0 0 0 2px #fff7d5,0 2px #b16e36;
+  font-size:18px;line-height:1.4;color:#683b23;text-wrap:pretty}
+.tripLesson strong{display:block;margin-bottom:4px;font-size:20px;color:#863915}
+.tripLesson b{color:#07644f}
+.cashLesson:before{content:'';position:absolute;left:16%;top:-8px;width:12px;height:12px;
+  border:solid #c88737;border-width:2px 0 0 2px;transform:rotate(45deg);background:#fff6d9}
+.tripScroll .shopTrade{text-align:left;padding:12px 15px;gap:8px}
+.shopTrade b{flex:none;text-align:right;color:#753518;font-size:18px}
+.shopTrade small{display:block;font-size:17px;line-height:1.3;margin-top:4px}
+.shopTrade:enabled{background:linear-gradient(#fffcec,#ffde87);border-color:#af601a}
+.shopTrade:enabled strong{color:#05614f}
+.tripScroll .shopTrade:disabled{opacity:1;filter:none;background:#eddbb9;color:#745641;border-color:#bf986a;box-shadow:none}
+.shopTrade:disabled b{color:#745641}
+.shopTrade:disabled b small{color:#9c301f}
+.shopIntro .tripResources{margin:12px 3px 8px}
+.shopIntro .tripResources span{font-size:19px;color:#82411d}
+.shopIntro .tripLesson{text-align:center}
+.shopIntro .visitArt{aspect-ratio:2.7;background-size:201% 244%}
+.shopIntro .shopTrade{min-height:72px}
 .tripRules p{text-align:left;font-size:18px;margin:7px 0 15px;line-height:1.5}
 .tripRules h3{color:#963519;border-bottom:2px solid #dcac75;padding-bottom:6px}
 .boxTabs,.boxItems{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
@@ -136,6 +156,7 @@
 .travelResult .rewardCards{margin:4px 0}
 @media(prefers-reduced-motion:no-preference){
   .tripRecovery span i:first-child{transform-origin:left;animation:recoverTravel .6s ease-out both}
+  .tripLesson{animation:travelRise .28s ease-out both}
   .tripScroll .rewardTile{animation:travelRise .26s calc(var(--order)*.08s) ease-out both}
 }
 @keyframes recoverTravel{from{transform:scaleX(0)}}

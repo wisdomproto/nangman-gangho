@@ -2,7 +2,7 @@ import {journeyModes,requirement} from './chapter-unlocks.js';
 import {activeDeck,books,parts,powerNames} from './codex.js';
 import {gear,gearBonus,setName} from './battle-stats.js';
 import {gearIcon,jewel} from './gear-plans-ui.js';
-import {journeyWeek,journeyOpen,journeyModeOpen,changeJourney,expedition,mapFor,paths,scrolls,scrollName,trails,orePrize,travelLoadout,isBattle,studyCost,choices,journeyPay,tripTotal,journeyLimit,legendaryChoices} from './journey.js';
+import {journeyWeek,journeyOpen,journeyModeOpen,changeJourney,expedition,mapFor,paths,scrolls,scrollName,trails,orePrize,travelLoadout,isBattle,studyCost,shopPotion,finalRest,choices,journeyPay,tripTotal,journeyLimit,legendaryChoices} from './journey.js';
 import {presetFor} from './tactics.js';
 import {loadRival,portraitRival} from './rival-art.js';
 import {regalia} from './journey-art.js';
@@ -17,6 +17,11 @@ const click=(op,text,style='',disabled=false)=>`<button class="${style}" data-do
 const go=(op,text,style='green',disabled=false)=>click(op,text,'go '+style,disabled);
 const sky=map=>`--x:${map%2*100}%;--y:${Math.floor(map/2)*25}%`;
 const currency=n=>`<i class="tripCoin" aria-hidden="true"></i>엽전 ${n}`;
+const cashGuide=`<aside class="tripLesson cashLesson" role="status">
+  <strong>엽전은 이번 여정에서만 써요</strong>
+  상인에게 회복약이나 임시 비급을 살 수 있어요.<br>
+  <b>${finalRest.cost}개</b>를 남기면 결전 직전에 체력을 <b>${pct(finalRest.heal)}</b> 회복할 수 있어요.
+</aside>`;
 const help='월요일 0시 갱신 · 한국 시간';
 const chest='<i class="tripChest" aria-hidden="true"></i>';
 const purse=({coins,stones,insight})=>`<span class="tripPay">
@@ -100,7 +105,8 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back,r
   function rules(){
     page('강호행 안내',`<div class="tripRules">
       <h3>여정에 남는 것</h3>
-      <p>${currency('')}은 상인에게 비급이나 회복약을 살 때 써요. 결전 직전에도 3개로 체력을 35% 회복할 수 있어요.</p>
+      <p>떠돌이 상인을 만날 때마다 회복약과 임시 비급 중 하나를 살 수 있어요. 회복약은 ${currency(shopPotion.cost)}개로 최대 체력의 ${pct(shopPotion.heal)}를 바로 회복해요. 비급 한 권은 두 번째 길에서 엽전 ${studyCost(1)}개, 다섯 번째 길에서 ${studyCost(4)}개예요.</p>
+      <p>결전 직전에는 엽전 ${finalRest.cost}개로 체력을 ${pct(finalRest.heal)} 회복할 수 있어요.</p>
       <p>전투가 끝나면 남은 체력에 최대 체력의 12%를 더해 다음 전투를 시작해요. 예를 들어 40%가 남으면 52%로 시작해요.</p>
       <p>엽전과 빌린 비급은 완주하거나 패배·포기하면 사라져요.</p>
       <h3>여정 밖에서도 쓰는 보상</h3>
@@ -135,11 +141,11 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back,r
       '<div class="tripEmpty">'+(left(state())?'앞서 이긴 길이에요. 엽전과 임시 비급만 받아요.':'기록 도전 중 · 오늘 보상 수령 완료')+'</div>';
     const cards=nodes.map((n,i)=>{
       const locked=r.lock!=null&&i!==r.lock;
-      const sub=isBattle(n)?n.kind==='chief'?'45초 제한 · 마지막 승부':(n.kind==='raid'?'세 무리':'일대일')+' · '+currency('+'+n.cash):n.kind==='shop'?'엽전 '+studyCost(r.step)+'개로 비급 구매':'체력으로 비급 획득 또는 회복';
+      const sub=isBattle(n)?n.kind==='chief'?'45초 제한 · 마지막 승부':(n.kind==='raid'?'세 무리':'일대일')+' · '+currency('+'+n.cash):n.kind==='shop'?'엽전 '+shopPotion.cost+'개로 회복약, '+studyCost(r.step)+'개로 비급':'체력으로 비급 획득 또는 회복';
       return click('path-'+i,`<span class="tripScene ${n.kind}" style="${sky(n.map??0)}">${n.kind==='duel'?'<canvas width="196" height="164"></canvas>':''}</span>
         <span><em>${n.tag}</em><strong>${n.name}</strong><small>${sub}</small></span><b>›</b>`,'fork',locked);
     }).join('');
-    const heal=nodes.length===1&&r.lock==null?click('heal','결전 전 체력 35% 회복 <b>엽전 −3</b>','trade',r.cash<3||r.life>=1):'';
+    const heal=nodes.length===1&&r.lock==null?click('heal',`결전 전 체력 ${pct(finalRest.heal)} 회복 <b>엽전 −${finalRest.cost}</b>`,'trade',r.cash<finalRest.cost||r.life>=1):'';
     const preset=presetFor(p,'journey');
     const slots=activeDeck(travelLoadout({...p,preset},r)).map(id=>id==null?'<i></i>':emblem(id)).join('');
     page('강호행',landscape(state())+`${message?'<div class="learnTravel" role="status">'+message+'</div>':''}
@@ -163,14 +169,36 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back,r
   function visit(n){
     const shop=n.kind==='shop',r=run();
     const cost=studyCost(r.step),offer=choices(state(),shop?59:131);
+    const teach=shop&&p.showHints&&!p.journeyShopTaught;
+    const noTrade=shop&&r.cash<cost&&(r.life>=1||r.cash<shopPotion.cost);
+    const cave=mapFor(state().week)[r.step].findIndex(node=>node.kind==='cave');
+    const explain=`<aside class="tripLesson" role="status">
+      <strong>상인에게는 한 번에 하나만 살 수 있어요</strong>
+      회복약은 체력 최대 ${pct(shopPotion.heal)} 즉시 회복 · 비급은 이번 여정 전용
+    </aside>`;
+    const purchase=(op,name,price,detail,full=false)=>{
+      const short=price-r.cash,disabled=full||short>0;
+      const reason=full?'체력이 가득 찼어요':short>0?'엽전 '+short+'개 부족':'';
+      return click(op,`<span><strong>${name}</strong><small>${detail}</small></span>
+        <b>${currency(price+'개')}${reason?'<small>'+reason+'</small>':''}</b>`,'trade shopTrade',disabled);
+    };
     const note=shop?'“산 너머에 고수가 기다린다네. 비급을 보겠나, 약을 사겠나?”':
       '바위 틈새에서 푸른 빛이 샌다. 진기를 써서 봉인을 풀거나, 샘물로 기력을 회복할 수 있다.';
+    const recovery=r.life>=1?`최대 체력의 ${pct(shopPotion.heal)} 회복`:
+      `체력 ${pct(r.life)} → ${pct(Math.min(1,r.life+shopPotion.heal))}`;
+    const actions=shop?
+      purchase('study','비급 구매',cost,'구매 후 세 권 중 하나 선택')+
+      purchase('rest','회복약 구매',shopPotion.cost,recovery,r.life>=1):
+      click('study','비급 셋 중 하나 선택 <b>체력 −18%</b>','trade',r.life<=.18)+
+      click('rest',r.life>=1?'지나가기':'체력 32% 회복','trade');
     page(n.name,`<div class="tripScene visitArt ${n.kind}"></div>
-      <p class="tripQuote">${note}</p><div class="tripResources">체력 ${pct(r.life)}<span>${currency(r.cash)}</span></div>
+      ${teach?explain:'<p class="tripQuote">'+note+'</p>'}
+      <div class="tripResources">체력 ${pct(r.life)}<span>${currency(r.cash)}</span></div>
       <div class="roadPreview">${offer.map(i=>'<span>'+glyph(i)+scrolls[i].name+'</span>').join('')}</div>
-      ${click('study','비급 셋 중 하나 선택 <b>'+(shop?'엽전 −'+cost:'체력 −18%')+'</b>','trade',shop?r.cash<cost:r.life<=.18)}
-      ${click('rest',r.life>=1?(shop?'체력 가득 참':'지나가기'):'체력 '+(shop?60:32)+'% 회복'+(shop?' <b>엽전 −1</b>':''),'trade',shop&&(!r.cash||r.life>=1))}
-      <p>한 가지를 고르면 다음 길로 넘어가요.</p>`,go('home','갈림길로','secondary'));
+      ${actions}
+      <p>${noTrade?'지금은 살 수 있는 물건이 없어요. 비밀 동굴을 살펴보세요.':'한 가지를 고르면 다음 길로 넘어가요.'}</p>`,
+      go('home','갈림길로','secondary')+(noTrade&&cave>=0?go('path-'+cave,'비밀 동굴 보기'):''),teach?'shopIntro':'');
+    if(teach&&save({...p,journeyShopTaught:true}))p.journeyShopTaught=true;
   }
   function finish(d,won,life,reason,elapsed){
     const snap=state().run;
@@ -186,7 +214,7 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back,r
     const loot=Object.entries(receipt).filter(([,qty])=>qty).map(([kind,qty])=>({kind,qty}));
     const recap=loot.length?`<h3>${done.cleared?'이번 여정 총 획득':won?'승리 보상':'이미 받은 보상'}<small>오늘 완주 보상 ${left(s)}회 남음</small></h3>${rewardCards(loot)}`:'';
     const heal=won&&!done.cleared?`<div class="tripRecovery"><div>${currency('+'+done.cash)}<small>이번 여정 전용</small></div>
-      <div><b>다음 전투 체력　${pct(life)} → ${pct(run().life)}</b>
+      <div><b>다음 전투 체력　${life>=1?'100%':pct(life)+' → '+pct(run().life)}</b>
         <span><i style="width:${run().life*100}%"></i><i style="width:${life*100}%"></i></span>
         <small>${life>=1?'이미 가득 찼어요':'승리 회복 · 최대 체력의 12%까지'}</small></div></div>`:'';
     const note=!won?'임시 비급과 엽전은 사라져요. 받은 금화와 소환석은 남고, 완주 횟수도 줄지 않아요.':
@@ -197,9 +225,9 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back,r
       <small>${paths[d.mode]} · ${d.level} / 7</small><strong>${d.name}</strong>
       <span>${reason||'돌파 성공'} · ${elapsed.toFixed(1)}초</span>
       ${done.cleared?'<b class="personalTime">전투 합계 '+secondsText(done.ms)+(done.record?' · 주간 개인 최고':'')+'</b>':''}</div>
-      ${recap}${heal}
+      ${recap}${heal}${done.showCashTip?cashGuide:''}
       ${done.prize?weekly(s,true):''}
-      <p>${note}</p>
+      ${done.showCashTip&&done.pay.coins?'':'<p>'+note+'</p>'}
       <h3>이번 여정의 비급</h3><div class="travelDeck">${snap.picks.map(glyph).join('')}</div>
       ${done.prize?'<p>별철 1개로 장식 공방에서 영구 장식 하나를 만들 수 있어요.</p>':''}`,
       go('back','강호','secondary')+go('home',done.cleared?'강호행으로':won?'비급 선택':'다시 준비'),'travelResult');

@@ -38,6 +38,8 @@ export function journeyPay(s,mode,step){
 }
 export const tripTotal=(s,mode)=>battleSteps.reduce((sum,step)=>sumPay(sum,journeyPay(s,mode,step)),emptyPay());
 export const studyCost=step=>step<4?3:5;
+export const shopPotion={cost:1,heal:.6};
+export const finalRest={cost:3,heal:.35};
 const valid=(n,max=1e6)=>Number.isInteger(n)&&n>=0&&n<=max;
 const ids=(list,max)=>Array.isArray(list)&&list.length<=max+1&&new Set(list).size===list.length&&list.every(n=>valid(n,max));
 export function readJourney(data,now=Date.now()){
@@ -174,8 +176,8 @@ export function changeJourney(p,action,value,save,now){
   }else if(!r)return false;
   else if(action==='abandon')state.run=null;
   else if(action==='heal'){
-    if(r.step!==days-1||r.offer||r.lock!=null||r.cash<3||r.life>=1)return false;
-    r.life=Math.min(1,r.life+.35);r.cash-=3;
+    if(r.step!==days-1||r.offer||r.lock!=null||r.cash<finalRest.cost||r.life>=1)return false;
+    r.life=Math.min(1,r.life+finalRest.heal);r.cash-=finalRest.cost;
   }else if(action==='pick'){
     if(!r.offer?.includes(value))return false;
     r.picks.push(value);r.offer=null;
@@ -211,6 +213,11 @@ export function changeJourney(p,action,value,save,now){
       }else{
         r.offer=choices(state);
         result={cash,pay,earned:r.earned};
+        // Save the first explanation with the reward, never on a failed write.
+        if(cash>0&&p.showHints&&!p.journeyCashTaught){
+          changes.journeyCashTaught=true;
+          result.showCashTip=true;
+        }
       }
     }
   }else{
@@ -221,9 +228,9 @@ export function changeJourney(p,action,value,save,now){
     else if(node.kind==='shop'||node.kind==='cave'){
       const shop=node.kind==='shop';
       if(action==='rest'){
-        if(shop&&(!r.cash||r.life>=1))return false;
-        const heal=shop?.6:.32;
-        if(shop)r.cash--;
+        if(shop&&(r.cash<shopPotion.cost||r.life>=1))return false;
+        const heal=shop?shopPotion.heal:.32;
+        if(shop)r.cash-=shopPotion.cost;
         r.life=Math.min(1,r.life+heal);
         finishNode(value);
       }else if(action==='study'){

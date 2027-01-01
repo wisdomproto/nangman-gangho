@@ -6,6 +6,7 @@ import {fresh,restore,save} from './progress.js';
 import {resetPeriods} from './economy.js';
 import {experienceStep,journeyModes} from './chapter-unlocks.js';
 import {battleReport,readHistory} from './tactics.js';
+import {journeyMenu} from './journey-ui.js';
 import {changeJourney,journeyWeek,journeyOpen,choices,readJourney,mapFor,expedition,orePrize,scrolls,tripTotal,legendaryChoices} from './journey.js';
 
 const ok=()=>true;
@@ -55,6 +56,92 @@ function choose(p){
   assert.equal(act(p,'pick',r.picks[0]),false);
   assert.ok(act(p,'pick',r.offer[0]));
 }
+
+function tripUI(p,commit=ok){
+  let html;
+  const ui=journeyMenu({p,save:commit,show:(_,title,body)=>{html=body},content:{querySelector:()=>null},
+    say(){},sound(){},refresh(){},rewardCards:()=>''});
+  return {...ui,get html(){return html}};
+}
+test('First cash and first merchant explain spending separately, survive reload and never spend for the player',()=>{
+  const previous=globalThis.localStorage;
+  let data;
+  globalThis.localStorage={getItem:()=>data,setItem:(_,v)=>data=v};
+  try{
+    const p=player(),ui=tripUI(p,save);
+    ui.finish(embark(p),true,1,'',10);
+    assert.match(ui.html,/엽전 \+2/);
+    assert.match(ui.html,/cashLesson[\s\S]*3개[\s\S]*35%/);
+    assert.ok(restore().journeyCashTaught);
+    choose(p);
+    const shop='path-'+index(p,'shop');
+    ui.command('path-'+index(p,'cave'));
+    assert.doesNotMatch(ui.html,/shopIntro/);
+    assert.ok(!p.journeyShopTaught);
+    const before=structuredClone(p.journey);
+    ui.command(shop);
+    assert.match(ui.html,/shopIntro/);
+    assert.match(ui.html,/엽전 1개 부족/);
+    assert.match(ui.html,/체력이 가득 찼어요/);
+    assert.match(ui.html,/비밀 동굴 보기/);
+    for(const op of ['study','rest'])assert.ok(ui.html.includes('data-do="journey:'+op+'" disabled'));
+    const loaded=restore(),next=tripUI(loaded);
+    assert.deepEqual(loaded.journey,before);
+    next.command(shop);
+    assert.doesNotMatch(next.html,/shopIntro/);
+    next.command('path-'+index(loaded,'cave'));
+    next.command('rest');
+    next.finish(embark(loaded),true,.4,'',10);
+    assert.doesNotMatch(next.html,/cashLesson/);
+  }finally{globalThis.localStorage=previous}
+});
+test('Merchant shows the actual healing and study cost, including the more expensive second stop',()=>{
+  for(const op of ['rest','study']){
+    const p=player(),ui=tripUI(p);
+    ui.finish(embark(p,'duel'),true,.21,'',10);
+    choose(p);
+    const coins=p.coins;
+    ui.command('path-'+index(p,'shop'));
+    assert.match(ui.html,/체력 33% → 93%/);
+    assert.match(ui.html,/비급 구매[\s\S]*엽전 3개/);
+    ui.command(op);
+    assert.equal(p.coins,coins);
+    assert.equal(p.journey.run.cash,op==='rest'?2:0);
+    if(op==='study')choose(p);
+    else assert.ok(Math.abs(p.journey.run.life-.93)<1e-6);
+    for(let i=0;i<2;i++){victory(p,embark(p));choose(p)}
+    ui.command('path-'+index(p,'shop'));
+    assert.doesNotMatch(ui.html,/shopIntro/);
+    assert.match(ui.html,/비급 구매[\s\S]*엽전 5개/);
+    if(op==='study')assert.match(ui.html,/엽전 1개 부족/);
+  }
+});
+test('Disabled guidance, defeat and failed writes never mark a journey tip as seen',()=>{
+  const p=player();
+  tripUI(p).finish(embark(p),false,0,'',10);
+  assert.ok(!p.journeyCashTaught);
+  assert.ok(act(p,'start',{art:0,mode:0}));
+  let writable=false;
+  const ui=tripUI(p,()=>writable);
+  ui.finish(embark(p),true,.45,'',10);
+  assert.ok(!p.journeyCashTaught);
+  writable=true;
+  ui.command('retry');
+  assert.match(ui.html,/cashLesson/);
+  choose(p);
+  writable=false;
+  const shop='path-'+index(p,'shop');
+  ui.command(shop);
+  assert.ok(!p.journeyShopTaught);
+  const q=player(),quiet=tripUI(q);
+  q.showHints=false;
+  quiet.finish(embark(q),true,.45,'',10);
+  assert.doesNotMatch(quiet.html,/cashLesson/);
+  choose(q);
+  quiet.command('path-'+index(q,'shop'));
+  assert.doesNotMatch(quiet.html,/shopIntro/);
+  assert.ok(!q.journeyCashTaught&&!q.journeyShopTaught);
+});
 
 test('Asura leaves room to heal after the last duel and still has the strongest final battle',()=>{
   const routes=[0,1,2].map(mode=>{

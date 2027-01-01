@@ -150,8 +150,11 @@ export const grades=['일반','고급','희귀','영웅','전설','신화'];
 
 export const gearGrade=id=>isRelic(id)?grades.length-1:id%grades.length;
 export const mythicFusionLevel=140;
+export const rareFusionLevel=15;
+// Gate the result, including items made earlier in the same batch.
+export const fusionLevel=grade=>grade===grades.length-1?mythicFusionLevel:grade>=2?rareFusionLevel:1;
 export const canFuse=(id,count,level)=>count>=3&&gearGrade(id)<grades.length-1&&
-  (gearGrade(id)!==grades.length-2||level>=mythicFusionLevel);
+  level>=fusionLevel(gearGrade(id)+1);
 export const gearSeries=id=>relicSeries(id)??Math.floor(id/grades.length);
 export const gearLine=id=>gearSeries(id)%3;
 export const variantOffset=3*grades.length;

@@ -45,7 +45,7 @@ export function forgeDisplay(p,i){
 export const gearOrder=gear[0].map((_,id)=>id).sort((a,b)=>gearGrade(a)-gearGrade(b));
 const equipmentOrder=gearOrder.concat(relics.map((_,i)=>i+firstRelic));
 export const inventoryOrder=p=>accessible(p,'hunt')?equipmentOrder:gearOrder;
-export {canFuse,mythicFusionLevel} from './codex.js';
+export {canFuse,fusionLevel,rareFusionLevel,mythicFusionLevel} from './codex.js';
 export const saveKey='gangho-journey-v1';
 const empty=n=>Array(n).fill(0);
 const bagRow=()=>[1,...empty(gear[0].length-1)];
@@ -507,12 +507,16 @@ export function applyBossPlan(p,preview){
 export function fusionPlan(p){
   const bag=p.bag.map(items=>items.slice());
   const steps=[];
-  let count=0;
+  let count=0,blockedGrade=null;
   for(const [slot,arr] of bag.entries()){
     for(let i=0;i<arr.length-1;i++){
       if(arr[i]<3)continue;
       const available=arr[i]-Number(reserved(p,slot,i));
-      if(!canFuse(i,available,p.level))continue;
+      if(!canFuse(i,available,p.level)){
+        const target=gearGrade(i)+1;
+        if(available>=3&&target<(blockedGrade??grades.length))blockedGrade=target;
+        continue;
+      }
       const n=Math.floor(available/3);
       // A batch may use output of a previous step together with existing copies.
       steps.push({slot,id:i,n,fromPrevious:arr[i]-p.bag[slot][i]});
@@ -526,7 +530,7 @@ export function fusionPlan(p){
     const id=source+1,qty=bag[slot][id]-p.bag[slot][id];
     if(qty>0)list.push({slot,id,qty,grade:gearGrade(id),equipped:id===wear[slot],first:!p.bag[slot][id]});
   }
-  return {bag,count,wear,steps,list};
+  return {bag,count,wear,steps,list,blockedGrade};
 }
 export function combine(p,{bag,wear,count}=fusionPlan(p)){
   if(count){learned(p,'fusion');p.bag=bag;p.wear=wear;storeObsoleteDrop(p);save(p)}
@@ -602,7 +606,7 @@ export function drawProgress(p){
 // One ticket = 0.001%. The study counter never changes the equipment roll.
 const tickets=100000;
 const drawWeights=[
-  [89000,10000,1000,   0,  0, 0],
+  [89800,10000, 200,   0,  0, 0],
   [86500,12000,1500,   0,  0, 0],
   [83900,14000,2000, 100,  0, 0],
   [81250,16000,2500, 250,  0, 0],

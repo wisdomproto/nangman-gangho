@@ -39,7 +39,7 @@
 #view.portrait.menuOpen #panel:is([data-school],[data-pane=jobs]){
   background:var(--rice);box-shadow:0 -3px #421c1b,0 -5px #ffd881,0 -7px #612b1b,0 -12px 38px #2c0b234d
 }
-#view.portrait.menuOpen #panel[data-page=char]:has(.trainGrid:not(.essentials)){
+#view.portrait.menuOpen #panel[data-page=char]:has(.trainGrid){
   max-height:calc(100% - 132px)
 }
 #view #panel[data-framed],#view .popupBody,#view .townShade .chamber{

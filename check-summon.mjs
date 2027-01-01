@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {drawCost,claim,listJobs,record} from './economy.js';
-import {gear,gearBonus,forgeIndex,combine,learn,reward,fresh,save,restore,resetProgress,draw,drawLevel,drawProgress,maxDrawLevel,levelXP,levelUp,stats,
+import {gear,gearBonus,forgeIndex,combine,fusionPlan,learn,reward,fresh,save,restore,resetProgress,draw,drawLevel,drawProgress,maxDrawLevel,levelXP,levelUp,stats,
   menuAlerts,canDraw,studyOrder,requirements,rollGrade,drawOdds,gradeOpensAt,createAutoSummon,resolveDraw,compareDraw,setDrawPreference} from './progress.js';
 
 test('all 144 drops, shared weapon upgrades, old inventories and matching materials',t=>{
@@ -76,11 +76,38 @@ test('all 100,000 tickets at every tier match the displayed rates and exclude lo
     assert.deepEqual(counts,counts.map((_,g)=>Math.round(drawOdds(level,g)*100000)));
     assert.equal(counts.findLastIndex(Boolean),tiers[level-1]);
     assert.equal(counts.findIndex(Boolean),0);
-    if(level===1)assert.deepEqual(counts,[89000,10000,1000,0,0,0]);
+    if(level===1)assert.deepEqual(counts,[89800,10000,200,0,0,0]);
     if(level===5)assert.equal(counts[4],50);
     if(level===8)assert.equal(counts[5],5);
     if(level===10)assert.equal(counts[5],50);
   }
+});
+
+test('Lv.15 opens rare fusion without consuming blocked copies in a batch',()=>{
+  for(let slot=0;slot<4;slot++)for(let i=0;i<36;i+=6){
+    const p=fresh();p.level=14;p.bag[slot][i]=9;
+    assert.equal(combine(p),3);
+    assert.deepEqual(p.bag[slot].slice(i,i+3),[0,3,0]);
+    assert.equal(fusionPlan(p).blockedGrade,2);
+    assert.equal(combine(p),0);
+    p.level=15;
+    assert.equal(fusionPlan(p).blockedGrade,null);
+    assert.equal(combine(p),1);
+    assert.deepEqual(p.bag[slot].slice(i,i+3),[0,0,1]);
+  }
+  const p=fresh();p.level=7;
+  assert.equal(drawOdds(drawLevel(p),2),.002);
+  for(p.level=1;p.level<=9;p.level++){
+    assert.equal(drawOdds(drawLevel(p),2),.002);
+    assert.equal(rollGrade(drawLevel(p),.99799),1);
+    assert.equal(rollGrade(drawLevel(p),.998),2);
+  }
+  p.level=7;
+  p.bag[0][2]=3;
+  assert.equal(combine(p),0);assert.equal(p.bag[0][2],3);
+  p.level=10;
+  assert.equal(drawOdds(drawLevel(p),2),.015);
+  p.level=15;assert.equal(combine(p),1);
 });
 
 test('highest roll respects the hero level even on the tenth roll',t=>{

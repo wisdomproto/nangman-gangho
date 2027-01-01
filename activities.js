@@ -1,7 +1,7 @@
 import {orderSections as section,inlineClaim,detailClaim,showDungeon,trainingTarget} from './guidance.js';
 import {optionFee,optionGrade} from './option-rules.js';
 import {village} from './village.js';
-import {archiveRun,awardManual,campaignGate,trainingCost,resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claimCount,claim,claimGuidedOrder,claimAll,offers,available,rewardTicket,trials,dungeon,complete,dailyKeys} from './economy.js';
+import {archiveRun,awardManual,campaignGate,trainingCost,resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claimCount,claim,claimGuidedOrder,claimAll,offers,available,rewardTicket,trials,dungeon,complete,dailyKeys,readyXPQuest} from './economy.js';
 import {save,titles,canCollect,levelXP,fee,forgeIndex,forgeFee,nextLesson,huntRoom,huntTarget,
   forgeNames,forgeOdds,forgeState,growthCap,growthBonus,growthNames,growthRate,growthState,powerNames,rankedArts,assigned,requirements,drawProgress} from './progress.js';
 import {books,grades,artGrade,activeDeck,huntLevel,nextHuntRaise,seekerId} from './codex.js';
@@ -603,7 +603,7 @@ export const forgeTarget=(p,job)=>!job?.lesson&&job?.slot!=null?job.slot:forgeIn
 export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,walked=false,summoning=false}={}){
   if(job.unlock||!p.showHints||(!requested&&!firstMission(p,job)))return '';
   // Keep the stop button usable and let an unattended run keep drawing.
-  if(!modal&&summoning)return '';
+  if(!modal&&summoning&&!requested)return '';
   const {event,goal,count,slot}=job,home=section[event];
   const done=count>=goal,trial=Object.hasOwn(trials,event);
   if(done&&detailClaim(p,job,modal,detail))return '#claimDetail';
@@ -613,11 +613,14 @@ export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,w
       if(event==='bossTest'&&modal==='sparring')return '#close';
     }else{
       if(event==='companion'&&modal==='gear')return command('allySet');
+      if(event==='fusion'&&modal==='gear'&&!detail)return command('merge');
       if(event==='fusion'&&detail==='merge')return command('combine');
+      if(event==='archiveBook'&&modal==='dungeons')return '[data-do="trial:archive"].go';
       if(event==='archiveBook'&&modal==='trialInfo')return '[data-do^="archiveFight:"]';
       if(event==='pairGear'&&detail==='pairGear')return '[data-menu="keepPairGear"].green,[data-menu="applyPairGear"].green';
       if(event==='reroll'&&modal==='character')return command(branch==='2'?'roll':'char:2');
       if(event==='protect'&&modal==='character')return command(branch==='2'?'lock:'+job.line:'char:2');
+      if(event==='bossTest'&&modal==='book')return '#openHall';
       if(event==='bossTest'&&modal==='sparring')return '[data-hall="boss"]';
     }
   }
@@ -629,6 +632,11 @@ export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,w
     return inlineClaim(p,job,modal)?'#settle':'#close';
   }
   if(event==='seal'){
+    if(!modal&&requested){
+      if(job.route==='sealDungeon')return nav('world');
+      if(job.route==='daily')return nav('jobs');
+      if(job.route==='char')return nav('character');
+    }
     if(modal==='dungeons'&&job.route==='sealDungeon')return '[data-do="'+(job.sweep?'sweep:':'trial:')+job.kind+'"]';
     if((modal==='jobs'||modal==='dungeons')&&job.route==='daily')return '[data-do="claim:daily:'+job.daily+'"]';
     if(modal==='character'&&job.route==='char')return command(branch==='0'?'train:'+slot:'char:0');
@@ -641,15 +649,18 @@ export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,w
     return modal==='hunt'?'#takeHunt':modal===home&&!detail?'#levelSource':'';
   }
   if(event==='level'&&modal==='jobs'&&requested)return '[data-do^="claimAll:"]';
+  if(event==='level'&&requested&&!modal&&p.xp<levelXP(p)&&readyXPQuest(p))return nav('jobs');
   if(event==='kill'||(event==='level'&&p.xp<levelXP(p)))return !modal&&!p.auto?'#auto':'';
-  if(event==='stage')return !modal&&!p.challengeTaught?'#challenge':'';
+  if(event==='stage')return !modal&&(requested||!p.challengeTaught)?'#challenge':'';
   if(trial){
     if(modal==='world')return '[data-do="dungeons"]';
     if(modal==='dungeons')return '[data-do="'+(job.sweep?'sweep:':'trial:')+event+'"]';
   }
   if(trainingTarget(job)>=0&&p.coins<fee(p,slot)){
     if(!chestGold(p)){
-      if(!requested||!showDungeon(p,'gold'))return '';
+      if(!requested)return '';
+      if(!modal)return nav(home);
+      if(!showDungeon(p,'gold'))return '';
       if(modal==='dungeons')return '[data-do="trial:gold"]';
       return modal===home&&!detail&&branch==='0'?'#goldRoute':'';
     }
@@ -663,15 +674,23 @@ export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,w
   if(job.towerSwap&&modal==='book'&&!detail){
     return command(job.preset===p.preset?'detail:'+job.art:'preset:'+job.preset);
   }
+  if(modal==='book'&&!detail){
+    if(event==='pair')return '.pairOpen';
+    if(event==='slotArt'||event==='artLevel')return command('detail:'+job.art);
+    if(event==='mastery'){
+      const id=rankedArts(p).find(i=>requirements(p,i).ready);
+      return id===undefined?'':command('detail:'+id);
+    }
+  }
   if(event==='loadout'&&modal==='book'&&!detail){
     const id=rankedArts(p).find(i=>!assigned(p,i));
     return id===undefined?'':command('equip:'+id);
   }
-  if(event==='forge'&&!forgeState(p).ready&&p.ore<forgeFee(p,forgeTarget(p,job)))return '';
+  if(event==='forge'&&!forgeState(p).ready&&p.ore<forgeFee(p,forgeTarget(p,job))&&!requested)return '';
   // Guide the player to a free lesson, including newly unlocked starter arts.
   if(event==='arts'){
-    const id=nextLesson(p,true);
-    if(id===undefined)return '';
+    const id=nextLesson(p,true)??(requested?nextLesson(p):undefined);
+    if(id===undefined)return requested&&!modal?nav(home):'';
     if(modal===home&&!detail)return command('detail:'+id);
     if(modal===home&&detail==='art')return command('learnNow:'+id);
   }
@@ -717,6 +736,13 @@ export function guideCopy(p,job,key){
   const {event,count,goal}=job;
   const [action,arg]=key.split(':'),i=Number(arg);
   if(job.discovery){
+    if(event==='companion'&&action==='gear')return ['장비 → 동료','장비를 열고 동료 탭을 찾아봐요.'];
+    if(action==='eqpage')return ['동료 탭','동료를 골라 함께 사냥할 수 있어요.'];
+    if(action==='ally')return ['부엉이 선택','부엉이의 무공과 동행 효과를 확인해요.'];
+    if(event==='fusion'&&action==='gear')return ['장비 → 합성','같은 장비 3개를 모았어요.\n장비 아래쪽의 합성을 눌러 보세요.'];
+    if(action==='merge')return ['장비 합성','어떤 장비를 얻을지 먼저 확인해요.'];
+    if(event==='archiveBook'&&(action==='world'||action==='dungeons'))return ['강호 → 장경각','장경각에서 원하는 무공의 비급을 얻어요.'];
+    if(event==='bossTest'&&(action==='book'||action==='openHall'))return ['무공 → 수련장','수련장에서 편성별로 피해량을 비교해요.'];
     if(action==='allySet')return ['부엉이와 동행','다음 무공을 더 빨리 써요.\n장비 → 동료에서 언제든 바꿀 수 있어요.'];
     if(action==='combine')return ['같은 장비 3개로 합성','모은 장비를 한 등급 올려요.\n합성 목록과 착용 변화를 확인하세요.'];
     if(action==='archiveFight')return ['장경각 첫 도전','금빛 비급을 1번부터 순서대로 누르고\n수호령을 처치하세요.'];
@@ -729,7 +755,7 @@ export function guideCopy(p,job,key){
   }
   const part=forgeTarget(p,job);
   const stat=powerNames[job.slot??0];
-  const trial=trials[event];
+  const trial=trials[event==='seal'?job.kind:event];
   const tower=job.practice&&p.activities.journey?.goal===91;
   const lastTower=job.towerFloor===19;
   if(job.fundTraining){
@@ -899,7 +925,9 @@ export function guideCopy(p,job,key){
     case 'autoDraw':return ['자동 소환','장비마다 소환석 '+fmt(drawCost)+'개를 써요.\n전장에서 소환 중지를 눌러 멈춰요.'];
     case 'character':
       if(event==='level')return ['레벨을 올릴 시간이에요','적을 잡으면 경험치가 바로 쌓여요.\n캐릭터에서 직접 레벨을 올려요.'];
-      if(event==='points')return ['성장 포인트가 생겼어요','레벨을 올릴 때마다 성장 포인트를 받아요.\n캐릭터에서 능력치를 키워 봐요.'];
+      if(event==='points')return ['캐릭터 → 성장','아래 캐릭터를 눌러요.\n성장 탭에서 포인트를 써요.'];
+      if(event==='career')return ['캐릭터 → 전직','전직 탭에서 사부에게 도전해요.'];
+      if(['realm','reroll','protect'].includes(event))return ['캐릭터 → 돌파','돌파 탭에서 경지와 옵션을 확인해요.'];
       return [stat+' 수련','캐릭터에서 금화를 쓰면\n'+stat+'을 높일 수 있어요.'];
     case 'levelUp':{
       if(lastTower)return ['연무탑 19층 준비 · Lv.160','감각과 내력에 쓸 점수를 모아요.\n다음 레벨에 필요한 경험치 '+fmt(levelXP(p))];
@@ -916,9 +944,12 @@ export function guideCopy(p,job,key){
         job.practice&&goal===47?'Lv.47부터 태극검법을 배울 수 있어요.':'레벨을 올리면 성장 포인트를 받아요.';
       return ['레벨업   Lv.'+p.level+' → Lv.'+(p.level+1),reason+'\n경험치 '+fmt(levelXP(p))+' 소모  ·  성장 포인트 +1'];
     }
+    case 'jobs':return event==='seal'?['임무 → 일일','일일 임무 보상을 받아 강호패를 모아요.']:['임무 보상 받기','완료한 임무에서 레벨업에 필요한\n경험치를 받을 수 있어요.'];
     case 'claimAll':return ['경험치 받기','완료한 임무의 보상을 모아 받아요.\n경험치는 레벨업에 쓸 수 있어요.'];
     case 'char':return event==='level'?['수련 탭','수련 탭에서 모은 경험치로\n레벨을 올릴 수 있어요.']
-      :i===1?['성장 탭','여기서 성장 포인트를 투자해요.\n이번엔 힘을 키워 볼까요?']
+      :i===1?['성장 탭','여기서 성장 포인트를 써요.\n올릴 능력치를 선택해 보세요.']
+      :i===2?['돌파 탭','여기서 경지를 올리고 돌파 옵션을 관리해요.']
+      :i===3?['전직 탭','여기서 직업을 선택하고 시험에 도전해요.']
       :['수련 탭','여기에서 금화로 '+stat+'을 높여요.'];
     case 'train':{
       if(job.slot===i&&(job.retryGate||job.towerLesson||job.finalBoss||goal-count>1&&!firstMission(p,job))){
@@ -952,11 +983,16 @@ export function guideCopy(p,job,key){
     }
     case 'advanceGrowth':return ['성장 승급','육각형을 다 채웠어요. 무료로 승급하면\n성장 포인트를 더 투자할 수 있어요.'];
     case 'challenge':return ['관문 돌파 · 제한 시간 '+timeLimit+'초','적을 모두 잡으면 다음 관문이 열려요.\n관문에서는 경험치를 바로 얻어요.'];
-    case 'gear':return event==='forge'&&part!==0?
+    case 'gear':
+      if(event==='wear')return ['장비 → 자동 장착','장비에서 추천 장비를 한 번에 장착해요.'];
+      if(event==='bossSet'||event==='pairGear')return ['장비 → 세트 비교','지령에서 추천하는 세트를 살펴보세요.'];
+      if(event==='towerWeapon')return ['장비 → 무기 비교','연무탑 도전에 쓸 무기를 비교해요.'];
+      return event==='forge'&&part!==0?
       [forgeNames[part]+' 강화','장비에서 '+forgeNames[part]+' 강화 단계를 올려요.']:
       ['무기 강화','관문에서 얻은 강화석으로\n무기의 공격력을 높여 봐요.'];
     case 'best':return ['자동 장착','추천 장비를 한꺼번에 장착해요.\n기존 장비는 가방에 남아요.'];
-    case 'forge':case 'forgeSlot':return [forgeNames[part]+' 강화','지령에 표시된 종류를 골라요.\n같은 종류로 바꿔도 강화는 유지돼요.'];
+    case 'forge':return [forgeNames[part]+' 강화','강화를 누르고 '+forgeNames[part]+' 아이콘을 골라요.'];
+    case 'forgeSlot':return [forgeNames[part]+' 선택','같은 종류의 장비로 바꿔도\n강화 단계는 유지돼요.'];
     case 'strike':{
       const cost='강화석 '+forgeFee(p,part)+'개';
       if(job.retryGate){
@@ -976,7 +1012,12 @@ export function guideCopy(p,job,key){
         cost+'를 써요.\n이번 강화 성공 확률은 '+forgeOdds(p,part)+'%예요.'];
     }
     case 'breakForge':return ['장비 강화 돌파','재료 없이 돌파할 수 있어요.\n모든 부위의 강화 한도가 올라요.'];
-    case 'book':return event==='loadout'?['무공 편성','방금 배운 무공을 빈칸에 넣으면\n전투에서 쓸 수 있어요.']:
+    case 'links':return ['무공 조합','편성 옆에서 조합할 무공을 확인해요.'];
+    case 'book':
+      if(event==='pair'||event==='bossPair')return ['무공 → 조합','무공을 열고 두 무공을 하나로 합쳐 봐요.'];
+      if(event==='slotArt')return ['무공 → 장착',books[job.art].name+'을 선택해 편성에 넣어요.'];
+      if(event==='mastery'||event==='artLevel')return ['무공 → 강화','무공을 선택하고 필요한 비급을 확인해요.'];
+      return event==='loadout'?['무공 편성','방금 배운 무공을 빈칸에 넣으면\n전투에서 쓸 수 있어요.']:
       ['새 무공을 배워요','레벨과 장비 등 조건을 갖추면\n여기서 새 무공을 익힐 수 있어요.'];
     case 'put':{
       const id=activeDeck(p)[Number(key.split(':')[2])];
@@ -1043,7 +1084,7 @@ export function createOnboarding(view,p,state,stopInput){
   const dismiss=hand.querySelector('#guideDismiss'),chest=view.querySelector('#huntChest');
   const speech=hand.querySelector('#guideSpeech'),title=speech.querySelector('strong'),copy=speech.querySelector('p');
   const field=view.querySelector('#battle'),cap=view.querySelector('#huntCap'),gate=view.querySelector('#guideGate');
-  let pending=false,last='',target=null,walked=0,requested=0,capRequested=false,chestTip=false;
+  let pending=false,last='',target=null,walked=0,requested=0,enteredMenu=false,capRequested=false,chestTip=false;
   const stop=()=>{
     target?.removeAttribute('aria-describedby');
     if(target===cap){
@@ -1059,9 +1100,16 @@ export function createOnboarding(view,p,state,stopInput){
   };
   // Returning players opt in for one order by tapping it. Do not replay the
   // mandatory tutorial, or block other actions while showing a reminder.
-  function request(job){
-    requested=p.showHints&&(!firstMission(p,job)||state().summoning)?job.n:0;
+  function request(job,fromField=false){
+    const {modal,summoning}=state();
+    requested=p.showHints&&(fromField||!firstMission(p,job)||summoning)?job.n:0;
+    enteredMenu=!!modal;
     schedule();
+    if(!requested||!fromField)return false;
+    // Never navigate on the player's behalf when a real entry point exists.
+    const selector=firstStep(p,job,'','','0',{requested:true,summoning});
+    const entry=selector&&view.querySelector(selector);
+    return !!entry&&!entry.disabled&&!entry.closest('[hidden],[inert]')&&entry.getClientRects().length>0;
   }
   // Keep the real button's click handler as the only place that spends,
   // awards or navigates. A tap on the painted glove forwards a single click.
@@ -1165,7 +1213,8 @@ export function createOnboarding(view,p,state,stopInput){
     if(!active||(!p.showHints&&!capRequested)){requested=0;hint.hidden=true;stop();return}
     const job=mainJob(p),dialog=view.querySelector('.itemVeil');
     const guideFinish=job.discovery||job.fundTraining||job.retryGate||job.towerLesson||job.finalBoss||job.attribute!=null||job.promotion||job.towerFloor===17||job.towerFloor===19||(job.practice&&[90,91].includes(p.activities.journey?.goal));
-    if(!modal||requested!==job.n||(job.count>=job.goal&&!guideFinish))requested=0;
+    if((!modal&&enteredMenu)||requested!==job.n||(job.count>=job.goal&&!guideFinish))requested=0;
+    if(requested&&modal)enteredMenu=true;
     const waiting=p.showHints&&job.event==='level'&&job.count<job.goal&&p.xp<levelXP(p)&&route.hidden;
     hint.hidden=!waiting;
     if(waiting)hint.textContent=levelHint(p,firstMission(p,job));
@@ -1178,9 +1227,22 @@ export function createOnboarding(view,p,state,stopInput){
     }
     const root=dialog||view;
     let el=selector&&root.querySelector(selector);
+    // The hall replaces its loading row asynchronously after the simulations.
+    if(modal==='sparring'&&job.event==='bossTest'&&selector&&!el){
+      const hall=root.querySelector('.trainingHall');
+      if(hall)observer.observe(hall,{childList:true});
+    }
     if(selector==='#settle'&&el?.hidden)el=view.querySelector('#close');
-    if(modal==='dungeons'&&!el&&selector&&Object.hasOwn(trials,job.event))
-      el=root.querySelector('[data-do="dungeons:'+job.event+'"]');
+    if(modal==='dungeons'&&!el&&selector){
+      const kind=job.event==='seal'?job.kind:job.event==='archiveBook'?'archive':job.event;
+      el=root.querySelector('[data-do="dungeons:'+kind+'"]');
+    }
+    if(selector===command('allySet')){
+      const owl=root.querySelector(command('ally:2'));
+      if(!owl)el=root.querySelector(command('eqpage:1'));
+      else if(owl.getAttribute('aria-pressed')!=='true')el=owl;
+    }
+    if(!el&&selector?.startsWith('[data-menu="forge:'))el=root.querySelector('[data-menu^="forge:"]');
     if(job.event==='pair'&&dialog?.dataset.detail==='pairPick'&&el?.disabled){
       const index=pairs.findIndex(q=>q.id===job.art);
       const suggestion=pairSpareSlots(p,pairs[index]).find(n=>
@@ -1279,5 +1341,5 @@ export function createOnboarding(view,p,state,stopInput){
       schedule();
     }
   }
-  return {schedule,sync,request,get busy(){return !!target&&target!==cap}};
+  return {schedule,sync,request,get guided(){return requested},get busy(){return !!target&&target!==cap}};
 }

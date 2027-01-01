@@ -103,7 +103,7 @@ const inside=({x,y})=>x>=bounds.x&&x<=bounds.r&&y>=bounds.y&&y<=bounds.b;
   memory.delete(saveKey);
 }
 {
-  const p=fresh();p.bag[0][0]=9;
+  const p=fresh();p.level=15;p.bag[0][0]=9;
   const before=structuredClone(p),plan=fusionPlan(p);
   assert.deepEqual(p,before);
   assert.deepEqual(plan.steps,[{slot:0,id:0,n:3,fromPrevious:0},{slot:0,id:1,n:1,fromPrevious:3}]);
@@ -375,7 +375,7 @@ assert.ok(new Battle(second).mobs[0].max>new Battle(fresh()).mobs[0].max);
   memory.delete(saveKey);
 }
 const gear=fresh();
-gear.bag[0][0]=9;
+gear.level=15;gear.bag[0][0]=9;
 assert.equal(combine(gear),4);
 assert.equal(gear.wear[0],2);
 assert.ok(stats(gear).attack>stats(fresh()).attack);

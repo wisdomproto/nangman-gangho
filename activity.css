@@ -1187,6 +1187,7 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
  right:max(0px,calc(var(--drawRight) + 81px - var(--side) - var(--gem)*.5));
  height:91px;display:grid;grid-template:100% / var(--side) var(--gem) var(--side);align-items:end;pointer-events:none}
 #summonTools button{pointer-events:auto}
+#view.portrait #summonTools{right:auto;left:calc(186px - var(--side) - var(--gem)*.5)}
 #summonLevel,#summonSettings{isolation:isolate;position:relative;height:var(--control,58px);display:flex;
  flex-direction:column;align-items:center;justify-content:center;color:#fff3c2;text-shadow:0 2px #231735}
 #summonLevel:before,#summonSettings:before{content:'';position:absolute;z-index:-1;width:39px;height:39px;border-radius:50%;
@@ -1226,7 +1227,7 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 #adRewards .boostLive i{box-shadow:0 0 0 2px #096555,0 0 0 4px #a2ffcf,0 3px 0 4px #276658}
 #adRewards :is(.boostLive,.spent) .adClip{display:none}
 @media(prefers-reduced-motion:no-preference){
- #summonLevel.raised{animation:drawRank .65s 2 ease-in-out}
+ #summonLevel.raised{transform-origin:right center;animation:drawRank .65s 2 ease-in-out}
  @keyframes drawRank{50%{scale:1.1;filter:brightness(1.45) drop-shadow(0 0 8px #ffdb4b)}}
 }
 #shop{position:relative;align-self:end;height:100%;width:100%;min-width:0;border-radius:45px 45px 16px 16px;
@@ -1255,6 +1256,7 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 #drawBurst{position:absolute;right:calc(var(--drawRight) + 133px);bottom:calc(var(--drawBottom) + 77px);display:flex;
  flex-direction:row-reverse;pointer-events:none;--step:52px}
 #drawBurst:has(:nth-child(5)){--step:36px}
+#view.portrait #drawBurst{right:auto;left:calc(238px - var(--step)*.5);flex-direction:row;--fly-direction:-1}
 .flyingGear{width:var(--step);display:grid;justify-items:center;animation:drawFly .64s var(--delay) ease-out both}
 .flyingGear .glyph{width:calc(var(--step) - 5px);height:calc(var(--step) - 5px);border-width:3px;border-radius:10px;
  box-shadow:0 0 0 2px #4f2822,0 0 13px var(--rim)}
@@ -1262,7 +1264,7 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 @keyframes summonSpin{to{rotate:1turn}}
 @keyframes summonFlash{0%,100%{scale:.92}22%{scale:1.12;filter:brightness(1.65) drop-shadow(0 0 9px #bbffff)}}
 @keyframes drawFly{
- 0%{opacity:0;transform:translate(calc(68px + var(--order) * var(--step)),30px) scale(.3) rotate(20deg)}
+ 0%{opacity:0;transform:translate(calc(var(--fly-direction,1) * (68px + var(--order) * var(--step))),30px) scale(.3) rotate(20deg)}
  27%{opacity:1;transform:translateY(-32px) scale(1.08);filter:brightness(1.36)}
  56%{opacity:1;transform:translateY(-39px)}
  100%{opacity:0;transform:translateY(-69px) scale(.86)}
@@ -1576,8 +1578,8 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 #view.portrait #guide .drop{width:20px;height:20px}
 #view.portrait #taskHint{font-size:15px;word-break:keep-all;overflow-wrap:anywhere}
 #view.portrait #xpRoute{font-size:16px}
-#view.portrait:not(.onRoad) #auto{bottom:79px;left:13px}
-#view.portrait:not(.onRoad) #dash{bottom:79px;left:94px}
+#view.portrait:not(.onRoad) #auto{position:absolute;bottom:79px;left:13px;right:auto}
+#view.portrait:not(.onRoad) #dash{bottom:79px;left:auto;right:16px;width:70px;height:70px}
 #view.portrait :is(#auto,#dash){min-width:var(--control);min-height:var(--control)}
 #view.portrait:not(.onRoad) #skills .action:after{content:'';position:absolute;inset:-5px -3px}
 #view.portrait #roadControls :is(#leaveLane,#chain){min-height:var(--control)}
@@ -1676,8 +1678,8 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 #signature.vacant b{font-size:36px;color:#ffe6a3}
 #signature span{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);z-index:1;color:#ffed99;border-radius:18px;background:#572037;padding:2px 10px;border:2px solid #f8b765;font-size:16px;white-space:nowrap}
 #view.menuOpen #signature{display:none}
-#view.portrait:not(.onRoad) #signature{right:208px;bottom:293px}
-#view.portrait.onRoad #signature{right:14px;bottom:166px}
+#view.portrait:not(.onRoad) #signature{right:230px;bottom:299px}
+#view.portrait.onRoad #signature{left:14px;right:auto;bottom:193px}
 #view:not(.portrait) #signature{right:20px;bottom:195px}
 #view:not(.portrait).onRoad #signature{right:calc(50% - 272px);bottom:54px}
 
@@ -2396,17 +2398,10 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 #view.learning:not(.menuOpen)[data-lesson=gear] #nav [data-pane=gear],
 #view.learning:not(.menuOpen)[data-lesson=world] #nav [data-pane=world]{
  background:linear-gradient(#fff4ba,#ffc04c);box-shadow:inset 0 -6px #a95021,inset 0 4px #fff4c0}
-#view.learning.portrait:not(.onRoad):has(#summonTools[hidden]) #challenge{bottom:calc(var(--drawBottom) + 1px)}
 #view.learning.portrait:not(.onRoad,.menuOpen):has(#gifts[hidden]) #streak{top:177px}
-#view.learning:not(.onRoad) #skills{display:flex}
-#view.learning #skills .locked~.locked{display:none}
-#view.learning.onRoad #skills:not(:has(.action:nth-child(5):not(.locked))){display:flex}
-#view.learning.onRoad #skills .action.locked:nth-child(5){display:none}
 #view.learning #perks:has(#adRewards[hidden]){width:fit-content}
 #view.singleDeck #panel[data-page=armory] #gearStrategy,
 #view.singleDeck #panel[data-page=library]:not(:has(.bookOrder)) #openHall{display:none}
-#view.singleDeck .manuals:not(:has(.bookOrder)) .deckGrid:has(.slotWrap:nth-child(5) .locked) .slotWrap:nth-child(n+5){display:none}
-#view.singleDeck.portrait.menuOpen #panel[data-page=library]:has(.revealTools):not(:has(.bookOrder)):has(.deckGrid .slotWrap:nth-child(5) .locked){--height:608px}
 #view.singleDeck #panel[data-page=library]:has(.revealTools):not(:has(.bookOrder)) #heading{padding-inline:57px}
 #view :is(.unownedGear,.artNotes){margin:10px 0 5px}
 #view :is(.unownedGear,.artNotes) summary{padding:11px 16px;border:2px solid #da9e5e;border-radius:14px;background:#ffedc6;color:#773911;font-size:19px;cursor:pointer}
@@ -2417,15 +2412,11 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 #view .foot.otherGate>button{background:none;box-shadow:none;border:0;color:#723a1c;font-size:18px;min-height:45px;text-shadow:none;text-decoration:underline;text-underline-offset:4px}
 #view .dojo .revealTools{position:relative;display:block;width:100%;margin:12px auto 3px;min-height:48px;
  color:#76401c;background:#ffefcd;border:2px solid #dca366;border-radius:13px;font-size:19px;box-shadow:0 2px #dca366}
-#view .dojo .dojoTip{font-size:19px;text-align:center;color:#713515;margin:5px 0 12px}
-#view .trainGrid.essentials{min-height:0}
-#view.portrait.menuOpen #panel[data-page=char]:has(.trainGrid.essentials){--height:474px}
 #view .dojo .growthTabs .pickTab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 #view .growthTabs .pickTab small{font-size:15px;color:#ffdc9e}
 #view .growthTabs .pickTab[aria-pressed=true] small{color:#844019}
 .places .placeName small{font-size:16px;color:#ffdc89;border-left:1px solid #ffe9a877;padding-left:8px;margin-left:3px}
 .places .isLesson .placeName{background:linear-gradient(#13745a,#00443f);border-color:#fff3a5;box-shadow:0 0 0 2px #773911,0 4px #4f2516,0 0 18px #ffc843}
-#view.portrait.menuOpen #panel[data-page=char]:has(.trainGrid.essentials):has(.growthTabs){--height:555px}
 
 #view.menuOpen #panel[data-school] #settle{left:50%;top:4px;min-height:46px;
   font-size:20px;padding:5px 20px;background:linear-gradient(#128771,#005b50);color:#fff7cd}

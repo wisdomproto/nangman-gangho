@@ -21,8 +21,7 @@
 #view #dash :is(.pic,.shade,b){width:100%;height:100%;border-radius:50%}
 #view #dash .caption{bottom:-9px;font-size:16px}
 #view.portrait #actions{bottom:116px}
-#view.portrait:not(.onRoad) #auto{left:17px;bottom:72px}
-#view.portrait:not(.onRoad) #dash{position:absolute;left:91px;bottom:76px}
+#view.portrait:not(.onRoad) #dash{position:absolute}
 #view.portrait:not(.onRoad) #skills{gap:6px}
 #view:is(.menuOpen,.onRoad) :is(#summonTools,#challenge,#drawBurst),#view.onRoad :is(#openMap,#nav),
 #view:not(.onRoad) :is(#roadControls,#mission,#bossWarning,#countdown){display:none}
@@ -443,8 +442,8 @@
 #trance[data-state=ready] span{color:#ffe673;border-color:#ffee83}
 #trance[data-state=active] span{color:var(--qi)}
 #trance:is([data-state=ready],[data-state=active]){box-shadow:0 0 0 2px #ffe591,0 0 12px 4px var(--qi)}
-#view.portrait:not(.onRoad) #trance{left:calc(46% - 35px);bottom:199px}
-#view.portrait.onRoad #trance{left:14px;bottom:193px}
+#view.portrait:not(.onRoad) #trance{left:auto;right:109px;bottom:195px}
+#view.portrait.onRoad #trance{left:auto;right:14px;bottom:193px}
 #view.onRoad:not(.portrait) #trance{left:calc(50% - 272px);bottom:54px}
 #view.menuOpen #trance,#view.finishing #trance{display:none}
 @media (prefers-reduced-motion:no-preference){

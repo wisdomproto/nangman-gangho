@@ -15,6 +15,34 @@ const enter=(p,...args)=>{p.activities.journey=task(p,...args);return mainJob(p)
 const tap=(p,...args)=>firstStep(p,mainJob(p),...args,{requested:true});
 const settle=p=>claim(p,'main',0);
 
+test('a tapped repeat order teaches the field menu, tab and final action without spending',()=>{
+  const p=fresh();p.step=8;p.level=7;p.challengeTaught=true;p.insight=5;
+  p.activities.journey={...repeat,event:'points'};
+  const before=structuredClone(p);
+  assert.equal(firstStep(p,mainJob(p)),'');
+  assert.equal(tap(p,'','','0'),'#nav [data-pane="character"]');
+  assert.match(guideCopy(p,mainJob(p),'character')[0],/캐릭터 → 성장/);
+  assert.equal(tap(p,'character','','0'),'[data-menu="char:1"]');
+  assert.equal(tap(p,'character','','1'),'[data-menu^="point:"]');
+  assert.deepEqual(p,before);
+  for(const [event,pane,next] of [
+    ['realm','character','[data-menu="char:2"]'],['career','character','[data-menu="char:3"]'],
+    ['train','character','[data-menu="train:0"]'],['forge','gear','[data-menu="forge:0"]'],
+    ['artLevel','book','[data-menu="detail:12"]'],['pair','book','.pairOpen']
+  ]){
+    p.activities.journey={...repeat,event,art:12};
+    assert.equal(tap(p,'','','0'),'#nav [data-pane="'+pane+'"]');
+    assert.equal(tap(p,pane,'','0'),next);
+  }
+  p.activities.journey={...repeat,event:'stage',goal:9};
+  assert.equal(tap(p,'','','0'),'#challenge');
+  p.activities.journey={...repeat,event:'gold'};
+  assert.equal(tap(p,'','','0'),'#nav [data-pane="world"]');
+  assert.equal(tap(p,'dungeons','','0'),'[data-do="trial:gold"]');
+  p.showHints=false;
+  assert.equal(tap(p,'','','0'),'');
+});
+
 test('one chest tip at the first real payout, with no change to the outstanding order',t=>{
   const p=fresh(),now=Date.now();
   const target=huntTarget(p);
@@ -157,7 +185,11 @@ test('only spare copies allow the one-time batch lesson, which preserves the reg
   assert.equal(canCombine(p),false);
   assert.equal(task(p),repeat);
   p.bag[0][1]++;
+  assert.equal(canCombine(p),false);
+  assert.equal(task(p),repeat);
+  p.level=15;
   assert.equal(enter(p).event,'fusion');
+  assert.equal(tap(p,'gear','','0'),'[data-menu="merge"]');
   assert.equal(tap(p,'gear','merge','0'),'[data-menu="combine"]');
   assert.equal(combine(p),1);
   assert.equal(p.bag[0][1],1);
@@ -265,6 +297,7 @@ test('the hall makes a throwaway boss variant without splitting a linked art or 
   p.decks[0].splice(2,2,15,17);p.linkedArts[0]=[12];
   const job=enter(p);
   assert.equal(job.event,'bossTest');
+  assert.equal(tap(p,'book','','0'),'#openHall');
   assert.equal(tap(p,'sparring','','0'),'[data-hall="boss"]');
   const old=structuredClone(p),temp=structuredClone(p);
   const variant=prepareBossTest(temp,0);

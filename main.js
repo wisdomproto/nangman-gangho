@@ -116,7 +116,7 @@ const hall=trainingHall({p,show,content,sound,finishLesson:()=>{
 },field:()=>battle.loadout,silence:silenceArts,say,back:()=>menus.home('book')});
 $('openHall').onclick=()=>{
   if(modal!=='book'||panel.dataset.page!=='library')return;
-  sound('ui');hall.open();
+  sound('ui');hall.open(null,null,guidedJob()?.event==='bossTest');
 };
 function launchDuel(run){announcement=0;battle.begin(true,true,run);close()}
 const album=rivalMenu({p,content,show,save,refresh,sound,say,backToBook:()=>menus.home('book'),
@@ -1853,13 +1853,30 @@ moreRewards.onclick=()=>{
 $('shop').onclick=()=>{
   if(!battle||modal||battle.lane)return;
   if(menus.stopSummon()){sound('ui');say('자동 소환 중지');return}
+  const job=guidedJob();
+  if(job?.event==='draw'&&(job.retryGate||job.fundTraining))return menus.home('shop','order');
   command('shop');
 };
+function guidedJob(){
+  if(!onboarding.guided)return;
+  const job=mainJob(p);
+  if(onboarding.guided===job.n&&job.count<job.goal)return job;
+}
+function openOrderMenu(job){
+  // These comparison sheets only exist for a specific order.
+  const special=['pairGear','towerWeapon','bossSet','bossPair'].includes(job.route);
+  menus.home(orderSections[job.event],special?job.route:'');
+}
 $('nav').onclick=e=>{
   const key=e.target.closest('button')?.dataset.pane;
   if(!key||!battle||(modal&&!sectionOf[modal]))return;
   if(key===sectionOf[modal])close();
-  else if(growthModes.includes(key)){sound('ui');menus.home(key)}
+  else if(growthModes.includes(key)){
+    sound('ui');
+    const job=guidedJob();
+    if(job&&orderSections[job.event]===key)openOrderMenu(job);
+    else menus.home(key);
+  }
   else command(key==='world'?'dungeons':key);
 };
 content.onclick=e=>{
@@ -1880,7 +1897,7 @@ function claimMenuOrder(n,detail=false){
     if(orderSections[next.event]===modal&&next.count<next.goal){
       // A new action on the same screen has no field tap to start its hint.
       onboarding.request(next);
-      followGuide();
+      openOrderMenu(next);
     }
     else close();
     present();
@@ -1901,8 +1918,7 @@ $('guide').onclick=()=>{
   }
   const job=mainJob(p);
   if(job.unlock)return explainUnlock(job.unlock);
-  onboarding.request(job);
-  followGuide();
+  if(!onboarding.request(job,true))followGuide();
 };
 function explainUnlock(key){
   const feature=chapterFeatures[key], [,label,path,copy]=tourFor(key);

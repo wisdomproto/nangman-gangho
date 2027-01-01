@@ -108,8 +108,8 @@ test('HD effects keep native cells, blend neighbours and wrap the sword dance',(
 
 test('HD loops wrap and packed sheets preserve impact frames',()=>{
   const cells=[],c={globalAlpha:.75,drawImage(...args){cells.push(args.slice(1,5))}};
-  for(const [name,n,size] of [['tide',12,832],['arc',18,704],['petals',18,640],['ridge',36,512],['blaze',20,512]]){
-    const cols=name==='arc'?5:name==='blaze'||name==='tide'?4:6,key='hd-'+name;
+  for(const [name,n,size] of [['tide',12,832],['arc',18,704],['petals',18,640],['ridge',36,512],['blaze',20,512],['roar',6,512],['butterfly',6,512]]){
+    const cols=n===6?3:name==='arc'?5:name==='blaze'||name==='tide'?4:6,key='hd-'+name;
     atlas[key]={width:size*cols,height:size*Math.ceil(n/cols)};
     try{
       cells.length=0;

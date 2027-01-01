@@ -11,6 +11,7 @@ export function bookProgress(p,id){
 // name, discipline, pattern, per-hit coefficient, maximum hits on one enemy,
 // cooldown, cast reach, impact radius or half width, windup, release hold, duration, description
 export const fingerRay={pulses:1,hits:4,power:315,interval:0,life:.215,reach:512,width:8,speed:6400,spread:0};
+export const meridianBurst={shots:[0,.12,.30],finisher:3,width:19,hold:.53};
 const table=[
  ['청월참','검법','왕복 검기',78,2,3.2,240,56,.11,.16,.70,'초승달 검기가 곡선을 그리며 두 번 베고, 돌아올 때 일반 적을 끌어당겨요.'],
  ['벽공장','장법','관통 장풍',102,1,2.9,290,88,.13,.18,.47,'장풍이 앞으로 갈수록 넓어져요. 휩쓸린 일반 적을 멀리 밀어내고 공격을 끊어요.'],

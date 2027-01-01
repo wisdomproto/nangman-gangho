@@ -21,7 +21,7 @@ import {rivals,signaturesOpen} from './rivals.js';
 import {pairs,activePairs,pairBadge,pairLevel,newPair,unlocked,changePair,maintainPairs,neededSlots} from './links.js';
 import {talismans,wearTalisman,ownsTalisman} from './invasion.js';
 import {canTemper,temperArt,tempered,temperCost,awakened,canAwaken,awakeningLevel,combatLevel,books,techniques,steeds,isSupport,seekerId,fingerRay,sixSwords,sunStats} from './codex.js';
-import {artRole,specialty,studyPaths,schoolNames,artScale,artRate} from './masters.js';
+import {artRole,specialty,studyPaths,schoolNames,artScale,artRate,meridianBurst} from './masters.js';
 import {temperHint} from './temper.js';
 import {reactionInfo} from './resonance.js';
 import {statusText} from './elements.js';
@@ -66,9 +66,10 @@ function artBanner(p,id,previous=null,notice=''){
   const upgrade=previous!==null;
   const awaken=upgrade&&previous===awakeningLevel-1&&awakened(p,id,tier(p,id));
   const detail=upgrade?`Lv.${previous} → <b>Lv.${tier(p,id)}</b>`:'Lv.1 · 무공 편성하기 ›';
+  const title=awaken&&id===26?'탄지신통 · 절맥':books[id].name;
   const star=upgrade?'':Array.from({length:11},(_,j)=>`<i style="--a:${j*137}deg;--dist:${46+j%3*14}px;--delay:${j*32}ms"></i>`).join('');
   return `<div class="artReveal${awaken?' awakenReveal':upgrade?' artUpgrade':''}" role="status"><div class="artGlow">${artIcon(id)}${star}</div>
-    <div><small>${awaken?'무공 각성':upgrade?'강화 성공':'새 무공 습득'}</small><strong>${books[id].name}</strong><span>${detail}${awaken?' · 전투 효과 +1단계':''}</span>${notice}</div></div>`;
+    <div><small>${awaken?'무공 각성':upgrade?'강화 성공':'새 무공 습득'}</small><strong>${title}</strong><span>${detail}${awaken?' · 전투 효과 +1단계':''}</span>${notice}</div></div>`;
 }
 function revealLesson(dialog,id,notice){
   const shelf=dialog.querySelector('.singleArt .shelf');
@@ -1326,7 +1327,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       ${!basic||fullLibrary?tabRow('bookView',bookTabs,bookView,'bookOrder',[hiddenLesson]):''}${!basic||p.insight?chip(14,'공용 비급 '+p.insight):''}</div>`;
     const more=basic?btn('fullLibrary',fullLibrary?'간단히 보기 ˄':'무공 전체 보기 ˅','revealTools'):'';
     const list=scrolls(ids);
-    screen('book',title,formation()+tools,fullLibrary?more+list:list+more,basic&&!fullLibrary?'':tacticsNav(p),'manuals');
+    const hiddenArt=hasFortune(p,'cave')?'<button class="moonSlot" data-do="fortune:cave"><i class="fateArt cave"></i>잔월비검 <small>기연 · 자동 발동</small><span>시연 ›</span></button>':'';
+    screen('book',title,formation()+hiddenArt+tools,fullLibrary?more+list:list+more,basic&&!fullLibrary?'':tacticsNav(p),'manuals');
   }
   function place(i){
     const active=assigned(p,i),b=books[i];
@@ -1362,10 +1364,17 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const loop=`<div class="spar"><button data-do="audio:effects" class="hear" aria-pressed="${hear}">효과음 ${hear?'켬':'끔'}</button><canvas id="demonstration" width="900" height="${height}" aria-label="${mode==='link'?combined.name:b.name} 시연"></canvas>${turns?btn('turn:'+i,'방향 바꾸기 ⟳'):tracks?btn('pursuit:'+i,(scene?pursuitScenes[scene]:caption)+' ⟳','pursuit'):''}</div>`;
     const actual=combatLevel(p,i,level),sun=i===3?sunStats(actual):null;
     const form=artForm(p,i);
-    const wake=awakenings[i]?formPicker(p,i):advanced?'<div class="awakenHint'+(awakened(p,i,level)?' lit':'')+'">'+
+    const burst=i===26&&awakened(p,i,level);
+    const wake=i===26?'<div class="awakenHint'+(burst?' lit':'')+'">'+(burst?
+      '✦ 절맥 각성 · 단독 발동 시 2연사 후 결정타':'절맥 각성 · '+(canAwaken(p,i)?'✓ ':'')+'9-10 돌파 · '+(level>=awakeningLevel?'✓ ':'')+'무공 Lv.'+awakeningLevel)+'</div>':
+      awakenings[i]?formPicker(p,i):advanced?'<div class="awakenHint'+(awakened(p,i,level)?' lit':'')+'">'+
       (awakened(p,i,level)?'✦ 각성 · 전투 효과 +1단계 적용 중':(canAwaken(p,i)?'':requirement('awakening')+' · ')+'Lv.'+awakeningLevel+' 각성 · 전투 효과 +1단계')+'</div>':'';
     const path=awakenings[i]?.[form];
     const showPower=k=>{
+      if(i===26&&canAwaken(p,i)&&k>awakeningLevel){
+        const force=a.power*artScale(i,k);
+        return '위력 '+Math.round(force)+' × 2 + '+Math.round(force*meridianBurst.finisher);
+      }
       if(!path||form!=='focus')return art(i,k);
       const force=a.power*artScale(i,k)*directFactor(i,form);
       if(i===4)return '직격 '+Math.round(force)+' + '+Math.round(force/4)+' × 8';
@@ -1424,7 +1433,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       ${tempered(p,i)&&!exalted?`<div class="ascentCost">소환석 ${fmt(p.stones)} / ${fmt(transcendCost.stones)}</div>`:''}
     </section>`:'';
     const short=simpleBook(p)&&!fullLibrary&&!combined;
-    const timing=i>=18||i===4?line('준비 '+a.wind+'초 · 연출 약 '+a.span+'초',i===30?'최대 '+a.hits+'발':'사거리 '+a.range):'';
+    const timing=i>=18||i===4?line('준비 '+a.wind+'초 · 연출 약 '+(burst?meridianBurst.hold:a.span)+'초',i===30?'최대 '+a.hits+'발':'사거리 '+a.range):'';
     const reaction=reactionInfo(i)?`<div class="condition">연계 · ${reactionInfo(i)}</div>`:'';
     const lockedLink=short&&pairIndex>=0&&!unlocked(p,pairs[pairIndex]);
     const optional=short?timing+reaction+(lockedLink?linkInfo:''):'';
@@ -1433,7 +1442,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       (artRole(i)?line(artRole(i)==='두목'?'두목 특화':'일반 적 특화','피해 +'+Math.round((specialty(i,artRole(i)==='두목')-1)*100)+'%'):'')+
       (!isSupport(i)?line('강화당 기본 위력 +'+Math.round(100*artRate(i))+'%',level?'다음 '+showPower(combatLevel(p,i,level+1)):'습득 Lv.'+lv):'')+
       (short?'':timing)+
-      `<p>${formNote(i,form,a)}${sun?' (최대 '+sun.heal+' 회복)':''}</p>`+
+      `<p>${burst?'두 발을 빠르게 쏜 뒤 위력 '+meridianBurst.finisher+'배의 굵은 지풍을 쏴요. 세 발 모두 쓰러뜨린 적을 관통하고 처음 버틴 적에게 멈춰요.':formNote(i,form,a)}${sun?' (최대 '+sun.heal+' 회복)':''}</p>`+
       (statusText(i)?`<div class="condition">${statusText(i)}</div>`:'')+
       (short?'':reaction)+
       (isSupport(i)?note((is?'지속 효과 적용 중':'편성 시 지속 효과')+' · '+passives[i-5]+' 자동 사용을 꺼도 편성 중에는 유지돼요.'):'')+lesson)+extra;
@@ -1598,11 +1607,11 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       block(head('같은 등급끼리 비교',grades[s.grade]+' 이상')+grade+
         head('따로 확인할 부위','등급 무관')+partsList+
         head('따로 확인할 추가 능력','고급 이상')+statsList+
-        toggle('sets','착용 세트의 새 부위')+toggle('sell','조건 미달 장비 자동 판매')+
+        toggle('sets','착용 세트의 새 부위 · 동급 이상')+toggle('sell','조건 미달 장비 자동 판매')+
         toggle('fusion','합성 우선 · 같은 장비 3개 보관'))+
       note((!s.sell?'자동 판매를 끄면 비교 대상 외의 장비는 모두 보관해요.':
         s.fusion?'같은 장비는 4개째부터 자동 판매해요. 편성에 고정한 장비는 1개 더 남겨요.':'첫 장비와 필요한 무공 재료만 남기고 중복 장비를 자동 판매해요.')+
-        '<br>등급이나 전투력이 오르거나 관심 조건에 맞으면 먼저 비교해요. 착용 중인 장비와 같으면 비교를 건너뛰어요.'),
+        '<br>착용 중인 것보다 낮은 등급은 따로 지정한 부위나 추가 능력만 비교해요. 같은 장비는 건너뛰어요.'),
       row(go('back','설정 완료',true,'secondary')+(s.pending?go('compare','장비 비교',true,'green notify'):
         auto.run?.active?go('stopDraw','자동 소환 중지'):go('autoDraw',orderMarket()?'지령 소환 · 최대 '+orderDraws()+'회':'자동 소환 시작',canDraw(p)&&(!orderMarket()||orderDraws()>0)))),'drawOptions');
   }

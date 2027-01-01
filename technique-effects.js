@@ -34,6 +34,8 @@ export const spiritSheet='spirit-motion';
 // A redirect gets a new curve starting with the current velocity. The skill
 // keeps its deadline, so it cannot wander indefinitely or jump across waves.
 function curve(f,to,time,seconds,bend,turn=false){
+  // Re-aim the flight without rewinding the leap or the final dive.
+  if(turn&&(f.id===38||f.id===39))f.redirectPhase=f.flightPose;
   f.from=point(f);f.start=time;f.flight=seconds;f.aim=to;
   // Face the destination at launch. Knockback can move a nearby target
   // back across the take-off point several times during one short flight.
@@ -75,7 +77,7 @@ export function stepArt(g,f){
   let x=(1-s)**2*a.x+2*s*(1-s)*b.x+s*s*c.x;
   let y=(1-s)**2*a.y+2*s*(1-s)*b.y+s*s*c.y;
   if(f.id===39){
-    const wave=Math.sin(Math.PI*s)**2*Math.sin(s*Math.PI*3+f.sequence*1.4)*19;
+    const wave=Math.sin(Math.PI*s)**2*Math.sin(s*Math.PI*3+f.sequence*1.4)*Math.min(31,f.flight*60);
     x-=wave*Math.sin(f.axis);y+=wave*Math.cos(f.axis);
   }
   if(f.id===18){
@@ -91,12 +93,13 @@ export function stepArt(g,f){
     x+=w*Math.cos(theta);y+=w*Math.sin(theta);
   }
   if(f.trail&&t-f.lastSample>=.016){
-    f.trail.unshift({x:f.x,y:f.y,dir:f.dir,phase:f.phase||0});f.lastSample=t;
+    f.trail.unshift({x:f.x,y:f.y,dir:f.dir,phase:f.flightPose??f.phase??0});f.lastSample=t;
     if(f.trail.length>5)f.trail.pop();
   }
   const previous=point(f);
   if(distance(f,{x,y})>.001)f.dir=Math.atan2(y-f.y,x-f.x);
   f.x=x;f.y=y;f.phase=s;
+  if(f.id===38||f.id===39)f.flightPose=s+(f.redirectPhase||0)*(1-s);
   if(f.pair)advancePair(f,g.time,g.reducedMotion);
   f.onMove?.(previous,f);
   if(s>=1){
@@ -110,6 +113,7 @@ export function castArt(g,id,target){
   if(id===34)h.combo=act;
   const base=art.power*act.scale,r=art.radius;
   const bank=new Map();
+  const venom=id===39?new Map():null;
   const later=(dt,fn)=>g.event(dt,()=>{if(wave===g.lane?.group&&g.state==='fight')fn()});
   const strike=(e,origin,impact={})=>{
     if(!e||e.hp<=0||e.seal>g.time)return false;
@@ -143,12 +147,13 @@ export function castArt(g,id,target){
     if(id===50&&impact.sealBurst)modifier=2;
     g.damage(e,base*scale*modifier,id,hit);
     // Each victim carries a single venom charge per cast, even in overlapping clouds.
+    if(id===39&&n&&venom.has(e))venom.get(e).stacks=n+1;
     if(id===39&&!n&&e.hp>0){
-      show(e,82,.64,{follow:e,venom:true});
+      venom.set(e,show(e,82,.62,{follow:e,venom:true,stacks:1}));
       later(.62,()=>{
         if(!alive(g,e))return;
         const stacks=bank.get(e);
-        show(e,96+stacks*13,.35,{hatch:true});
+        show(e,101+stacks*17,.48,{hatch:true,stacks});
         g.damage(e,base*.33*stacks,id,{origin:point(e),last:true,hatch:true});
       });
     }
@@ -488,7 +493,7 @@ export function castArt(g,id,target){
           marked.add(to);
           const bend=(j%2?1:-1)*(id===38?.51:1.13-j*.076);
           const seconds=Math.min(.7,.21+distance(hand,to)/(id===39?970:1260)+(id===39?.009:.018)*j);
-          const width=({30:147,38:208,39:143})[id];
+          const width=({30:147,38:240,39:112})[id];
           fly(hand,to,seconds,width,{bend,seek,axis:angle(hand,to),sequence:j,onLand:(e,heading,face)=>{
             if(wave!==g.lane?.group)return;
             const pos=point(e);
@@ -498,12 +503,12 @@ export function castArt(g,id,target){
               g.visual('swordHit',pos,.255,{dir:heading,size:107+index*23,final:index===3});
               return;
             }
-            if(id===39){show(pos,2*r,.49,{dir:heading,under:true});disc(pos,r);return}
+            if(id===39){show(pos,2*r,.43,{dir:heading,under:true,sequence:j});disc(pos,r);return}
             const mirror=face<0;
-            show(pos,208,.56,{mirror,dir:heading});
+            show(pos,width,.74,{mirror,dir:heading});
             disc(pos,r*.79,{last:false,lock:.32});
             later(.31,()=>{
-              show(pos,r*2.12,.48,{impact:true,mirror,dir:heading});
+              show(pos,r*2.12,.5,{impact:true,mirror,dir:heading});
               if(!disc(pos,r,{last:true,roar:true}))g.sound('impact',id,pos.x-h.x);
             });
           }});

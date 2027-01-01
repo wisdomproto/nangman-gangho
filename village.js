@@ -1,6 +1,7 @@
 import {nextDungeon,showDungeon} from './guidance.js';
 import {weeklyNotice} from './endless-season.js';
 import {accessible} from './chapter-unlocks.js';
+import {journeyLimit} from './journey.js';
 import {artGrade} from './codex.js';
 import {trials,campaignGate,mainJob} from './economy.js';
 import {fortuneBookOpen,nextFortune} from './fortunes.js';
@@ -33,7 +34,10 @@ function villageNotices(p){
   for(const key of dungeonKeys)if(showDungeon(p,key))notices[key]=dungeonNotice(p,key);
   if(rivalsOpen(p)&&p.rivalWins===0)notices.rivals='첫 비무';
   if(nextFortune(p))notices.fortunes='기연 도착';
-  if(accessible(p,'stroll'))notices.stroll=p.journey.run?'진행 중':!p.journey.claimed?'주간 도전':'';
+  if(accessible(p,'stroll')){
+    const s=p.journey,remaining=journeyLimit-s.daily.clears;
+    notices.stroll=s.run?'진행 중':s.boxes?'전설 상자':remaining?'보상 '+remaining+'회':'';
+  }
   notices.endless=accessible(p,'endless')&&weeklyNotice(p);
   if(bountyOpen(p))notices.hunt=Object.keys(readBounty(p.bounty).best).length<3;
   return notices;
@@ -43,9 +47,9 @@ export const worldAlert=p=>Object.values(villageNotices(p)).some(Boolean);
 const lock='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10V7a6 6 0 1 1 12 0v3h1q2 0 2 2v8q0 2-2 2H5q-2 0-2-2v-8q0-2 2-2zm3 0h6V7a3 3 0 1 0-6 0zm2 5v3h2v-3a2 2 0 1 0-2 0"/></svg>';
 function landmark(key,name,cmd,badge='',focus=false){
   const reward=trials[key]?.reward??(key==='archive'?'비급':'');
-  const tag=focus?'지령 · '+reward:reward;
+  const tag=key==='stroll'?badge:focus?'지령 · '+reward:reward;
   return `<button class="landmark${focus?' isLesson':''}" data-place="${key}" data-do="${cmd}"
-    aria-label="${name}${tag?' · '+tag:''}${badge?' · '+badge:''}"><span class="placeName${badge?' notify':''}">${name}${tag?'<small>'+tag+'</small>':''}</span></button>`;
+    aria-label="${name}${tag?' · '+tag:''}${badge&&badge!==tag?' · '+badge:''}"><span class="placeName${badge?' notify':''}">${name}${tag?'<small>'+tag+'</small>':''}</span></button>`;
 }
 function preview(next){
   if(!next)return '';

@@ -1,7 +1,8 @@
 import {refract} from './transcendent-combat.js';
 import {iceBlast,thunderChain} from './links.js';
 import {techniques,sixSwords,fingerRay} from './codex.js';
-import {burstArt} from './impact-art.js';
+import {meridianBurst} from './masters.js';
+import {burstArt,frames} from './impact-art.js';
 import {frostRay,lightningRay} from './link-rays.js';
 import {drawPrism} from './prism.js';
 import {pointPose} from './forms.js';
@@ -61,6 +62,7 @@ function castRays(g,id,target){
     const tip=fingertip(dir,g.p.ride);
     const dx=h.x+tip.x-ray.x,dy=h.y+tip.y+lift-ray.y;
     action.releaseAt=g.time;
+    const burst=action.burst;
     let preceding;
     const fire=index=>{
       if(!valid())return;
@@ -71,12 +73,17 @@ function castRays(g,id,target){
       if(!action.link||index===0)g.sound(action.link?'linkCast':'cast',id,angle);
       // The early colours linger until the fan opens. Hit timing still ends
       // at the advancing front, and the final ray keeps its original lifetime.
-      const afterglow=(art.pulses-1-index)*art.interval*.82;
-      const beam=g.visual('beam',origin,art.life+afterglow,{id,dir,index,ray,wave,angle,ux,uy,view,link:action.link,
-        speed:art.speed,width:art.width,power,front:0,hit:new Set()});
+      const final=burst&&index===meridianBurst.shots.length-1;
+      const life=burst?(final?.23:.111):art.life+(art.pulses-1-index)*art.interval*.82;
+      const beam=g.visual('beam',origin,life,{id,dir,index,ray,wave,angle,ux,uy,view,link:action.link,burst,final,
+        speed:art.speed,width:final?meridianBurst.width:art.width,power:final?power*meridianBurst.finisher:power,front:0,hit:new Set()});
       if(id===2&&action.link){beam.preceding=preceding;preceding=beam}
     };
     fire(0);
+    if(burst){
+      for(let i=1;i<meridianBurst.shots.length;i++)g.event(meridianBurst.shots[i],()=>fire(i));
+      return;
+    }
     if(action.transcendent)refract(g,action,ray,art,power);
     for(let i=1;i<art.pulses;i++)g.event(i*art.interval,()=>fire(i));
   });
@@ -91,6 +98,9 @@ function focusRay(g,f,next,strikeHeight){
     const x=e.x-f.x-f.view.x,y=e.y-strikeHeight(e)-f.y-f.view.y;
     f.view.a=Math.atan2(y,x);
     f.view.scale=Math.hypot(x,y)/f.front;
+    // Each shot of the awakening spends its own power on contact. The
+    // following shot traces the line again, even if this blocker has died.
+    if(f.burst)return;
     while(f.count<fingerRay.hits&&g.time-f.lockAt>=f.count*.064){
       if(e.hp<=0||e.seal>g.time)break;
       f.count++;
@@ -111,12 +121,13 @@ function focusRay(g,f,next,strikeHeight){
   for(const {e,d} of contacts){
     f.hit.add(e);
     const frozen=e.frozen>g.time;
-    g.damage(e,f.power,26,{link:f.link?.name,dir:f.angle,last:false});
+    g.damage(e,f.power,26,{link:f.link?.name,dir:f.angle,last:!!f.final});
     if(f.link)iceBlast(g,f,e,frozen);
+    if(f.final)g.visual('fingerBreak',e,.32,{lift:strikeHeight(e),dir:f.view.a,size:e.boss?310:222,finish:true});
     if(e.hp<=0)continue;
     f.front=Math.max(1,Math.min(ray.length,d));
     f.lock=e;f.lockAt=g.time;f.count=1;
-    f.duration=g.time-f.at+.29;
+    if(!f.burst)f.duration=g.time-f.at+.29;
     return focusRay(g,f,next,strikeHeight);
   }
   f.front=next;
@@ -139,6 +150,15 @@ function stepRay(g,f,strikeHeight){
   }
   f.front=next;
 }
+// The last shot opens out from the fingertip. A short taper also keeps the
+// muzzle smaller than the character's hand at very close range.
+function flare(c,length,r){
+  const neck=Math.min(length*.58,r*3.4);
+  c.beginPath();
+  c.moveTo(0,-r*.18);c.quadraticCurveTo(neck*.65,-r,neck,-r);
+  c.lineTo(length,-r*.8);c.lineTo(length,r*.8);c.lineTo(neck,r);
+  c.quadraticCurveTo(neck*.65,r,0,r*.18);c.fill();
+}
 function drawRay(c,f,age,decal,reduced){
   if(f.done||f.front<1)return;
   c.translate(f.view.x,f.view.y);
@@ -155,14 +175,26 @@ function drawRay(c,f,age,decal,reduced){
   // The painted core takes up only ~2% of its tile. Keep a crisp white
   // axis inside its corona, even on the zoomed-out road. The leading
   // edge and the glints never travel beyond the simulated front.
-  const phase=3*(1-(1-k)**2),height=(reduced?188:222+52*Math.sin(Math.PI*reach))*(.5+.5*fade);
-  const core=(reduced?6:7.2+2*Math.sin(k*Math.PI))*(.58+.42*fade);
+  const phase=3*(1-(1-k)**2),height=(reduced?188:222+52*Math.sin(Math.PI*reach))*(.5+.5*fade)*(f.final?1.32:1);
+  const core=(reduced?6:7.2+2*Math.sin(k*Math.PI))*(.58+.42*fade)*(f.final?2.45:1);
   decal(c,0,-height*.02,front,height,'meridian-rays',4,0,phase,fade,0);
+  if(f.burst){
+    burstArt(c,f.final?'gold':'plum',0,0,f.final?128:70,k,fade);
+    if(f.final&&!reduced){
+      for(const sign of [-1,1]){
+        c.save();c.scale(1,sign);
+        frames(c,'edge-flow',3,5*k,front*.5,core*.82,front,height*.34,fade*.96);
+        c.restore();
+      }
+    }
+  }
   c.save();
-  c.globalAlpha=fade*.88;c.fillStyle='#fd178e';
-  c.fillRect(0,-core*.9,front,core*1.8);
+  c.globalAlpha=fade*.88;c.fillStyle=f.final?'#ff941e':f.burst&&f.index?'#af45ff':'#fd178e';
+  if(f.final)flare(c,front,core*.82);
+  else c.fillRect(0,-core*.9,front,core*1.8);
   c.globalAlpha=fade;c.fillStyle='#fff6ff';
-  c.fillRect(0,-core*.5,front,core);
+  if(f.final)flare(c,front,core*.49);
+  else c.fillRect(0,-core*.5,front,core);
   if(!reduced){
     // Short bright splinters travel along the beam and peel off near its tip.
     for(let i=0;i<6;i++){
@@ -173,10 +205,15 @@ function drawRay(c,f,age,decal,reduced){
     }
   }
   c.restore();
+  if(f.final){
+    const w=72+18*Math.sin(Math.PI*k);
+    decal(c,0,0,w,w,'meridian-rays',4,1,1+1.65*k,fade);
+  }
   if(f.lock){
     const t=age+f.at-f.lockAt;
     c.save();c.translate(front,0);
-    for(let j=0;j<fingerRay.hits;j++){
+    if(f.burst&&!f.final)burstArt(c,'plum',0,0,109,t/.1,.96);
+    for(let j=0;!f.burst&&j<fingerRay.hits;j++){
       const u=(t-j*.064)/.145;
       const last=j===fingerRay.hits-1;
       if(!reduced&&j&&u>=-.44&&u<0){
@@ -188,7 +225,7 @@ function drawRay(c,f,age,decal,reduced){
     }
     c.restore();
   }
-  const tip=82+34*Math.sin(Math.PI*reach);
+  const tip=(82+34*Math.sin(Math.PI*reach))*(f.final?1.45:1);
   decal(c,front,0,tip,tip,'meridian-rays',4,1,Math.min(3,1.25+2*k),fade);
 }
 

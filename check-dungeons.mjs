@@ -131,6 +131,11 @@ test('a blocked chapter links to both requirements and shows the optional ad aft
   ui.command('entry');
   assert.match(screen.html,/강호패 1 \/ 2/);
   assert.match(screen.html,/data-do="offer:seal"/);
+  ui.command('entry:wallet');
+  assert.match(screen.html,/강호패 1 \/ 7/);
+  assert.match(screen.html,/이번 관문 · 강호패 2개 · 연무탑 6층/);
+  assert.match(screen.html,/data-do="offer:seal"/);
+  assert.doesNotMatch(screen.html,/data-do="challenge"/);
   ui.command('offer:seal');
   assert.match(screen.html,/data-do="watch:seal"/);
   assert.match(screen.html,/data-do="entry"/);

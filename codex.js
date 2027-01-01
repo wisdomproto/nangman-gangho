@@ -207,7 +207,10 @@ for(const [path,nodes] of studyPaths.entries()){
 // Awakening only applies to the last three steps of each school. Keep the
 // actual level for book costs and combination requirements.
 export const awakeningLevel=5;
-export const canAwaken=(p,id)=>lessonGear[id]!==undefined&&(accessible(p,'awakening')||p.legacyAwakened?.includes(id)===true);
+// The Lv.31 lesson stays available for early orders. Its special attack
+// unlocks on the actual ninth chapter clear, including on older saves.
+export const canAwaken=(p,id)=>id===26?cleared(p)>=90:
+  lessonGear[id]!==undefined&&(accessible(p,'awakening')||p.legacyAwakened?.includes(id)===true);
 export const awakened=(p,id,level)=>level>=awakeningLevel&&canAwaken(p,id);
 export const tempered=(p,id)=>!!(p.round>=2&&p.temper?.includes(id)&&awakened(p,id,tier(p,id)));
 export const combatLevel=(p,id,level)=>level+Number(awakened(p,id,level))+Number(tempered(p,id));

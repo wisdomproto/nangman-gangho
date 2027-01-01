@@ -106,20 +106,16 @@
         <button id="openMap" aria-label="전장 지도 열기" title="전장 지도"><canvas id="map" width="170" height="202"></canvas></button>
         <div id="perks">
           <button id="gifts" aria-haspopup="dialog"><i aria-hidden="true"></i><span>선물</span></button>
-          <div id="adRewards" role="group" aria-label="광고 보상">
-            <button data-boost="training" aria-haspopup="dialog"><i class="glyph g14" aria-hidden="true"></i><span>경험치 ×5</span><small></small></button>
-            <button data-boost="fortune" aria-haspopup="dialog"><i class="glyph g13" aria-hidden="true"></i><span>금화 ×2</span><small></small></button>
-            <button data-supply aria-haspopup="dialog" aria-label="소환석과 열쇠 등 광고 보상 전체 보기"><i class="crystal" aria-hidden="true"></i><span>더보기</span></button>
-          </div>
+          <button id="adRewards" aria-haspopup="dialog"><span>광고 보상</span></button>
+          <button id="huntCap" aria-controls="guideSpeech" aria-expanded="false" hidden>
+            <span>사냥 한도 <b></b><i aria-hidden="true">?</i></span>
+            <strong></strong>
+          </button>
         </div>
         <button id="huntChest" aria-label="전리품 보상 열기" aria-haspopup="dialog" aria-controls="overlay" hidden>
           <i aria-hidden="true"></i><strong>전리품</strong><small id="huntCount">0명</small>
         </button>
         <div id="streak">
-          <button id="huntCap" aria-controls="guideSpeech" aria-expanded="false" hidden>
-            <span>사냥 한도 <b></b><i aria-hidden="true">?</i></span>
-            <strong></strong>
-          </button>
           <div id="combo" hidden><b></b> 연참<span hidden></span></div>
           <div id="xpGain"><span>경험치</span> <b></b></div>
         </div>
@@ -151,10 +147,7 @@
           </span>임무</button>
         </nav>
         <button id="encounter" hidden><canvas width="132" height="132"></canvas><span>기연<small>연비의 초대 ›</small></span></button>
-        <button id="trance" hidden aria-keyshortcuts="R">
-          <canvas aria-hidden="true" width="172" height="172"></canvas><b></b><span>무아지경</span>
-        </button>
-        <button id="signature" hidden aria-label="절기"><canvas width="145" height="145"></canvas><span>절기</span><b></b></button>
+        <button id="sealWallet" aria-haspopup="dialog" hidden>강호패 <b></b> ›</button>
         <button id="challenge">
           <svg viewBox="0 0 60 60" aria-hidden="true">
             <g id="blade" stroke="#5e2019" stroke-width="3" stroke-linejoin="round">
@@ -203,7 +196,12 @@
           <button class="skipMove">넘기기 ›</button>
         </div>
         <div id="dodgeCue" hidden><strong></strong><span></span><i></i></div>
+        <button id="bossFinish" class="action" hidden aria-keyshortcuts="Space"><span class="pic glyph"></span><span class="caption">마무리</span></button>
         <div id="actions">
+          <button id="signature" hidden aria-label="절기"><canvas width="145" height="145"></canvas><span>절기</span><b></b></button>
+          <button id="trance" hidden aria-keyshortcuts="R">
+            <canvas aria-hidden="true" width="172" height="172"></canvas><b></b><span>무아지경</span>
+          </button>
           <button id="auto">자동</button>
           <div id="skills"></div>
           <button id="dash" class="action" aria-keyshortcuts="Space" title="경공 · Space"><span class="pic glyph g10"></span><span class="shade"></span><b></b><span class="caption">경공</span></button>

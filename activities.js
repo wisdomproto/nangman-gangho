@@ -199,11 +199,11 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       </div>
       ${btn('dungeons:xp','연무탑 가기 <small>다음 '+(g.tower+1)+'층 ›</small>')}
     </div>`:'<div class="gateDone">✓ 연무탑 '+g.goal+'층 돌파 완료</div>';
-    let sealStep='<div class="gateDone">✓ 강호패 '+g.need+'개 준비 완료</div>';
+    let sealStep='<div class="gateDone">✓ 강호패 '+g.seals+'개 보유 · '+g.need+'개 필요</div>';
     if(missing>0){
       sealStep=`<div class="sealSteps">
         <div><strong>강호패 ${missing}개가 더 필요해요</strong><span>강호패 ${g.seals} / ${g.need}</span></div>
-        ${g.today?'오늘 강호패를 받았어요. 자정부터 다시 모을 수 있어요.':
+        ${g.today?canAd?'오늘 수련 완료 · 광고로 1개 더 받을 수 있어요.':'오늘 획득 완료 · 자정부터 다시 모을 수 있어요.':
           '두 가지를 마치면 하루 한 번 강호패 1개를 받아요.'+sealTasks(g,tower)}
         ${canAd?btn('offer:seal',adIcon+'광고로 강호패 1개 더 받기',true,''):''}
         <small>강호패는 관문에 도전해도 줄지 않아요.</small>
@@ -214,21 +214,22 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       ${tower?towerStep+sealStep:sealStep+towerStep}
     </div>`);
   }
-  function entry(message=''){
+  function entry(message='',wallet=false){
     resetPeriods(p);
     const g=campaignGate(p),canAd=available(p,'seal')&&adSource('seal')!=='off';
-    if(g.locked)return gateRequirements(g,canAd,message);
-    const tower=g.goal?'연무탑 '+g.goal+'층 돌파 ✓':'4-10부터 강호패와 연무탑 돌파가 필요해요.';
+    if(g.locked&&!wallet)return gateRequirements(g,canAd,message);
+    const tower=g.goal?`이번 관문 · 강호패 ${g.need}개 · 연무탑 ${g.goal}층${g.tower>=g.goal?' ✓':''}`:'4-10부터 강호패와 연무탑 돌파가 필요해요.';
     show('entry','오늘의 강호 수련',`<div class="gateRequirements">
       ${message?'<div class="payout" role="status">'+message+'</div>':''}
       <div class="jobScene"><span>강호패 ${g.seals} / 7</span></div>
-      ${g.need?btn('challenge',Math.floor(p.step/10)+1+'-'+(p.step%10+1)+' 도전하기'):''}
+      ${g.need&&!g.locked?btn('challenge',Math.floor(p.step/10)+1+'-'+(p.step%10+1)+' 도전하기'):''}
       <div class="sealSteps">
-        ${g.seals===7?'강호패를 모두 모았어요.':g.today?'오늘 강호패를 받았어요. 자정부터 다시 모을 수 있어요.':
+        ${g.seals===7?'강호패를 모두 모았어요.':g.today?canAd?'오늘 수련 완료 · 광고로 1개 더 받을 수 있어요.':'오늘 획득 완료 · 자정부터 다시 모을 수 있어요.':
           '두 가지를 마치면 하루 한 번 강호패 1개를 받아요.'+sealTasks(g)}
         ${canAd?btn('offer:seal',adIcon+'광고로 강호패 1개 더 받기'):''}
       </div>
       <div class="gateDone">${tower}<br>강호패는 관문에 도전해도 줄지 않아요.</div>
+      ${g.locked?btn('entry','도전 조건 보기 ›'):''}
     </div>`);
   }
   function jobs(key,message=''){
@@ -496,7 +497,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       if(!p.activities.archives[run.level-1]){stopClimb();launch(run)}
       return;
     }
-    if(op==='entry')return entry();
+    if(op==='entry')return entry('',key==='wallet');
     if(op==='sealClaim'){
       resetPeriods(p);
       const g=campaignGate(p);

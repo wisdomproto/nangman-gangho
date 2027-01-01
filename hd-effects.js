@@ -32,8 +32,8 @@ const packs={
   rival27:['crane','silk','frost','icebreak'],
   rival28:['bolt','raven','splinters','flurry','duet'],rival29:['bolt','shock','meteor','raven','fire'],
   0:['sweep','frost'],1:['ink0','ink1','ink2','ink3'],2:['jets'],3:['sunwheel','sunflare'],4:['dragonwave'],
-  19:['glint','palm'],21:['petals'],26:['glint'],28:['glint','curve'],32:['sleet','glint'],
-  34:['jade','glint'],36:['sleet','glint'],39:['jade'],40:['jade','curve','sweep'],46:['curve','shock'],
+  19:['glint','palm'],21:['petals'],26:['glint','silk'],28:['glint','curve'],32:['sleet','glint'],
+  34:['jade','glint'],36:['sleet','glint'],38:['roar','talons','spark'],39:['butterfly','splinters','jade'],40:['jade','curve','sweep'],46:['curve','shock'],
   ascent48:['tide'],ascent50:['drain'],
   48:['glint'],50:['glint','wildfire','crater','vent','slag'],
   5:['tide'],6:['shock'],
@@ -67,12 +67,14 @@ const encounters={
 let equipped=[],preview=[],scene,region,companion,outfit,signature,opponent,finisher;
 const requested=new Map();
 export function sheetColumns(name,count){
+  if(name==='roar'||name==='butterfly')return 3;
   if(name==='party-lance'||name==='party-stream'||name==='inferno'||name==='jets')return 2;
   if(name==='arc')return 5;
   if(name==='tide')return 4;
   return count%6===0?6:4;
 }
 const counts={
+  roar:6,butterfly:6,
   talons:12,embers:12,splinters:12,flurry:12,duet:12,omen:12,volts0:12,volts1:12,lord1:12,lord2:12,lord3:12,
   crane:6,raven:6,wyrm:6,tiger:6,curve:6,sunflare:16,tide:12,drain:12,arc:18,leaves:18,petals:18,blaze:20,lotus:12,ridge:36,dance:16
 };

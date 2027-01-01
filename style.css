@@ -353,25 +353,28 @@ button.go:disabled{filter:grayscale(.84);opacity:.68}
 .portrait #panel .hint{font-size:19px}
 .portrait .link{background:#562317d9}
 #view.portrait #chapter{top:91px}
-/* The stage and objective share the same width as the reward shortcuts. */
+/* Reserve the upper left for the stage. Loot fills where the chest will appear. */
 #view.portrait:not(.onRoad,.menuOpen) #chapter{
   top:97px;left:var(--left);width:var(--perks-width);transform:none;
+  bottom:calc(var(--drawBottom) + 128px);align-content:start;
   display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;text-align:left;
   text-shadow:0 2px 1px #431911;pointer-events:none}
 #view.portrait:not(.onRoad,.menuOpen) #location{grid-area:1/1;font-size:25px;padding:0 0 0 4px}
 #view.portrait:not(.onRoad,.menuOpen) #location:before,
 #view.portrait:not(.onRoad,.menuOpen) #location:after{content:none}
 #view.portrait:not(.onRoad,.menuOpen) #stage{grid-area:1/2;font-size:17px;text-align:right;padding-right:3px;word-break:keep-all;line-height:1.25}
-#view.portrait:not(.onRoad,.menuOpen) #chapter .wave{width:100%;height:21px;margin:0;border-radius:10px;box-shadow:0 1px 1px #fff1b599,inset 0 2px 3px #1c0d09}
-#view.portrait:not(.onRoad,.menuOpen) #chapter .wave b{font-size:16px;line-height:17px}
+#view.portrait:not(.onRoad,.menuOpen) #chapter .wave{position:absolute;bottom:0;left:0;width:173px;height:26px;margin:0;border-radius:14px;box-shadow:0 1px 1px #fff1b599,inset 0 2px 3px #1c0d09}
+#view.portrait:not(.onRoad,.menuOpen) #chapter .wave b{font-size:16px;line-height:22px}
+#view.portrait:not(.onRoad,.menuOpen) #battle:has(#huntChest:not([hidden])) #chapter .wave{display:none}
 #streak{display:contents}
 #view.portrait:not(.onRoad,.menuOpen) #streak{
-  display:flex;flex-direction:column;align-items:start;gap:6px;position:absolute;left:var(--left);top:263px}
+  display:flex;flex-direction:column;align-items:start;gap:6px;position:absolute;left:var(--left);top:222px}
 #view.portrait:not(.onRoad,.menuOpen) #combo{position:static;margin-left:4px;font-size:18px;line-height:1.1;transform:rotate(-4deg)}
 #view.portrait:not(.onRoad,.menuOpen) #combo b{font-size:30px}
 #view.portrait:not(.onRoad,.menuOpen) #combo span{font-size:18px;margin-top:2px}
 #view.portrait:not(.onRoad,.menuOpen) #xpGain{position:static;font-size:16px}
 #view.portrait:not(.onRoad,.menuOpen) #callout{top:max(355px,31%);font-size:20px}
+#view.portrait.fieldIncident:not(.onRoad,.menuOpen) #callout{top:max(320px,calc(29% + 44px));font-size:17px}
 @media(min-aspect-ratio:11/16) and (max-aspect-ratio:9/10){#view.portrait #cover{background-size:100% 110%}}
 
 /* System menu on the title screen, field and timed challenges. */

@@ -20,7 +20,7 @@
 #view #dash{width:59px;height:59px;margin:0}
 #view #dash :is(.pic,.shade,b){width:100%;height:100%;border-radius:50%}
 #view #dash .caption{bottom:-9px;font-size:16px}
-#view.portrait #actions{bottom:116px}
+#view.portrait #actions{--bar-bottom:116px;bottom:var(--bar-bottom)}
 #view.portrait:not(.onRoad) #dash{position:absolute}
 #view.portrait:not(.onRoad) #skills{gap:6px}
 #view:is(.menuOpen,.onRoad) :is(#summonTools,#challenge,#drawBurst),#view.onRoad :is(#openMap,#nav),
@@ -39,8 +39,18 @@
 #view.onRoad #skills{grid-template-columns:repeat(4,var(--icon));gap:10px;--icon:56px}
 #view.onRoad #skills .action:not(.empty){height:var(--icon)}
 #view.onRoad #auto,#view.onRoad #dash{position:relative;inset:auto;flex:none}
-#view.portrait.onRoad #actions{bottom:42px;gap:19px}
-#view.portrait.onRoad #skills{--icon:71px;gap:29px 12px}
+#view.portrait.onRoad #actions{
+  --row:71px;--row-gap:29px;--col-gap:12px;bottom:42px;display:grid;
+  grid-template-columns:76px auto 76px;grid-template-rows:repeat(2,var(--row));
+  justify-items:center;gap:var(--row-gap) 11px;
+}
+#view.portrait.onRoad #skills{grid-area:1/2/3/3;--icon:var(--row);gap:var(--row-gap) var(--col-gap)}
+#view.portrait.onRoad #actions :is(#signature,#trance){position:relative;inset:auto;grid-row:1}
+#view.portrait.onRoad #signature{grid-column:1}
+#view.portrait.onRoad #trance{grid-column:3}
+#view.portrait.onRoad #auto{grid-area:2/1}
+#view.portrait.onRoad #dash{grid-area:2/3;width:66px;height:66px}
+#view.portrait.onRoad #dash .caption{bottom:-20px}
 #view.portrait.onRoad #skills .caption{display:block;bottom:-20px;font-size:15px}
 #view.portrait.onRoad #skills b{font-size:24px}
 #view.onRoad #battle:before{background:linear-gradient(#22172655,transparent 24%,transparent 75%,#160e2766)}
@@ -79,8 +89,7 @@
 #view.short.onRoad:has(#poise:not([hidden])) #callout{bottom:264px}
 #view.short.onRoad #mission,#view.short.onRoad #bossWarning{top:26%;font-size:23px;padding:2px}
 #view.short.onRoad #mission strong{font-size:22px}
-#view.short.onRoad #skills{--icon:61px;gap:25px 10px}
-#view.short.onRoad #actions{bottom:32px}
+#view.short.onRoad #actions{--row:61px;--row-gap:25px;--col-gap:10px;bottom:32px}
 #view.short.onRoad #roadControls{bottom:202px}
 #view.short.onRoad #roadControls button{padding:8px 14px}
 .finishTime{font-size:54px;line-height:1.08;color:#be4628;margin-top:8px}
@@ -305,17 +314,22 @@
 #dodgeCue[data-cue=strike] strong:before,#dodgeCue[data-cue=strike] strong:after{
   content:'◆';color:#ffcd69;font-size:14px;vertical-align:7px;margin:0 13px;
 }
-#view #dash[data-move] .pic{
+#bossFinish{
+  position:absolute;width:78px;height:78px;transform:translate(-50%,-50%);touch-action:manipulation;
+  left:clamp(54px,calc(var(--x) - var(--edge-left)),100% - 54px);
+  top:clamp(45%,calc(var(--y) - var(--edge-top)),100% - 311px);
+}
+#view.menuOpen #bossFinish,#view:has(#parry:not([hidden])) #bossFinish{display:none}
+#bossFinish .pic{
+  width:100%;height:100%;border-radius:50%;
   border-color:#fffbbe;box-shadow:0 0 0 3px #f47812,0 0 0 5px #fff7aa,0 0 22px 10px #ff9a11;
 }
-#view #dash[data-move] :is(.shade,b){display:none}
-#view #dash[data-move] .caption{font-size:20px;color:#fff6a3;bottom:-16px;-webkit-text-stroke-color:#6b1b0a}
-#view #dash[data-move=finish]{transform:scale(1.14)}
-#view #dash[data-move=finish]:before{
+#bossFinish .caption{font-size:22px;color:#fff6a3;bottom:-11px;-webkit-text-stroke:4px #631d0a;paint-order:stroke}
+#bossFinish:before{
   content:'';position:absolute;inset:-8px;border:3px solid #fff6a2;border-radius:50%;pointer-events:none;
 }
 @media(prefers-reduced-motion:no-preference){
-  #view #dash[data-move=finish]:before{animation:finishReady .75s ease-out infinite}
+  #bossFinish:before{animation:finishReady .75s ease-out infinite}
 }
 @keyframes finishReady{from{opacity:1;transform:scale(.84)}to{opacity:0;transform:scale(1.28)}}
 #view.finishing :is(#roadControls,#combo,#actions,#callout){opacity:0;pointer-events:none}
@@ -442,8 +456,7 @@
 #trance[data-state=ready] span{color:#ffe673;border-color:#ffee83}
 #trance[data-state=active] span{color:var(--qi)}
 #trance:is([data-state=ready],[data-state=active]){box-shadow:0 0 0 2px #ffe591,0 0 12px 4px var(--qi)}
-#view.portrait:not(.onRoad) #trance{left:auto;right:109px;bottom:195px}
-#view.portrait.onRoad #trance{left:auto;right:14px;bottom:193px}
+#view.portrait:not(.onRoad) #trance{left:auto;right:109px;bottom:calc(195px - var(--bar-bottom))}
 #view.onRoad:not(.portrait) #trance{left:calc(50% - 272px);bottom:54px}
 #view.menuOpen #trance,#view.finishing #trance{display:none}
 @media (prefers-reduced-motion:no-preference){

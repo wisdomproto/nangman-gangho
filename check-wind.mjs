@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {Battle} from './combat.js';
 import {fresh} from './progress.js';
-import {dashId} from './codex.js';
+import {dashId,syllabus} from './codex.js';
+import {artScale} from './masters.js';
+import {pairs} from './links.js';
 import {handForm} from './forms.js';
 import {orbit} from './whirlwind.js';
 import {swordColors} from './prism.js';
@@ -25,6 +27,69 @@ function scene(ride=4){
   const tick=(n=1)=>{for(let i=0;i<n;i++)g.tick(1/120)};
   const beams=()=>g.fx.filter(f=>f.type==='beam');
   return {g,h,add,cast,tick,beams,hits};
+}
+function meridian(step=90,copies=15){
+  const s=scene(),{g}=s;
+  g.p.step=step;g.p.level=160;g.p.owned[26]=copies;g.refresh();
+  g.status.crit=0;g.status.attack=1;
+  return s;
+}
+assert.equal(syllabus[26][1],31);
+for(const [step,copies,rank] of [[89,15,5],[90,14,4]]){
+  const {g,h,add,cast,tick,hits}=meridian(step,copies);
+  assert.equal(g.status.points[26],rank);
+  cast(26,add(168,0,true));
+  assert.ok(!h.state.burst);
+  tick(96);
+  assert.deepEqual(hits.map(r=>r.power),Array(4).fill(315*artScale(26,rank)));
+}
+for(let d=0;d<8;d++){
+  const {g,h,add,cast,tick,beams,hits}=meridian();
+  const a=d*Math.PI/4,along=r=>add(r*Math.cos(a),r*Math.sin(a),r===184);
+  const boss=along(184),behind=along(296),base=315*artScale(26,6);
+  assert.equal(g.status.points[26],6);
+  cast(26,boss);
+  assert.match(h.state.title,/절맥/);
+  tick(24);
+  const first=beams()[0];assert.equal(first.index,0);
+  tick(17);assert.equal(beams()[0].index,1);
+  tick(20);
+  const last=beams()[0];
+  assert.equal(last.index,2);assert.ok(last.width>first.width*2);
+  assert.ok(h.state.burst);
+  tick(54);
+  assert.deepEqual(hits.map(r=>r.power),[base,base,base*3]);
+  assert.ok(hits.every(r=>r.e===boss));
+  assert.equal(behind.hp,behind.max);
+  assert.equal(boss.max-boss.hp,2*Math.round(base*1.3)+Math.round(base*3*1.3));
+}
+{
+  const {add,cast,tick,hits}=meridian();
+  const lead=add(110,0),block=add(193,0),boss=add(290,0,true);
+  lead.hp=1;block.hp=Math.round(315*artScale(26,6))+1;
+  cast(26,lead);tick(95);
+  assert.deepEqual(hits.map(r=>r.e===lead?'lead':r.e===block?'block':'boss'),['lead','block','block','boss','boss']);
+  assert.equal(hits.at(-1).power,hits[0].power*3);
+}
+{
+  // A wider finisher also hits a body just outside the first two shots.
+  const {add,cast,tick,hits}=meridian();
+  const edge=add(122,24),far=add(128,-38),boss=add(243,0,true);
+  edge.r=far.r=10;
+  cast(26,boss);tick(96);
+  assert.deepEqual(hits.map(r=>r.e===edge?'edge':r.e===boss?'boss':'far'),['boss','boss','edge']);
+  assert.equal(far.hp,far.max);
+}
+{
+  const {h,add,cast,tick,hits}=meridian();
+  cast(26,add(168,0));tick(27);h.state.cancelled=true;tick(75);
+  assert.equal(hits.length,1);
+}
+{
+  const {g,h,add,cast}=meridian();
+  g.setLinks([pairs.find(q=>q.id===26)]);
+  cast(26,add(180,0));
+  assert.equal(h.state.title,'빙화쇄성');assert.ok(!h.state.burst);
 }
 for(let d=0;d<8;d++){
   const a=d*Math.PI/4,ux=Math.cos(a),uy=Math.sin(a);

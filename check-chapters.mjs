@@ -186,7 +186,10 @@ test('The Gangho tab follows the last visible badge, including resets and chapte
   for(const id of wanted(p.bounty.week))assert.ok(finishBounty(p,bountyRun(p,id),22,yes));
   check(false);
   p.round=2;p.won=false;p.step=10;check(true);
-  p.journey.claimed=true;check(false);
+  p.journey.claimed=true;check(true);
+  p.journey.daily.clears=3;check(false);
+  p.journey.boxes=1;check(true);
+  p.journey.boxes=0;check(false);
   resetPeriods(p,Date.now()+86400000);
   check(true);
 });

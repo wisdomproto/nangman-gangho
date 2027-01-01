@@ -84,6 +84,24 @@ test('daily credit needs two receipts and a dungeon in either order, without ski
     assert.equal(rewardTicket(p,'seal',last),null);
   }
 });
+test('even a perfect first run that clears the tower immediately stops at the daily seal gates',()=>{
+  for(const ads of [false,true]){
+    const p=fresh(),last=[];
+    for(let i=0;i<(ads?4:7);i++){
+      const now=start+day*i;
+      resetPeriods(p,now);
+      // Give the player every fight, including floors above the requirement.
+      if(i===0)for(let floor=1;floor<=20;floor++)assert.ok(complete(p,'xp',floor,false,now));
+      else assert.ok(complete(p,'xp',20,true,now));
+      missions(p,now);
+      if(ads)rewardTicket(p,'seal',now)?.grant(now);
+      if(ads)assert.equal(rewardTicket(p,'seal',now),null);
+      while(p.step<100&&!campaignGate(p).locked)p.step++;
+      last.push(p.step);
+    }
+    assert.deepEqual(last,ads?[50,70,90,100]:[40,50,60,70,80,90,100]);
+  }
+});
 test('one day of grinding cannot replace tomorrow, even when claiming all at once',()=>{
   const p=fresh();p.step=40;p.level=85;
   record(p,'kill',300*100,start);

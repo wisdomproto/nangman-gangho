@@ -593,6 +593,11 @@
     "sha256": "3ae12acd5b1651084dd2f28a932a6311ec92c79655c0b7001704b2611d45d5af",
     "versioned": true
   },
+  "hd-butterfly.webp": {
+    "bytes": 619258,
+    "sha256": "762b0e4db3e6a0e12eb8ffa02ed7e55e6414e0b04904733b886f1ae87a342c04",
+    "versioned": true
+  },
   "hd-claw.webp": {
     "bytes": 737712,
     "sha256": "1c80d590cfe8bccf61a7f401c648bbbc36e0969acadb8706b31d8026a98ae8b3",
@@ -846,6 +851,11 @@
   "hd-ridge.webp": {
     "bytes": 1218506,
     "sha256": "627f068b4ca4142b28029e9b058b2564415b72a0d06f4ba7d56be39aaa1cb3dd",
+    "versioned": true
+  },
+  "hd-roar.webp": {
+    "bytes": 862768,
+    "sha256": "ade80bbab7ac60e096a652ae11d8c5e0b3f82df0fd2d113126a5be2c7d01d7df",
     "versioned": true
   },
   "hd-shatter.webp": {

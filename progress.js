@@ -654,6 +654,9 @@ function shouldCompare(p,{slot,id,first}){
   const grade=gearGrade(id),current=gearGrade(worn);
   if(grade>current||grade===current&&grade>=s.grade)return true;
   if(s.watch===slot||grade>0&&s.stat===gearBonus(id).stat)return true;
+  // A small increase in estimated power (or a new set piece) must not
+  // interrupt a run for a downgrade unless the player asked to inspect it.
+  if(grade<current)return false;
   if(first&&s.sets&&p.wear.includes(id))return true;
   return compareDraw(p,{slot,id}).difference>0;
 }

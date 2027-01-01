@@ -1,6 +1,8 @@
 import {journeyModes,requirement} from './chapter-unlocks.js';
-import {activeDeck,books} from './codex.js';
-import {journeyWeek,journeyOpen,journeyModeOpen,changeJourney,expedition,mapFor,paths,scrolls,scrollName,trails,orePrize,travelLoadout,isBattle,studyCost,choices} from './journey.js';
+import {activeDeck,books,parts,powerNames} from './codex.js';
+import {gear,gearBonus,setName} from './battle-stats.js';
+import {gearIcon,jewel} from './gear-plans-ui.js';
+import {journeyWeek,journeyOpen,journeyModeOpen,changeJourney,expedition,mapFor,paths,scrolls,scrollName,trails,orePrize,travelLoadout,isBattle,studyCost,choices,journeyPay,tripTotal,journeyLimit,legendaryChoices} from './journey.js';
 import {presetFor} from './tactics.js';
 import {loadRival,portraitRival} from './rival-art.js';
 import {regalia} from './journey-art.js';
@@ -14,10 +16,20 @@ const glyph=k=>emblem(scrolls[k].id??scrolls[k].icon);
 const click=(op,text,style='',disabled=false)=>`<button class="${style}" data-do="journey:${op}" ${disabled?'disabled':''}>${text}</button>`;
 const go=(op,text,style='green',disabled=false)=>click(op,text,'go '+style,disabled);
 const sky=map=>`--x:${map%2*100}%;--y:${Math.floor(map/2)*25}%`;
-const currency=n=>`<i class="drop gold"></i>엽전 ${n}`;
+const currency=n=>`<i class="tripCoin" aria-hidden="true"></i>엽전 ${n}`;
 const help='월요일 0시 갱신 · 한국 시간';
-const forgeIcon='<i class="drop ore"></i>';
-const prize=`별철 1개 · 강화석 ${orePrize}개`;
+const chest='<i class="tripChest" aria-hidden="true"></i>';
+const purse=({coins,stones,insight})=>`<span class="tripPay">
+  <span><i class="drop gold"></i>금화 ${gild(coins)}</span>
+  <span><i class="drop crystal"></i>소환석 ${gild(stones)}</span>
+  ${insight?'<span>'+jewel(14)+'공용 비급 '+insight+'</span>':''}</span>`;
+const left=s=>journeyLimit-s.daily.clears;
+function weekly(s,justEarned=false){
+  const label=justEarned?'주간 첫 완주 보상 획득':s.claimed?'이번 주 첫 완주 보상 수령 완료':'이번 주 첫 완주 보상';
+  return `<div class="tripPrize">${chest}<div><small>${label}</small>전설 장비 선택 상자 · 별철 1 · 강화석 ${orePrize}</div>
+    ${click('forge','장식 공방 ›','forgeLink'+(s.iron&&s.owned.length<4?' notify':''))}</div>
+    ${s.boxes?click('box','전설 장비 선택 상자 열기　×'+s.boxes+' ›','openTripChest'):''}`;
+}
 
 const hues=['gold','ice','plum','jade'];
 function landscape(s){
@@ -27,7 +39,7 @@ function landscape(s){
   const points=x.map((a,i)=>`<i class="${i===step?'now':i<step?'done':''}" style="left:${a}%;top:${y[i]}%">${i<step?'✓':i+1}</i>`).join('');
   return `<div class="journeySky" style="${sky(final.map)}">
     <div class="tripSkyHead"><b>${r?paths[r.mode]+' · '+(step+1)+'번째 길':'이번 주 목적지'}</b>
-      <span>${r?currency(r.cash):help}</span></div>
+      ${click('rules',r?currency(r.cash)+'  ›':'보상 안내  ?','tripHelp')}</div>
     <div class="tripLine"><svg viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true">
       <polyline points="${line}"/><polyline points="${line}"/></svg>${points}</div>
     <div class="tripBoss">최종 결전　${final.name}</div>
@@ -39,10 +51,10 @@ function collection(r){
 }
 function choicesHTML(order,action){
   return order.map(i=>click(action+'-'+i,`${glyph(i)}<span><strong>${scrolls[i].name}</strong>
-    <em>${scrolls[i].id!=null?scrollName(i):'기연'}</em><small>${scrolls[i].text}</small></span><b>›</b>`,'boonChoice')).join('');
+    <em>${scrolls[i].id!=null?scrollName(i):'임시 기연'}</em><small>${scrolls[i].text}</small></span><b>›</b>`,'boonChoice')).join('');
 }
-export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back}){
-  let mode=0,art=0,reviewing,branch;
+export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back,rewardCards}){
+  let mode=0,art=0,reviewing,branch,boxSlot=0,boxItem=null,boxCount;
   const state=()=>p.journey;
   const run=()=>state().run;
   function page(title,body,foot='',variant=''){
@@ -66,27 +78,64 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back})
     if(!journeyModeOpen(p,mode))mode=0;
     const options=paths.map((v,i)=>{
       const key=journeyModes[i],open=journeyModeOpen(p,i);
-      const detail=open?['기본','도전','최고 난도'][i]:requirement(key);
+      const detail=open?['보상 1배','보상 2배','보상 4배'][i]:requirement(key);
       return click('mode-'+i,v+'<small>'+detail+'</small>',mode===i?'chosen':'',!open);
     }).join('');
     const first=scrolls.slice(0,4).map((v,i)=>click('art-'+i,glyph(i)+'<span>'+scrollName(i)+'</span>',i===art?'chosen':'')).join('');
-    page('강호행',landscape(s)+`<div class="tripPrize"><div><small>${s.claimed?'이번 주 첫 완주 보상 수령 완료':'주간 첫 완주 보상'}</small>
-       ${forgeIcon} ${prize}</div>${click('forge','장식 공방 ›','forgeLink'+(s.iron&&s.owned.length<4?' notify':''))}</div>
+    const retry=s.daily.paid.some(Boolean),total=tripTotal(s,mode);
+    const preview=left(s)?`<div class="tripForecast">
+      <div><strong>${retry?'남은':'완주 시 총'} 보상</strong><span>오늘 ${left(s)} / ${journeyLimit}회 남음 · 난이도 공통</span></div>
+      ${purse(total)}
+      <small>${retry?'앞서 받은 전투 보상은 제외했어요.': '5전 승리 보상과 완주 보너스를 합친 수량이에요.'}</small></div>`:
+      '<div class="tripEmpty">오늘 보상 3회 수령 완료 · 자정까지 기록에 도전하세요.</div>';
+    page('강호행',landscape(s)+`
        <h3>여정 난이도 <small>${s.times[mode]?'이번 주 '+paths[mode]+' 최고 '+secondsText(s.times[mode]):'이번 주 최고 '+s.best+' / 7'}</small></h3>
-       <div class="tripModes">${options}</div><h3>첫 비급 선택 <small>선택한 무공은 이번 여정에만 대여</small></h3>
+       <div class="tripModes">${options}</div>${preview}${weekly(s)}
+       <h3>첫 비급 선택 <small>아직 배우지 않은 무공도 쓸 수 있어요</small></h3>
        <div class="firstArts">${first}</div>
        <div class="tripDescription"><strong>${selected.name}</strong>${selected.text}</div>
-       <p>전투에서 이기면 체력이 12% 회복되고 비급 세 개 중 하나를 골라요. 패배하거나 포기하면 임시 강화가 사라져요.</p>`,
-       go('back','강호','secondary')+go('start','도전'),'journeyStart');
+       <p>체력은 다음 전투로 이어져요. 엽전과 빌린 무공은 이번 여정 전용이에요.</p>`,
+       go('back','강호','secondary')+go('start',paths[mode]+(left(s)?' 출발':' 기록 도전')),'journeyStart');
+  }
+  function rules(){
+    page('강호행 안내',`<div class="tripRules">
+      <h3>여정에 남는 것</h3>
+      <p>${currency('')}은 상인에게 비급이나 회복약을 살 때 써요. 결전 직전에도 3개로 체력을 35% 회복할 수 있어요.</p>
+      <p>전투가 끝나면 남은 체력에 최대 체력의 12%를 더해 다음 전투를 시작해요. 예를 들어 40%가 남으면 52%로 시작해요.</p>
+      <p>엽전과 빌린 비급은 완주하거나 패배·포기하면 사라져요.</p>
+      <h3>여정 밖에서도 쓰는 보상</h3>
+      <p>이길 때마다 금화와 소환석을 받아요. 마지막 전투에선 소환석과 무공 강화용 공용 비급을 더 받아요.</p>
+      <p>하루 ${journeyLimit}회 완주까지 모든 난이도가 횟수를 공유해요. 실패하면 횟수는 그대로예요. 재도전에서 같은 길은 이미 받은 만큼 빼고 더 높은 난이도는 차액을 줘요.</p>
+      <h3>주간 첫 완주 <small>${help}</small></h3>
+      <p>전설 장비 1개를 선택할 수 있는 상자와 강화석 ${orePrize}개를 받고, 별철 1개로 장식 공방에서 영구 장식을 만들 수 있어요. 장식은 능력치에 영향을 주지 않아요.</p>
+      <p>매일 자정에 보상 횟수가 돌아와요. 월요일 자정에는 진행 중인 여정과 기록도 초기화돼요. 보관한 상자와 별철은 남아요.</p></div>`,go('home','돌아가기'));
+  }
+  function box(){
+    const s=state();
+    if(!s.boxes||run())return home();
+    boxCount=s.boxes;
+    const tabs=parts.map((name,i)=>click('slot-'+i,name,'boxTab'+(i===boxSlot?' chosen':''))).join('');
+    const items=legendaryChoices.map(id=>click('item-'+id,
+      gearIcon(boxSlot,id)+`<strong>${gear[boxSlot][id]}</strong><span>${setName(id)} 세트</span><small>보유 ${p.bag[boxSlot][id]}개</small>`,
+      'boxItem'+(boxItem===id?' chosen':''))).join('');
+    const bonus=boxItem==null?null:gearBonus(boxItem);
+    page('전설 장비 선택 상자',`<div class="tripResources">받을 장비 하나를 고르세요<span>상자 ${s.boxes}개 보유</span></div>
+      <div class="boxTabs">${tabs}</div><div class="boxItems">${items}</div>
+      <div class="tripDescription">${bonus?'<strong>'+gear[boxSlot][boxItem]+' · '+setName(boxItem)+' 세트</strong>'+powerNames[bonus.stat]+' +'+bonus.value+'% · 수령하면 장비 목록에 보관돼요.':'원하는 부위와 세트를 골라 주세요. 나중에 열어도 상자는 사라지지 않아요.'}</div>`,
+      go('home','나중에','secondary')+go('take',bonus?gear[boxSlot][boxItem]+' 받기':'장비 선택','green',!bonus));
   }
   function route(message=''){
     const r=run();
     if(!r)return home();
     if(r.offer)return choose();
     const nodes=mapFor(state().week)[r.step];
+    const pay=journeyPay(state(),r.mode,r.step);
+    const preview=!isBattle(nodes[0])?'':pay.coins?
+      `<div class="legPay"><b>${nodes.length===1?'완주 보너스 포함':'승리 보상'}</b>${purse(pay)}</div>`:
+      '<div class="tripEmpty">'+(left(state())?'앞서 이긴 길이에요. 엽전과 임시 비급만 받아요.':'기록 도전 중 · 오늘 보상 수령 완료')+'</div>';
     const cards=nodes.map((n,i)=>{
       const locked=r.lock!=null&&i!==r.lock;
-      const sub=isBattle(n)?n.kind==='chief'?'45초 · '+(state().claimed?'재도전':'첫 완주 보상'):(n.kind==='raid'?'세 무리':'일대일')+' · 엽전 +'+n.cash:n.kind==='shop'?'엽전 '+studyCost(r.step)+'개로 비급 구매':'체력으로 비급 획득 또는 회복';
+      const sub=isBattle(n)?n.kind==='chief'?'45초 제한 · 마지막 승부':(n.kind==='raid'?'세 무리':'일대일')+' · '+currency('+'+n.cash):n.kind==='shop'?'엽전 '+studyCost(r.step)+'개로 비급 구매':'체력으로 비급 획득 또는 회복';
       return click('path-'+i,`<span class="tripScene ${n.kind}" style="${sky(n.map??0)}">${n.kind==='duel'?'<canvas width="196" height="164"></canvas>':''}</span>
         <span><em>${n.tag}</em><strong>${n.name}</strong><small>${sub}</small></span><b>›</b>`,'fork',locked);
     }).join('');
@@ -94,10 +143,10 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back})
     const preset=presetFor(p,'journey');
     const slots=activeDeck(travelLoadout({...p,preset},r)).map(id=>id==null?'<i></i>':emblem(id)).join('');
     page('강호행',landscape(state())+`${message?'<div class="learnTravel" role="status">'+message+'</div>':''}
-      <h3>${r.lock!=null?'멈춘 전투를 이어가세요':nodes.length===1?'마지막 승부':'어느 길로 갈까요?'}</h3>${cards}${heal}
+      <h3>${r.lock!=null?'멈춘 전투를 이어가세요':nodes.length===1?'마지막 승부':'어느 길로 갈까요?'}</h3>${cards}${preview}${heal}
       <h3>임시 편성 <small>편성 ${preset+1} 바탕 · 출전 중에만 적용</small></h3>
       <div class="travelDeck">${slots}</div>${collection(r)}
-      <p>얻은 비급을 누르면 효과를 확인할 수 있어요. 엽전은 여정이 끝나면 사라져요.</p>`,
+      <p>남은 체력으로 다음 길에 도전해요. 엽전은 이번 여정에서만 쓸 수 있어요.</p>`,
       go('abandon','여정 포기','secondary')+go('back','저장 후 나가기',''));
     const duel=nodes.find(n=>n.kind==='duel'),canvas=content.querySelector('.fork canvas');
     if(duel&&canvas)loadRival(duel.rival).then(()=>{if(canvas.isConnected)portraitRival(canvas,duel.rival)}).catch(()=>{});
@@ -132,18 +181,28 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back})
       page('저장 대기','<p>저장할 공간이 부족해요. 공간을 확보한 뒤 다시 시도하세요.</p>',go('retry','다시 저장'));
       return;
     }
-    reviewing=null;refresh();sound(won?'towerClear':'defeat');
-    const rec=done.cleared?(done.prize?forgeIcon+' '+prize+' 획득':'이번 주 첫 완주 보상을 이미 받았어요.'):
-      won?currency(done.cash)+' 획득 · 다음 체력 '+pct(run().life):'임시 비급과 엽전이 사라졌어요.';
+    reviewing=null;mode=d.mode;refresh();sound(won?'towerClear':'defeat');
+    const s=state(),receipt=won&&!done.cleared?done.pay:done.earned;
+    const loot=Object.entries(receipt).filter(([,qty])=>qty).map(([kind,qty])=>({kind,qty}));
+    const recap=loot.length?`<h3>${done.cleared?'이번 여정 총 획득':won?'승리 보상':'이미 받은 보상'}<small>오늘 완주 보상 ${left(s)}회 남음</small></h3>${rewardCards(loot)}`:'';
+    const heal=won&&!done.cleared?`<div class="tripRecovery"><div>${currency('+'+done.cash)}<small>이번 여정 전용</small></div>
+      <div><b>다음 전투 체력　${pct(life)} → ${pct(run().life)}</b>
+        <span><i style="width:${run().life*100}%"></i><i style="width:${life*100}%"></i></span>
+        <small>${life>=1?'이미 가득 찼어요':'승리 회복 · 최대 체력의 12%까지'}</small></div></div>`:'';
+    const note=!won?'임시 비급과 엽전은 사라져요. 받은 금화와 소환석은 남고, 완주 횟수도 줄지 않아요.':
+      !done.pay.coins?left(s)?'이미 보상을 받은 길이에요. 다음 길로 나아가세요.':'오늘 보상 3회 수령 완료 · 자정까지 기록에 도전하세요.':
+      done.cleared?'마지막 전투에서 소환석 '+gild(done.pay.stones)+'개와 공용 비급 '+done.pay.insight+'권을 받았어요.':'빌린 무공과 엽전은 이번 여정이 끝나면 사라져요.';
     const title=done.cleared?'강호행 완주':won?'승리':'여정 종료';
     page(title,`<div class="tripVerdict ${won?'win':'fall'}" style="${sky(d.map)}">
       <small>${paths[d.mode]} · ${d.level} / 7</small><strong>${d.name}</strong>
       <span>${reason||'돌파 성공'} · ${elapsed.toFixed(1)}초</span>
       ${done.cleared?'<b class="personalTime">전투 합계 '+secondsText(done.ms)+(done.record?' · 주간 개인 최고':'')+'</b>':''}</div>
-      <div class="tripPrize final ${won?'':'lost'}">${rec}</div>
+      ${recap}${heal}
+      ${done.prize?weekly(s,true):''}
+      <p>${note}</p>
       <h3>이번 여정의 비급</h3><div class="travelDeck">${snap.picks.map(glyph).join('')}</div>
-      <p>${done.cleared?'별철로 만든 장식은 모든 전장에서 착용할 수 있어요.':won?'비급 하나를 전수받고 다음 갈림길로 나아가세요.':'첫 비급과 경로를 바꿔 다시 출발할 수 있어요.'}</p>`,
-      go('back','강호','secondary')+(done.cleared?go('forge','장식 공방'):won?go('home','비급 선택'):go('home','다시 준비')),'travelResult');
+      ${done.prize?'<p>별철 1개로 장식 공방에서 영구 장식 하나를 만들 수 있어요.</p>':''}`,
+      go('back','강호','secondary')+go('home',done.cleared?'강호행으로':won?'비급 선택':'다시 준비'),'travelResult');
   }
   function forge(){
     const s=state();
@@ -184,6 +243,20 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back})
     if(s.week<journeyWeek()||!r&&['pick','path','rest','study','read','abandon'].includes(op))return home();
     if(op==='home')return home();
     if(op==='back')return back();
+    if(op==='rules')return rules();
+    if(op==='box'){boxSlot=0;boxItem=null;return box()}
+    if(op==='slot'&&parts[i]){boxSlot=i;boxItem=null;return box()}
+    if(op==='item'&&legendaryChoices.includes(i)){boxItem=i;return box()}
+    if(op==='take'&&boxItem!=null){
+      const item=update('unbox',{slot:boxSlot,id:boxItem,boxes:boxCount});
+      if(!item)return;
+      boxItem=null;
+      refresh();sound('equip');
+      page('전설 장비 획득',rewardCards([{...item,kind:'gear',qty:1}])+
+        '<p>'+setName(item.id)+' 세트 · '+parts[item.slot]+' 목록에 보관했어요.</p>',
+        go('home','확인')+(state().boxes?go('box','다음 상자','secondary'):''));
+      return;
+    }
     if(op==='forge')return forge();
     if(op==='wear'){
       if(update('wear',arg==='off'?-1:i)){sound('equip');forge()}
@@ -211,7 +284,7 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back})
     }
     if(op==='cancelRun'){if(update('abandon'))home();return}
     if(op==='pick'){
-      if(update('pick',i)){sound('learn');route(scrolls[i].name+' 전수')}
+      if(update('pick',i)){sound('learn');route(scrolls[i].name+(scrolls[i].id==null?' · 이번 여정 자동 발동':' · 임시 편성에 추가'))}
       return;
     }
     if(op==='path'){

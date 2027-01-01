@@ -18,7 +18,7 @@ import {windBlades} from './sword-gale.js';
 import {chargeLink,pairRite,drawPairForm} from './link-forms.js';
 import {blossomPunch} from './link-blossoms.js';
 import {shadowPass} from './link-shadows.js';
-import {hd} from './hd-effects.js';
+import {hd,hdRow} from './hd-effects.js';
 import {drawSuns,gatherSuns} from './nine-suns.js';
 import {mantle,vulnerabilityFx} from './bounty-art.js';
 import {targets as remnants} from './bounty.js';
@@ -38,7 +38,8 @@ import {drawRiposte,drawRiposteHit,drawOpening} from './riposte-art.js';
 import {drawReversal,turnShade} from './reversal-art.js';
 import {electric} from './elements.js';
 import {drawTranscend,drawVisage} from './transcendent-art.js';
-import {sheets,spiritSheet,flightLift,whiteTiger,drawSpirit,wake,cutMotion} from './technique-effects.js';
+import {sheets,spiritSheet,flightLift,drawSpirit,wake,cutMotion} from './technique-effects.js';
+import {huntFlight,huntImpact} from './wild-arts.js';
 import {burstArt,scatter,storm,frames} from './impact-art.js';
 import {drawDamage,prepareDigits} from './damage-art.js';
 import {dancingCuts,craneWings,frostBreak,tidalPalm,goldenReprisal,swordWheel,hammerFist,innerArt,groundedArt,flyingArt,iceSpire,comet} from './flow-art.js';
@@ -853,6 +854,10 @@ function rite(c,f,age,u,g){
   if(f.done)return;
   if(f.paired&&pairRite(c,f,age,u,decal,reduced||g.visualLevel>=2))return;
   const {id,size,dir}=f,k=f.phase||0;
+  if(id===38||id===39){
+    const quiet=reduced||g.visualLevel>=2;
+    return f.aim?huntFlight(c,f,age,quiet,decal):huntImpact(c,f,age,u,quiet,decal);
+  }
   if(id===44&&f.impact){
     // A brief white core precedes the radial fractures and rising debris.
     if(!reduced&&age<.092){
@@ -989,53 +994,7 @@ function rite(c,f,age,u,g){
   if(id===47)return earthRend(c,f,age,u,reduced);
   if(groundedArt(c,f,age,u,reduced))return;
   if(f.mirror)c.scale(-1,1);
-  if(id===38){
-    if(!f.impact){
-      const face=f.mirror?-1:1;
-      c.save();c.translate(0,9);
-      if(!reduced)scatter(c,'gold',size*1.04,unit(age/.38));
-      if(atlas['tiger-leap'])whiteTiger(c,9+Math.min(6,Math.floor(age/.073)),size,face,unit((1-u)*3));
-      else emblem(c,38,size,size,3,unit((1-u)*3));
-      c.restore();
-    }else{
-      burstArt(c,'gold',0,0,size*.58,u);
-      if(!reduced)for(let i=0;i<5;i++){
-        const v=unit((u-.034*i)*1.24),d=size*(.04+.39*ease(v));
-        c.save();c.rotate(i*Math.PI*.4+dir);
-        trail(c,'moon',v,d,0,size*.37,size*.65,unit((1-v)*3));
-        c.restore();
-      }
-    }
-  }else if(id===39){
-    if(f.venom){
-      if(f.follow.hp<=0)return;
-      for(let i=0;i<3;i++){
-        const a=i*2.094+age*10,r=26*(1-u*u);
-        decal(c,r*Math.cos(a),r*.52*Math.sin(a)-14*u,39,39,spiritSheet,4,2,
-          1.5+1.49*Math.sin(26*age+i),unit(u*8));
-      }
-    }else if(f.hatch){
-      burstArt(c,'jade',0,-12,size*1.3,u);
-      if(!reduced)scatter(c,'violet',size*1.22,u);
-    }else{
-      c.translate(0,15);
-      burstArt(c,'jade',0,0,size,u);
-      if(!reduced){
-        particle(c,'mist',size*.82,u,.56);
-        // A second, expanding flight emerges from the fading cloud.
-        for(let j=0;j<7;j++){
-          const a=f.dir+j*2.4+u*1.3,r=size*(.09+.39*ease(u));
-          decal(c,r*Math.cos(a),r*.51*Math.sin(a)-44*u,36,36,spiritSheet,4,2,
-            1.5+1.49*Math.sin(26*age+j),unit(9*u)*unit((1-u)*4));
-        }
-        for(let i=0;i<3;i++){
-          const v=unit((u-i*.06)*1.16),a=f.dir+i*2.094;
-          const d=size*ease(v)*.42;
-          burstArt(c,'jade',d*Math.cos(a),d*.6*Math.sin(a)-v*29,74,v,.81);
-        }
-      }
-    }
-  }else if(id===49){
+  if(id===49){
     c.translate(0,25);
     const hit=unit((age-.09)/(f.duration-.09));
     decal(c,0,0,size*.96,size*.46,'fissure',4,0,3*u,unit((1-u)*3));
@@ -1546,15 +1505,9 @@ function drawFx(c,f,t,g){
       }
       if(f.kind===38){
         c.translate(0,-f.lift);
-        // One pouncing tiger, then three staggered claw cuts on every enemy.
-        for(let j=0;j<3;j++){
-          const t=unit(1.24*u-j*.10);
-          if(!t||t===1)continue;
-          c.save();c.translate((j-1)*f.size*.11,0);c.rotate(1.99+.065*j);
-          const reach=f.size*.89*ease(t*2);
-          decal(c,-f.size*.41,0,reach,f.size*.62,'meridian-rays',4,2,t*3,1-t*t,0);
-          c.restore();
-        }
+        c.rotate(f.dir);
+        if(!hdRow(c,'talons',0,u*5,0,0,f.size,f.size,fade))
+          frames(c,'storm-strokes',0,5*u,0,0,f.size,f.size,fade);
         break;
       }
       if(f.kind===25||f.kind===28||f.kind===29){
@@ -1565,7 +1518,7 @@ function drawFx(c,f,t,g){
         break;
       }
       if(f.kind===39){
-        burstArt(c,'jade',0,-f.lift,f.size*1.31,u);
+        burstArt(c,'jade',0,-f.lift,f.size*.72,u,.68);
         break;
       }
       if(electric.has(f.kind)||f.kind===27||f.kind===43||f.kind===50){

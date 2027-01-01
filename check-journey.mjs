@@ -5,7 +5,7 @@ import {activeDeck} from './codex.js';
 import {fresh,restore,save} from './progress.js';
 import {resetPeriods} from './economy.js';
 import {battleReport,readHistory} from './tactics.js';
-import {changeJourney,journeyWeek,journeyOpen,choices,readJourney,mapFor,expedition,orePrize,scrolls} from './journey.js';
+import {changeJourney,journeyWeek,journeyOpen,choices,readJourney,mapFor,expedition,orePrize,scrolls,tripTotal,legendaryChoices} from './journey.js';
 
 const ok=()=>true;
 const act=(p,action,value)=>changeJourney(p,action,value,ok);
@@ -102,8 +102,8 @@ test('Full health never consumes coins, a cave can be passed and a duplicate sel
   assert.deepEqual(p.journey,readJourney(p.journey));
 });
 
-test('Complete seven nodes, craft, replay without farming, lose and restart',()=>{
-  const p=player(1),ore=p.ore,before=[p.xp,p.coins,p.step];
+test('Complete seven nodes, craft, receive the weekly bonus once, lose and restart',()=>{
+  const p=player(1),ore=p.ore,before=[p.xp,p.coins+125000,p.step];
   for(const first of [true,false]){
     if(!first)assert.ok(act(p,'start',{art:0,mode:2}));
     for(let i=0;i<6;i++){
@@ -145,6 +145,88 @@ test('Complete seven nodes, craft, replay without farming, lose and restart',()=
   assert.ok(act(p,'abandon'));
   assert.equal(p.journey.run,null);
   assert.ok(act(p,'wear',2));
+});
+
+const monday=Date.parse('2032-03-08T00:00:00+09:00'),day=86400000;
+function fullTrip(p,mode,now){
+  const doAction=(a,v)=>changeJourney(p,a,v,ok,now);
+  assert.ok(doAction('start',{mode,art:0}));
+  for(let step=0;step<7;step++){
+    if(step===1||step===4){assert.ok(doAction('rest',index(p,'cave')));continue}
+    const i=index(p,step===6?'chief':'raid');
+    assert.ok(doAction('enter',i));
+    const trial=expedition(p.journey,i);
+    const result=doAction('settle',{trial,won:true,life:.4,seconds:10});
+    assert.ok(result);
+    if(step===6)return result;
+    assert.equal(p.journey.run.life,.52);
+    assert.ok(doAction('pick',p.journey.run.offer[0]));
+    p.journey=readJourney(p.journey,now);
+  }
+}
+test('seven KST days of paid victories, daily limit and weekly choice chest at each difficulty',()=>{
+  for(const mode of [0,1,2]){
+    const p=player(),rate=2**mode;
+    const {coins,stones,insight,ore,xp}=p;
+    for(let i=0;i<7;i++){
+      const now=monday+i*day;
+      resetPeriods(p,now);
+      const total={coins:25000*rate,stones:600*rate,insight:rate};
+      for(let n=1;n<=3;n++){
+        assert.deepEqual(tripTotal(p.journey,mode),total);
+        const result=fullTrip(p,mode,now);
+        assert.equal(result.prize,i===0&&n===1);
+        assert.deepEqual(result.earned,total);
+        assert.equal(p.journey.daily.clears,n);
+      }
+      const record=fullTrip(p,mode,now+day-1);
+      assert.deepEqual(record.earned,{coins:0,stones:0,insight:0});
+      assert.deepEqual([p.coins-coins,p.stones-stones,p.insight-insight],Object.values(total).map(q=>q*3*(i+1)));
+      assert.deepEqual([p.xp,p.ore-ore,p.journey.iron,p.journey.boxes],[xp,30,1,1]);
+    }
+    resetPeriods(p,monday+7*day);
+    assert.equal(p.journey.boxes,1);
+    assert.ok(fullTrip(p,mode,monday+7*day).prize);
+    assert.equal(p.journey.boxes,2);
+  }
+});
+test('retreat, loss, difficulty changes and a failed write cannot duplicate a leg or consume a clear',()=>{
+  const p=player(),{coins,stones}=p;
+  const d=embark(p),event={trial:d,won:true,life:.4,seconds:10},before=structuredClone(p);
+  assert.equal(changeJourney(p,'settle',event,()=>false),false);
+  assert.deepEqual(p,before);
+  assert.deepEqual(act(p,'settle',event).pay,{coins:5000,stones:40,insight:0});
+  assert.ok(act(p,'abandon'));
+  for(const [mode,delta] of [[0,0],[2,15000],[1,0]]){
+    assert.ok(act(p,'start',{mode,art:2}));
+    assert.equal(victory(p,embark(p,'duel')).pay.coins,delta);
+    choose(p);act(p,'rest',index(p,'cave'));
+    assert.ok(act(p,'settle',{trial:embark(p),won:false}).lost);
+    assert.equal(p.journey.daily.clears,0);
+  }
+  assert.equal(p.coins-coins,20000);assert.equal(p.stones-stones,160);
+  for(const mode of [2,0,1])fullTrip(p,mode,Date.now());
+  const last=fullTrip(p,2,Date.now());
+  assert.equal(last.earned.coins,0);
+  assert.equal(p.coins-coins,175000);
+  assert.equal(p.stones-stones,4200);
+});
+test('a legacy first clear receives one chest, the selected gear survives a reload and no other item changes',()=>{
+  const p=player(),today=Date.now();
+  p.journey=readJourney({week:journeyWeek(today),claimed:true},today);
+  const unopened=structuredClone(p);
+  assert.equal(p.journey.boxes,1);
+  assert.deepEqual(legendaryChoices,[4,10,16,22,28,34]);
+  const value={slot:2,id:34,boxes:1};
+  for(const bad of [{slot:-1},{slot:4},{id:35},{id:36},{id:3},{boxes:0}])
+    assert.equal(act(p,'unbox',{...value,...bad}),false);
+  assert.equal(changeJourney(p,'unbox',value,()=>false),false);
+  assert.deepEqual(p,unopened);
+  assert.ok(act(p,'unbox',value));
+  p.journey=readJourney(p.journey);
+  assert.equal(act(p,'unbox',value),false);
+  unopened.journey.boxes=0;unopened.bag[2][34]++;
+  assert.deepEqual(p,unopened);
 });
 
 function spar(art=0,kind='raid',extra=[]){

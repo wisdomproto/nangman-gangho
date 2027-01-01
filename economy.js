@@ -809,6 +809,8 @@ export function migrateOrders(p){
   delete a.lesson;
 }
 export const freshTravelWeek=week=>({week,claimed:false,best:0,times:[0,0,0],attempts:0,run:null});
+// The first four wins pay once per leg of a rewarded trip, even after a retreat.
+export const freshTravelDay=id=>({id,clears:0,paid:[0,0,0,0]});
 function resetPeriods(p,time=Date.now()){
   const a=p.activities,day=dayAt(time),week=weekAt(time);
   // Older saves may already be inside a chapter.
@@ -826,6 +828,7 @@ function resetPeriods(p,time=Date.now()){
   }
   if(!a.weekly||week>a.weekly.id)a.weekly=period(week);
   if(p.journey&&week>p.journey.week)Object.assign(p.journey,freshTravelWeek(week));
+  if(p.journey&&(!p.journey.daily||day>p.journey.daily.id))p.journey.daily=freshTravelDay(day);
   // Keep a running game and a reloaded save on the same weekly boss roster.
   if(p.bounty&&week>p.bounty.week)Object.assign(p.bounty,{week,best:{}});
   if(p.endlessSeason&&week>p.endlessSeason.week)Object.assign(p.endlessSeason,{week,best:null,claimed:[]});

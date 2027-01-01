@@ -26,7 +26,7 @@ export function practice(el,p,battle,id,variant,sound=()=>{},boss=false,mode){
   if(heavyArt(id))loadArt([floorSheet(battle.info.map)]).catch(()=>{});
   // Let a cold preview start on the actual first cel. The live battle
   // clock is independent, and optional artwork can never block the menu.
-  const loading=ascended?prepareAscent(id):joined?.id===44?pairArt:null;
+  const loading=ascended?prepareAscent(id):joined?.id===44||id===38||id===39?pairArt:null;
   let waitUntil=loading?performance.now()+800:0;
   loading?.then(()=>{waitUntil=0});
   if(mode&&!comparing)data.damageNumbers=false;

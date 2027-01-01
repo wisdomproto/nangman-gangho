@@ -1,9 +1,8 @@
 import {acts,activeDeck,books,enemies} from './codex.js';
 import {accessible,journeyModes} from './chapter-unlocks.js';
-import {dayAt,freshTravelWeek} from './economy.js';
+import {dayAt,freshTravelWeek,freshTravelDay,weekAt} from './economy.js';
 import {rivalRun,rivals} from './rivals.js';
 import {maintainPairs} from './links.js';
-import {challengeStats} from './challenge.js';
 
 export const scrolls=[
   {id:4,name:'구룡출해',text:'세 번의 파도에 용 아홉 마리가 솟아올라 적을 추적해요.'},
@@ -21,20 +20,41 @@ export const paths=['유람','험로','수라'];
 export const days=7;
 export const journeyModeOpen=(p,mode)=>Number.isInteger(mode)&&accessible(p,journeyModes[mode]);
 export const journeyOpen=p=>journeyModeOpen(p,0);
-export const journeyWeek=time=>Math.floor((dayAt(time??Date.now())+3)/7);
+export const journeyWeek=weekAt;
 export const orePrize=30;
+export const journeyLimit=3;
+export const legendaryChoices=[4,10,16,22,28,34];
+const battleSteps=[0,2,3,5,6];
+const multiplier=[1,2,4];
+const emptyPay=()=>({coins:0,stones:0,insight:0});
+const sumPay=(a,b)=>({coins:a.coins+b.coins,stones:a.stones+b.stones,insight:a.insight+b.insight});
+// The boss pays a normal win plus the completion bonus. A retry on a harder
+// route only upgrades the previous payment for the same leg of today's trip.
+export function journeyPay(s,mode,step){
+  const leg=battleSteps.indexOf(step),paid=s.daily.paid[leg]||0;
+  if(leg<0||s.daily.clears>=journeyLimit||paid>mode)return emptyPay();
+  const rate=multiplier[mode]-(multiplier[paid-1]||0),last=step===days-1;
+  return {coins:5000*rate,stones:(40+(last?400:0))*rate,insight:last?rate:0};
+}
+export const tripTotal=(s,mode)=>battleSteps.reduce((sum,step)=>sumPay(sum,journeyPay(s,mode,step)),emptyPay());
 export const studyCost=step=>step<4?3:5;
 const valid=(n,max=1e6)=>Number.isInteger(n)&&n>=0&&n<=max;
 const ids=(list,max)=>Array.isArray(list)&&list.length<=max+1&&new Set(list).size===list.length&&list.every(n=>valid(n,max));
-export function readJourney(data,now){
+export function readJourney(data,now=Date.now()){
   const week=journeyWeek(now);
   const keep=valid(data?.week)&&data.week>=week;
   const owned=ids(data?.owned,3)?data.owned.slice():[];
-  const state={...freshTravelWeek(week),owned,trail:owned.includes(data?.trail)?data.trail:null,
+  const state={...freshTravelWeek(week),daily:freshTravelDay(dayAt(now)),owned,trail:owned.includes(data?.trail)?data.trail:null,
+    boxes:valid(data?.boxes)?data.boxes:Number(keep&&data.boxes===undefined&&data.claimed===true),
     iron:valid(data?.iron)?data.iron:0};
   if(!keep)return state;
   state.week=data.week;
   state.claimed=data.claimed===true;
+  const daily=data.daily;
+  if(Number.isSafeInteger(daily?.id)&&daily.id>=state.daily.id&&valid(daily.clears,journeyLimit)){
+    state.daily.id=daily.id;state.daily.clears=daily.clears;
+    state.daily.paid=state.daily.paid.map((_,i)=>valid(daily.paid?.[i],paths.length)?daily.paid[i]:0);
+  }
   if(valid(data.best,days))state.best=data.best;
   if(valid(data.attempts))state.attempts=data.attempts;
   if(Array.isArray(data.times))state.times=state.times.map((_,i)=>valid(data.times[i],200000)?data.times[i]:0);
@@ -46,6 +66,7 @@ export function readJourney(data,now){
     (r.offer==null||ids(r.offer,8)&&r.offer.length===3&&r.offer.every(i=>!r.picks.includes(i)))&&
     (r.lock==null||!r.offer&&valid(r.lock,1)&&isBattle(mapFor(state.week)[r.step][r.lock]))){
     state.run={step:r.step,mode:r.mode,ms:valid(r.ms,200000)?r.ms:0,life:r.life,cash:r.cash,picks:r.picks.slice(),track:r.track.slice(),
+      earned:valid(r.earned?.coins)&&valid(r.earned?.stones)?{coins:r.earned.coins,stones:r.earned.stones,insight:0}:emptyPay(),
       offer:r.offer?.slice()??null,lock:r.lock??null};
   }
   return state;
@@ -86,26 +107,27 @@ export function choices(state,salt=0){
   if(key!=null&&!order.slice(0,3).includes(key))order[2]=key;
   return order.slice(0,3);
 }
+// Gangho opens in the second campaign. Keep its targets independent of early
+// campaign tuning. HP in millions, with a gradual ramp on the four forks.
+const roadStats=[
+  {raid:[.55,1.1,90],duel:[21,30,166],chief:[92,325]},
+  {raid:[1.15,1.8,220],duel:[54,87,352],chief:[225,475]},
+  {raid:[1.54,2.97,393],duel:[92,147,610],chief:[468,628]}
+];
 export function expedition(state,index){
   const {run:r,week}=state;
   if(!r||r.offer||r.lock!==index)return null;
   const node=mapFor(week)[r.step][index];
   if(!isBattle(node))return null;
   const raid=node.kind==='raid',chief=node.kind==='chief';
-  const tier=challengeStats([49,79,99][r.mode]);
-  const map=node.map,progress=r.step/6;
+  const tier=roadStats[r.mode],map=node.map,progress=r.step/6;
   const rival=node.kind==='duel'?rivalRun(node.rival):null;
-  // Compare with a freshly cleared chapter. The temporary arts arrive early,
-  // while the eighth chapter has a steeper health jump in the campaign.
-  const strength=(.52+.82*progress)*[1.58,1,1.28][r.mode];
-  const finalHP=[4.35,2.65,4.18][r.mode];
-  const pressure=chief?[1.76,1.21,1.45][r.mode]*1.14:
-    (raid?.72:1.18)*(.68+progress*[.46,.76,1.06][r.mode]);
+  const [base,gain,pressure]=tier[node.kind];
+  const [hp,attack]=chief?tier.chief:[base+progress*gain,pressure*(.68+progress*[.46,.76,1.06][r.mode])];
   const groups=raid?[16+2*r.step,20+2*r.step,24+2*r.step]:[1];
   return {...rival,kind:'journey',encounter:node.kind,week,attempt:state.attempts,step:r.step,index,
     name:node.name,target:node.name,level:r.step+1,map,mode:r.mode,boss:!raid,groups,span:chief?45:32,
-    hp:raid?tier.common*(3.9+progress*6.4)/enemies[0].hp:tier.boss*(chief?finalHP:strength)/enemies[3].hp,
-    attack:tier.attack*pressure,
+    hp:1e6*hp/enemies[raid?0:3].hp,attack,
     life:r.life,picks:r.picks.slice(),cash:node.cash};
 }
 
@@ -114,14 +136,23 @@ export function changeJourney(p,action,value,save,now){
   if(!journeyOpen(p))return false;
   const state=readJourney(p.journey,now);
   const r=state.run,stale=p.journey?.week!=null&&state.week!==p.journey.week;
-  let ore=p.ore,result={};
+  const changes={journey:state};
+  let result={};
   if(stale&&action!=='open')return false;
   const finishNode=(branch,offer=null)=>{
     r.offer=offer;r.track.push(branch);r.step++;r.lock=null;
     state.best=Math.max(state.best,r.step);
   };
   if(action==='open'){
-    if(!stale&&p.journey)return result;
+    if(!stale&&p.journey?.daily?.id===state.daily.id&&p.journey.boxes===state.boxes)return result;
+  }else if(action==='unbox'){
+    const {slot,id,boxes}=value??{};
+    if(r||!state.boxes||boxes!==state.boxes||!valid(slot,3)||!legendaryChoices.includes(id))return false;
+    changes.bag=p.bag.slice();
+    changes.bag[slot]=p.bag[slot].slice();
+    changes.bag[slot][id]++;
+    state.boxes--;
+    result={slot,id};
   }else if(action==='wear'){
     if(value===-1)state.trail=null;
     else{
@@ -136,7 +167,7 @@ export function changeJourney(p,action,value,save,now){
     // A trip started under an older rule can still finish on its original difficulty.
     if(r||!journeyModeOpen(p,value?.mode)||!valid(value?.art,3))return false;
     state.attempts++;
-    state.run={step:0,mode:value.mode,ms:0,life:1,cash:0,picks:[value.art],track:[],offer:null,lock:null};
+    state.run={step:0,mode:value.mode,ms:0,life:1,cash:0,earned:emptyPay(),picks:[value.art],track:[],offer:null,lock:null};
   }else if(!r)return false;
   else if(action==='abandon')state.run=null;
   else if(action==='heal'){
@@ -148,12 +179,21 @@ export function changeJourney(p,action,value,save,now){
   }else if(action==='settle'){
     const {trial:d,life,won,seconds}=value??{};
     if(typeof won!=='boolean'||d?.week!==state.week||d.attempt!==state.attempts||d.step!==r.step||d.index!==r.lock||!expedition(state,d.index))return false;
-    if(!won){state.run=null;result={lost:true}}
+    if(!won){state.run=null;result={lost:true,earned:r.earned}}
     else{
       if(!Number.isFinite(life)||life<=0||life>1||!Number.isFinite(seconds)||seconds<=0||seconds>d.span)return false;
       // Count just the five combat clocks, excluding intro, menus and pauses.
       r.ms+=Math.round(seconds*1000);
       const cash=mapFor(state.week)[r.step][r.lock].cash;
+      const pay=journeyPay(state,r.mode,r.step),daily=state.daily;
+      if(pay.coins){
+        for(const key in pay)changes[key]=p[key]+pay[key];
+        if(r.step===days-1){
+          daily.clears++;
+          daily.paid.fill(0);
+        }else daily.paid[battleSteps.indexOf(r.step)]=r.mode+1;
+      }
+      r.earned=sumPay(r.earned,pay);
       r.cash+=cash;
       r.life=Math.min(1,life+.12);
       const branch=r.lock;finishNode(branch);
@@ -161,12 +201,12 @@ export function changeJourney(p,action,value,save,now){
         const previous=state.times[r.mode];
         const record=!previous||r.ms<previous;
         if(record)state.times[r.mode]=r.ms;
-        result={cleared:true,prize:!state.claimed,record,ms:r.ms};
-        if(!state.claimed){state.iron++;ore+=orePrize}
+        result={cleared:true,prize:!state.claimed,record,ms:r.ms,pay,earned:r.earned};
+        if(!state.claimed){state.iron++;state.boxes++;changes.ore=p.ore+orePrize}
         state.claimed=true;state.run=null;
       }else{
         r.offer=choices(state);
-        result={cash};
+        result={cash,pay,earned:r.earned};
       }
     }
   }else{
@@ -189,9 +229,8 @@ export function changeJourney(p,action,value,save,now){
       }else return false;
     }else return false;
   }
-  const next={...p,journey:state,ore};
-  if(!save(next))return false;
-  p.journey=state;p.ore=ore;
+  if(!save({...p,...changes}))return false;
+  Object.assign(p,changes);
   return result;
 }
 

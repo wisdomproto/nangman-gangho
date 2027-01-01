@@ -461,10 +461,12 @@ test('Saving and reopening remembers confirmations separately from seeing a sugg
   assert.deepEqual(activePairs(restore()),[]);
 });
 
-test('Only 18 advanced arts awaken and the extra step is combat-only',()=>{
+test('The 18 advanced arts and the Lv.31 finger ray awaken without changing their lesson requirements',()=>{
   const p=fresh();p.level=200;p.step=90;
   const eligible=books.map((_,id)=>id).filter(id=>lessonGear[id]!==undefined);
   assert.equal(eligible.length,18);
+  assert.ok(!eligible.includes(26));
+  eligible.push(26);
   for(const id of books.keys()){
     assert.equal(combatLevel(p,id,4),4);
     assert.equal(combatLevel(p,id,5),eligible.includes(id)?6:5);

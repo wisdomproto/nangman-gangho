@@ -36,7 +36,7 @@ import {weaponTier} from './temper.js';
 import {resonate} from './resonance.js';
 import {hitMark,onContact,shatter,updateElements} from './elements.js';
 import {castArt,stepArt,canPursue} from './technique-effects.js';
-import {artScale,specialty,tier} from './masters.js';
+import {artScale,specialty,tier,meridianBurst} from './masters.js';
 import {stats,examProfile,gain,rollGateGear,stageOf,assigned,activeDeck} from './progress.js';
 import {react,contact,playerRecoil,displace} from './reactions.js';
 import {openField,replenish,patrol,navigate,recover} from './hunt.js';
@@ -197,11 +197,14 @@ export class Battle{
   // Charge, emission and recovery share one pose clock. During a release
   // neither steering nor a new automatic cast can steal the stance.
   stance(id,target,dir,wind,delay){
-    const h=this.hero,at=this.time,art=techniques[id],hold=art?.hold||0;
+    const h=this.hero,at=this.time,art=techniques[id];
     const link=this.paired[id];
+    const awake=!!art&&awakened(this.p,id,tier(this.p,id))&&this.trial?.unawakened!==id;
+    const burst=id===26&&awake&&!link;
+    const hold=burst?meridianBurst.hold:art?.hold||0;
     const transcendent=this.preview&&this.previewAscent!==undefined?
       this.previewAscent===id:hasTranscendence(this.loadout,id);
-    const action=h.state={at,wind,id,a:dir,hold,target,link,scale:castScale(id,this.status.points,link),transcendent,form:artForm(this.loadout,id)};
+    const action=h.state={at,wind,id,a:dir,hold,target,link,burst,scale:castScale(id,this.status.points,link),transcendent,form:artForm(this.loadout,id)};
     if(id>0&&art?.category==='검법'){
       const tier=weaponTier(this.loadout);
       if(tier)this.event(wind,()=>{
@@ -228,8 +231,8 @@ export class Battle{
       if(this.endless)ascendedCast(this,action);
       const blessing=this.travel&&this.trial.picks.find(k=>scrolls[k].id===id);
       const title=blessing!=null?'강호행 · '+scrolls[blessing].name:paths[id]?.[action.form]?.[0]??books[id].name;
-      const star=awakened(this.p,id,tier(this.p,id))&&this.trial?.unawakened!==id?'✦ ':'';
-      action.title=link?.name??title;
+      const star=awake?'✦ ':'';
+      action.title=link?.name??(burst?title+' · 절맥':title);
       if(!this.reserveTitle?.(action)){
         this.visual('name',h,Math.max(.74,wind+.34),{txt:(this.style?.repeating?'환술 · ':'')+(action.transcendent?'초월 · ':star)+action.title,action});
       }
@@ -670,12 +673,12 @@ export class Battle{
     if(action.target)h.angle=action.a=angle(h,action.target);
     return action.target;
   }
-  request(i){
+  request(i,allowFinish=true){
     i=this.paired[i]?.id??i;
     if(this.lane?.parry||this.lane?.fury)return;
     if(this.state!=='fight'||(this.lane&&this.time<this.lane.entry))return;
     if(this.lane?.finishing)return;
-    if(i===dashId&&startFinish(this))return;
+    if(i===dashId&&allowFinish&&startFinish(this))return;
     if(this.cds[i]>this.time){this.notify('아직 운기 중이에요',.65);return}
     if(i===dashId){
       const h=this.hero,stick=this.input;

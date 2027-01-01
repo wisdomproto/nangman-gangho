@@ -318,16 +318,16 @@ test('configured batch sizes unlock with hero progress and corrupt preferences c
   assert.deepEqual(restore().summon,fresh().summon);
 });
 
-test('a matching set or bonus can pause a weaker drop, and disabled filters allow a sale',t=>{
+test('a lower set piece is kept without pausing unless explicitly watching the bonus',t=>{
   const p=fresh();
   p.wear=[5,1,5,5];p.wear.forEach((id,i)=>p.bag[i][id]=1);
   const auto=createAutoSummon(p);
   let i=0;
   t.mock.method(Math,'random',()=>i++%3===1?.95:0);
   assert.ok(auto.start());
-  assert.equal(auto.step(),'compare');
-  assert.ok(compareDraw(p,p.summon.pending).difference<0);
-  assert.ok(auto.decide('keep'));
+  assert.equal(auto.step(),'running');
+  assert.ok(compareDraw(p,auto.run.drops[0]).difference<0);
+  assert.equal(p.summon.pending,null);
   assert.equal(auto.run.active,true);assert.equal(auto.run.kept,1);
   assert.ok(setDrawPreference(p,'sets',false));
   assert.ok(setDrawPreference(p,'stat',2));
@@ -390,6 +390,27 @@ test('same jade and weaker armor skip the comparison, stale saves keep the paid 
     assert.equal(copy.summon.pending,null);save(copy);
     assert.equal(restore().bag[r.slot][r.id],n+1);
   }
+});
+
+test('a rare Cheonghak jade with higher displayed power does not interrupt legendary gear',t=>{
+  const p=fresh();
+  Object.assign(p,{level:119,wear:[9,4,34,2],path:1,rank:5,training:[79,47,60,50,1,0]});
+  p.forge[4]=1;p.wear.forEach((id,s)=>p.bag[s][id]=1);
+  const drop={slot:2,id:20};
+  assert.ok(compareDraw(p,drop).difference>0);
+  const rolls=[.5,.96,.58];
+  t.mock.method(Math,'random',()=>rolls.shift());
+  const auto=createAutoSummon(p);
+  assert.ok(auto.start());
+  assert.equal(auto.step(),'running');
+  assert.equal(auto.run.drops[0].text,'청학옥패');
+  assert.equal(p.summon.pending,null);
+  assert.equal(p.wear[2],34);
+  assert.equal(p.bag[2][20],1);
+  p.summon.pending=drop;save(p);
+  const reloaded=restore();
+  assert.equal(reloaded.summon.pending,null);
+  assert.equal(reloaded.bag[2][20],2);
 });
 
 test('keeping or selling continues the original run only until its last draw',t=>{

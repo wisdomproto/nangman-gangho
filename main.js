@@ -42,7 +42,7 @@ import {huntPacer,menuPacer} from './field-performance.js';
 import {fieldResolution,fieldPixels} from './field-resolution.js';
 import {returnToField} from './gifts.js';
 import {adSource} from './rewarded.js';
-import {coachGate,coachTower,campaignGate,mainJob,offers,available,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
+import {coachGate,coachTower,campaignGate,mainJob,available,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
 import {adIcon,activities,createOnboarding,forgeTarget,resultOrder,orderButton,levelSource,chestGold,resumeTraining} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards} from './menus.js';
@@ -141,7 +141,7 @@ const events=activities({p,show,save,refresh,sound,say,view,adAudio:active=>swit
   enterDungeon(p,d);
   announcement=0;battle.begin(true,true,d);close();
 }});
-const journey=journeyMenu({p,show,content,save,say,sound,refresh,back:()=>events.dungeons(),launch:async d=>{
+const journey=journeyMenu({p,show,content,save,say,sound,refresh,rewardCards,back:()=>events.dungeons(),launch:async d=>{
   const request=++raidRequest;
   const button=content.querySelectorAll('.fork')[d.index];
   if(button){button.disabled=true;button.querySelector('small').textContent='전장 준비 중…'}
@@ -402,10 +402,12 @@ function trigger(index){
     }else{menus.home('book');menus.command('choose:'+index)}
     return;
   }
-  battle.request(id);
+  // The dedicated footwork button stays a dodge even during a stagger.
+  battle.request(id,false);
 }
 const invitation=$('encounter');
-const fortunesUI=fortuneMenu({p,invitation,content,show,save,sound,say,refresh,launch:launchDuel});
+const fortunesUI=fortuneMenu({p,invitation,content,show,save,sound,say,refresh,launch:launchDuel,
+  preview:tick=>{demoTick=tick;tick(0)}});
 invitation.onclick=()=>{
   if(!battle||battle.lane||modal)return;
   const id=nextFortune(p);
@@ -584,23 +586,30 @@ const dodgeCue=$('dodgeCue'),dashButton=$('dash');
 const exposurePercent=Math.round((exposure-1)*100);
 const dodgeTitle=dodgeCue.querySelector('strong'),dodgeHint=dodgeCue.querySelector('span');
 const poise=$('poise'),poiseBar=poise.querySelector('i'),poiseText=poise.querySelector('b');
-const dashPic=dashButton.querySelector('.pic'),dashCaption=dashButton.querySelector('.caption');
+const bossFinish=$('bossFinish');
+combatPress(bossFinish,()=>{
+  if(!modal&&battle&&canFinish(battle))battle.request(dashId);
+});
 function breakHud(g){
   const meter=g.lane?.poise,f=g.lane?.finishing;
   const visible=!!(meter&&g.state==='fight'&&(f||g.boss?.hp>0));
   const ready=visible&&canFinish(g),active=!!f;
   const mode=active?'strike':ready?'finish':'';
   setHidden(poise,!visible);
-  if((dashButton.dataset.move||'')!==mode){
-    const move=finishers[g.p.path||0];
-    if(mode)dashButton.dataset.move=mode;
-    else delete dashButton.dataset.move;
-    dashPic.className='pic glyph g'+(mode?books[move.skill].icon:10);
-    write(dashCaption,mode?'마무리':'경공');
-    dashButton.title=mode?'마무리 일격 · '+move.name+' · Space':'경공 · Space';
-    dashButton.setAttribute('aria-label',dashButton.title);
-    view.classList.toggle('finishing',active);
+  view.classList.toggle('finishing',active);
+  if(ready){
+    if(bossFinish.hidden){
+      const move=finishers[g.p.path||0];
+      bossFinish.firstElementChild.className='pic glyph g'+books[move.skill].icon;
+      bossFinish.title='마무리 일격 · '+move.name+' · Space';
+      bossFinish.setAttribute('aria-label',bossFinish.title);
+    }
+    // Project the boss's feet through the same camera as the battle canvas.
+    const box=viewRect(g,w,h);
+    bossFinish.style.setProperty('--x',Math.round((g.boss.x-box.x)*w/box.vw)+'px');
+    bossFinish.style.setProperty('--y',Math.round((g.boss.y-box.y)*h/box.vh+84)+'px');
   }
+  setHidden(bossFinish,!ready);
   if(!visible)return false;
   const call=meter.reserve, left=Math.max(0,(g.boss.brokenUntil??0)-g.time)/(call?relaySlow:1),open=left>0;
   const seconds=(Math.ceil(left*10-1e-6)/10).toFixed(1)+'초';
@@ -620,7 +629,7 @@ function breakHud(g){
     const perfect=perfectOpening(g);
     dodgeCue.classList.toggle('perfect',perfect);
     write(dodgeTitle,perfect?'완벽 격파 기회!':'무력화! 마무리 일격');
-    write(dodgeHint,perfect?'지금 마무리를 누르세요':'오른쪽 마무리 버튼을 누르세요');
+    write(dodgeHint,'보스 아래 마무리를 누르세요');
     dodgeCue.style.setProperty('--position',ratio*100+'%');
   }
   return true;
@@ -820,22 +829,14 @@ function hud(){
   const day=resetPeriods(p).daily.id;
   const now=Date.now(),bonuses=$('bonuses');
   const active=[];
-  for(const {key,button,status,label} of boostButtons){
+  for(const [key,label] of boostLabels){
     const minutes=Math.ceil(((p.activities[key]||0)-now)/60000);
-    const exhausted=(p.activities.views[key]||0)>=offers[key].limit;
-    const state=minutes>0?minutes+'분':exhausted?'오늘 완료':adSource(key)==='off'?'준비 중':'';
-    if(minutes>0)active.push(label+' '+state);
-    if(status.textContent!==state){
-      write(status,state);
-      button.classList.toggle('boostLive',minutes>0);
-      button.classList.toggle('spent',minutes<=0&&!!state);
-    }
+    if(minutes>0)active.push(label+' '+minutes+'분');
   }
-  // Off the field the reward buttons are hidden. Keep the active timers visible.
-  const showTimers=!!battle.lane&&active.length>0;
-  setHidden(bonuses,!showTimers);
-  view.classList.toggle('boosted',showTimers);
-  if(showTimers)write(bonuses,active.join('\n'));
+  setHidden(bonuses,!active.length);
+  view.classList.toggle('boosted',!!active.length);
+  if(active.length)write(bonuses,active.join('\n'));
+  view.classList.toggle('fieldIncident',!!g.hunt?.event);
   const discoveries=p.encounters.found.length;
   // A running summon can unlock a manual or a gear upgrade before it stops.
   if(day!==lastDay||discoveries!==lastDiscoveries||p.draws!==lastDraws){
@@ -880,6 +881,7 @@ function hud(){
     write($('taskName'),job.name);
     write($('taskCount'),status);
     $('taskPay').hidden=!ready;
+    $('taskFill').parentElement.hidden=!!job.unlock;
     $('taskFill').style.width=Math.min(100,job.count/job.goal*100)+'%';
     $('taskGold').hidden=!job.gold;
     write($('taskGold').lastElementChild,(job.gold||0).toLocaleString('ko-KR'));
@@ -896,7 +898,13 @@ function hud(){
   const danger=!!boss&&(boss.hp>0||!!lane?.finishing);
   roadHud(g);
   const entry=campaignGate(p);
-  write($('targetStage'),entry.locked?(entry.tower<entry.goal?'연무탑 '+entry.goal+'층 필요':'강호패 '+entry.seals+'/'+entry.need):stageNum+'  ·  '+timeLimit+'초');
+  const wallet=$('sealWallet');
+  setHidden(wallet,p.round!==1||p.step<9||p.won||$('challenge').hidden);
+  if(!wallet.hidden){
+    write(wallet.firstElementChild,entry.seals+'/7');
+    wallet.classList.toggle('shortfall',entry.seals<entry.need);
+  }
+  write($('targetStage'),entry.locked?(entry.tower<entry.goal?'연무탑 '+entry.goal+'층 필요':'강호패 '+entry.need+'개 필요'):stageNum+'  ·  '+timeLimit+'초');
   $('chapter').classList.toggle('danger',danger);
   $('chapter').classList.toggle('hasFury',!!(danger&&boss.chief&&(!g.trial||g.relay)&&!boss.fury));
   $('chapter').classList.toggle('inFury',!!(danger&&boss.fury));
@@ -941,7 +949,7 @@ function hud(){
     if(el.hidden)return;
     el.classList.toggle('linkFire',pair===pulse);
     if(i===-2)return;
-    const left=i<0||i===dashId&&el.dataset.move?0:g.cds[i]-g.time,cool=left>0;
+    const left=i<0?0:g.cds[i]-g.time,cool=left>0;
     const duration=i===dashId?s.dash:i<0?1:g.artDelay(i);
     el.classList.toggle('cool',cool);
     shade.style.setProperty('--s',clamp(1-left/duration,0,1)*360+'deg');
@@ -1172,7 +1180,7 @@ function pause(){
     hint('전장을 드래그해 이동해요. 자동 모드에선 손을 떼면 다시 적을 찾아가요.<br>수동 모드에서는 기본 공격만 자동으로 나가요.')+
     (chapterChief?hint('폭주 · 두목 체력이 '+Math.round(furyThreshold*100)+'%가 되면 전장이 변해요. 변신 중에는 시간이 멈춰요.<br>환경 반격 · 폭주 후 첫 완벽 회피 때 발동해요. 게이지가 금빛일 때 경공을 누르세요.<br>'+reversals[battle.info.map].hint+' → '+reversals[battle.info.map].name+' · '+reversals[battle.info.map].effect):'')+
     (battle.relay?hint('파훼 · '+patterns[battle.info.map].name+'<br>'+patterns[battle.info.map].hint+'. 파훼에 성공하면 두목 체력 12%에서 2초간 마무리 기회가 생겨요. 마무리를 직접 누르면 완벽 격파!<br>남은 체력으로 다음 상대와 싸워요. 완벽 격파마다 최대 체력의 15%를 회복하고 이번 연전 공격력이 8%씩 올라요.'):
-    battle.lane&&!battle.trial&&battle.elite?hint((battle.info.stage===10?'필살기 파훼 · '+patterns[battle.info.map].name+'<br>'+patterns[battle.info.map].hint+'. 첫 필살기를 끊으면 무력화 게이지가 '+Math.round(100*bonus)+'% 차요. 파훼 중에는 전투 시간이 멈춰요. 파훼에 성공한 뒤 마무리 일격으로 두목을 쓰러뜨리면 완벽 격파가 돼요.<br><br>':'')+'완벽 회피 · '+counters[p.path||0].name+'<br>공격 범위 안에서 게이지가 금빛이 될 때 경공을 누르세요. 자동 전투 중에도 직접 눌러야 해요.<br>마지막 '+windowSeconds+'초에 피하면 반격으로 보스 최대 체력의 '+Math.round(counterRatio*100)+'%를 깎고, '+opening+'초 동안 보스가 받는 피해가 '+exposurePercent+'% 늘어요.<br><br>무력화 · '+finishers[p.path||0].name+'<br>보스에게 피해를 주면 무력화가 쌓이고 완벽 회피로 '+Math.round(perfectBonus*100)+'%가 더 차요. 가득 차면 '+breakSeconds+'초간 경공 자리에 마무리 버튼이 나타나요. 누르면 보스 최대 체력의 '+Math.round(finishRatio*100)+'%만큼 피해를 줘요.'):
+    battle.lane&&!battle.trial&&battle.elite?hint((battle.info.stage===10?'필살기 파훼 · '+patterns[battle.info.map].name+'<br>'+patterns[battle.info.map].hint+'. 첫 필살기를 끊으면 무력화 게이지가 '+Math.round(100*bonus)+'% 차요. 파훼 중에는 전투 시간이 멈춰요. 파훼에 성공한 뒤 마무리 일격으로 두목을 쓰러뜨리면 완벽 격파가 돼요.<br><br>':'')+'완벽 회피 · '+counters[p.path||0].name+'<br>공격 범위 안에서 게이지가 금빛이 될 때 경공을 누르세요. 자동 전투 중에도 직접 눌러야 해요.<br>마지막 '+windowSeconds+'초에 피하면 반격으로 보스 최대 체력의 '+Math.round(counterRatio*100)+'%를 깎고, '+opening+'초 동안 보스가 받는 피해가 '+exposurePercent+'% 늘어요.<br><br>무력화 · '+finishers[p.path||0].name+'<br>보스에게 피해를 주면 무력화가 쌓이고 완벽 회피로 '+Math.round(perfectBonus*100)+'%가 더 차요. 가득 차면 '+breakSeconds+'초간 보스 아래에 마무리 버튼이 나타나요. 누르면 보스 최대 체력의 '+Math.round(finishRatio*100)+'%만큼 피해를 줘요.'):
     battle.endless?arenaHint(battle.endless):battle.bounty?hint(remnants[battle.bounty.id].tip+'<br>약점을 공략하면 3.2초간 2.4배 피해를 줘요.'):battle.travel?hint('이번 여정에만 적용되는 효과예요.<br>'+battle.trial.picks.map(i=>scrolls[i].name+' · '+scrolls[i].text).join('<br>')):
     hint('현재 사냥 한도는 Lv.'+huntLevel(p)+'예요. 모아 둔 경험치와 전리품 경험치도 포함해요. '+nextHuntGate(p)+' 돌파 시 한도가 올라요.<br>임무와 연무탑에서는 한도를 넘어 경험치를 얻을 수 있어요.')+
     hint('적을 잡으면 경험치가 바로 쌓여요. 캐릭터에서 직접 레벨업을 눌러요.<br>기본 전장 전리품은 적 '+huntTarget(p).toLocaleString('ko-KR')+'명을 처치하면 열려요.')+
@@ -1751,6 +1759,7 @@ function command(key){
     case 'pause':pause();break;
     case 'fortune':
       if(value==='friend'&&hasFortune(p,'spirit'))menus.home('gear','spirit');
+      else if(value==='library'&&hasFortune(p,'cave'))menus.home('book');
       else if(value==='form'&&hasFortune(p,'hermit')&&p.rivalWins)album.encounter(p.signature??0,'pursuit');
       else fortunesUI.command(value);
       break;
@@ -1835,20 +1844,13 @@ for(const [id,page] of [['summonLevel','rates'],['summonSettings','drawOptions']
     sound('ui');menus.home('shop',page);
   };
 }
-const boostButtons=Array.from($('adRewards').querySelectorAll('[data-boost]'),button=>{
-  const key=button.dataset.boost,label=button.textContent;
-  button.title='광고 보상 · '+offers[key].label;
-  button.insertAdjacentHTML('beforeend',adIcon);
-  button.onclick=()=>{
-    if(!battle||modal||battle.lane)return;
-    command(available(p,key)&&adSource(key)!=='off'?'offer:'+key:'supply');
-  };
-  return {key,button,label,status:button.querySelector('small')};
-});
-const moreRewards=$('adRewards').querySelector('[data-supply]');
-moreRewards.insertAdjacentHTML('beforeend',adIcon);
-moreRewards.onclick=()=>{
+const boostLabels=[['training','경험치 ×5'],['fortune','금화 ×2']];
+$('adRewards').insertAdjacentHTML('afterbegin',adIcon);
+$('adRewards').onclick=()=>{
   if(battle&&!modal&&!battle.lane)command('supply');
+};
+$('sealWallet').onclick=()=>{
+  if(battle&&!modal&&!battle.lane)command('entry:wallet');
 };
 $('shop').onclick=()=>{
   if(!battle||modal||battle.lane)return;
@@ -2097,7 +2099,7 @@ window.addEventListener('keydown',e=>{
   if(e.repeat||!$('loading').hidden)return;
   if(e.code==='Escape'){if(modal){if(!$('close').hidden){if(growthModes.includes(modal))menus.previous();else dismiss()}}else if(battle)pause();return}
   if(modal){if(modal==='story'&&e.code==='Enter'){e.preventDefault();command('advance')}return}
-  if((e.target===$('menu')||e.target===$('huntCap')||e.target===$('guideDismiss'))&&(e.code==='Enter'||e.code==='Space'))return;
+  if(e.target.matches?.('#menu,#huntCap,#guideDismiss,#sealWallet,#adRewards')&&(e.code==='Enter'||e.code==='Space'))return;
   if(!battle){
     if(e.code==='Enter'&&e.target.tagName!=='BUTTON'){e.preventDefault();enter()}
     return;

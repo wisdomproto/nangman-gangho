@@ -20,6 +20,7 @@ import {bountyMenu} from './bounty-ui.js';
 import {targets as remnants} from './bounty.js';
 import {bountyControls} from './bounty-hud.js';
 import {journeyMenu} from './journey-ui.js';
+import {evolutionFor,completed as evolvedBooks} from './journey-scrolls.js';
 import {scrolls,journeyWeek} from './journey.js';
 import {tacticsMenu} from './tactics-ui.js';
 import {presetFor,rememberBattle} from './tactics.js';
@@ -43,7 +44,7 @@ import {fieldResolution,fieldPixels} from './field-resolution.js';
 import {returnToField} from './gifts.js';
 import {adSource} from './rewarded.js';
 import {campaignGate,mainJob,available,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
-import {adIcon,activities,createOnboarding,forgeTarget,resultOrder,orderButton,levelSource,chestGold,resumeTraining} from './activities.js';
+import {adIcon,activities,createOnboarding,forgeTarget,forgeSupply,resultOrder,orderButton,levelSource,chestGold,resumeTraining} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards} from './menus.js';
 import {createDebuts} from './debuts.js';
@@ -311,6 +312,11 @@ function setSection(mode){
 let hasQuestXP=false;
 function teachField(job,canLevel){
   const ui=fieldLesson(p,job,canLevel);
+  const supply=ui.cue&&forgeSupply(p,job);
+  if(supply){
+    ui.cue=supply==='hunt'?'전리품에서 강화석 받기':supply==='gate'?'관문에서 강화석 얻기':'천철광산에서 강화석 얻기';
+    ui.target=supply==='mine'?'world':'';
+  }
   view.classList.toggle('learning',ui.active);
   view.classList.toggle('singleDeck',simpleBook(p));
   setHidden($('gifts'),!ui.gift);
@@ -432,7 +438,11 @@ function tranceHud(g){
     tranceBadge(emblem,path);
   }
   const state=a?'active':m.charge===100?'ready':'building';
-  if(trance.dataset.state!==state)trance.dataset.state=state;
+  if(trance.dataset.state!==state){
+    trance.dataset.state=state;
+    if(state==='ready'&&!modal&&!document.hidden)sound('up');
+    if(!g.lane)onboarding.schedule();
+  }
   const left=a?Math.max(0,a.until-g.time):0;
   const fill=a?Math.ceil(left/tranceSpan*100):m.charge;
   if(trance.dataset.fill!==String(fill)){
@@ -453,6 +463,10 @@ combatPress(trance,()=>{
   }else if(!atlas[tranceSheet(p.path)]){
     say('무아지경을 준비하고 있어요');
   }else if(unleash(battle)){
+    if(!p.tranceUsed){
+      if(p.tranceTaught&&p.showHints)say('전투 지령 완료 · '+tranceStyles[p.path].name+' 발동!',1.5);
+      p.tranceTaught=p.tranceUsed=true;save(p);
+    }
     tranceHud(battle);scoreFor(battle);
   }else say('반격이 끝난 뒤 발동할 수 있어요');
 });
@@ -492,9 +506,14 @@ function orderSpells(){
     const pairIndex=battle.links.findIndex(q=>q.id===id||q.partner===id);
     const pair=battle.links[pairIndex];
     const charm=battle.travel&&battle.trial.picks.find(k=>scrolls[k].id===id);
-    entry.el.classList.toggle('journeyArt',charm!=null);
+    const evo=charm!=null?evolutionFor(battle.trial.picks,charm):null;
     const exalted=hasTranscendence(battle.loadout,id);
-    if(exalted===entry.exalted&&id===entry.id&&entry.charm===charm&&entry.pair===pair&&entry.pairIndex===pairIndex)return;
+    if(exalted===entry.exalted&&id===entry.id&&entry.charm===charm&&entry.evo===evo&&entry.pair===pair&&entry.pairIndex===pairIndex)return;
+    entry.evo=evo;
+    entry.el.classList.toggle('journeyArt',charm!=null);
+    entry.el.classList.toggle('evolvedArt',!!evo);
+    if(evo)entry.el.style.setProperty('--evo',evo.color);
+    else entry.el.style.removeProperty('--evo');
     entry.exalted=exalted;entry.charm=charm;entry.pair=pair;entry.pairIndex=pairIndex;
     entry.el.querySelector('.pairBadge')?.remove();
     entry.el.querySelector('.pairFlame')?.remove();
@@ -513,7 +532,7 @@ function orderSpells(){
     const el=entry.el,b=books[id];
     el.title=locked?(k+1)+'번 무공 칸 · Lv.'+slotLevels[k]+'에 열림':
       b?(k+1)+' · '+b.name+' · '+techniques[id].note:(k+1)+'번 칸에 무공 편성';
-    if(charm!=null)el.title+=' · '+scrolls[charm].name;
+    if(charm!=null)el.title+=' · '+scrolls[charm].name+(evo?' · 진화 '+evo.name:'');
     if(joined)el.title=(k+1)+'·'+(k+2)+'번 '+pair.name+' · '+b.name+' + '+books[pair.partner].name+' · 재사용 '+Number(battle.artDelay(id).toFixed(1))+'초';
     el.setAttribute('aria-label',pair||charm!=null?el.title:b?.name||el.title);
     el.classList.toggle('empty',!b);
@@ -522,7 +541,7 @@ function orderSpells(){
     el.querySelector('.pic').innerHTML=exalted?motionIcon(id):'';
     if(exalted)el.setAttribute('aria-label','초월 · '+el.getAttribute('aria-label'));
     el.querySelector('.pic').className=b?'pic glyph g'+b.icon:'pic blankIcon';
-    el.querySelector('.caption').textContent=pair?.name??b?.name??'';
+    el.querySelector('.caption').textContent=evo?.name??pair?.name??b?.name??'';
   });
   if(changed){warmGrowth();mountIcons($('skills'));mountFlames($('skills'));equipHD(deck(battle.loadout).slice(0,count),battle.loadout.transcended,battle.links)}
 }
@@ -1187,7 +1206,7 @@ function pause(){
     (chapterChief?hint('폭주 · 두목 체력이 '+Math.round(furyThreshold*100)+'%가 되면 전장이 변해요. 변신 중에는 시간이 멈춰요.<br>환경 반격 · 폭주 후 첫 완벽 회피 때 발동해요. 게이지가 금빛일 때 경공을 누르세요.<br>'+reversals[battle.info.map].hint+' → '+reversals[battle.info.map].name+' · '+reversals[battle.info.map].effect):'')+
     (battle.relay?hint('파훼 · '+patterns[battle.info.map].name+'<br>'+patterns[battle.info.map].hint+'. 파훼에 성공하면 두목 체력 12%에서 2초간 마무리 기회가 생겨요. 마무리를 직접 누르면 완벽 격파!<br>남은 체력으로 다음 상대와 싸워요. 완벽 격파마다 최대 체력의 15%를 회복하고 이번 연전 공격력이 8%씩 올라요.'):
     battle.lane&&!battle.trial&&battle.elite?hint((battle.info.stage===10?'필살기 파훼 · '+patterns[battle.info.map].name+'<br>'+patterns[battle.info.map].hint+'. 첫 필살기를 끊으면 무력화 게이지가 '+Math.round(100*bonus)+'% 차요. 파훼 중에는 전투 시간이 멈춰요. 파훼에 성공한 뒤 마무리 일격으로 두목을 쓰러뜨리면 완벽 격파가 돼요.<br><br>':'')+'완벽 회피 · '+counters[p.path||0].name+'<br>공격 범위 안에서 게이지가 금빛이 될 때 경공을 누르세요. 자동 전투 중에도 직접 눌러야 해요.<br>마지막 '+windowSeconds+'초에 피하면 반격으로 보스 최대 체력의 '+Math.round(counterRatio*100)+'%를 깎고, '+opening+'초 동안 보스가 받는 피해가 '+exposurePercent+'% 늘어요.<br><br>무력화 · '+finishers[p.path||0].name+'<br>보스에게 피해를 주면 무력화가 쌓이고 완벽 회피로 '+Math.round(perfectBonus*100)+'%가 더 차요. 가득 차면 '+breakSeconds+'초간 보스 아래에 마무리 버튼이 나타나요. 누르면 보스 최대 체력의 '+Math.round(finishRatio*100)+'%만큼 피해를 줘요.'):
-    battle.endless?arenaHint(battle.endless):battle.bounty?hint(remnants[battle.bounty.id].tip+'<br>약점을 공략하면 3.2초간 2.4배 피해를 줘요.'):battle.travel?hint('이번 여정에만 적용되는 효과예요.<br>'+battle.trial.picks.map(i=>scrolls[i].name+' · '+scrolls[i].text).join('<br>')):
+    battle.endless?arenaHint(battle.endless):battle.bounty?hint(remnants[battle.bounty.id].tip+'<br>약점을 공략하면 3.2초간 2.4배 피해를 줘요.'):battle.travel?hint('이번 여정에만 적용되는 효과예요.<br>'+evolvedBooks(battle.trial.picks).map(q=>'✦ '+q.name+' · '+q.text+'<br>').join('')+battle.trial.picks.map(i=>scrolls[i].name+' · '+scrolls[i].text).join('<br>')):
     hint('현재 사냥 한도는 Lv.'+huntLevel(p)+'예요. 모아 둔 경험치와 전리품 경험치도 포함해요. '+nextHuntGate(p)+' 돌파 시 한도가 올라요.<br>임무와 연무탑에서는 한도를 넘어 경험치를 얻을 수 있어요.')+
     hint('적을 잡으면 경험치가 바로 쌓여요. 캐릭터에서 직접 레벨업을 눌러요.<br>기본 전장 전리품은 적 '+huntTarget(p).toLocaleString('ko-KR')+'명을 처치하면 열려요.')+
     hint('도전하기를 눌러 30초 안에 모든 적을 잡으면 다음 관이 열려요.'))+

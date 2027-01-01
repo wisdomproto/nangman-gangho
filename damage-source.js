@@ -1,3 +1,4 @@
+import {evolutionByKey} from './journey-scrolls.js';
 import {gearArts} from './gear-arts.js';
 import {scrolls} from './journey.js';
 import {pairs} from './links.js';
@@ -25,6 +26,7 @@ export function sourceName(key,p,style){
   if(kind==='friend')return friends[id][0]+' · '+partners[id].art;
   if(kind==='duet')return '합격기 · '+partners[id].team;
   if(kind==='set')return gearArts[id].name;
+  if(kind==='evolution')return evolutionByKey[id].name;
   if(kind==='journey')return scrolls[id].name;
   if(kind==='art')return books[id].name;
   if(kind==='pair')return pairs.find(q=>q.id===Number(id)).name;

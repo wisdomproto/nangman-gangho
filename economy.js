@@ -170,7 +170,14 @@ const rotation=[
 ];
 const statOrder=[0,1,3,0,2,1,4,0,5];
 const equipped=p=>activeDeck(p).filter(id=>id!=null).length;
+// Compute the first lesson from the stable cursor, including saves made
+// before a lesson was added. Armor and weapons share the forge event.
 const firstLesson=event=>opening.findIndex(row=>row[0]===event);
+function openingLesson(cursor,task){
+  const kind=opening[cursor]?.[0];
+  if(!kind||cursor!==firstLesson(kind))return false;
+  return kind==='armor'?task.event==='forge'&&task.slot===1:task.event===kind;
+}
 // Interleave new floors without renumbering the saved opening/rotation cursor.
 // Each chapter asks for at most one floor per dungeon. Never require a sweep.
 export const dungeonOrders={4:'gold',6:'xp',8:'chase',10:'mine'};
@@ -221,8 +228,7 @@ function nextOrder(p,cursor,previous){
       if(kind==='stage'&&clear>=target)continue;
       if(kind==='loadout'&&capacity<target)continue;
       if(kind==='arts'&&p.owned.filter(Boolean).length<target&&nextLesson(p,true)===undefined)continue;
-      if(task&&firstLesson(kind)===cursor&&['level','attack','points','stage','forge','arts','loadout','draw'].includes(kind))
-        task.tutorial=true;
+      if(task&&openingLesson(cursor,task))task.tutorial=true;
     }else{
       switch(kind){
         case 'stage':task={event:kind,goal:clear+1};break;
@@ -610,6 +616,7 @@ function planPractice(p){
   }
 }
 function orderJob(p,n,j=p.activities.journey){
+  if(j===p.activities.journey&&p.round===1&&!j.tutorial&&openingLesson(j.cursor,j))j={...j,tutorial:true};
   if(j.discovery)return lessonJob(p,n,j)??orderJob(p,n,j.fallback);
   if(j.before17&&p.activities.best.xp<17)
     return {event:'level',goal:tower17Level,count:Math.min(tower17Level,p.level),route:'char',

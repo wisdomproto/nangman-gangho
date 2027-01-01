@@ -1,3 +1,4 @@
+import {evolutionByKey} from './journey-scrolls.js';
 import {artRole} from './masters.js';
 import {scrolls} from './journey.js';
 import {formBadge,formPicker} from './awakening-ui.js';
@@ -51,6 +52,10 @@ export function sourceIcon(key){
   const [kind,id]=key.split(':');
   if(kind==='friend'||kind==='duet')return `<i class="glyph g${partners[id].icon}"></i>`;
   if(kind==='set')return crest(+id);
+  if(kind==='evolution'){
+    const {a,b}=evolutionByKey[id];
+    return `<i class="hallLinked">${art(scrolls[a].id??scrolls[a].icon)}${art(scrolls[b].id??scrolls[b].icon)}</i>`;
+  }
   if(kind==='journey')return art(scrolls[id].icon);
   if(kind==='art')return art(+id);
   if(kind==='pair'){

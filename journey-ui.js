@@ -6,6 +6,7 @@ import {journeyWeek,journeyOpen,journeyModeOpen,changeJourney,expedition,mapFor,
 import {presetFor} from './tactics.js';
 import {loadRival,portraitRival} from './rival-art.js';
 import {regalia} from './journey-art.js';
+import {completed,evolutionFor,pairOf,partnerOf} from './journey-scrolls.js';
 import {avatar} from './actors.js';
 
 const gild=n=>n.toLocaleString('ko-KR');
@@ -51,12 +52,37 @@ function landscape(s){
     ${r?`<div class="tripHp"><i style="width:${100*r.life}%"></i><span>체력 ${pct(r.life)}</span></div>`:''}
   </div>`;
 }
+const recipe=i=>`${scrolls[partnerOf(i)].name} + ${scrolls[i].name} → ${pairOf[i].name}`;
+const activeNames=picks=>completed(picks).map(q=>`<b style="color:${q.color}">✦ ${q.name}</b>`).join('');
 function collection(r){
-  return `<div class="tripInventory"><b>이번 여정</b>${r.picks.map(i=>click('read-'+i,glyph(i),'inventoryIcon')).join('')}</div>`;
+  const active=activeNames(r.picks);
+  return `<div class="tripInventory"><b>비급 ${r.picks.length}권</b>${r.picks.map(i=>{
+    const q=evolutionFor(r.picks,i);
+    return `<button class="inventoryIcon" data-do="journey:read-${i}" aria-label="${scrolls[i].name}${q?' · '+q.name:''}" ${q?'style="--edge:'+q.color+'"':''}>${glyph(i)}</button>`;
+  }).join('')}${active?'<div class="evoList">'+active+'</div>':''}</div>`;
 }
-function choicesHTML(order,action){
-  return order.map(i=>click(action+'-'+i,`${glyph(i)}<span><strong>${scrolls[i].name}</strong>
-    <em>${scrolls[i].id!=null?scrollName(i):'임시 기연'}</em><small>${scrolls[i].text}</small></span><b>›</b>`,'boonChoice')).join('');
+function evolvedCard(q,animate=false){
+  return `<div class="evoResult${animate?' isNew':''}" style="--edge:${q.color}" role="status">
+    <div class="evoPair">${glyph(q.a)}${glyph(q.b)}</div><div>
+    <small>${scrolls[q.a].name} + ${scrolls[q.b].name}</small>
+    <strong>${animate?'진화 성공 · ':''}${q.name}</strong>${q.text}</div></div>`;
+}
+function choicesHTML(order,picks){
+  return order.map(i=>{
+    const q=pairOf[i],match=picks.includes(partnerOf(i));
+    return click('pick-'+i,`${glyph(i)}<span><strong>${scrolls[i].name}</strong><em>${match?'즉시 진화':scrolls[i].id!=null?scrollName(i):'자동 효과'}</em>
+      <small>${scrolls[i].text}</small><small class="recipe">+ ${scrolls[partnerOf(i)].name} → ${q.name}</small>
+      ${match?'<small>'+q.text+'</small>':''}</span><b>›</b>`,'boonChoice'+(match?' evolves':''));
+  }).join('');
+}
+function library(r,selected){
+  const picks=[selected,...r.picks.filter(i=>i!==selected)];
+  return picks.map(i=>{
+    const q=evolutionFor(picks,i);
+    if(q&&picks.indexOf(partnerOf(i))<picks.indexOf(i))return '';
+    const describe=n=>`<div class="bookEffect">${glyph(n)}<div><strong>${scrolls[n].name}</strong> ${scrolls[n].text}</div></div>`;
+    return q?evolvedCard(q)+describe(q.a)+describe(q.b):describe(i)+`<div class="missingMate">짝 비급 · ${scrolls[partnerOf(i)].name} → ${pairOf[i].name}</div>`;
+  }).join('');
 }
 export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back,rewardCards}){
   let mode=0,art=0,reviewing,branch,boxSlot=0,boxItem=null,boxCount;
@@ -98,12 +124,13 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back,r
        <div class="tripModes">${options}</div>${preview}${weekly(s)}
        <h3>첫 비급 선택 <small>아직 배우지 않은 무공도 쓸 수 있어요</small></h3>
        <div class="firstArts">${first}</div>
-       <div class="tripDescription"><strong>${selected.name}</strong>${selected.text}</div>
-       <p>체력은 다음 전투로 이어져요. 엽전과 빌린 무공은 이번 여정 전용이에요.</p>`,
+       <div class="tripDescription"><strong>${selected.name}</strong>${selected.text}<div class="firstRecipe">✦ ${recipe(art)}</div></div>
+       <p>짝 비급 두 권을 모으면 이번 여정에서 자동 진화해요.</p>`,
        go('back','강호','secondary')+go('start',paths[mode]+(left(s)?' 출발':' 기록 도전')),'journeyStart');
   }
   function rules(){
     page('강호행 안내',`<div class="tripRules">
+      <h3>비급 진화</h3><p>비급 20종에는 각각 짝이 있어요. 두 권을 모으면 원래 효과에 진화 효과가 더해져요. 여정 중 비급 그림을 누르면 짝과 효과를 확인할 수 있어요.</p>
       <h3>여정에 남는 것</h3>
       <p>떠돌이 상인을 만날 때마다 회복약과 임시 비급 중 하나를 살 수 있어요. 회복약은 ${currency(shopPotion.cost)}개로 최대 체력의 ${pct(shopPotion.heal)}를 바로 회복해요. 비급 한 권은 두 번째 길에서 엽전 ${studyCost(1)}개, 다섯 번째 길에서 ${studyCost(4)}개예요.</p>
       <p>결전 직전에는 엽전 ${finalRest.cost}개로 체력을 ${pct(finalRest.heal)} 회복할 수 있어요.</p>
@@ -130,7 +157,7 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back,r
       <div class="tripDescription">${bonus?'<strong>'+gear[boxSlot][boxItem]+' · '+setName(boxItem)+' 세트</strong>'+powerNames[bonus.stat]+' +'+bonus.value+'% · 수령하면 장비 목록에 보관돼요.':'원하는 부위와 세트를 골라 주세요. 나중에 열어도 상자는 사라지지 않아요.'}</div>`,
       go('home','나중에','secondary')+go('take',bonus?gear[boxSlot][boxItem]+' 받기':'장비 선택','green',!bonus));
   }
-  function route(message=''){
+  function route(message='',evolution=null){
     const r=run();
     if(!r)return home();
     if(r.offer)return choose();
@@ -148,7 +175,7 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back,r
     const heal=nodes.length===1&&r.lock==null?click('heal',`결전 전 체력 ${pct(finalRest.heal)} 회복 <b>엽전 −${finalRest.cost}</b>`,'trade',r.cash<finalRest.cost||r.life>=1):'';
     const preset=presetFor(p,'journey');
     const slots=activeDeck(travelLoadout({...p,preset},r)).map(id=>id==null?'<i></i>':emblem(id)).join('');
-    page('강호행',landscape(state())+`${message?'<div class="learnTravel" role="status">'+message+'</div>':''}
+    page('강호행',landscape(state())+`${evolution?evolvedCard(evolution,true):message?'<div class="learnTravel" role="status">'+message+'</div>':''}
       <h3>${r.lock!=null?'멈춘 전투를 이어가세요':nodes.length===1?'마지막 승부':'어느 길로 갈까요?'}</h3>${cards}${preview}${heal}
       <h3>임시 편성 <small>편성 ${preset+1} 바탕 · 출전 중에만 적용</small></h3>
       <div class="travelDeck">${slots}</div>${collection(r)}
@@ -161,8 +188,8 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back,r
     const r=run();
     if(!r?.offer)return route();
     page('비급 전수',`<div class="tripOfferHeading"><b>하나를 선택하세요</b>
-      <span>이번 여정이 끝날 때까지 유지돼요</span></div>
-      ${choicesHTML(r.offer,'pick')}${collection(r)}
+      <span>짝 비급을 고르면 곧바로 진화해요</span></div>
+      ${choicesHTML(r.offer,r.picks)}${collection(r)}
       <p>무공 비급은 아직 배우지 않은 무공도 빌려 줘요. 기연은 편성 칸 없이 자동으로 발동해요.</p>`,
       go('back','나중에 선택','secondary'),'offerTrip');
   }
@@ -194,7 +221,7 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back,r
     page(n.name,`<div class="tripScene visitArt ${n.kind}"></div>
       ${teach?explain:'<p class="tripQuote">'+note+'</p>'}
       <div class="tripResources">체력 ${pct(r.life)}<span>${currency(r.cash)}</span></div>
-      <div class="roadPreview">${offer.map(i=>'<span>'+glyph(i)+scrolls[i].name+'</span>').join('')}</div>
+      <div class="roadPreview">${offer.map(i=>'<span>'+glyph(i)+scrolls[i].name+(r.picks.includes(partnerOf(i))?'<b class="recipe">✦ '+pairOf[i].name+'</b>':'')+'</span>').join('')}</div>
       ${actions}
       <p>${noTrade?'지금은 살 수 있는 물건이 없어요. 비밀 동굴을 살펴보세요.':'한 가지를 고르면 다음 길로 넘어가요.'}</p>`,
       go('home','갈림길로','secondary')+(noTrade&&cave>=0?go('path-'+cave,'비밀 동굴 보기'):''),teach?'shopIntro':'');
@@ -228,7 +255,7 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back,r
       ${recap}${heal}${done.showCashTip?cashGuide:''}
       ${done.prize?weekly(s,true):''}
       ${done.showCashTip&&done.pay.coins?'':'<p>'+note+'</p>'}
-      <h3>이번 여정의 비급</h3><div class="travelDeck">${snap.picks.map(glyph).join('')}</div>
+      <h3>이번 여정의 비급</h3><div class="travelDeck">${snap.picks.map(glyph).join('')}</div><div class="evoList">${activeNames(snap.picks)}</div>
       ${done.prize?'<p>별철 1개로 장식 공방에서 영구 장식 하나를 만들 수 있어요.</p>':''}`,
       go('back','강호','secondary')+go('home',done.cleared?'강호행으로':won?'비급 선택':'다시 준비'),'travelResult');
   }
@@ -303,7 +330,7 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back,r
     if(!r)return home();
     if(op==='heal'){if(update('heal')){sound('up');route('체력을 회복했어요')}return}
     if(op==='read'&&r.picks.includes(i)){
-      page('여정 비급',choicesHTML(r.picks,'home'),go('home','돌아가기'));
+      page('여정 비급',library(r,i),go('home','돌아가기'));
       return;
     }
     if(op==='abandon'){
@@ -312,7 +339,11 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back,r
     }
     if(op==='cancelRun'){if(update('abandon'))home();return}
     if(op==='pick'){
-      if(update('pick',i)){sound('learn');route(scrolls[i].name+(scrolls[i].id==null?' · 이번 여정 자동 발동':' · 임시 편성에 추가'))}
+      if(update('pick',i)){
+        const q=evolutionFor(run().picks,i);
+        sound(q?'up':'learn');
+        route(scrolls[i].name+(scrolls[i].id==null?' · 이번 여정 자동 발동':' · 임시 편성에 추가'),q);
+      }
       return;
     }
     if(op==='path'){

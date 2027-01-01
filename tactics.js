@@ -1,3 +1,4 @@
+import {evolutions,evolvedKey} from './journey-scrolls.js';
 import {validGear,sameGear,readGearPlans} from './gear-plans.js';
 import {gearArts} from './gear-arts.js';
 import {scrolls,paths as journeyModes} from './journey.js';
@@ -30,7 +31,7 @@ export function applyPlans(p,routes,gear,save){
 }
 
 const maxLogs=8;
-const validKey=new Set([...partnerKeys,...gearArts.map(a=>'set:'+a.id),...scrolls.flatMap((s,i)=>s.id==null?['journey:'+i]:[]),'basic','trance','counter','riposte','finisher','tempest','ascend','moon','signature','career',
+const validKey=new Set([...evolutions.map(evolvedKey),...partnerKeys,...gearArts.map(a=>'set:'+a.id),...scrolls.flatMap((s,i)=>s.id==null?['journey:'+i]:[]),'basic','trance','counter','riposte','finisher','tempest','ascend','moon','signature','career',
   ...books.map((_,id)=>'art:'+id),...pairs.map(q=>'pair:'+q.id)]);
 const positive=v=>Number.isFinite(v)&&v>=0;
 function validPhase(s){

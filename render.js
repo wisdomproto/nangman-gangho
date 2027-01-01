@@ -1,3 +1,5 @@
+import {impactView} from './impact-camera.js';
+import {beatAccent} from './journey-evolution-art.js';
 import {drawChain,forgedArc} from './chain-art.js';
 import {weaponTier} from './temper.js';
 import {detailLevel,limits,simplifyEffects,skipped} from './field-performance.js';
@@ -1145,7 +1147,10 @@ function drawFx(c,f,t,g){
     case 'tempest':drawTempest(c,a,g.reducedMotion,decal);break;
     case 'setBurst':drawSetBurst(c,f,a,u,decal,g.reducedMotion);break;
     case 'setShot':drawSetShot(c,f,a,u,decal,g.reducedMotion,lit['gold-dragon'],lit['dragon-hunt'].sheet);break;
-    case 'itinerant':drawJourney(c,f,a,u,decal,g.reducedMotion);break;
+    case 'beatAccent':
+      if(f.group===g.lane?.group&&!g.reducedMotion&&g.p.screenShake!==false)beatAccent(c,f,u,g.visualLevel>=2);
+      break;
+    case 'itinerant':if(f.group===g.lane?.group)drawJourney(c,f,a,u,decal,g.reducedMotion||g.visualLevel>=2);break;
     case 'moonBlade':{
       if(f.group!==g.lane?.group)break;
       const {victim:v}=f,dx=v.x-f.x,dy=v.y-v.size*.48-f.y;
@@ -1432,7 +1437,7 @@ function drawFx(c,f,t,g){
     case 'sun':drawSuns(c,f,t,decal,g.reducedMotion);break;
     case 'dragonBurst':dragonBurst(c,f,u,decal);break;
     case 'dragonWave':dragonWave(c,f,u,decal,g.reducedMotion);break;
-    case 'dragon':drawDragon(c,f,t,decal,lit['gold-dragon'],lit['dragon-hunt'].sheet,g.reducedMotion||!!f.solar&&g.visualLevel>=2);break;
+    case 'dragon':drawDragon(c,f,t,decal,lit['gold-dragon'],lit['dragon-hunt'].sheet,g.reducedMotion||!!(f.solar||f.thunder)&&g.visualLevel>=2);break;
     case 'inner':
       if(f.paired)blossomPunch(c,f,u,decal,g.reducedMotion||g.visualLevel>=2);
       else innerArt(c,f,a,u,g,decal);
@@ -1586,14 +1591,14 @@ function drawFx(c,f,t,g){
     case 'name':
       c.translate(g.hero.x-f.x,g.hero.y-f.y);
       c.globalAlpha=fade;
-      const y=(f.action.id===48?-383:f.action.id===44?-276:-148)-ease(u)*9;
+      const y=(f.evolution?-191:f.action.id===48?-383:f.action.id===44?-276:-148)-ease(u)*9;
       if(f.action.id===0&&Math.sin(f.action.a)<-.70)c.translate(Math.cos(f.action.a)>.1?-102:102,0);
       c.translate(0,y);
       if(g.lane?.stats)c.scale(gateScale,gateScale);
       c.font='17px Jua';
       const w=c.measureText(f.txt).width+24;
       c.fillStyle='#40202be6';c.beginPath();c.roundRect(-w/2,0,w,27,9);c.fill();
-      lettering(c,f.txt,0,20,17,'#ffdc74');break;
+      lettering(c,f.txt,0,20,17,f.evolution?.color??'#ffdc74');break;
   }
   c.restore();
 }
@@ -1779,7 +1784,7 @@ function signature(c,z,t,reduced){
   c.restore();
 }
 export function viewRect(g,w,h){
-  const view=tranceView(g,baseView(g,w,h));
+  const view=impactView(g,tranceView(g,baseView(g,w,h)));
   if(!g.debutZoom||g.peek||g.reducedMotion||g.lane?.defeat||g.lane?.finishing||g.lane?.parry||g.lane?.fury)return view;
   // Crop towards the hero inside the original rectangle. Pointer hit testing
   // uses the same camera even during the brief push in.

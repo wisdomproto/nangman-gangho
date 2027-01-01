@@ -1,3 +1,5 @@
+import {punchIn} from './impact-camera.js';
+import {evolutionFor} from './journey-scrolls.js';
 import {stepRare} from './rare-events.js';
 import {linkTags} from './damage-source.js';
 import {stepField,moveGuest,guestHit,lostField} from './field-events.js';
@@ -69,7 +71,12 @@ export class Battle{
     this.status=stats(this.loadout);
     if(this.relay)this.status.attack*=1+this.trial.boost/100;
     syncSet(this,this.loadout.wear);
-    if(this.travel?.picks.has(8))this.status.resist*=.8;
+    if(this.travel){
+      const {picks}=this.travel;
+      if(picks.has(8))this.status.resist*=.8;
+      if(picks.has(10))this.status.cooldown*=.92;
+      if(picks.has(15))this.status.crit=Math.min(1,this.status.crit+.08);
+    }
     if(this.hunt&&this.pet?.id!==this.p.friend)summonPartner(this);
     if(this.phase&&this.route==='hunt'&&!sameFormation(this)){
       this.phase=newPhase(this,this.time);
@@ -96,7 +103,7 @@ export class Battle{
     this.outfit=null;this.setReady=this.time;this.setSeed=739;
     this.moonCount=0;this.moonReady=0;this.nextPulse=0;this.pet=null;this.partnerReady=0;this.duetAt=0;
     this.signatureCast=null;this.signatureReady=this.time;this.nextSignatureScan=0;
-    this.fieldSlow=0;this.nextFieldBeat=0;this.dustUntil=0;this.debutZoom=0;
+    this.beatView=null;this.nextBeat=0;this.fieldSlow=0;this.nextFieldBeat=0;this.dustUntil=0;this.debutZoom=0;
     this.scars=null;
     this.hunt=null;this.lane=null;this.arena=null;this.endless=null;this.reason='';this.refresh();
     const {act,map,stage}=stageOf(this.p);
@@ -120,7 +127,7 @@ export class Battle{
     if(challenge){
       makeLane(this,intro);
       if(this.relay)this.hero.hp=Math.max(1,Math.round(this.status.max*trial.run.life));
-      if(this.travel)this.hero.hp=Math.max(1,Math.round(this.status.max*trial.life));
+      if(this.travel)this.hero.hp=Math.max(1,Math.round(this.status.max*Math.min(1,trial.life+(this.travel.picks.has(19)?.1:0))));
     }
     else{
       this.name='';
@@ -230,7 +237,8 @@ export class Battle{
         {id,casting:action,under:true,behindCaster:true,group:this.lane?.group,ride:this.p.ride});
       if(this.endless)ascendedCast(this,action);
       const blessing=this.travel&&this.trial.picks.find(k=>scrolls[k].id===id);
-      const title=blessing!=null?'강호행 · '+scrolls[blessing].name:paths[id]?.[action.form]?.[0]??books[id].name;
+      const evolved=blessing!=null&&evolutionFor(this.trial.picks,blessing);
+      const title=evolved?'진화 · '+evolved.name:blessing!=null?'강호행 · '+scrolls[blessing].name:paths[id]?.[action.form]?.[0]??books[id].name;
       const star=awake?'✦ ':'';
       action.title=link?.name??(burst?title+' · 절맥':title);
       if(!this.reserveTitle?.(action)){
@@ -329,7 +337,7 @@ export class Battle{
     if(this.phase)this.phase.taken+=Math.min(h.hp,damage);
     h.hp=Math.max(0,h.hp-damage);h.guard=this.time+.31;h.hurt=this.time+.12;
     playerRecoil(this,source);this.text(h,'−'+damage,'bad',source);this.sound('hurt');
-    if(this.travel&&h.hp>0)travelRetort(this);
+    if(this.travel&&h.hp>0)travelRetort(this,source);
     doctorPulse(this);
   }
   contain(p){
@@ -370,6 +378,12 @@ export class Battle{
     // gates and dungeon enemies keep their own damage rules.
     if(this.hunt&&e.home&&type>=0&&!dot)power*=2.2;
     if(!dot&&!impact?.partner)power*=specialty(type,e.boss);
+    if(this.travel){
+      const {picks}=this.travel;
+      if(picks.has(9)&&e.hp<=e.max*.3)power*=1.15;
+      if(picks.has(13)&&e.boss)power*=1.12;
+      if(picks.has(17)&&e.hp>=e.max*.7)power*=1.15;
+    }
     if(this.bounty&&e.boss)power*=vulnerability(this,dot);
     if(this.arena?.vault&&this.arena.surge>this.time)power*=this.arena.boost;
     if(e.boss&&this.arena?.broken>this.time){
@@ -421,13 +435,14 @@ export class Battle{
     if(e.camp)e.camp.awake=true;
     if(!dot&&!reaction&&impact?.finishDamage==null){
       react(this,e,type,crit,impact,strikeHeight(e));
+      punchIn(this,e,type,crit,impact);
       if(!impact?.iceBreak&&!impact?.discipline){
         const id=impact?.element??type;
         onContact(this,e,id,power,impact?.link);
         if(id>=0&&impact?.setArt==null&&!impact?.partner)resonate(this,e,id,type,impact?.link);
       }
       if(impact?.setArt==null&&!impact?.discipline&&!impact?.iceBreak)fistContact(this,e,crit);
-      if(impact?.setArt==null&&impact?.credit!=='trance'&&!(turn&&impact?.riposte!=null)){
+      if(!impact?.evolution&&impact?.setArt==null&&impact?.credit!=='trance'&&!(turn&&impact?.riposte!=null)){
         const lead=linkTags[impact?.link];
         this.sound(lead!=null?'linkHit':'impact',lead??type,e.x-this.hero.x);
         if(crit)this.sound('critical');

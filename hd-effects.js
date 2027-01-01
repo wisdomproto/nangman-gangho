@@ -64,6 +64,9 @@ const encounters={
   exam2:['inferno','wyrm','tiger','wildfire','meteor','jets'],
   exam3:['raven','blitz','bolt']
 };
+// Only fetch additional painted frames for the pairs in this expedition.
+const journeyPacks={thunder:['shock'],sun:['sunflare','fire'],frost:['silk'],lotus:['lotus','petals'],earth:['gold'],wind:['sweep'],meteor:['meteor','fire'],shadow:['shock'],jade:['jade'],stars:['silk','gold']};
+let tripFX='';
 let equipped=[],preview=[],scene,region,companion,outfit,signature,opponent,finisher;
 const requested=new Map();
 export function sheetColumns(name,count){
@@ -124,6 +127,7 @@ function refresh(){
   if(typeof Image==='undefined')return;
   const ids=[...equipped,...preview,companion,outfit,signature,opponent,finisher];
   const wanted=new Set(ids.flatMap(id=>packs[id]||[]).concat(encounters[scene]||[],encounters[region]||[]));
+  if(tripFX)for(const key of tripFX.split(','))for(const name of journeyPacks[key]||[])wanted.add(name);
   for(const name of requested.keys())if(!wanted.has(name)){
     requested.delete(name);
     releaseArt(['hd-'+name]);
@@ -138,7 +142,7 @@ function refresh(){
 }
 // Clearing the request tokens also closes any late worker replies.
 export function releaseHD(){
-  equipped=[];preview=[];
+  equipped=[];preview=[];tripFX='';
   scene=region=companion=outfit=signature=opponent=finisher=null;
   refresh();
 }
@@ -155,8 +159,9 @@ export function encounterHD(trial,g){
   if(trial?.kind==='journey'&&trial.encounter==='raid')area='region'+trial.map;
   if(g?.relay||trial?.kind==='bounty'||(trial?.kind==='journey'&&trial.encounter==='chief'))area='chief'+trial.map;
   const last=(g?.relay||(!trial&&g?.lane?.stats&&g.info.stage%5===0))?'finish'+(g.p.path||0):null;
-  if(key===scene&&area===region&&friend===companion&&gear===outfit&&secret===signature&&foe===opponent&&last===finisher)return;
-  finisher=last;
+  const fx=key==='journey'?Object.keys(g?.travel?.evolved||{}).join(','):'';
+  if(fx===tripFX&&key===scene&&area===region&&friend===companion&&gear===outfit&&secret===signature&&foe===opponent&&last===finisher)return;
+  tripFX=fx;finisher=last;
   companion=friend;outfit=gear;signature=secret;opponent=foe;
   scene=key;region=area;
   return refresh();

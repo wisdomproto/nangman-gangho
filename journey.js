@@ -2,19 +2,10 @@ import {acts,activeDeck,books,enemies} from './codex.js';
 import {accessible,journeyModes,experiencePatch} from './chapter-unlocks.js';
 import {dayAt,freshTravelWeek,freshTravelDay,weekAt} from './economy.js';
 import {rivalRun,rivals} from './rivals.js';
-import {maintainPairs} from './links.js';
+import {maintainPairs,pairs} from './links.js';
 
-export const scrolls=[
-  {id:4,name:'구룡출해',text:'세 번의 파도에 용 아홉 마리가 솟아올라 적을 추적해요.'},
-  {id:26,name:'삼광분맥',text:'처치한 적에게서 세 갈래 광선이 갈라져요. 고수에게는 세 줄기가 되돌아와요.'},
-  {id:48,name:'검우환생',text:'쓰러진 적에게서 검이 솟아 다음 적을 쫓아요. 고수에게는 여섯 타마다 검이 생겨요.'},
-  {id:43,name:'빙련쇄혼',text:'얼어붙은 적이 깨지면 얼음꽃이 피고 주변까지 얼려요. 고수에게도 얼음꽃이 터져요.'},
-  {icon:42,name:'천뢰인',text:'여섯 타마다 벼락이 떨어져 주변 적을 쳐요. 재사용 0.19초.'},
-  {icon:3,name:'일륜화옥',text:'무공을 두 번 쓸 때마다 적 주위에 태양 세 개가 솟아 폭발해요.'},
-  {icon:40,name:'월영쌍참',text:'무공을 세 번 쓸 때마다 달빛 검기 두 줄기가 적을 교차해 베어요.'},
-  {icon:31,name:'홍련회생',text:'열두 타마다 연꽃으로 공격하고 체력을 6% 회복해요. 재사용 1.8초.'},
-  {icon:23,name:'반탄금강',text:'받는 피해가 20% 줄고, 피격 시 지면이 갈라져요. 재사용 1.4초.'}
-];
+import {scrolls,partnerOf,completed} from './journey-scrolls.js';
+export {scrolls};
 export const trails=['금빛 유성','빙설 나비','홍련 불꽃','청죽 비취'];
 export const paths=['유람','험로','수라'];
 export const days=7;
@@ -65,7 +56,7 @@ export function readJourney(data,now=Date.now()){
     valid(r.cash,99)&&ids(r.picks,scrolls.length-1)&&valid(r.picks[0],3)&&
     r.picks.length<=r.step+(r.offer?0:1)&&
     Array.isArray(r.track)&&r.track.length===r.step&&r.track.every(i=>valid(i,1))&&
-    (r.offer==null||ids(r.offer,8)&&r.offer.length===3&&r.offer.every(i=>!r.picks.includes(i)))&&
+    (r.offer==null||ids(r.offer,scrolls.length-1)&&r.offer.length===3&&r.offer.every(i=>!r.picks.includes(i)))&&
     (r.lock==null||!r.offer&&valid(r.lock,1)&&isBattle(mapFor(state.week)[r.step][r.lock]))){
     state.run={step:r.step,mode:r.mode,ms:valid(r.ms,200000)?r.ms:0,life:r.life,cash:r.cash,picks:r.picks.slice(),track:r.track.slice(),
       earned:valid(r.earned?.coins)&&valid(r.earned?.stones)?{coins:r.earned.coins,stones:r.earned.stones,insight:0}:emptyPay(),
@@ -104,10 +95,20 @@ export function choices(state,salt=0){
   const {run:r,week,attempts}=state;
   const pool=scrolls.map((_,i)=>i).filter(i=>!r.picks.includes(i));
   const order=shuffled(pool,week*43+attempts*829+r.step*2731+salt);
-  // Until all four art scrolls are found there is always one on offer.
+  // Teach the mechanic on the first win. At the second fork an unpaired
+  // scroll gets another chance. Keep two alternatives and a borrowable art.
+  const offer=order.slice(0,3);
+  if(r.step===1||r.step===4){
+    const mate=order.find(i=>r.picks.includes(partnerOf(i)));
+    if(mate!=null){
+      if(offer.includes(mate))offer.splice(offer.indexOf(mate),1);
+      offer.unshift(mate);
+      offer.length=3;
+    }
+  }
   const key=order.find(i=>scrolls[i].id!=null);
-  if(key!=null&&!order.slice(0,3).includes(key))order[2]=key;
-  return order.slice(0,3);
+  if(key!=null&&!offer.some(i=>scrolls[i].id!=null))offer[2]=key;
+  return offer;
 }
 // Gangho opens in the second campaign. Keep its targets independent of early
 // campaign tuning. HP in millions, with a gradual ramp on the four forks.
@@ -256,6 +257,13 @@ export function travelLoadout(p,d){
   for(const id of ids){
     q.owned[id]=Math.max(1,q.owned[id]);q.autoArts[id]=true;
   }
+  // A normal link can take over a borrowed cast (especially 40 + 48).
+  // Give that slot back to the evolved art in this temporary preset only.
+  const grown=completed(d.picks).flatMap(pair=>[scrolls[pair.a].id,scrolls[pair.b].id]).filter(id=>id!=null);
+  if(grown.length)q.linkedArts[p.preset]=(q.linkedArts[p.preset]||[]).filter(id=>{
+    const pair=pairs.find(link=>link.id===id);
+    return pair&&!grown.includes(pair.id)&&!grown.includes(pair.partner);
+  });
   maintainPairs(q);
   return q;
 }

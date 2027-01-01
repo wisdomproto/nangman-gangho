@@ -132,7 +132,7 @@ function breakdown(r,index,prior){
     const forms=new Set(list.map(a=>a.forms?.[key.split(':')[1]]));
     const form=forms.size===1&&key.startsWith('art:')?[...forms][0]:null;
     const variant=form==='focus'?' · 집중':form==='sweep'?' · 광역':'';
-    const type=r.enhanced?.includes(key)?'강호행 강화':{set:'세트',journey:'기연',signature:'절기',career:'전직',moon:'기연',pair:'조합'}[key.split(':')[0]];
+    const type=r.enhanced?.includes(key)?'강호행 강화':{set:'세트',journey:'기연',evolution:'비급 진화',signature:'절기',career:'전직',moon:'기연',pair:'조합'}[key.split(':')[0]];
     return `<div class="damageEntry">${sourceIcon(key)}
       <div><div><b>${safe(label(key,r))}${variant}</b><strong>${amount(damage)}</strong></div>
         <div class="damageTrack"><i style="width:${share}%"></i></div>

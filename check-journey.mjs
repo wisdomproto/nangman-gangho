@@ -7,6 +7,8 @@ import {resetPeriods} from './economy.js';
 import {experienceStep,journeyModes} from './chapter-unlocks.js';
 import {battleReport,readHistory} from './tactics.js';
 import {journeyMenu} from './journey-ui.js';
+import {completed,evolutions,partnerOf,evolvedKey} from './journey-scrolls.js';
+import {impactView,impactBeat} from './impact-camera.js';
 import {changeJourney,journeyWeek,journeyOpen,choices,readJourney,mapFor,expedition,orePrize,scrolls,tripTotal,legendaryChoices} from './journey.js';
 
 const ok=()=>true;
@@ -378,6 +380,92 @@ function spar(art=0,kind='raid',extra=[]){
 }
 const advance=(g,t)=>{for(let i=0;i<Math.ceil(t*120);i++)g.tick(1/120)};
 const effects=(g,type)=>g.fx.filter(f=>f.type==='itinerant'&&f.art===type);
+
+test('Every starter has a visible, optional evolution on its first win, including saved offers above 8',()=>{
+  assert.equal(scrolls.length,20);
+  assert.deepEqual(evolutions.flatMap(q=>[q.a,q.b]).sort((a,b)=>a-b),scrolls.map((_,i)=>i));
+  for(let i=0;i<4;i++){
+    const p=player(i),ui=tripUI(p),mate=partnerOf(i);
+    assert.equal(partnerOf(mate),i);
+    const saved=structuredClone(p.decks);
+    ui.finish(embark(p),true,.9,'',10);
+    ui.command('home');
+    assert.match(ui.html,/boonChoice evolves/);
+    for(let attempts=1;attempts<=100;attempts++){
+      const offer=choices({...p.journey,attempts});
+      assert.equal(new Set(offer).size,3);
+      assert.ok(offer.includes(mate)&&!offer.includes(i));
+      assert.ok(offer.some(n=>scrolls[n].id!=null));
+    }
+    p.journey=readJourney(p.journey);
+    ui.command('pick-'+mate);
+    assert.match(ui.html,/진화 성공/);
+    assert.equal(completed(p.journey.run.picks).length,1);
+    assert.deepEqual(p.decks,saved);
+    ui.command('read-'+mate);
+    assert.ok(ui.html.includes(completed(p.journey.run.picks)[0].text));
+  }
+  const p=player();
+  victory(p,embark(p));
+  p.journey.run.offer=[12,16,19];
+  assert.deepEqual(readJourney(p.journey).run.offer,[12,16,19]);
+  assert.ok(act(p,'pick',19));
+  assert.deepEqual(readJourney(p.journey).run.picks,[0,19]);
+});
+
+test('Ten pairs deal their own credited damage on live targets, including a single duelist',()=>{
+  for(const q of evolutions)for(const kind of ['raid','duel']){
+    const initial=q.a<4?q.a:1;
+    const g=spar(initial,kind,[q.a,q.b].filter(x=>x!==initial)),e=g.mobs[0];
+    const label=q.name+' '+kind;
+    if(q.key==='thunder')g.cast(4,e);
+    else if(q.key==='sun')g.damage(e,10,26);
+    else if(q.key==='frost'){
+      g.damage(e,10,43);
+      advance(g,.19);
+      const blades=effects(g,'iceSword');
+      assert.equal(blades.length,7);
+      assert.equal(new Set(blades.map(b=>b.target)).size,Math.min(7,g.mobs.length));
+    }else if(q.key==='earth'){g.hero.guard=-1;g.hurtHero(1,e)}
+    else if(q.key==='shadow'||q.key==='jade'){
+      g.travel.hits=q.key==='shadow'?9:7;
+      g.damage(e,10,0);
+    }else{
+      g.travel.casts=q.key==='wind'||q.key==='meteor'?3:2;
+      g.cast(0,e);
+    }
+    g.cooldown=Infinity;
+    advance(g,1.86);
+    const row=g.phase.rows.get(evolvedKey(q));
+    assert.ok(row?.[1]>0,label);
+    const report=battleReport(g);
+    assert.deepEqual(readHistory([report]),[report],label);
+    if(kind==='duel'&&['frost','meteor'].includes(q.key))assert.equal(row[2],q.key==='frost'?7:5,label);
+    assert.ok(g.beatView,label);
+  }
+});
+test('An evolution never leaks damage to a later wave or repeats its own procs',()=>{
+  const g=spar(3,'raid',[2,14,15]);
+  g.damage(g.mobs[0],5,43);advance(g,.21);
+  assert.equal(effects(g,'iceSword').length,7);
+  g.lane.group++;advance(g,1.4);
+  assert.equal(g.phase.rows.has('evolution:frost'),false);
+  assert.equal(g.travel.hits,1);
+});
+test('Impact framing stays inside the base view, respects settings and releases without changing time',()=>{
+  const g=spar(),frame={x:g.hero.x-120,y:g.hero.y-300,vw:540,vh:600};
+  g.time=1;impactBeat(g,g.mobs[0],0,1.72);
+  g.time+=.1;
+  const v=impactView(g,frame);
+  assert.ok(v.vw<frame.vw&&v.vw>frame.vw*.88);
+  assert.ok(v.x>=frame.x&&v.x+v.vw<=frame.x+frame.vw);
+  assert.ok(g.hero.x>=v.x&&g.hero.x<=v.x+v.vw);
+  assert.equal(g.time,1.1);
+  g.p.screenShake=false;assert.equal(impactView(g,frame),frame);
+  g.p.screenShake=true;g.reducedMotion=true;assert.equal(impactView(g,frame),frame);
+  g.reducedMotion=false;g.lane.finishing={};assert.equal(impactView(g,frame),frame);
+  g.lane.finishing=null;g.time+=.5;assert.equal(impactView(g,frame),frame);
+});
 
 test('Borrowed arts use the configured journey preset without teaching, spending or changing the field',()=>{
   const p=player();

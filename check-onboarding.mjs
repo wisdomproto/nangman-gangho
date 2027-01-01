@@ -4,7 +4,7 @@ import {careerWin} from './career.js';
 import {prepareExam,activeDeck,advanceForge,trainingMax} from './progress.js';
 import {lossChoices} from './defeat.js';
 import assert from 'node:assert/strict';
-import {activities,firstStep,guideCopy,resultOrder,orderButton,levelSource,levelHint} from './activities.js';
+import {activities,firstStep,firstPrompt,guideCopy,resultOrder,orderButton,levelSource,levelHint} from './activities.js';
 import {mainJob,record,claim,claimAll,dungeon,complete,coachGate,coachTower,migrateOrders,resetPeriods,campaignGate} from './economy.js';
 import {applyBossPlan,equipTowerWeapon,equip,stats,fresh,levelXP,levelUp,huntTarget,reward,learn,nextLesson,requirements,save,restore,resetProgress,gain,fee,drawCost,forgeFee,train,investGrowth,advanceGrowth,refundGrowth,spare,put,enhance,createAutoSummon} from './progress.js';
 
@@ -101,6 +101,10 @@ test('opening orders teach one action at a time, including the gold vault after 
   gate(3);
   assert.equal(tip(p,'gear','forge'),'[data-menu="strike"]');
   assert.ok(enhance(p,0));take('forge');
+  assert.equal(tip(p),'#nav [data-pane="character"]');
+  assert.equal(tip(p,'character'),'[data-menu="train:1"]');
+  delete p.activities.journey.tutorial;
+  assert.equal(tip(p,'character'),'[data-menu="train:1"]');
   for(let i=0;i<2;i++)assert.ok(train(p,1));
   take('health');gate(4);
   assert.equal(tip(p,'dungeons'),'[data-do="trial:gold"]');
@@ -116,7 +120,27 @@ test('opening orders teach one action at a time, including the gold vault after 
   assert.ok(auto.start());auto.step();take('draw');
   assert.equal(mainJob(p).event,'forge');
   assert.equal(mainJob(p).slot,1);
+  assert.equal(tip(p),'#nav [data-pane="gear"]');
+  assert.equal(tip(p,'gear'),'[data-menu="forge:1"]');
+  delete p.activities.journey.tutorial;
+  assert.equal(tip(p,'gear','forge'),'[data-menu="strike"]');
+  assert.match(guideCopy(p,mainJob(p),'strike')[0],/방어구/);
   assert.ok(p.stones>=10000);
+});
+
+test('A new action is explained once, and a trance tip never changes the main order',()=>{
+  const p=fresh();p.step=2;
+  const order=mainJob(p),before=structuredClone(p);
+  assert.match(guideCopy(p,order,'trance').join(' '),/무아지경 발동.*연속 처치/s);
+  assert.deepEqual(p,before);
+  for(const event of ['career','pair','artLevel','slotArt','realm','wear','companion','archiveBook','fusion']){
+    const j={event,count:0,goal:1,discovery:['companion','archiveBook','fusion'].includes(event)};
+    assert.equal(firstPrompt(p,j),event);
+    assert.equal(firstPrompt({...p,orderHints:{[event]:true}},j),'');
+    assert.equal(firstPrompt({...p,showHints:false},j),'');
+    assert.equal(firstPrompt({...p,round:2},j),'');
+    assert.equal(firstPrompt(p,{...j,count:1}),'');
+  }
 });
 
 test('all four dungeon orders point to the right free floor and skip prior clears',()=>{
@@ -234,6 +258,28 @@ test('repeat orders use the actual stat, forge slot and enhancement payment',()=
   p.summon.pending={slot:0,id:1};
   assert.equal(tip(p,'shop','','0',mode),'');
   assert.match(guideCopy(p,mainJob(p),'shop')[1],/Lv.10에 자동 승급/);
+});
+
+test('an out-of-ore order offers a real source on request and resumes the same part',()=>{
+  const p=fresh(),mode={requested:true};
+  p.step=5;p.ore=0;
+  p.activities.journey={event:'forge',cursor:15,slot:1,goal:1};
+  const describe=key=>guideCopy(p,mainJob(p),key).join(' ');
+  assert.equal(tip(p),'');
+  assert.equal(tip(p,'gear','forge','0',mode),'');
+  assert.equal(tip(p,'','','0',mode),'#challenge');
+  assert.match(describe('challenge'),/방어구 강화석 .*부족.*관문/);
+  p.step=10;
+  assert.equal(tip(p,'','','0',mode),'#nav [data-pane="world"]');
+  assert.equal(tip(p,'dungeons','','0',mode),'[data-do="trial:mine"]');
+  assert.match(describe('trial:mine'),/천철광산/);
+  Object.assign(p.huntLoot,{kills:300,target:300,ore:6});
+  assert.equal(tip(p,'','','0',mode),'#huntChest');
+  assert.equal(tip(p,'hunt','','0',mode),'#takeHunt');
+  assert.match(describe('takeHunt'),/강화석 6개/);
+  p.ore=forgeFee(p,1);
+  assert.equal(tip(p,'gear'),'[data-menu="forge:1"]');
+  assert.equal(tip(p,'gear','forge'),'[data-menu="strike"]');
 });
 
 test('level guidance uses the actual wallet even with unclaimed hunt XP',()=>{

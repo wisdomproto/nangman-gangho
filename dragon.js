@@ -1,3 +1,5 @@
+import {dragonShock} from './journey-combat.js';
+import {chargeSpine} from './journey-evolution-art.js';
 import {radiusFactor,directFactor} from './awakening.js';
 import {solarMantle} from './link-art.js';
 import {solarBite} from './links.js';
@@ -89,7 +91,7 @@ export function launchDragon(g,origin,action,hit){
     for(const wing of wings){
       const start={x:origin.x+palm.x,y:origin.y+palm.y,s:0};
       const f=g.visual('dragon',origin,converge?5:4.05,{converge:surge?null:converge,dir,heading:dir,origin,wing,team,pass:0,visited:new Set(),
-        hit,form:action.form,solar:!!action.link,group:wave,camp,start,path:[start],palm,travel:0,surge});
+        hit,form:action.form,thunder:!!g.travel?.evolved.thunder,solar:!!action.link,group:wave,camp,start,path:[start],palm,travel:0,surge});
       const enemy=action.form!=='focus'&&!wing&&viable(g,f,action.target)?action.target:quarry(g,f);
       if(!enemy){f.done=true;continue}
       team.push(f);dive(f,enemy,g.time);
@@ -140,6 +142,7 @@ export function stepDragon(g,f,dt,strikeHeight){
     f.hit(other,power*(direct?directFactor(4,f.form):splash),{origin:center,dir:direct?f.dir:undefined,
       glance:!first&&!final,wing:f.wing,pass:f.pass});
   }
+  if(f.thunder&&!f.pass)dragonShock(g,center);
   if(opening){
     // The outer wave reaches the back line later. No double credit when
     // the inner wave pushes an enemy across the edge of the same strike.
@@ -362,6 +365,7 @@ export function drawDragon(c,f,t,decal,art,sheet,reduced){
   drawSpine(c,art,pose,stream,decal,reduced);
   cel(c,sheet,skull,frame,size,pitch,fade);
   paw(c,sheet,pose,p,false,fade);
+  if(f.thunder)chargeSpine(c,f,pose,stream,reduced);
   if(f.solar&&pose.step>2)solarMantle(c,f,pose,stream,decal,reduced,true);
   if(f.converge){
     if(!reduced)scaleLight(c,f,pose,stream,decal,true);

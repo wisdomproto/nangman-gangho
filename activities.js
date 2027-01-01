@@ -613,6 +613,12 @@ const command=name=>'[data-menu="'+name+'"]';
 
 export const forgeTarget=(p,job)=>!job?.lesson&&job?.slot!=null?job.slot:forgeIndex(0,p.wear[0]);
 
+export function forgeSupply(p,job){
+  if(job.event!=='forge'||job.count>=job.goal||p.ore>=forgeFee(p,forgeTarget(p,job))||forgeState(p).ready)return '';
+  if(canCollect(p.huntLoot)&&p.huntLoot.ore>0)return 'hunt';
+  return showDungeon(p,'mine')?'mine':'gate';
+}
+
 // Only point at actions the player can take. All taps still go through the
 // regular controls, including their costs, confirmations and disabled states.
 export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,walked=false,summoning=false}={}){
@@ -708,7 +714,18 @@ export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,w
     const id=rankedArts(p).find(i=>!assigned(p,i));
     return id===undefined?'':command('equip:'+id);
   }
-  if(event==='forge'&&!forgeState(p).ready&&p.ore<forgeFee(p,forgeTarget(p,job))&&!requested)return '';
+  const supply=forgeSupply(p,job);
+  if(supply){
+    // Never make a paid/disabled button the only way out of a tutorial.
+    // The player can ask for a supply route from the same unfinished order.
+    if(!requested)return '';
+    if(supply==='hunt')return !modal?'#huntChest':modal==='hunt'?'#takeHunt':'';
+    if(supply==='gate')return !modal?'#challenge':'';
+    if(!modal)return nav('world');
+    if(modal==='world')return '[data-do="dungeons"]';
+    if(modal==='dungeons')return '[data-do="trial:mine"]';
+    return '';
+  }
   // Guide the player to a free lesson, including newly unlocked starter arts.
   if(event==='arts'){
     const id=nextLesson(p,true)??(requested?nextLesson(p):undefined);
@@ -755,6 +772,7 @@ export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,w
 // Describe the control actually lit up, including detours to collect loot.
 // The menu and the guide use the same prices, skill names and unlock rules.
 export function guideCopy(p,job,key){
+  if(key==='trance')return ['전투 지령 · 무아지경 발동','연속 처치로 기세가 가득 찼어요.\n지금 누르면 7초간 적을 쓸어버려요!'];
   const {event,count,goal}=job;
   const [action,arg]=key.split(':'),i=Number(arg);
   if(job.discovery){
@@ -776,6 +794,15 @@ export function guideCopy(p,job,key){
     if(event==='bossTest'&&action==='close')return ['보스전 비교 완료','시험 편성은 수련장에서만 써요.\n실전 편성은 그대로예요.'];
   }
   const part=forgeTarget(p,job);
+  if(event==='forge'&&count<goal&&['challenge','world','dungeons','trial','huntChest','takeHunt'].includes(action)){
+    const left=forgeFee(p,part)-p.ore;
+    if(left>0){
+      const hint=action==='challenge'?'관문을 돌파하거나 사냥 전리품을 받아요.':
+        action==='huntChest'||action==='takeHunt'?'사냥 전리품에서 강화석 '+fmt(p.huntLoot.ore)+'개를 받아요.':
+        '천철광산에서 낙석을 쳐내고 광맥을 깨세요.';
+      return [forgeNames[part]+' 강화석 '+fmt(left)+'개 부족',hint+'\n모은 뒤 장비 강화로 돌아가요.'];
+    }
+  }
   const stat=powerNames[job.slot??0];
   const trial=trials[event==='seal'?job.kind:event];
   const tower=job.practice&&p.activities.journey?.goal===91;
@@ -1110,7 +1137,21 @@ export function guideCopy(p,job,key){
   return [job.name,'밝게 표시된 곳을 눌러요.'];
 }
 
+// First visits after the opening use a dismissible hand. The normal order
+// stays payable even if the player skips a lesson or has already done it.
+export function firstPrompt(p,job){
+  if(!p.showHints||p.round!==1||job.count>=job.goal||job.unlock||job.tutorial)return '';
+  let key=job.event;
+  if(key==='forge'||key==='train'){
+    const slot=key==='forge'?forgeTarget(p,job):job.slot;
+    if((key==='forge'?p.forge:p.training)[slot]!==0)return '';
+    key+=':'+slot;
+  }else if(!job.discovery&&!['career','realm','slotArt','pair','artLevel','wear'].includes(key))return '';
+  return p.orderHints?.[key]?'':key;
+}
+
 export function createOnboarding(view,p,state,stopInput){
+  const trance=view.querySelector('#trance');
   const hand=view.querySelector('#guideHand'),panel=view.querySelector('#panel');
   const hint=view.querySelector('#taskHint'),route=view.querySelector('#xpRoute'),order=view.querySelector('#guide');
   const dismiss=hand.querySelector('#guideDismiss'),chest=view.querySelector('#huntChest');
@@ -1229,7 +1270,16 @@ export function createOnboarding(view,p,state,stopInput){
     const top=(safe.top-frame.top)/scale+15,bottom=(safe.bottom-frame.top)/scale-15;
     const width=speech.offsetWidth,height=speech.offsetHeight;
     const center=x+w/2,bx=Math.max(left,Math.min(right-width,center-width/2));
-    const upper=y-height-(point?42:above?108:23);
+    let upper=y-height-(point?42:above?108:23);
+    // An optional bottom-menu tip must leave the comparison / stop button
+    // and both members of the challenge row reachable in portrait mode.
+    if(target.dataset.pane&&(state().summoning||p.summon.pending)){
+      for(const id of ['#summonTools','#huntChest','#challenge']){
+        const rect=view.querySelector(id)?.getBoundingClientRect();
+        if(rect?.width&&rect.top<frame.top+y*scale&&rect.right>frame.left+bx*scale&&rect.left<frame.left+(bx+width)*scale)
+          upper=Math.min(upper,(rect.top-frame.top)/scale-height-26);
+      }
+    }
     const lower=y+h+(point?42:above?23:108);
     const below=upper<top||(!point&&above&&lower+height<=bottom);
     speech.classList.toggle('below',below);
@@ -1244,14 +1294,21 @@ export function createOnboarding(view,p,state,stopInput){
     if(!canExplain)capRequested=false;
     if(!active||(!p.showHints&&!capRequested)){requested=0;hint.hidden=true;stop();return}
     const job=mainJob(p),dialog=view.querySelector('.itemVeil');
-    const guideFinish=job.discovery||job.fundTraining||job.retryGate||job.towerLesson||job.finalBoss||job.attribute!=null||job.promotion||job.towerFloor===17||job.towerFloor===19||(job.practice&&[90,91].includes(p.activities.journey?.goal));
+    const guideFinish=(requested&&modal)||job.discovery||job.fundTraining||job.retryGate||job.towerLesson||job.finalBoss||job.attribute!=null||job.promotion||job.towerFloor===17||job.towerFloor===19||(job.practice&&[90,91].includes(p.activities.journey?.goal));
     if((!modal&&enteredMenu)||requested!==job.n||(job.count>=job.goal&&!guideFinish))requested=0;
     if(requested&&modal)enteredMenu=true;
     const waiting=p.showHints&&job.event==='level'&&job.count<job.goal&&p.xp<levelXP(p)&&route.hidden;
     hint.hidden=!waiting;
     if(waiting)hint.textContent=levelHint(p,firstMission(p,job));
+    // The armor lesson normally starts while the first auto-draw is running.
+    // Make that hint dismissible, so the player can always stop the draw.
+    const inDraw=summoning||!!p.summon.pending;
+    const duringDraw=inDraw&&job.tutorial&&job.count<job.goal&&job.event!=='draw';
+    const autoKey=duringDraw?'draw:'+job.n:'';
+    const suggest=!requested&&!modal&&!dialog&&!document.hidden&&
+      (duringDraw&&!p.orderHints?.[autoKey]?autoKey:!p.summon.pending&&firstPrompt(p,job));
     const selector=firstStep(p,job,modal,dialog?.dataset.detail,panel.dataset.branch,
-      {requested:!!requested,walked:walked===job.n,summoning});
+      {requested:!!requested||!!suggest,walked:walked===job.n,summoning:inDraw});
     const fx=view.querySelector('.menuFx,.artResult,.questPrize');
     if(fx){
       observer.observe(fx.parentElement,{childList:true});
@@ -1266,7 +1323,7 @@ export function createOnboarding(view,p,state,stopInput){
     }
     if(selector==='#settle'&&el?.hidden)el=view.querySelector('#close');
     if(modal==='dungeons'&&!el&&selector){
-      const kind=job.event==='seal'?job.kind:job.event==='archiveBook'?'archive':job.event;
+      const kind=job.event==='seal'?job.kind:job.event==='archiveBook'?'archive':job.event==='forge'?'mine':job.event;
       el=root.querySelector('[data-do="dungeons:'+kind+'"]');
     }
     if(selector===command('allySet')){
@@ -1302,6 +1359,11 @@ export function createOnboarding(view,p,state,stopInput){
     chestTip=!el&&!modal&&!dialog&&!summoning&&!document.hidden&&job.count<job.goal&&
       !chest.hidden&&(chestTip||firstChest(p));
     if(chestTip)el=chest;
+    // A fully charged field skill can be taught between orders. Never hold
+    // up a gate, dismiss a pending comparison or consume an order reward.
+    if(!el&&!modal&&!dialog&&!requested&&!summoning&&!document.hidden&&
+        p.round===1&&p.step>=2&&(!p.tranceTaught||target===trance)&&
+        trance?.dataset.state==='ready'&&!trance.hidden&&!p.summon.pending)el=trance;
     const button=el&&el.closest('button');
     if(!button||button.disabled||button.closest('[hidden],[inert]')){stop();return}
     // Use the actual scaled target, even inside the scrollable sheets and
@@ -1325,8 +1387,13 @@ export function createOnboarding(view,p,state,stopInput){
     hand.style.setProperty('--touch-y',py*100+'%');
     hand.style.setProperty('--tilt',(point?81:(above?149:28)*(right?1:-1))+'deg');
     hand.classList.toggle('onClaim',pay);
+    if(suggest&&selector&&button===el&&el!==cap&&!chestTip&&el!==trance){
+      requested=job.n;enteredMenu=false;
+      p.orderHints={...p.orderHints,[suggest]:true};
+      save(p);
+    }
     const teachingCap=button===cap;
-    const optional=teachingCap||chestTip||!!requested||button.classList.contains('newEquip');
+    const optional=teachingCap||chestTip||button===trance||!!requested||button.classList.contains('newEquip');
     hand.classList.toggle('onRequest',optional);
     hand.classList.toggle('onHunt',teachingCap);
     dismiss.hidden=!optional;
@@ -1340,6 +1407,7 @@ export function createOnboarding(view,p,state,stopInput){
     }
     hand.hidden=false;
     explain(job,frame,scale,x,y,w,h,above,point);
+    if(button===trance&&!p.tranceTaught){p.tranceTaught=true;save(p)}
     if(button===chest&&!p.huntChestTaught){p.huntChestTaught=true;save(p)}
     if(teachingCap){
       capRequested=true;
@@ -1362,10 +1430,10 @@ export function createOnboarding(view,p,state,stopInput){
   function sync(job){
     const {active,summoning}=state();
     const blocked=job.event==='draw'?summoning||!!p.summon.pending||p.stones<drawCost:
-      job.event==='forge'?p.ore<forgeFee(p,forgeTarget(p,job)):
+      job.event==='forge'?forgeSupply(p,job):
       job.route==='char'&&job.slot!=null&&p.coins<fee(p,job.slot)&&!canCollect(p.huntLoot);
-    const key=[active,summoning,blocked,job.n,job.route,job.daily,job.count>=job.goal,p.auto,canCollect(p.huntLoot),p.xp>=levelXP(p),p.showHints,p.showMap,
-      cap.hidden,p.step,route.hidden,hint.hidden?0:p.xp,hint.hidden||!p.huntLoot.xp?0:p.huntLoot.kills].join('/');
+    const key=[active,summoning,!!p.summon.pending,blocked,job.n,job.event,job.slot,job.route,job.daily,job.count>=job.goal,p.auto,canCollect(p.huntLoot),p.xp>=levelXP(p),p.showHints,p.showMap,
+      cap.hidden,!p.tranceTaught&&trance?.dataset.state==='ready',p.step,route.hidden,hint.hidden?0:p.xp,hint.hidden||!p.huntLoot.xp?0:p.huntLoot.kills].join('/');
     if(key!==last){
       last=key;
       order.classList.toggle('withHint',p.showHints&&!!section[job.event]&&job.count<job.goal&&!blocked&&
@@ -1373,5 +1441,5 @@ export function createOnboarding(view,p,state,stopInput){
       schedule();
     }
   }
-  return {schedule,sync,request,get guided(){return requested},get busy(){return !!target&&target!==cap}};
+  return {schedule,sync,request,get guided(){return requested},get busy(){return !!target&&target!==cap&&!(requested&&!enteredMenu&&state().summoning)}};
 }

@@ -1,3 +1,5 @@
+import {evolutionArt} from './journey-evolution-art.js';
+import {lance,star} from './link-strokes.js';
 import {burstArt,frames,storm} from './impact-art.js';
 import {trail} from './opening-arts.js';
 import {hd} from './hd-effects.js';
@@ -27,7 +29,7 @@ function split(c,f,t,u,reduced){
   const k=unit(t/f.flight),fade=1-unit((t-f.flight)/.225);
   const bx=f.bend.x-f.x,by=f.bend.y-f.y-27,dx=f.end.x-f.x,dy=f.end.y-f.y;
   const cx=f.turn.x-f.x,cy=f.turn.y-f.y-27;
-  const tone=['ice','plum','gold'][f.side+1];
+  const tone=f.sun?'fire':['ice','plum','gold'][f.side+1];
   // The tail contracts along the arc after contact.
   c.translate(0,-28);
   const count=reduced?5:9;
@@ -37,7 +39,11 @@ function split(c,f,t,u,reduced){
     const a=Math.atan2(v*v*by+2*v*r*(cy-by)+r*r*(dy-cy),v*v*bx+2*v*r*(cx-bx)+r*r*(dx-cx));
     c.save();c.translate(x,y);c.rotate(a);
     const opacity=fade*(1-j/count*.87);
-    trail(c,['nightEdge','talon','sunEdge'][f.side+1],.11+.53*u,-25,0,123,57,opacity);
+    if(f.sun){
+      lance(c,'lava',12,0,0,137,34,opacity);
+      if(!j)star(c,'amber',0,0,122,opacity,u*7,.6);
+    }
+    trail(c,f.sun?'sunEdge':['nightEdge','talon','sunEdge'][f.side+1],.11+.53*u,-25,0,123,57,opacity);
     if(!j)burstArt(c,tone,0,0,146,.06+u*.36,opacity);
     else if(!reduced&&j%2===0)burstArt(c,tone,0,0,58,.17+u*.38,opacity*.75);
     c.restore();
@@ -68,6 +74,7 @@ function reborn(c,f,t,decal){
 export function drawJourney(c,f,t,u,decal,reduced){
   const opacity=unit((1-u)*4);
   switch(f.art){
+    default:evolutionArt(c,f,t,u,decal,reduced);break;
     case 'split':split(c,f,t,u,reduced);break;
     case 'gem':burstArt(c,['ice','plum','gold'][f.side+1],0,-31,140,u);break;
     case 'sword':reborn(c,f,t,decal);break;

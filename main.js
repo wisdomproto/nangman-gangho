@@ -62,6 +62,8 @@ import {foeSheet} from './foes.js';
 import {chiefStance,keeperStance} from './stances.js';
 import {foeArt} from './keepers.js';
 import {lossReport,lossChoices,defeatBody} from './defeat.js';
+import {bossDiagnosis} from './boss-advice.js';
+import {showAdvice} from './boss-advice-ui.js';
 import {drawPassage} from './passage.js';
 import {reviveGate,remaining,timeLimit,hasGuard} from './challenge.js';
 import {touchRare} from './rare-events.js';
@@ -991,7 +993,9 @@ let stopChapter;
 function clearChapter(){stopChapter?.();stopChapter=null}
 const framedWindows=new Set(['gifts','menu','reset','hunt','trialInfo','trialClear','victory','supply','offer',
   'chapterOrder','journal','pause','entry','relayQuit','endlessQuit','travelQuit']);
+let gateAdvice;
 function show(mode,title,body,canClose=true){
+  gateAdvice?.dismiss();gateAdvice=null;
   clearChapter();
   if(mode!==modal)view.querySelector('.questPrize')?.remove();
   if(modal==='sparring')hall.stop();
@@ -1011,6 +1015,7 @@ function show(mode,title,body,canClose=true){
   }
 }
 function close(){
+  gateAdvice?.dismiss();gateAdvice=null;
   clearChapter();
   view.querySelector('.questPrize')?.remove();
   if(modal==='sparring')hall.stop();
@@ -1341,7 +1346,7 @@ function advancePassage(now,skip=false){
   drawPassage(gateCanvas,p,trip.info,u,trip.reduced,laneScenery);
 }
 gateButton.onclick=()=>{if(passage)advancePassage(performance.now(),true)};
-function challenge(viaGate=false){
+function challenge(viaGate=false,retry=null){
   if(!battle||p.won)return;
   resetPeriods(p);
   if(campaignGate(p).locked){
@@ -1357,7 +1362,7 @@ function challenge(viaGate=false){
   }
   if(stage===10)loadChief(map,true).then(prepareSpirits).catch(()=>say('두목 그림을 불러오지 못해 기본 모습으로 진행해요.'));
   if(stage===5)loadArt(map===7?[keeperStance(map),'gate-beasts']:[keeperStance(map)]).catch(()=>{});
-  battle.begin(true,true,null,viaGate?.84:undefined);close();
+  battle.begin(true,true,null,viaGate?.84:undefined,retry);close();
 }
 function returnField(message){
   announcement=0;
@@ -1612,7 +1617,15 @@ function lost(){
 }
 function showLoss(report){
   const preset=p.battleLog[0]?.phases.at(-1).preset??p.preset;
-  show('defeat',report.heading,defeatBody(report,appearance(p).skin,lossChoices({...p,preset},report)));
+  const review=report.kind==='gate'&&bossDiagnosis(battle);
+  const choices=lossChoices({...p,preset},report).filter(([route])=>!review||!route.startsWith('manual:'));
+  show('defeat',report.heading,defeatBody(report,appearance(p).skin,choices));
+  if(review){
+    const host=document.createElement('section');
+    host.className='bossAdvice';host.setAttribute('aria-live','polite');
+    content.querySelector('.lossReport').after(host);
+    gateAdvice=showAdvice(host,p,review);
+  }
   tactics.attach();
   if(report.kind==='gate'&&!battle.lane.revived){
     content.querySelector('.lossActions').insertAdjacentHTML('afterbegin',bonusButton('revive','부활 +10초'));
@@ -1790,6 +1803,13 @@ function command(key){
       break;
     }
     case 'field':if(modal==='victory')crossGate(()=>returnField());else if(modal==='defeat')close();else returnField();break;
+    case 'retryArts':{
+      if(modal!=='defeat'||battle.state!=='lost'||battle.trial)return;
+      const retry=gateAdvice?.take();
+      if(retry)challenge(false,retry);
+      else showLoss(lossReport(battle));
+      break;
+    }
     case 'challenge':if(modal==='victory')crossGate(()=>challenge(true));else challenge();break;
     case 'title':goHome();break;
     case 'pause':pause();break;

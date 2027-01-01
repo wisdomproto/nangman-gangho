@@ -51,13 +51,13 @@ const random=(min,max)=>min+Math.random()*(max-min);
 const around=(p,a,d)=>({x:p.x+Math.cos(a)*d,y:p.y+Math.sin(a)*d});
 export const strikeHeight=e=>e.size*.48+(e.kind===1?8:0);
 export class Battle{
-  constructor(profile,notify=()=>{},sound=()=>{},challenge=false,trial=null,{live=false}={}){
+  constructor(profile,notify=()=>{},sound=()=>{},challenge=false,trial=null,{live=false,retry=null}={}){
     this.live=live;
     this.p=profile;this.notify=notify;this.sound=sound;this.time=0;
     this.hero={x:W/2,y:H/2,r:17,angle:.6,stride:0,guard:0,hurt:0};
     this.camera={x:W/2,y:H/2-32};
     this.cds=Array(dashId+1).fill(0);this.pending=-1;this.fx=[];this.tickets=[];this.shake=0;
-    this.combo=0;this.chain=0;this.input={x:0,y:0};this.begin(true,challenge,trial,trial?.intro);
+    this.combo=0;this.chain=0;this.input={x:0,y:0};this.begin(true,challenge,trial,trial?.intro,retry);
   }
   refresh(){
     const before=this.status?.max||0;
@@ -65,7 +65,13 @@ export class Battle{
     const preset=this.live?presetFor(this.p,this.route):this.p.preset;
     // Virtual equipment never overwrites the inventory's manual selection.
     const wear=this.live?gearFor(this.p,preset):this.p.wear;
-    const profile=preset===this.p.preset&&wear===this.p.wear?this.p:{...this.p,preset,wear};
+    let profile=preset===this.p.preset&&wear===this.p.wear?this.p:{...this.p,preset,wear};
+    // A suggested retry belongs to one phase of one gate. A revive continues it.
+    if(this.retry?.route===this.route&&this.retry.preset===preset){
+      const decks=profile.decks.slice();
+      decks[preset]=this.retry.deck;
+      profile={...profile,decks};
+    }
     this.loadout=examProfile(this.travel?travelLoadout(profile,this.trial):profile,this.trial);
     this.setLinks(activePairs(this.loadout));
     this.status=stats(this.loadout);
@@ -96,7 +102,8 @@ export class Battle{
       h.hp=Math.max(1,Math.min(this.status.max,Math.floor(h.hp*this.status.max/before)));
     }
   }
-  begin(reset=false,challenge=false,trial=null,intro){
+  begin(reset=false,challenge=false,trial=null,intro,retry=null){
+    this.retry=challenge&&!trial?retry:null;
     this.relay=trial?.kind==='relay';
     this.trial=trial;this.bounty=createBounty(trial);this.travel=createTravel(trial);this.linkPulse=null;
     this.route=routeOf(challenge,trial);this.phase=null;this.lastReport=null;

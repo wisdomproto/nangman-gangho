@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {fresh} from './progress.js';
 import {Battle} from './combat.js';
 import {archiveRun,dungeon,complete} from './economy.js';
-import {remaining,laneClear,challengeStats} from './challenge.js';
+import {remaining,laneClear,chapterStats,challengeStats} from './challenge.js';
 import {arenaReady,arenaAction,arenaMeter,flyingBooks,touchBook} from './arena.js';
 import {timingBand,timingKick} from './arena-art.js';
 import {raidPreview} from './foe-preview.js';
@@ -26,6 +26,28 @@ function until(g,predicate){
   }
   assert.fail(`Condition missed at ${g.time}s (${g.state}, ${g.reason})`);
 }
+test('6-10 retunes the boss in rounds one and two and the three invasion captains in round two',()=>{
+  for(const [round,boss] of [[1,2380000],[2,156000000]]){
+    const base=chapterStats(59,round);
+    assert.equal(base.boss,round===1?2860000:176000000);
+    const g=new Battle({...fresh(),step:59,round},undefined,undefined,true);
+    assert.deepEqual(g.lane.stats,{...base,boss,...(round===2?{captain:17600000}:{})});
+    assert.equal(g.lane.span,30);
+    assert.equal(g.lane.groups.length,4);
+    for(let i=0;i<3;i++){
+      assert.ok(!g.boss);
+      const captains=g.mobs.filter(e=>e.eliteKind!=null);
+      assert.equal(captains.length,round===2?1:0);
+      for(const captain of captains)assert.equal(captain.max,captain.eliteKind===0?21120000:17600000);
+      g.mobs.length=0;
+      assert.equal(laneClear(g),false);
+    }
+    assert.equal(g.boss.max,boss);
+    assert.ok(challengeStats(49,round).boss<boss&&boss<challengeStats(69,round).boss);
+    for(const step of [54,58,60])assert.deepEqual(challengeStats(step,round),chapterStats(step,round));
+  }
+  assert.deepEqual(challengeStats(59,3),chapterStats(59,3));
+});
 test('7-10 has separate campaign and invasion curves with four waves and a 30-second limit',()=>{
   for(const [round,expected] of [[1,6230400],[2,202000000]]){
     const g=new Battle({...fresh(),step:69,round},undefined,undefined,true);

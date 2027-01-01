@@ -49,17 +49,21 @@ export function chapterStats(step,round=1){
   return {common:blend(0),boss:current[stage===5?1:2],guard:guards[step+1]||0,attack:blend(3)};
 }
 export function challengeStats(step,round=1){
-  const stats=chapterStats(step,round);
-  // Tune only the first journey's timed gates. Keep the packs, field,
-  // hermit duel and later journeys on the shared chapter curve.
+  const stats=chapterStats(step,round),gate=step+1;
+  // Gate-only tuning leaves the field, duels and curse curve intact.
   if(round===1){
-    switch(step+1){
+    switch(gate){
       case 15:stats.boss=26000;break;
       case 20:stats.boss=80000;break;
       case 24:stats.guard=65000;break;
       case 25:stats.boss=203000;break;
+      case 60:stats.boss=2380000;break;
       case 70:stats.boss*=.88;break;
     }
+  }else if(round===2&&gate===60){
+    // All three captains share the 30-second clock with the river chief.
+    stats.captain=17600000;
+    stats.boss=156000000;
   }
   return stats;
 }

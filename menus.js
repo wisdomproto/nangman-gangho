@@ -15,7 +15,7 @@ import {discipline} from './discipline.js';
 import {ascents,transcendCost,hasTranscendence,canTranscend,transcend} from './transcend.js';
 import {motionIcon,mountIcons} from './transcendent-icons.js';
 import {mountFlames,joinAnimation} from './link-flame.js';
-import {requirement} from './chapter-unlocks.js';
+import {requirement,recordExperience,experiencePatch} from './chapter-unlocks.js';
 import {introductory,simpleBook,trainingTarget,detailClaim} from './guidance.js';
 import {rivals,signaturesOpen} from './rivals.js';
 import {pairs,activePairs,pairBadge,pairLevel,newPair,unlocked,changePair,maintainPairs,neededSlots} from './links.js';
@@ -27,7 +27,7 @@ import {reactionInfo} from './resonance.js';
 import {statusText} from './elements.js';
 import {mainJob,dungeon} from './economy.js';
 import {growthCap,growthRate,growthNames,growthBonus,growthState,investGrowth,advanceGrowth,refundGrowth,characterAlerts,trainingAlerts} from './progress.js';
-import {prepareExam,trialWeapon,commitCareer} from './progress.js';
+import {prepareExam,trialWeapon,schoolWeapon,commitCareer} from './progress.js';
 import {examState,currentRank,lastRank,schoolRank,licensed,pathTitle,careerWin,careerBonus} from './career.js';
 import {playMenuEffect,playAscension,playUpgrade,playReveal} from './menu-effects.js';
 import {powerFeedback} from './power-rise.js';
@@ -248,7 +248,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     dialog.innerHTML=`<div class="popupBody">${contents}<div class="dialogNotice" role="status" hidden></div></div>
       <button class="popupClose" data-menu="back" aria-label="팝업 닫기">×</button>`;
     if(detailClaim(p,job,section,name)){
-      const receipt=`<button class="go green" id="claimDetail" data-do="claimDetail:${job.n}">지령 ${job.n} 완료 · 보상 받기 ›</button>`;
+      const receipt=`<button class="go green" id="claimDetail" data-do="claimDetail:${job.n}">${job.unlock?'체험':'지령 '+job.n} 완료 · 보상 받기 ›</button>`;
       const confirm=dialog.querySelector('.rail .barActions > [data-menu="back"]:only-child');
       if(confirm)confirm.outerHTML=receipt;
       else{
@@ -380,6 +380,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     navigate(({character:'char:0',gear:'armory',book:'library',shop:marketPage,profile:'profile'})[section]);
     // Field shortcuts return directly to the field without resolving a pending drop.
     if(section==='gear'&&shortcut==='spirit'){ally=spiritFriend;navigate('friend',true)}
+    else if(section==='gear'&&shortcut==='mount')navigate('mount',true);
     else if(shortcut==='companion'){ally=2;navigate('friend',true)}
     else if(shortcut==='pairGear'||shortcut==='bossSet'||shortcut==='bossPair')navigate(shortcut);
     else if(section==='gear'&&shortcut==='towerWeapon')navigate('towerWeapon');
@@ -846,10 +847,17 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const style=discipline(run.path,run.rank);
     const newClothes=run.rank===1?jobLook(run.path,p.rank):null;
     const message=(newClothes?'외형 개방 · '+newClothes.name+'<br>':'')+(p.path===run.path?'현재 직업 · '+pathTitle(p):'현재 '+pathTitle(p)+' · 시험 목록에서 '+run.title+' 전직 가능')+'<br>'+style.name+' · '+style.detail;
+    let weaponTip='';
+    if(win&&run.rank===1){
+      const best=schoolWeapon(p,run.path),held=gear[0][p.wear[0]];
+      weaponTip=!best?'대여 무기 반납 · '+held+' 유지. '+s.school.weapon+' 계열을 얻으면 장비에서 비교해 보세요.':
+        best.id===p.wear[0]?held+' 착용 중 · 직업 무기 보너스 적용':
+        held+' 유지 · '+gear[0][best.id]+' 장착 시 전투력 '+(best.delta>0?'+':'')+fmt(best.delta);
+    }
     const failure=win?'':stopped?'이전 단계는 유지돼요. 언제든 다시 도전하세요.':
       reason.startsWith('체력')?'사부가 무공을 준비하면 경공으로 피하세요.':
       reason.startsWith('시간')?'두목에게 강한 무공을 편성하고 시험 무기를 강화해 보세요.':'다시 도전할 수 있어요.';
-    screen('character',title,'',result+(win?block(gains)+note(message):block(reason)+note(failure)),
+    screen('character',title,'',result+(win?block(gains)+note(message+(weaponTip?'<br>'+weaponTip:'')):block(reason)+note(failure)),
       row(win?go('back','시험 목록'):go('back','시험 목록',true,'secondary')+go('retryExam','다시 도전')),'examDialog verdict');
     playExamResult(active().querySelector('.examScene canvas'),run,win&&newClothes?newClothes:appearance(p),win,sound);
   }
@@ -1390,7 +1398,9 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         bar(Math.min(need,have+p.insight),need)+
         line(is?(deck(p).indexOf(i)+1)+'번 장착 중':'미장착',is?btn('place:'+i,'위치 변경 ›','subtle'):'장착하면 전투에서 사용해요.');
       cost=ready?artCost(r):'전용 또는 공용 비급 '+(left-p.insight)+'권 부족';
-      actions=go('upgrade:'+i,'강화',ready,ready?'green notify':'green')+
+      actions=(!ready&&(p.round>1||p.step>=12)?
+        '<button class="go green" data-do="archive:'+artGrade(i)+':'+i+'">장경각 ›</button>':
+        go('upgrade:'+i,'강화',ready,ready?'green notify':'green'))+
         go((is?'remove:':'equip:')+i,is?'해제':'장착',true,is?'releaseArt':'');
     }else if(prior===undefined){
       lesson=note(ready?'재료 없이 바로 배울 수 있어요.':oneBased(stage)+' 관문을 돌파한 뒤 여기서 배울 수 있어요.');
@@ -1807,6 +1817,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       case 'outfit':
         if(route!=='mount')return;
         p.ride=mount;
+        if(mount!==4)recordExperience(p,'mount');
         commit('꾸미기 적용 완료');return;
       case 'levelUp':{
         const oldLevel=drawLevel(p);
@@ -1912,8 +1923,9 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         if(route!=='talismans')return;
         const next={...p};
         if(!wearTalisman(next,i))return;
+        if(i===2)next.activities=experiencePatch(p,'mirror');
         if(!save(next))return info('저장 공간을 확인해 주세요');
-        p.talisman=i;refresh();render();sound('up');info(talismans[i-1].name+' 장착');return;
+        p.talisman=i;p.activities=next.activities;refresh();render();sound('up');info(talismans[i-1].name+' 장착');return;
       }
       case 'compareBase':case 'compareHigh':
         if(route!=='art:'+i||p.round<2||!p.owned[i]||!ascents[i])return;

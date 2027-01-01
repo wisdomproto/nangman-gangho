@@ -4,6 +4,7 @@ import {Battle} from './combat.js';
 import {activeDeck} from './codex.js';
 import {fresh,restore,save} from './progress.js';
 import {resetPeriods} from './economy.js';
+import {experienceStep,journeyModes} from './chapter-unlocks.js';
 import {battleReport,readHistory} from './tactics.js';
 import {changeJourney,journeyWeek,journeyOpen,choices,readJourney,mapFor,expedition,orePrize,scrolls,tripTotal,legendaryChoices} from './journey.js';
 
@@ -21,6 +22,23 @@ function embark(p,kind='raid'){
   assert.ok(act(p,'enter',i));
   return expedition(p.journey,i);
 }
+test('A journey lesson credits a real encounter, even on defeat, but never an exit or failed save',()=>{
+  for(const [mode,key] of journeyModes.entries()){
+    const p=player(0,mode);
+    for(const earlier of journeyModes.slice(0,mode))p.journey.times[journeyModes.indexOf(earlier)]=75000;
+    const first=embark(p);
+    assert.notEqual(experienceStep(p,key),'done');
+    assert.ok(act(p,'settle',{trial:first,won:false,seconds:1,abandoned:true}).lost);
+    assert.notEqual(experienceStep(p,key),'done');
+    assert.ok(act(p,'start',{art:0,mode}));
+    const loss={trial:embark(p),won:false,seconds:12};
+    assert.equal(changeJourney(p,'settle',loss,()=>false),false);
+    assert.notEqual(experienceStep(p,key),'done');
+    assert.ok(act(p,'settle',loss).lost);
+    assert.equal(experienceStep(p,key),'done');
+    assert.equal(p.journey.times[mode],0);
+  }
+});
 function victory(p,trial,life=.75){
   const event={trial,won:true,life,seconds:10.25};
   assert.equal(changeJourney(p,'settle',event,()=>false),false);
@@ -37,6 +55,34 @@ function choose(p){
   assert.equal(act(p,'pick',r.picks[0]),false);
   assert.ok(act(p,'pick',r.offer[0]));
 }
+
+test('Asura leaves room to heal after the last duel and still has the strongest final battle',()=>{
+  const routes=[0,1,2].map(mode=>{
+    const p=player(0,mode);
+    const battles=[];
+    for(let step=0;step<6;step++){
+      if(step===1||step===4){assert.ok(act(p,'rest',index(p,'cave')));continue}
+      const trial=embark(p,'duel');
+      battles.push(trial);
+      victory(p,trial,.4);choose(p);
+    }
+    assert.ok(act(p,'heal'));
+    const boss=embark(p,'chief');
+    assert.equal(boss.life,.87);
+    assert.equal(boss.span,45);
+    return [...battles,boss];
+  });
+  for(let i=0;i<5;i++){
+    const [easy,hard,asura]=routes.map(route=>route[i]);
+    assert.ok(easy.hp<hard.hp&&hard.hp<asura.hp);
+    assert.ok(easy.attack<hard.attack&&hard.attack<asura.attack);
+  }
+  const last=routes[2][3],boss=routes[2][4];
+  assert.ok(last.attack<750);
+  assert.equal(boss.attack,515);
+  const g=new Battle(player(0,2),undefined,undefined,true,boss,{live:true});
+  assert.equal(g.boss.max,380000000);
+});
 
 test('Second round chapter 1 unlock and Korean Monday rollover, retaining only permanent rewards',()=>{
   const sunday=Date.parse('2032-03-07T23:59:59+09:00'),monday=sunday+1000;

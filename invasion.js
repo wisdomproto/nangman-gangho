@@ -13,20 +13,33 @@ export const invasions=[
   ['적월윤회','검은 달을 베는 십자 검기가 두 번 되감긴다.'],
   ['멸세겁화','마룡의 숨결과 낙뢰 뒤에 세 갈래 겁화가 솟는다.']
 ];
-const bossHP=[12,17,24,33,45,60,79,104,135,178];
+// HP in millions. Round two starts with a developed deck and gains the
+// boss talisman halfway through. Later rounds retain their curse curve.
+const revengeHP=[44,61,81,108,142,176,202,238,282,350];
+const curseBaseHP=[12,17,24,33,45,60,79,104,135,178];
 export function invasionStats(step,round){
-  const chapter=Math.floor(step/10),k=(step+1)/100,late=round>=3;
+  const chapter=Math.floor(step/10),k=(step+1)/100,mid=step%10===4;
+  const common=34500+69000*k+50000*k*k;
+  if(round===2){
+    const chief=revengeHP[chapter]*1e6;
+    // One captain per wave takes sustained hits. The three escorts before
+    // each chief grow stronger as the invasion progresses.
+    const escort=step%10===9?Math.min(.17,.06+.015*chapter):mid?.09:.045;
+    return {common:Math.round(common*1.5),boss:Math.round(chief*(mid?.53:1)),
+      captain:Math.round(chief*escort),guard:0,attack:130+281*k};
+  }
   const scale=1.65**Math.max(0,round-3);
-  const chief=late?86+bossHP[chapter]*1.56:bossHP[chapter];
-  return {common:Math.round((34500+69000*k+50000*k*k+(late?92000:0))*scale),
-    boss:Math.round(chief*1e6*(step%10===4?.53:1)*scale),
-    guard:0,attack:(58+225*k+(late?140:0))*1.3**Math.max(0,round-3)};
+  const chief=86+curseBaseHP[chapter]*1.56;
+  return {common:Math.round((common+92000)*scale),
+    boss:Math.round(chief*1e6*(mid?.53:1)*scale),
+    guard:0,attack:(198+225*k)*1.3**Math.max(0,round-3)};
 }
 export const invasionCount=map=>204+12*Math.floor(map/2);
 export const captains=['철갑','질풍','혈독'];
-export function promote(e,i){
+export function promote(e,i,captainHP){
   e.eliteKind=i%captains.length;
-  e.hp=e.max=Math.ceil(e.max*(e.eliteKind===0?3.2:2.2));
+  const armored=e.eliteKind===0;
+  e.hp=e.max=Math.ceil(captainHP?captainHP*(armored?1.2:1):e.max*(armored?3.2:2.2));
   e.size+=15;e.r+=4;
   if(e.eliteKind===1)e.speed*=1.65;
 }

@@ -51,10 +51,10 @@ export function resultOrder(p,event='stage'){
     const j=mainJob(p);
     return j.event==='gold'&&j.fundTraining&&claimable(j)?j:null;
   }
-  if(p.round!==1||p.step<1||p.won||(!p.showHints&&p.step>10))return null;
+  if(p.step<1||p.won||(!p.showHints&&p.step>10))return null;
   const gate=event==='stage';
   if(gate?p.continuous:!Object.hasOwn(trials,event))return null;
-  const target=gate?p.step:p.activities.best[event];
+  const target=gate?(p.round-1)*100+p.step:p.activities.best[event];
   const j=mainJob(p);
   return target>0&&j.event===event&&j.goal===target&&claimable(j)?j:null;
 }
@@ -63,7 +63,16 @@ export function levelSource(p,hasQuestXP){
   if(need<=0)return '';
   const loot=p.huntLoot;
   if(loot.xp&&canCollect(loot)&&(loot.xp>=need||!huntRoom(p)))return 'hunt';
-  return hasQuestXP?'jobs':'';
+  return hasQuestXP?'jobs':p.round>=2&&p.activities.best.xp?'tower':'';
+}
+export function towerTip(p){
+  if(p.round<2||!p.showHints||mainJob(p).event!=='level')return '';
+  const need=levelXP(p)-p.xp,floor=p.activities.best.xp,keys=p.activities.keys.xp;
+  if(need<=0||!floor)return '';
+  const sweep=dungeon('xp',floor).amount,first=dungeon('xp',floor+1).first;
+  const advice=keys&&sweep>=need?floor+'층 소탕 1회로 충분해요':
+    first>=need?'다음 층을 깨면 레벨업 가능':'다음 층부터 도전해 보세요';
+  return 'Lv.'+(p.level+1)+'까지 '+fmt(need)+' 부족<br>'+advice;
 }
 // An old save with fewer pending kills than lifetime field kills already
 // collected loot before the hint existed. Do not teach the chest a second time.
@@ -72,7 +81,7 @@ export function firstChest(p){
 }
 export const chestGold=p=>canCollect(p.huntLoot)&&p.huntLoot.coins>0;
 export function resumeTraining(p,kind){
-  if(!p.showHints||p.round!==1||kind!=='gold'&&kind!=='xp')return;
+  if(!p.showHints||kind!=='gold'&&kind!=='xp')return;
   const job=mainJob(p),slot=trainingTarget(job);
   if(kind==='gold'&&slot>=0&&p.coins>=fee(p,slot))return job;
   if(kind==='xp'&&job.event==='level'&&job.count<job.goal&&p.xp>=levelXP(p))return job;
@@ -91,7 +100,7 @@ export function levelHint(p,first){
 }
 export function orderButton(j){
   const next=j.event==='xp'&&j.goal===19&&!j.earlyTower?'받고 10-10 준비':
-    j.event==='xp'&&j.goal===17?(j.coach?'받고 전장 복귀':'받고 18층 준비'):j.event==='stage'&&j.goal%10===0?'받고 '+(j.goal/10+1)+'장으로':'받고 복귀';
+    j.event==='xp'&&j.goal===17?(j.coach?'받고 전장 복귀':'받고 18층 준비'):j.event==='stage'&&j.goal%10===0?'받고 '+(j.goal%100/10+1)+'장으로':'받고 복귀';
   return `<button class="gateClaim" data-do="claimOrder:${j.n}:${j.event}">
     <span>지령 ${j.n} 완료</span><span class="gatePay">${prize(j)}</span>
     <strong>${next} ›</strong></button>`;
@@ -281,17 +290,20 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
       ${best}층 소탕<small>${keys?keyIcon+'1개 · +'+fmt(amount):'열쇠 부족'}</small></button>`:'';
     const order=guided&&mainJob(p);
     const paid=kind==='gold'&&resultOrder(p,kind);
+    const resume=resumeTraining(p,kind);
     const afterSweep=paid?
       btn('claimOrder:'+paid.n+':gold','지령 보상 받기<small>'+icon('crystal')+' +'+paid.stones+'</small>',true,'sweep'):
+      resume&&message?btn('resumeTraining:'+kind+':'+resume.n,kind==='xp'?'레벨업 하기':'수련 계속하기',true,'sweep'):
       order?.route==='daily'?
       `<button class="go sweep" data-do="claim:daily:${order.daily}">일일 보상<small>바로 받기 ›</small></button>`:sweep;
     const status=message?`<div class="trialToast" role="status">${message}</div>`:'';
     const [move,hint]=trialMoves[kind];
+    const goal=kind==='xp'&&towerTip(p)||d.goal;
     const sample=kind==='gold'||kind==='xp'?'<em class="meterSample" aria-hidden="true"></em>':'';
     return `<section class="chamber chamber-${kind}" aria-label="${d.name}">
       <div class="gate">
         <button class="trialTitle" data-do="trialInfo:${kind}" aria-label="${d.name} 공략과 보상">
-          <strong>${d.name} · ${d.level}층<i aria-hidden="true">?</i></strong><span>${d.goal}</span>
+          <strong>${d.name} · ${d.level}층<i aria-hidden="true">?</i></strong><span>${goal}</span>
         </button>
         <span class="keyCount" aria-label="소탕 열쇠 ${keys}개">${keyIcon}${keys}</span>
         <button class="keyAd" data-do="extraKey:${kind}" aria-label="${d.name} 광고 ${ready&&!off?'보고 열쇠 1개 받기':ad}" ${ready&&!off?'':'disabled'}>
@@ -351,13 +363,15 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     Object.assign(p,next);refresh();sound('towerClear');
     const j=mainJob(p);
     const order=j.event==='archiveBook'&&claimable(j)?orderButton(j):'';
+    const resume=!order&&requirements(p,id).ready?
+      btn('returnArt:'+id,books[id].name+' 강화 ›'):btn('archive:'+grade+':'+id,'비급 선택');
     show('trialClear','장경각 · '+grades[grade],`<div class="honorStage trialWon towerWin">
       <canvas aria-hidden="true"></canvas><div class="honorTitle">${sweep?'소탕 완료':'돌파 성공'}</div>
       <div class="honorIcon">${bookIcon(id)}</div>
       <div class="honorReward"><strong>${books[id].name} 비급 +${amount}권</strong>
         <span>보유 ${requirements(p,id).have}권${seal?' · 강호패 +1':''}</span></div></div>
       <div class="trialRecord"><span>${sweep?'열쇠 −1':elapsed+'초'}</span><span>남은 열쇠 ${p.activities.keys.archive}개</span></div>
-      ${order}<div class="foot">${btn('dungeons:archive','돌아가기',true,'')}${btn('archive:'+grade+':'+id,'비급 선택')}</div>`);
+      ${order}<div class="foot">${btn('dungeons:archive','돌아가기',true,'')}${resume}</div>`);
     const stage=view.querySelector('#content .trialWon');
     if(stage)playReveal(stage,'lesson',p);
   }
@@ -649,8 +663,15 @@ export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,w
     if(!modal)return '#huntChest';
     return modal==='hunt'?'#takeHunt':modal===home&&!detail?'#levelSource':'';
   }
-  if(event==='level'&&modal==='jobs'&&requested)return '[data-do^="claimAll:"]';
-  if(event==='level'&&requested&&!modal&&p.xp<levelXP(p)&&readyXPQuest(p))return nav('jobs');
+  if(event==='level'&&requested){
+    if(modal==='jobs')return readyXPQuest(p)?'[data-do^="claimAll:"]':'#close';
+    if(p.xp<levelXP(p)){
+      const source=levelSource(p,readyXPQuest(p));
+      if(source&&modal==='character'&&!detail)return '#levelSource';
+      if(!modal&&source==='jobs')return nav('jobs');
+      if(source==='tower')return '';
+    }
+  }
   if(event==='kill'||(event==='level'&&p.xp<levelXP(p)))return !modal&&!p.auto?'#auto':'';
   if(event==='stage')return !modal&&(requested||!p.challengeTaught)?'#challenge':'';
   if(trial){
@@ -890,6 +911,11 @@ export function guideCopy(p,job,key){
     case 'goldRoute':
     case 'levelSource':
     case 'huntChest':{
+      if(event==='level'&&action==='levelSource'){
+        const source=levelSource(p,readyXPQuest(p));
+        if(source==='jobs')return ['임무 경험치 받기','임무에서 모두 받기를 눌러\n경험치를 모아요.'];
+        if(source==='tower')return ['연무탑에서 경험치 얻기','다음 층에 도전하거나\n깬 층을 소탕하고 돌아와요.'];
+      }
       if(event==='level')return ['전리품 경험치 +'+fmt(p.huntLoot.xp),'상자에서 경험치를 받고\n캐릭터 화면으로 돌아가요.'];
       if(action==='goldRoute'&&!chestGold(p)){
         const need=fee(p,job.slot)-p.coins;
@@ -929,7 +955,7 @@ export function guideCopy(p,job,key){
       if(event==='points')return ['캐릭터 → 성장','아래 캐릭터를 눌러요.\n성장 탭에서 포인트를 써요.'];
       if(event==='career')return ['캐릭터 → 전직','전직 탭에서 사부에게 도전해요.'];
       if(['realm','reroll','protect'].includes(event))return ['캐릭터 → 돌파','돌파 탭에서 경지와 옵션을 확인해요.'];
-      return [stat+' 수련','캐릭터에서 금화를 쓰면\n'+stat+'을 높일 수 있어요.'];
+      return [stat+' 수련','캐릭터에서 금화를 쓰면\n'+stat+' 수치를 높일 수 있어요.'];
     case 'levelUp':{
       if(lastTower)return ['연무탑 19층 준비 · Lv.160','감각과 내력에 쓸 점수를 모아요.\n다음 레벨에 필요한 경험치 '+fmt(levelXP(p))];
       if(tower&&goal===133)return ['연무탑 18층 준비 · Lv.133','감각에 쓸 성장 포인트를 모아요.\n필요 경험치 '+fmt(levelXP(p))];
@@ -1065,6 +1091,11 @@ export function guideCopy(p,job,key){
       return [run.name+' '+run.level+'층',tactic[arg]+'\n'+timeLimit+'초 안에 성공하면 '+prize+' 획득!'];
     }
     case 'close':case 'back':
+      if(action==='close'&&event==='level'&&count<goal){
+        if(p.xp>=levelXP(p))return ['레벨업 가능','캐릭터에서 레벨을 올려요.'];
+        const next=levelSource(p,false)==='tower'?'지령을 눌러 연무탑으로 가요.':'전장에서 사냥을 이어가요.';
+        return ['경험치 '+fmt(levelXP(p)-p.xp)+' 부족',next];
+      }
       if(count<goal){
         if(event==='realm')return ['다음 경지로','결과를 닫고 경지 돌파를 다시 눌러요.\n'+titles[goal]+'까지 '+(goal-count)+'번 남았어요.'];
         if(event==='arts')return ['무공을 배웠어요','창을 닫고 다음 무공도 살펴봐요.'];

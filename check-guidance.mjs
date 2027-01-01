@@ -118,7 +118,8 @@ test('guided menu claims continue after the first boss and only in the matching 
   assert.ok(!inlineClaim(p,job,'character'));
   assert.ok(!inlineClaim(p,{...job,paid:true},'gear'));
   assert.ok(!inlineClaim(p,{...job,count:0},'gear'));
-  assert.ok(!inlineClaim({...p,round:2},job,'gear'));
+  assert.ok(inlineClaim({...p,round:2},job,'gear'));
+  assert.ok(!inlineClaim({...p,round:2},job,'book'));
 });
 
 test('each currency destination appears on its gate and only the next locked entrance is labelled',()=>{

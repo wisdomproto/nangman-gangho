@@ -24,7 +24,7 @@ import {pairs,newPair,activePairs,maintainPairs,changePair} from './links.js';
 import {emptyCareer,restoreCareer,paths,examState,careerRun,cleared} from './career.js';
 export {paths,cleared};
 export {nextHuntGate} from './codex.js';
-import {mainJob,recordTrainingSale,trainingCost,ledger,resetPeriods,record,drawCost,forgeFee,levelXP,gateXP,convertLegacyXP,migrateOrders} from './economy.js';
+import {mainJob,recordTrainingSale,trainingCost,ledger,resetPeriods,record,drawCost,forgeFee,levelXP,gateXP,convertLegacyXP,migrateOrders,retireRetryOrders} from './economy.js';
 import {canTranscend,hasTranscendence} from './transcend.js';
 import {canTemper,canFuse,grades,gearGrade,variantOffset,gearLine,forgeIndex,openSlots,deck,syllabus,studyOrder,teachings,lessonGear,awakeningLevel,requirements,huntLevel,
   acts,books,techniques,parts,powerNames,trainingMax,growthCap,forgeMax,forgeNames,forgeState,forgeStep,forgeStages} from './codex.js';
@@ -198,6 +198,7 @@ export function restore(){
     p.artForms=restoreForms(p);
     p.linkedArts=p.decks.map((_,preset)=>activePairs({...p,preset}).map(q=>q.id));
     resetPeriods(p);
+    retireRetryOrders(p);
     migrateOrders(p);
     storeObsoleteDrop(p);
     p.transcended=Array.isArray(p.transcended)?[...new Set(p.transcended)].filter(i=>Number.isInteger(i)&&hasTranscendence(p,i)):[];
@@ -258,6 +259,20 @@ export function trialWeapon(p,path){
   if(match(weapon))return {id:weapon,label:weapon===p.wear[0]?'착용 중':'편성 무기'};
   const owned=inventoryOrder(p).findLast(g=>match(g)&&p.bag[0][g]>0);
   return {id:owned??s.family*grades.length,label:owned===undefined?'시험용 대여':'시험 중 장착'};
+}
+// With the trial loadout gone, compare real inventory including enhancement
+// and set effects. A different profession never changes the player's gear.
+export function schoolWeapon(p,path){
+  const {family}=examState(p,path).school;
+  const current=p.wear[0],power=stats(p).strength;
+  let best;
+  for(const [id,qty] of p.bag[0].entries()){
+    if(!qty||gearLine(id)!==family)continue;
+    const strength=stats({...p,wear:[id,...p.wear.slice(1)]}).strength;
+    if(!best||strength>best.strength||strength===best.strength&&id===current)
+      best={id,strength,delta:strength-power};
+  }
+  return best;
 }
 export function prepareExam(p,path){
   if(!examState(p,path)?.open)return null;

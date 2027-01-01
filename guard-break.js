@@ -58,6 +58,7 @@ export function startFinish(g){
   if(!canFinish(g))return false;
   const l=g.lane,h=g.hero,b=g.boss,path=g.p.path||0;
   l.poise.spent=true;
+  l.usedFinish=true;
   // Preserve active casts, queued attacks and the original dash cooldown.
   // The cut-in has its own clock and hands back the very same combat pose.
   l.finishing={path,age:0,hit:0,dir:h.x<=b.x?1:-1,damage:Math.round(b.max*finishRatio),

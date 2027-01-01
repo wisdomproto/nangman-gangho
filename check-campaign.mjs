@@ -5,6 +5,14 @@ import {chapterStats,challengeStats} from './challenge.js';
 import {campaignGate,resetPeriods,claim,claimAll,record,complete,rewardTicket,gateXP,listJobs} from './economy.js';
 
 const day=86400000,start=Date.parse('2031-01-06T10:00:00+09:00');
+test('the second chapter allows for fewer training detours at the pass and the chief',()=>{
+  for(const [step,hp] of [[14,26000],[19,80000]]){
+    assert.deepEqual(challengeStats(step),{...chapterStats(step),boss:hp});
+  }
+  assert.equal(chapterStats(14).boss,20000);
+  assert.equal(chapterStats(19).boss,55000);
+});
+
 test('early gate tuning never buffs the crowd, first chapter, field or second journey',()=>{
   for(let step=0;step<30;step++){
     const base=chapterStats(step),gate=challengeStats(step);

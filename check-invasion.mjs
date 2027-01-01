@@ -87,6 +87,30 @@ test('Four waves, one elite per pack, unchanged time limit and isolated trials',
   assert.deepEqual(duel.lane.groups,run.groups);
   assert.ok(duel.mobs.every(e=>e.eliteKind==null&&!e.invaded));
 });
+test('round two puts pressure on one captain per wave and scales its chief independently from curses',()=>{
+  for(let map=0;map<10;map++){
+    const step=10*map,normal=challengeStats(step,2),mid=challengeStats(step+4,2),last=challengeStats(step+9,2);
+    assert.ok(normal.common<normal.captain&&normal.captain<mid.captain&&mid.captain<mid.boss);
+    assert.ok(last.captain<last.boss&&mid.boss<last.boss);
+    if(map)assert.ok(challengeStats(step-1,2).boss<last.boss);
+    const g=road(step+9);
+    for(let wave=0;wave<3;wave++){
+      const elite=g.mobs.filter(m=>m.eliteKind!=null);
+      assert.equal(elite.length,1);
+      const c=elite[0];
+      assert.equal(c.hp,Math.ceil(last.captain*(c.eliteKind===0?1.2:1)));
+      assert.ok(g.mobs.some(m=>m.hp===last.common));
+      g.mobs.length=0;laneClear(g);
+    }
+    assert.equal(g.boss.hp,last.boss);
+    const cursed=challengeStats(step+9,3);
+    assert.ok(last.boss<cursed.boss&&last.attack<cursed.attack&&last.common<cursed.common);
+    assert.equal(cursed.captain,undefined);
+  }
+  assert.equal(challengeStats(99,2).boss,350000000);
+  assert.equal(challengeStats(99,3).boss,363680000);
+});
+
 test('Drops, first auto equip, subsequent selection, and tempering survive reload without duplicate rewards',()=>{
   let data;
   globalThis.localStorage={setItem:(_,s)=>data=s,getItem:()=>data};

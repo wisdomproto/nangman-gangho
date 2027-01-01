@@ -1,6 +1,6 @@
 import {nextDungeon,showDungeon} from './guidance.js';
 import {weeklyNotice} from './endless-season.js';
-import {accessible} from './chapter-unlocks.js';
+import {accessible,lessonPhase} from './chapter-unlocks.js';
 import {journeyLimit} from './journey.js';
 import {artGrade} from './codex.js';
 import {trials,campaignGate,mainJob} from './economy.js';
@@ -66,6 +66,8 @@ export function village(p,detail){
     (fortuneBookOpen(p)?landmark('fortunes','기연록','fortune:book',notices.fortunes):'')+
     (accessible(p,'stroll')?landmark('stroll','강호행','journey:home',notices.stroll):'');
   const endless=accessible(p,'endless'),relay=accessible(p,'relay');
+  const tours=p.activities.chapterOrders??[];
+  const available=tours.filter(item=>!['wait','done'].includes(lessonPhase(p,item))).length;
   return `<div class="village">
     <div class="villageMap" ${detail?'inert':''}>
       <div class="townBar${relay?' lateTown':''}"><button data-do="world">전장 지도</button>
@@ -73,6 +75,7 @@ export function village(p,detail){
         ${bountyOpen(p)?`<button class="toHunt${notices.hunt?' notify':''}" data-do="bounty:next">잔당 추적전</button>`:gate?`<button data-do="entry">강호패 ${gate.seals}/7</button>`:''}
         ${relay?'<button class="toRelay" data-do="relay:home">십대고수 연전</button>':''}</div>
       <div class="places">${places}${preview(nextDungeon(p))}</div>
+      ${tours.length?'<button class="tourIndex" data-do="tour:list">체험 지령'+(available?' · '+available:'')+' ›</button>':''}
       <canvas class="wayfarer" width="200" height="200" aria-hidden="true"></canvas>
     </div>
     ${detail?`<div class="townShade">

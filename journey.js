@@ -1,5 +1,5 @@
 import {acts,activeDeck,books,enemies} from './codex.js';
-import {accessible,journeyModes} from './chapter-unlocks.js';
+import {accessible,journeyModes,experiencePatch} from './chapter-unlocks.js';
 import {dayAt,freshTravelWeek,freshTravelDay,weekAt} from './economy.js';
 import {rivalRun,rivals} from './rivals.js';
 import {maintainPairs} from './links.js';
@@ -112,7 +112,7 @@ export function choices(state,salt=0){
 const roadStats=[
   {raid:[.55,1.1,90],duel:[21,30,166],chief:[92,325]},
   {raid:[1.15,1.8,220],duel:[54,87,352],chief:[225,475]},
-  {raid:[1.54,2.97,393],duel:[92,147,610],chief:[468,628]}
+  {raid:[1.54,2.97,393],duel:[92,118,545],chief:[380,515]}
 ];
 export function expedition(state,index){
   const {run:r,week}=state;
@@ -123,7 +123,10 @@ export function expedition(state,index){
   const tier=roadStats[r.mode],map=node.map,progress=r.step/6;
   const rival=node.kind==='duel'?rivalRun(node.rival):null;
   const [base,gain,pressure]=tier[node.kind];
-  const [hp,attack]=chief?tier.chief:[base+progress*gain,pressure*(.68+progress*[.46,.76,1.06][r.mode])];
+  // Health carries over from the fourth fork into the final battle.
+  // Keep the raid curve, but ease the sustained damage of the last duel.
+  const ramp=[.46,.76,raid?1.06:.78][r.mode];
+  const [hp,attack]=chief?tier.chief:[base+progress*gain,pressure*(.68+progress*ramp)];
   const groups=raid?[16+2*r.step,20+2*r.step,24+2*r.step]:[1];
   return {...rival,kind:'journey',encounter:node.kind,week,attempt:state.attempts,step:r.step,index,
     name:node.name,target:node.name,level:r.step+1,map,mode:r.mode,boss:!raid,groups,span:chief?45:32,
@@ -179,6 +182,7 @@ export function changeJourney(p,action,value,save,now){
   }else if(action==='settle'){
     const {trial:d,life,won,seconds}=value??{};
     if(typeof won!=='boolean'||d?.week!==state.week||d.attempt!==state.attempts||d.step!==r.step||d.index!==r.lock||!expedition(state,d.index))return false;
+    if(seconds>0&&!value.abandoned)changes.activities=experiencePatch(p,journeyModes[r.mode]);
     if(!won){state.run=null;result={lost:true,earned:r.earned}}
     else{
       if(!Number.isFinite(life)||life<=0||life>1||!Number.isFinite(seconds)||seconds<=0||seconds>d.span)return false;

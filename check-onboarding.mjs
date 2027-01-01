@@ -1330,7 +1330,7 @@ test('existing 18th floor orders get missing lessons once, preserving higher sta
   assert.equal(claim(p,'main',0),false);
 });
 
-test('daily seal shortcut covers a repeat gate and failed tower without advancing either order',()=>{
+test('a daily seal shortcut can finish a legacy order but entering a tower does not create a new detour',()=>{
   for(const gate of [80,91]){
     const p=gate===80?atGate(gate):beforeTower18(),a=resetPeriods(p);
     a.best.xp=gate===80?16:17;
@@ -1344,6 +1344,14 @@ test('daily seal shortcut covers a repeat gate and failed tower without advancin
     }
     const before=structuredClone(a.journey),original=a.practice,keys=a.keys.xp,n=a.index,st=p.stones;
     const j=mainJob(p);
+    if(gate===91){
+      assert.equal(j.event,'xp');
+      assert.equal(j.goal,18);
+      assert.ok(!j.dailyReminder);
+      assert.deepEqual(a.journey,before);
+      assert.equal(a.keys.xp,keys);
+      continue;
+    }
     assert.ok(j.dailyReminder&&j.sweep);
     assert.equal(j.kind,'xp');
     assert.equal(lossChoices(p,{reason:'시간 초과',kind:gate===80?'gate':'xp'})[0][0],'coach');
@@ -1442,11 +1450,15 @@ test('floor 18 uses the actual tower preset, chooses learned arts and skips unsa
   assert.equal(mainJob(none).event,'xp');
 });
 
-test('a saved tower defeat can be addressed, but manually clearing it always takes priority',()=>{
+test('loading a tower defeat never replaces the challenge with another order',()=>{
   const p=towerLoadout();
+  const challenge=mainJob(p);
   p.battleLog=[{route:'xp',won:false}];
   migrateOrders(p);
-  assert.ok(mainJob(p).towerSwap);
+  assert.deepEqual(mainJob(p),challenge);
+  assert.equal(challenge.event,'xp');
+  assert.equal(challenge.goal,18);
+  assert.ok(!p.activities.practice.retry);
   assert.ok(complete(p,'xp',18));
   migrateOrders(p);
   assert.equal(mainJob(p).event,'xp');

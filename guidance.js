@@ -50,8 +50,10 @@ export function nextDungeon(p){
   const stage=dungeonStage[key];
   return {key,name:trials[key]?.name??'장경각',requirement:Math.ceil(stage/10)+'-'+(stage%10||10)+' 돌파'};
 }
-export const inlineClaim=(p,job,modal)=>p.showHints&&p.round===1&&!job.paid&&job.count>=job.goal&&
-  ['character','book','gear'].includes(modal)&&orderSections[job.event]===modal;
+const tourSections={rivals:'book',awakening:'book',temper:'book',promotion:'character',master:'character',
+  mount:'gear',mirror:'gear',craft:'gear'};
+export const inlineClaim=(p,job,modal)=>p.showHints&&!job.paid&&job.count>=job.goal&&
+  ['character','book','gear'].includes(modal)&&(job.unlock?tourSections[job.unlock]:orderSections[job.event])===modal;
 
 // Only show a receipt on the result of the current action. Keep the normal
 // close button and all the original actions, including equipping a new art.
@@ -59,8 +61,9 @@ const receiptDialogs={
   forge:['forge'],art:['arts','mastery','slotArt','artLevel'],learnable:['level'],
   fused:['fusion'],ascended:['realm'],examEnd:['career']
 };
+const tourDialogs={awakening:'art',temper:'art',mirror:'talismans',promotion:'examEnd',master:'examEnd',craft:'gear'};
 export const detailClaim=(p,job,modal,detail)=>inlineClaim(p,job,modal)&&
-  !!receiptDialogs[detail]?.includes(job.event);
+  (job.unlock?tourDialogs[job.unlock]===detail:!!receiptDialogs[detail]?.includes(job.event));
 
 export function trainingTarget(job){
   if(job.route==='char'&&job.slot!=null&&job.count<job.goal)return job.slot;

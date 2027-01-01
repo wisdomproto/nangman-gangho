@@ -54,8 +54,8 @@ export function challengeStats(step,round=1){
   // hermit duel and later journeys on the shared chapter curve.
   if(round===1){
     switch(step+1){
-      case 15:stats.boss=37500;break;
-      case 20:stats.boss=95000;break;
+      case 15:stats.boss=26000;break;
+      case 20:stats.boss=80000;break;
       case 24:stats.guard=65000;break;
       case 25:stats.boss=203000;break;
       case 70:stats.boss*=.88;break;
@@ -138,7 +138,7 @@ function release(g){
         e.hp=e.max=Math.round(l.stats.guard);
         e.r=24;e.size=81;
       }
-      if(!g.trial&&g.p.round>=2&&j===0)promote(e,g.p.step+l.group);
+      if(!g.trial&&g.p.round>=2&&j===0)promote(e,g.p.step+l.group,l.stats.captain);
       e.camp=camp;
     }
   }

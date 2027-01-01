@@ -174,7 +174,7 @@ export function journeyMenu({p,show,content,save,say,sound,launch,refresh,back,r
   }
   function finish(d,won,life,reason,elapsed){
     const snap=state().run;
-    const done=changeJourney(p,'settle',{trial:d,won,life,seconds:elapsed},save);
+    const done=changeJourney(p,'settle',{trial:d,won,life,seconds:elapsed,abandoned:reason==='여정 포기'},save);
     if(!done){
       if(d.week!==journeyWeek()){home();say('지난주 여정이 끝났어요');return}
       reviewing={d,won,life,reason,elapsed};

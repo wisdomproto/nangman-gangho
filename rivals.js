@@ -1,7 +1,7 @@
 // Each entry supplies the signature's movement, additional contact sequence,
 // and the two techniques that alternate with it. Index is the save identity.
 import {cleared} from './career.js';
-import {accessible} from './chapter-unlocks.js';
+import {accessible,experiencePatch} from './chapter-unlocks.js';
 import {hasFortune,fortuneBookOpen} from './fortunes.js';
 import {chapterStats} from './challenge.js';
 import {masterArts} from './duel.js';
@@ -70,8 +70,9 @@ export function chooseForm(p,id,form,save){
 }
 export function equipSignature(p,id,save){
   if(id!==null&&!learnedSignature(p,id))return false;
-  if(!save({...p,signature:id}))return false;
-  p.signature=id;
+  const activities=id==null?p.activities:experiencePatch(p,'rivals');
+  if(!save({...p,signature:id,activities}))return false;
+  Object.assign(p,{signature:id,activities});
   return true;
 }
 export function rivalRun(id){

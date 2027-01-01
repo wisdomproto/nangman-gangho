@@ -30,7 +30,7 @@ import {skipDefeat} from './boss-defeat.js';
 import {canFinish,perfectOpening,relaySlow,relayWindow,breakSeconds,perfectBonus,finishRatio,finishers} from './guard-break.js';
 import {threat,onBeat,windowSeconds,counters,opening,exposure,counterRatio} from './riposte.js';
 import {opportunity,reversals} from './reversal.js';
-import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
+import {skins,steeds,books,techniques,dashId,acts,artGrade} from './codex.js';
 import {friends,ranks,save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,reward,menuAlerts,fee} from './progress.js';
 import {createScreenWake} from './screen-wake.js';
 import {prologue,prepareOpening,chapterFilm} from './cinema.js';
@@ -42,7 +42,7 @@ import {huntPacer,menuPacer} from './field-performance.js';
 import {fieldResolution,fieldPixels} from './field-resolution.js';
 import {returnToField} from './gifts.js';
 import {adSource} from './rewarded.js';
-import {coachGate,coachTower,campaignGate,mainJob,available,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
+import {campaignGate,mainJob,available,resetPeriods,readyQuest,readyXPQuest} from './economy.js';
 import {adIcon,activities,createOnboarding,forgeTarget,resultOrder,orderButton,levelSource,chestGold,resumeTraining} from './activities.js';
 import {battleArt,practice as showPractice} from './practice.js';
 import {createMenus,rewardCards} from './menus.js';
@@ -71,9 +71,9 @@ import {Battle} from './combat.js';
 import {switchAudio,sound,silenceArts,scoreFor} from './sound.js';
 import {clamp,trimTerrain,clearTerrain} from './terrain.js';
 
-import {awakeningExample} from './awakening.js';
 import {enterDungeon} from './village.js';
-import {accessible,requirement,nextUnlock,unlockMessage,queueUnlock,readTour,unlocks as chapterFeatures,tourFor,journeyModes} from './chapter-unlocks.js';
+import {accessible,nextUnlock,unlockMessage,queueUnlock,setTour,journeyModes,experienceStep,recordExperience} from './chapter-unlocks.js';
+import {tourDetails,tourList} from './tour-ui.js';
 import {rivals,signaturesOpen} from './rivals.js';
 import {loadRival,portraitRival} from './rival-art.js';
 import {castSignature} from './signature.js';
@@ -318,10 +318,10 @@ function teachField(job,canLevel){
   setHidden($('summonTools'),!ui.summon&&!menus.summoning);
   setHidden($('challenge'),!ui.challenge);
   const receipt=$('settle');
-  const done=inlineClaim(p,job,modal)&&['char','library','armory','friend'].includes(panel.dataset.page);
+  const done=inlineClaim(p,job,modal)&&['char','library','armory','friend','mount'].includes(panel.dataset.page);
   setHidden(receipt,!done);
   if(done){
-    write(receipt,'지령 '+job.n+' 완료 · 보상 받기 ›');
+    write(receipt,(job.unlock?'체험':'지령 '+job.n)+' 완료 · 보상 받기 ›');
     if(receipt.dataset.order!==String(job.n))receipt.dataset.order=String(job.n);
   }
   const cue=$('lessonCue');
@@ -850,7 +850,7 @@ function hud(){
   teachField(job,canLevel);
   const waiting=job.event==='level'&&!ready&&!canLevel;
   const source=waiting?levelSource(p,hasQuestXP):'';
-  const xpLabel=source==='hunt'?'전리품 경험치 받기 ›':'임무 경험치 받기 ›';
+  const xpLabel=source==='hunt'?'전리품 경험치 받기 ›':source==='tower'?'연무탑에서 경험치 얻기 ›':'임무 경험치 받기 ›';
   setHidden($('xpRoute'),!source);
   if(source)write($('xpRoute'),xpLabel);
   if(modal==='character'){
@@ -865,8 +865,8 @@ function hud(){
       if(source)write(help,xpLabel);
     }
   }
-  const status=ready?'완료':job.unlock?'안내 ›':job.event==='seal'?(job.status||'›'):job.count+'/'+job.goal;
-  const heading=job.unlock?'개방 지령':
+  const status=ready?'완료':job.unlock?'시작 ›':job.event==='stage'?'도전 ›':job.event==='seal'?(job.status||'›'):job.count+'/'+job.goal;
+  const heading=job.unlock?'체험 지령':
     job.event==='xp'&&job.retry&&!ready?'지난 대련 · '+job.retry.left+'% 남음':
     job.finalBoss?(job.coach?'10-10 재도전':'10-10 준비'):
     job.earlyTower&&job.event==='level'&&job.goal<160?'10-'+(p.step%10+1)+' 재도전':
@@ -881,7 +881,7 @@ function hud(){
     write($('taskName'),job.name);
     write($('taskCount'),status);
     $('taskPay').hidden=!ready;
-    $('taskFill').parentElement.hidden=!!job.unlock;
+    $('taskFill').parentElement.hidden=!!job.unlock||job.event==='stage';
     $('taskFill').style.width=Math.min(100,job.count/job.goal*100)+'%';
     $('taskGold').hidden=!job.gold;
     write($('taskGold').lastElementChild,(job.gold||0).toLocaleString('ko-KR'));
@@ -917,8 +917,14 @@ function hud(){
     const arena=g.arena,vault=arena?.vault;
     const task=arena?.archive?(arena.open?'수호령 처치':arena.wrong>g.time?'순서가 틀렸어요':(arena.step+1)+'번 비급을 누르세요'):arena?.mine?'광맥 수호령':arena?.chase?arena.target.raider.name:'';
     const score=arena?.mine?'격파':arena?.chase?'포박':'반격';
+    // Teach the two manual moves during the approach. Neither one can
+    // replace the player's order or delay the next gate.
+    const nearBoss=p.showHints&&lane&&!g.trial&&!danger&&g.elite&&lane.group===lane.groups.length-2;
+    const optional=nearBoss&&(stage===5&&!p.activities.experienced?.finish?'무력화 때 마무리':
+      stage===10&&!p.activities.experienced?.counter?'두목 필살기 파훼':'');
     write($('stage'),g.relay?'연전 '+g.trial.level+'/'+relayCount+'  ·  완벽 '+perfects(g.trial.run.marks):g.bounty?'잔당 추적 · 파훼 '+g.bounty.breaks+'회':g.travel?'강호행 · '+g.trial.level+' / 7'+(g.elite?'':' · '+(lane.group+1)+'무리'):exam?'대련 · '+exam.target:
       arena?g.trial.name+' '+g.trial.level+'층 · '+(vault||arena.archive?'공세 '+arena.wave+'/'+lane.groups.length:score+' '+arena.counters+'회'):
+      optional?stageNum+' · 선택 · '+optional:
       p.round+'회차  ·  '+stageNum+(tag?'  ·  '+tag:'')+(!lane&&p.routes.hunt!=null?' · 편성 '+(g.loadout.preset+1):''));
     write($('location'),boss?.fury?furies[boss.chief.map][0]:arena?(vault?'금고 방어':task||g.name):g.trial?g.trial.name:danger?g.name:act.name);
     const left=g.total-g.kills;
@@ -1425,6 +1431,7 @@ function leaveRelay(){
 }
 function settleRelay(){
   const result=relayOutcome(battle);
+  if(!result.won)recordExperience(p,'relay');
   const update=result.won?recordRelay(p,result,save):null;
   if(result.won&&!update){
     retryRelay=settleRelay;
@@ -1462,6 +1469,7 @@ function bountyResult(won){
   returnField();
   releaseChief(run.map);
   if(won==null)return bounties.home(run.id);
+  if(!won)recordExperience(p,'hunt');
   if(!won||run.week!==journeyWeek())save(p);
   bounties.result(run,won,detail);
   tactics.attach();
@@ -1497,7 +1505,13 @@ function next(){
   const loot=reward(p,cut?.drop),time=(battle.lane.span-remaining(battle)).toFixed(1);
   const clearedNow=map*10+stage;
   const ally=p.round===1?friends.findIndex(([, ,gate])=>gate===clearedNow):-1;
+  const firstFinish=battle.lane.usedFinish&&!p.activities.experienced?.finish;
+  const firstCounter=battle.lane.counteredBoss&&!p.activities.experienced?.counter;
+  if(firstFinish)recordExperience(p,'finish');
+  if(firstCounter)recordExperience(p,'counter');
   const unlocks=[
+    p.showHints&&firstCounter&&'첫 파훼 성공 · 무력화 게이지가 올랐어요',
+    p.showHints&&firstFinish&&'첫 마무리 성공 · 두목 체력 최대 '+Math.round(finishRatio*100)+'% 피해',
     unlockMessage(p.round,clearedNow,p),
     p.round===1&&ranks.includes(clearedNow)&&'캐릭터 → 돌파 · 공격력과 체력 +4%'
   ].filter(Boolean).join('<br>');
@@ -1562,8 +1576,7 @@ function lost(){
   if(battle.bounty)return bountyResult(false);
   if(battle.travel)return journeyResult(false);
   const {trial,boss,reason}=battle;
-  if(!trial)coachGate(p,reason);
-  else coachTower(p,trial,p.battleLog[0]);
+  // The defeat sheet offers optional routes. A loss never changes the order.
   save(p);
   if(trial?.kind==='rival'){
     const message=reason+' · 상대 체력 '+Math.ceil(100*boss.hp/boss.max)+'% 남음';
@@ -1696,8 +1709,12 @@ function command(key){
     }
     case 'advance':{storyCountdown=0;const cb=afterScene;afterScene=null;cb?.();break}
     case 'resume':close();break;
+    case 'returnArt':{
+      if(modal==='trialClear'&&i===p.activities.manual&&p.owned[i])menus.direct(i);
+      return;
+    }
     case 'resumeTraining':{
-      if(modal!=='trialClear')return;
+      if(modal!=='trialClear'&&modal!=='dungeons')return;
       const job=resumeTraining(p,value);
       if(!job||job.n!==Number(key.split(':')[2]))return;
       close();menus.home('character');onboarding.request(job);
@@ -1808,7 +1825,7 @@ function command(key){
     case 'fightRival':album.fight(i);break;
     case 'world':world();break;
     case 'shop':menus.home('shop');break;
-    case 'tour':visitUnlock(value==='go');break;
+    case 'tour':return tourCommand(value,key.split(':')[2]);
     case 'dungeons':
       if(modal==='defeat')close();
       events.command(key);break;
@@ -1923,25 +1940,38 @@ $('guide').onclick=()=>{
   if(!onboarding.request(job,true))followGuide();
 };
 function explainUnlock(key){
-  const feature=chapterFeatures[key], [,label,path,copy]=tourFor(key);
-  const ongoing=journeyModes.includes(key)&&p.journey.run;
-  show('chapterOrder','개방 지령',`<div class="newRoute route-${key}">
-    <small>${p.legacyRoutes.includes(key)?'기존에 개방한 콘텐츠':requirement(key)}</small><strong>${feature.name}</strong></div>
-    <div class="routeGuide"><b>${path}</b><p>${copy}</p>
-    ${ongoing?'<p>진행 중인 여정을 마치면 난이도를 고를 수 있어요.</p>':''}</div>`+
-    foot(action('tour:read','확인')+action('tour:go',ongoing?'여정 이어가기':label,'green')));
+  if(!p.activities.chapterOrders?.some(t=>t.key===key))return;
+  const step=experienceStep(p,key);
+  if(step==='wait'||step==='done')return showTours();
+  show('chapterOrder','체험 지령',tourDetails(p,key));
 }
-function visitUnlock(go){
-  const {unlock:key}=mainJob(p);
-  if(modal!=='chapterOrder'||!key)return;
-  if(!readTour(p,key,save))return say('저장 공간을 확인해 주세요.');
+function showTours(){
+  show('chapterOrder','이어갈 체험',tourList(p)+foot(action('dungeons','강호로 돌아가기','secondary')));
+}
+function tourCommand(op,key){
+  if(op==='list'&&modal==='dungeons')return showTours();
+  if(modal!=='chapterOrder')return;
+  if(op==='open')return explainUnlock(key);
+  if(!['later','go'].includes(op)||!content.querySelector('[data-do="tour:'+op+':'+key+'"]'))return;
+  const step=experienceStep(p,key);
+  if(step==='wait'||step==='done')return showTours();
+  if(!setTour(p,key,op==='go',save))return say('저장 공간을 확인해 주세요.');
   refresh();
-  if(!go)return close();
-  if(key==='rivals')return album.open();
-  if(key==='fortunes')return fortunesUI.command('book');
-  if(key==='awakening')return menus.direct(awakeningExample(p));
+  if(op==='later'){
+    close();say('강호 → 체험 지령에서 이어갈 수 있어요.');
+    return;
+  }
+  if(key==='mount')return menus.home('gear','mount');
+  if(step==='equip')return album.signatures(0);
+  if(key==='rivals'||key==='second')return album.open();
+  if(key==='fortunes'||key==='reunion')return fortunesUI.scene(nextFortune(p));
+  if(key==='awakening'&&step==='archive')return events.command('archive:'+artGrade(26)+':26');
+  if(key==='awakening'||key==='temper')return menus.direct(26);
+  if(key==='promotion'||key==='master'){menus.home('character');return menus.command('char:3')}
   if(key==='hunt')return bounties.home();
-  if(key==='endless')return endlessBoard(null,'normal');
+  if(key==='craft')return menus.home('gear','craft');
+  if(key==='mirror'){menus.home('gear');return menus.command('talismans')}
+  if(key==='endless')return endlessBoard(null,'weekly');
   if(key==='relay')return relayBoard.open();
   journey.home(journeyModes.indexOf(key));
 }
@@ -1952,6 +1982,7 @@ function followGuide(route){
     const tab=readyXPQuest(p);
     if(tab)return events.jobs(tab);
     if(!mission)return events.jobs('daily');
+    if(levelSource(p,false)==='tower')return events.dungeons('','xp');
     if(huntRoom(p)){
       return say((p.auto?'자동 사냥 중':'자동 사냥을 켜 보세요')+' · 경험치 '+(levelXP(p)-p.xp).toLocaleString('ko-KR')+' 더 필요해요',2);
     }

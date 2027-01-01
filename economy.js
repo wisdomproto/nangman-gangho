@@ -4,7 +4,7 @@ import {tier,bookProgress,artRole} from './masters.js';
 import {cleared,exams} from './career.js';
 import {pairs,activePairs,unlocked} from './links.js';
 import {fieldLessonOrder,lessonJob,learned} from './field-lessons.js';
-import {chapterOrder} from './chapter-unlocks.js';
+import {chapterOrder,finishTour} from './chapter-unlocks.js';
 import {equipment,growthNames} from './battle-stats.js';
 import {bossPreparation,bossState} from './boss-loadout.js';
 import {gearArts} from './gear-arts.js';
@@ -278,6 +278,12 @@ function nextOrder(p,cursor,previous){
       }
     }
     if(!task)continue;
+    // In the second tour, trying a new activity replaces one routine
+    // enhancement. Never skip a prerequisite or a lesson already displayed.
+    if(!intro&&p.round===2&&task.event==='mastery'&&clear<=p.activities.reviewUntil){
+      delete p.activities.reviewUntil;
+      continue;
+    }
     if(task.event==='stage'&&previous?.event==='stage')task={event:'kill',goal:30+10*chapter};
     const stage=task.event==='stage',boss=stage&&task.goal%5===0;
     const stones=boss?1500:stage?1000:task.event==='draw'?1000:500;
@@ -757,6 +763,26 @@ const offers={
 function ledger(){
   return {seals:0,keys:{...trialFields(()=>dailyKeys),archive:dailyKeys},archives:[],best:trialFields(()=>0),index:0,progress:0,repeat:period(0)};
 }
+// A legacy save may have been closed on a failure detour. Remove pending
+// suggestions while preserving the original gate and any earned receipt.
+export function retireRetryOrders(p){
+  const a=p.activities,j=a.journey;
+  if(!j||j.event!=='stage')return;
+  const retry=a.practice?.retry;
+  if(!retry&&!a.coach&&j.towerPick==null&&!j.prepare19)return;
+  const old=regularOrder(p),earned=old.count>=old.goal;
+  if(earned&&old.coach)a.coach.retired=true;
+  else delete a.coach;
+  if(!earned||!old.towerSwap)delete j.towerPick;
+  if(retry){
+    if(earned&&old.towerLesson)retry.retired=true;
+    else delete a.practice.retry;
+  }
+  if(j.prepare19&&j.goal<100){
+    delete j.prepare19;
+    if(a.practice?.earlyTower&&!earned)delete a.practice;
+  }
+}
 export function migrateOrders(p){
   const a=p.activities;
   delete a.guideAfterKills;
@@ -786,12 +812,6 @@ export function migrateOrders(p){
        a.journey.event==='stage'&&a.journey.goal===cleared(p)+1&&requiredSeals(p)===7)
       delete a.practice;
     planPractice(p);
-    const floor=a.practice?.goal;
-    if(a.practice?.event==='xp'&&[18,19].includes(floor)&&a.best.xp===floor-1&&!a.practice.retry){
-      const last=p.battleLog?.find(r=>r.route==='xp');
-      if(last&&!last.won&&(!last.title||last.title==='연무탑 '+floor+'층'))
-        coachTower(p,{kind:'xp',level:floor},last);
-    }
     return;
   }
   if(!a.index)return;
@@ -1036,13 +1056,19 @@ function towerLesson(p,order){
   if(next.event==='points'&&p.level-1-invested(p)<job.goal-job.count)return;
   return job;
 }
-// A failed challenge can span several days. Point to today's seal without
-// replacing the saved objective, spending a key or paying an extra order.
 function mainJob(p){
-  const j=chapterOrder(p)??regularOrder(p),a=p.activities,d=a.daily;
+  const j=regularOrder(p),a=p.activities,d=a.daily;
+  // Pay an earned objective first. A new tour must not cover a receipt,
+  // a floor prerequisite, or a partially completed action counter.
+  if(j.count>=j.goal)return j;
+  if(a.chapterOrders?.length){
+    const tour=chapterOrder(p);
+    if(tour&&(tour.count||(!j.practice&&!j.fundTraining&&j.event!=='seal'&&!a.progress)))return tour;
+  }
   if(p.round!==1||p.step<39||p.won||a.seals>=7||d?.seal||j.count>=j.goal)return j;
   const retry=j.event==='stage'&&a.coach?.goal===j.goal;
-  const tower=j.event==='xp'&&j.practice&&d?.entered?.xp;
+  // Entering or losing a floor must never change the displayed objective.
+  const tower=j.event==='xp'&&j.practice&&a.practice?.retry&&d?.entered?.xp;
   if(!retry&&!tower)return j;
   const reminder=orderJob(p,j.n,{event:'seal',goal:a.seals+1,dailyReminder:true,stones:0});
   // With no sweep available, keep the free challenge accessible.
@@ -1198,7 +1224,8 @@ export function claimGuidedOrder(p,time=Date.now()){
 }
 function payJob(p,key,job,times){
   if(key==='main'&&job.unlock){
-    p.activities.chapterOrders.shift();
+    finishTour(p,job.unlock);
+    if(p.round===2)p.activities.reviewUntil=cleared(p)+4;
     p.stones+=job.stones;
     return;
   }
@@ -1218,6 +1245,7 @@ function payJob(p,key,job,times){
       }
       if(job.towerLesson){
         const retry=a.practice.retry;
+        if(retry.retired){delete a.practice.retry;return}
         delete retry.task;
         if(job.event==='train')retry.trained++;
         if(job.event==='level'){
@@ -1254,7 +1282,8 @@ function payJob(p,key,job,times){
       return;
     }
     if(job.coach){
-      a.coach.used.push(job.step||job.event);delete a.coach.task;
+      if(a.coach.retired)delete a.coach;
+      else {a.coach.used.push(job.step||job.event);delete a.coach.task}
       planPractice(p);
       return;
     }

@@ -60,6 +60,8 @@ import {lamps,illuminate,figure,lightPool} from './lighting.js';
 import {blinkId,seekerId,sunStats} from './codex.js';
 import {strikeHeight} from './combat.js';
 import {W,H,terrain,clamp,overview} from './terrain.js';
+import {returnAura} from './power-rise.js';
+import {weatherLevel,fieldLight,fieldAir} from './atmosphere.js';
 
 const tau=Math.PI*2;
 // Scale the camera lead and world-space labels with the gate view. The road,
@@ -384,10 +386,12 @@ function hero(c,g,lights,visibility=0,solo=false){
     rider(ctx,g.demoLook??g.loadout??g.p,g.p.ride,t,face,h.stride,h.moving,m,g.reducedMotion);
   };
   const air=pose.up+(m?.air||0);
+  if(!solo&&!visibility&&g.growthAt!==undefined)returnAura(c,g,false);
   if(visibility){
     c.save();c.translate(h.x,h.y-air);c.globalAlpha*=visibility;draw(c);c.restore();
   }else figure(c,lights,h.x,h.y,112,32,air,flash,draw);
   if(solo)return;
+  if(!visibility&&g.growthAt!==undefined)returnAura(c,g,true);
   const realm=appearance(g.demoLook??g.p).rank;
   const lift=Math.max(0,-(m?.y||0)-4)+(m?.air||0)+(realm===6?15:realm===5?7:0);
   line(c,h.x,h.y-(g.p.ride===4?84:115)-lift,53,5,h.hp/g.status.max,'#5bea7a');
@@ -1925,6 +1929,8 @@ export function paint(canvas,map,g,w,h,view=null){
   else if(g.arena)court(c,g,x,y,vw,vh);
   else if(g.lane)laneScenery(c,g,x,y,vw,vh);
   else terrain(c,g.info.map,x,y,vw,vh);
+  const weather=weatherLevel(g);
+  if(weather>=0)fieldLight(c,g,x,y,vw,vh,weather);
   c.translate(-x,-y);
   if(g.lane?.defeat){
     c.imageSmoothingQuality='medium';
@@ -2118,6 +2124,7 @@ export function paint(canvas,map,g,w,h,view=null){
   }
   const visibility=front?0:heroVisibility(g);
   if(visibility>.01)hero(c,g,lights,visibility);
+  if(weather>=0&&weather<4)fieldAir(c,g,x,y,vw,vh,limits(weather).motes);
   if(g.bounty)vulnerabilityFx(c,g);
   if(g.arena)arenaFlare(c,g,decal,line,lettering);
   const band=g.arena&&timingBand(g,vw,vh);
@@ -2126,11 +2133,6 @@ export function paint(canvas,map,g,w,h,view=null){
   if(title)tranceTitle(c,g,title,lettering);
   if(incident)fieldBanner(c,g,{x,y,vw,vh},lettering);
   if(g.arena)arenaMotes(c,g,x,y,vw,vh,band);
-  else for(let i=0,n=limits(g.visualLevel).motes;i<n;i++){
-    const px=(i*233.49+t*(13+i%6)*2)%vw,py=(i*84.43+t*(31+3*i%8))%vh;
-    c.save();c.translate(x+px,y+py);c.rotate(i*6+t*2);c.fillStyle=['#ff7898bf','#5ba529bd','#fff9c2cd','#fa8257a1','#66d7ffb1','#fffbcad4','#cd6bdfd2','#ffffffcf','#d2a1ffbb','#ffb834cf'][g.info.map];
-    c.beginPath();c.ellipse(0,0,2,5,0,0,tau);c.fill();c.restore();
-  }
   if(map&&!g.lane)paintMap(map,g,w,h,false);
 }
 export function paintMap(map,g,w,h,large=true){

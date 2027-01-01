@@ -101,7 +101,7 @@ function cape(c,atlas,path,rank,t,step,view,moving,x,y,k){
   c.restore();
 }
 
-function wisp(c,flames,path,t,x,y,w,radians,alpha){
+export function wisp(c,flames,path,t,x,y,w,radians,alpha){
   if(!flames)return;
   const phase=t*13%6,frame=Math.floor(phase);
   c.save();c.translate(x,y);c.rotate(radians);

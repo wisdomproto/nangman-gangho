@@ -974,6 +974,7 @@ function close(){
     (canCollect(p.huntLoot)?$('huntChest'):$('profile')).focus({preventScroll:true});
   }
   menus.reset();$('settle').hidden=true;
+  if(menus.takeGrowth()&&battle&&!battle.lane)battle.growthAt=battle.time;
   if(demoTick){silenceArts();previewHD(null)}
   modal='';preview=null;demoTick=null;repeatDemo=null;overlay.hidden=true;lastTime=performance.now();accum=0;
   setSection('');

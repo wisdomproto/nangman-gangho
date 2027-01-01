@@ -30,6 +30,7 @@ import {growthCap,growthRate,growthNames,growthBonus,growthState,investGrowth,ad
 import {prepareExam,trialWeapon,commitCareer} from './progress.js';
 import {examState,currentRank,lastRank,schoolRank,licensed,pathTitle,careerWin,careerBonus} from './career.js';
 import {playMenuEffect,playAscension,playUpgrade,playReveal} from './menu-effects.js';
+import {powerFeedback} from './power-rise.js';
 import {hasFortune,spiritFriend} from './fortunes.js';
 import {loadForms,avatar,cell} from './actors.js';
 import {partnerPortrait} from './companion-sprites.js';
@@ -153,6 +154,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     'guideInfo','ascended','exam','examEnd','examHelp','optionRates','autoOptions','fused','salvage','salvaged','collection','legacy','place','choose','learnable','links','pairPick']);
   const isDialog=key=>dialogs.has(key.split(':')[0]);
   const view=document.getElementById('view');
+  const rise=powerFeedback(view,sound,reduced);
   // The drill buttons are replaced every time a level is paid for. Capture a
   // long press on the stable container so release cannot buy one extra level.
   let press=null,heldKey='';
@@ -160,6 +162,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     if(!press)return;
     const {key,timeout}=press;
     press=null;clearTimeout(timeout);
+    rise.endHold();
     body.querySelector('[data-menu="'+key+'"]')?.classList.remove('trainingHeld');
     // Leave capture on the stable container until the browser's pointerup.
     // Releasing early at the target can send a click to the rebuilt button.
@@ -175,11 +178,14 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     if(!press.count){
       try{body.setPointerCapture(press.id)}catch{return stopDrill()}
     }
-    const {index,growth}=press;
+    const {index,growth,key}=press,before=stats(p).strength;
     if(growth?index!==attribute||!investGrowth(p,index):!train(p,index))return stopDrill();
     heldKey=press.key;
     press.count++;
-    commit(growth?growthNames[index]+' +'+press.count:powerNames[index]+' Lv.'+p.training[index]+'  ·  연속 수련 '+press.count+'회');
+    commit('',true,true);
+    const after=stats(p).strength;
+    if(after>before)rise.add(key,growth?growthNames[index]+' 성장':powerNames[index]+' 수련',before,after,true);
+    else info(growth?growthNames[index]+' +1':powerNames[index]+' Lv.'+p.training[index]);
     if(!press||(growth?p.growth[index]:p.training[index])>=press.limit||!insideDrill())return stopDrill();
     body.querySelector('[data-menu="'+press.key+'"]').classList.add('trainingHeld');
     press.timeout=setTimeout(repeatDrill,press.count<5?175:93);
@@ -267,6 +273,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   }
   function reset(){
     stopDrill();
+    rise.clear();
     hideDialog();
     fitting=null;stack=[];route='';back.hidden=true;pop.hidden=true;animated=null;viewing=false;
     delete panel.dataset.school;delete panel.dataset.page;delete panel.dataset.branch;
@@ -353,6 +360,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   }
   function navigate(next,replace=false,change={}){
     stopDrill();
+    rise.clear();
     if(route&&!replace)stack.push({route,y:scroller()?.scrollTop||0,slot});
     slot=change.slot??slot;
     route=next;render(0);
@@ -377,6 +385,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     else if(section==='shop'&&p.summon.pending)navigate('compare');
   }
   function previous(){
+    rise.clear();
     const last=stack.pop();
     if(!last){exit();return}
     ({route,slot}=last);
@@ -818,6 +827,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     report={run,reason,seconds,old,before};
     reset();chooseExam(run.path);refresh();
     navigate('char:3');navigate('examEnd');
+    if(!reason)rise.add('career',run.rank>1?'승급 완료':'전직 완료',old.strength,stats(p).strength);
   }
   function examEnd(){
     const {run,reason,seconds,old,before}=report,now=stats(p);
@@ -1704,14 +1714,35 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       note('무기 · 방어구 · 옥패 · 반지 각 25%<br>같은 부위와 등급 안에서 여섯 종류가 나올 확률은 각각 1/6이에요.'),
       head('누적 소환 '+fmt(p.draws)+'회',untilStudy+'회 뒤 공용 비급 +1권'));
   }
-  function commit(text,rebuild=true){
-    const ok=save(p);refresh();sound('up');
+  function commit(text,rebuild=true,quiet=false){
+    const ok=save(p);refresh();if(!quiet)sound('up');
     if(rebuild)render();
     if(!ok)info('저장 공간을 확인해 주세요');else if(text)info(text);
   }
+  const gained={
+    levelUp:'레벨업',train:'수련',point:'성장',advanceGrowth:'성장 승급',ascend:'경지 돌파',
+    strike:'장비 강화',breakForge:'장비 돌파',upgrade:'무공 강화',learnNow:'무공 습득',
+    temper:'무공 각성',transcend:'무공 초월',wear:'장비 장착',wearSet:'세트 장착',
+    best:'자동 장착',applyBest:'자동 장착',applyPairGear:'세트 장착',useBossPlan:'두목전 준비',
+    combine:'장비 합성',equip:'무공 장착',put:'무공 편성',
+    useTowerWeapon:'무기 교체',allySet:'동료 참전'
+  };
   function command(key){
     const [op,a,b]=key.split(':'),i=Number(a),j=Number(b);
-    if(op!=='learnNow'&&op!=='upgrade')sound('ui');
+    const title=op==='decide'&&a==='equip'?'장비 장착':gained[op];
+    const before=title?stats(p).strength:0;
+    if(!title||op==='equip'||op==='put')sound('ui');
+    perform(key,op,a,i,j);
+    if(!title)return;
+    const after=stats(p).strength;
+    if(after<=before)return;
+    const heading=op==='train'?powerNames[i]+' 수련':op==='point'?growthNames[i]+' 성장':
+      op==='levelUp'?'연우  Lv.'+(p.level-1)+' → Lv.'+p.level:
+      op==='strike'?forgeNames[slot]+' 강화  +'+p.forge[slot]:
+      op==='upgrade'?books[i].name+'  Lv.'+tier(p,i):title;
+    rise.add(key,heading,before,after);
+  }
+  function perform(key,op,a,i,j){
     switch(op){
       case 'back':previous();return;
       case 'moreStats':moreStats=!moreStats;render(0);return;
@@ -1770,16 +1801,15 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
           Object.assign(p,next);newLessons=learned;
           const unlocked=learned.length>0;
           const slot=opensSlot(p)?' · '+openSlots(p)+'번 무공 칸 열림':'';
-          refresh();render();sound(unlocked?'learn':'up');
-          if(unlocked)navigate('learnable');
+          refresh();render();
+          if(unlocked){sound('learn');navigate('learnable')}
           else info(p.level===2&&!introductory(p)?'전직 시험 개방 · 캐릭터 → 전직에서 사부에게 도전하세요':'연우 Lv.'+p.level+' 달성! · 성장 포인트 +1'+slot);
           if(drawLevel(p)>oldLevel)info('소환 레벨 상승! Lv.'+oldLevel+' → Lv.'+drawLevel(p)+(slot||' · 상위 등급 확률 상승'));
         }
         return;
       }
       case 'train':{
-        const old=stats(p).strength,rate=trainingRate[i];
-        if(train(p,i))commit(powerNames[i]+' '+powerText(i,rate)+' · 전투력 +'+(stats(p).strength-old));
+        if(train(p,i))commit(powerNames[i]+' '+powerText(i,trainingRate[i]),true,true);
         return;
       }
       case 'attribute':attribute=i;render(0);return;
@@ -1788,7 +1818,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         const amount=investGrowth(p,i);
         if(amount){
           const {ready,levels}=growthState(p);
-          commit(ready?'여섯 능력치 완성 · 승급 가능':growthNames[i]+' +'+amount+' · '+levels[i]+'/'+growthCap);
+          commit(ready?'여섯 능력치 완성 · 승급 가능':growthNames[i]+' +'+amount+' · '+levels[i]+'/'+growthCap,true,true);
         }
         return;
       }
@@ -2014,7 +2044,9 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         if(route!=='forge')return;
         const level=p.forge[slot],msg=enhance(p,slot);
         if(!msg)return;
-        const ok=save(p);refresh();render();info(ok?msg:'저장 공간을 확인해 주세요');
+        const ok=save(p);refresh();render();
+        if(!ok)info('저장 공간을 확인해 주세요');
+        else if(p.forge[slot]===level||!forgeDisplay(p,slot).worn)info(msg);
         playMenuEffect(active(),p.forge[slot]>level?'success':'fail',sound);return;
       }
       case 'ally':ally=i;render();return;
@@ -2082,7 +2114,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         if(!ready||learning!==(level===0)||!learn(p,i,fund))return;
         const saved=save(p);
         refresh();render();
-        sound(learning?'learn':'up');
+        if(learning)sound('learn');
+        else if(isSupport(i)&&!assigned(p,i))sound('up');
         const notice=discovery(p,candidate);
         if(learning)revealLesson(dialog,i,notice);
         else playUpgrade(dialog,artBanner(p,i,level,notice));
@@ -2139,6 +2172,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   }
   back.onclick=previous;
   return {home,direct,sync,reset,redraw:()=>render(),command,previous,examResult,summonBadge,tickSummon,stopSummon,
+    takeGrowth:rise.consume,
     get summoning(){return !!auto.run?.active}
   };
 }

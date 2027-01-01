@@ -37,6 +37,68 @@ const tracks={
   field:{file:'bamboo',level:1},pass:{file:'pass',level:1},boss:{file:'summit',level:1.14},trance:{file:'trance',level:1.14}
 };
 let theme='field',change=0,currentBurst,finishedBurst;
+// Only the current chapter has an ambient buffer. Keep it through a gate
+// transition and fade it below the music during a boss or trance.
+let region=-1,air=null,riseBank;
+const intensity=[.20,.22,.26,.11,.28,.29,.14,.26,.29,.26];
+function clip(file){
+  return fetch('/murim/'+file+'.mp3').then(r=>{
+    if(!r.ok)throw Error('missing '+file);
+    return r.arrayBuffer();
+  }).then(data=>audio.decodeAudioData(data));
+}
+function stopAir(){
+  if(air?.node){
+    const {node,gain}=air,t=audio.currentTime;
+    gain.gain.setTargetAtTime(0,t,.085);
+    node.stop(t+.46);
+  }
+  air=null;
+}
+function atmosphere(){
+  if(!audio||!enabled||!withEffects||document.hidden||!intensity[region])return stopAir();
+  const volume=intensity[region]*(theme==='field'?1:theme==='pass'?.68:.28);
+  if(air?.id===region){
+    air.volume=volume;
+    air.gain?.gain.setTargetAtTime(volume,audio.currentTime,.2);
+    return;
+  }
+  stopAir();
+  const layer=air={id:region,volume};
+  clip('air-'+region).then(buffer=>{
+    if(air!==layer)return;
+    const node=layer.node=audio.createBufferSource(),gain=layer.gain=audio.createGain();
+    // 9 s crossfaded loop with quarter-second handles for MP3 decoder padding.
+    node.buffer=buffer;node.loop=true;node.loopStart=.25;node.loopEnd=9.25;
+    node.connect(gain).connect(effects);
+    gain.gain.value=0;gain.gain.setTargetAtTime(layer.volume,audio.currentTime,.28);
+    node.onended=()=>{node.disconnect();gain.disconnect()};
+    node.start(audio.currentTime,.25);
+  }).catch(()=>{if(air===layer)air=null});
+}
+function loadRise(){
+  return riseBank??=clip('rise').catch(()=>{riseBank=null;return null});
+}
+function riseCue(kind,count){
+  const at=audio.currentTime,stamp=sequence;
+  loadRise().then(buffer=>{
+    if(!buffer||stamp!==sequence||!enabled||!withEffects||document.hidden||audio.currentTime-at>.18)return;
+    const node=audio.createBufferSource(),gain=audio.createGain();
+    const end=kind==='surge',metal=kind==='polish',combo=Math.min(12,count-1);
+    node.buffer=buffer;
+    // When drills accelerate to 93 ms, retain the single jade attack.
+    // The longer three-part chime would stack across four purchases.
+    const rapid=combo>0&&!end&&!metal;
+    const rate=node.playbackRate.value=end?1:metal?1.08:.93+.052*combo;
+    const span=end?2.37:metal?.5:rapid?.115:.36;
+    const t=audio.currentTime;
+    gain.gain.value=end?.62:metal?.38:.31+combo*.011;
+    gain.gain.setTargetAtTime(0,t+span/rate*(rapid?.46:.68),rapid?.009:.023);
+    node.connect(gain).connect(effects);
+    const voice={node,gain,priority:3};voices.add(voice);node.onended=()=>voices.delete(voice);
+    node.start(t,end?1.83:metal?.71:0,span);
+  });
+}
 function loadScore(id){
   const track=tracks[id];
   if(!track.buffer){
@@ -58,13 +120,14 @@ function fadeOut(seconds){
   music=null;
 }
 function hush(){
-  change++;fadeOut(.035);silenceArts();
+  change++;fadeOut(.035);silenceArts();stopAir();
 }
 function playScore(){
   if(!audio)return;
   if(!enabled||document.hidden){hush();return}
   const revision=++change;
   audio.resume().catch(()=>{});
+  atmosphere();
   if(!withMusic){fadeOut(.12);return}
   if(music?.id===theme)return;
   const id=theme;
@@ -91,7 +154,9 @@ export function scoreFor(g){
   currentBurst=g?.state==='fight'?g.trance?.active:null;
   if(!currentBurst)finishedBurst=null;
   const next=currentBurst&&currentBurst!==finishedBurst?'trance':!g?.lane?'field':g.boss?'boss':'pass';
-  if(next===theme)return;
+  const map=g?.info&&!g.trial&&!g.preview?g.info.map:-1;
+  if(next===theme&&region===map)return;
+  region=map;
   theme=next;playScore();
   if(next==='pass'&&g.elite&&enabled&&withMusic&&audio)loadScore('boss');
 }
@@ -112,7 +177,7 @@ export function switchAudio(p){
     bed=audio.createGain();bed.gain.value=.31;bed.connect(mix);
   }
   if(!audio)return;
-  if(enabled&&withEffects)loadCombat();
+  if(enabled&&withEffects){loadCombat();loadRise()}
   if(enabled&&withEffects&&!bank){
     loadGift();
     bank=preloadCues().then(raw=>raw&&audio.decodeAudioData(raw)).catch(()=>null);
@@ -178,6 +243,7 @@ function chime(t,frequencies){
 }
 export function sound(name,id=-1,arg=0){
   if(!audio||!enabled||!withEffects||document.hidden)return;
+  if(name==='rise'||name==='polish'||name==='surge')return riseCue(name,Math.max(1,id));
   const t=audio.currentTime;
   if(name==='gift'){
     loadGift().then(data=>{

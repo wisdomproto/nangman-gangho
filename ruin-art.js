@@ -9,6 +9,7 @@ const rear=[708,678,644,674,632,672,632,654,665,658];
 const lip=[1165,1140,1188,1140,1164,1150,1165,1136,1110,1140];
 const tint=['plum','jade','fire','plum','gold','ice','jade','ice','violet','fire'];
 const heights=[119,145,86,129,118,143,100,136,127,170];
+export const frontSize=map=>heights[map]*.88;
 const {sin,cos,min,max,PI}=Math;
 const unit=t=>max(0,min(1,t)),loop=t=>t-Math.floor(t);
 const smooth=t=>{const u=unit(t);return u*u*(3-2*u)};
@@ -210,7 +211,12 @@ export function drawRuin(c,g,x,y,w,h,strip){
     const py=front?base-2:top+14;
     if(px< -180||px>w+180||py<0||py>h+158)continue;
     const dt=g.time-site.fall[j]+(q?relative:0);
-    const size=heights[i]*(front?.88:j?1.05:1.13);
+    const size=front?frontSize(i):heights[i]*(j?1.05:1.13);
+    if(front&&g.lane.reversal)continue;
+    if(front&&level<3&&g.boss?.cast?.transformed){
+      const u=loop(t*1.9);
+      burstArt(c,'gold',px,py-size*.42,size*1.59,.11+.5*u,.50*sin(PI*u));
+    }
     smash(c,i,part,px,py,size,dir,level>=3&&dt>=0?2:dt,level,ground);
   }
   return true;

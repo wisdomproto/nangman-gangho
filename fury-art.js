@@ -128,6 +128,12 @@ function duelView(g,r){
   }
   const duel=side?Math.max(562,383/ratio):508;
   let w=duel*(1-.068*entrance-.052*pull+.088*drive-.058*clash);
+  const rift=l.reversal;
+  if(rift&&t<rift.until){
+    const dt=t-rift.at,p=rift.peak;
+    w*=1+.08*arc(dt,0,p)-.14*arc(dt,p-.04,p+.32);
+    follow+=rift.side*27*arc(dt,0,p);
+  }
   let min=Math.min(h.x-63,b.x-b.size*.68),max=Math.max(h.x+63,b.x+b.size*.68);
   for(const z of l.hazards){
     if(!z.duel||t<z.at-.57||t>z.impact+.46)continue;
@@ -135,7 +141,15 @@ function duelView(g,r){
     min=Math.min(min,mix(z.focus,Math.min(z.x,z.ex)-z.r-15,k));
     max=Math.max(max,mix(z.focus,Math.max(z.x,z.ex)+z.r+15,k));
   }
-  const shot=mix(h.x,follow,(b.fury?.32:.5)+.08*entrance+.06*pull);
+  let shot=mix(h.x,follow,(b.fury?.32:.5)+.08*entrance+.06*pull);
+  if(rift&&t<rift.until){
+    // A long Daoist retreat used to push the far half of the ice prison
+    // outside a narrow screen. Frame both endpoints through the last shards.
+    const dt=t-rift.at,k=rise(dt,0,.25)*(1-rise(dt,rift.last+.16,rift.last+.53));
+    min=mix(min,Math.min(min,b.x-186),k);
+    max=mix(max,Math.max(max,b.x+186),k);
+    shot=mix(shot,b.x+(h.x-b.x)*.25,k);
+  }
   w=Math.max(w,max-min+18,(Math.abs(h.y-b.y)+b.size+height+83)/ratio);
   const px=Math.min(min+w/2,Math.max(max-w/2,shot));
   const py=(h.y+b.y)*.5-36-height*.36;

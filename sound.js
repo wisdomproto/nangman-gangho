@@ -48,6 +48,57 @@ function clip(file){
     return r.arrayBuffer();
   }).then(data=>audio.decodeAudioData(data));
 }
+// One small bank per boss. The three regions contain the entrance, the
+// reversed breath and the material strike. Only the active gate is decoded.
+let chapterAudio,focusBus,focusFilter;
+function armChapter(id){
+  if(id==null){chapterAudio=null;return}
+  if(chapterAudio?.id===id&&!(audio.currentTime>chapterAudio.retry))return chapterAudio;
+  const chapter={id,retry:Infinity};
+  chapter.buffer=clip('turn-'+(id+1)).catch(()=>{chapter.retry=audio.currentTime+15;return null});
+  return chapterAudio=chapter;
+}
+function submerge(t,seconds){
+  for(const [control,level,restore] of [[focusBus.gain,.23,1],[focusFilter.frequency,750,21000]]){
+    control.cancelScheduledValues(t);
+    control.setTargetAtTime(level,t,.022);
+    control.setTargetAtTime(restore,t+seconds,.052);
+  }
+}
+function material(name,id,pan,t){
+  const bank=armChapter(id),stamp=sequence;
+  const rise=name==='turn',heavy=name==='reversal',echo=name==='recoil';
+  const arrival=name==='arrival',accent=heavy||echo;
+  if(rise)submerge(t,.46);
+  if(heavy)submerge(t,.09);
+  if(!echo)duck(t,true);
+  bank.buffer.then(buffer=>{
+    if(bank!==chapterAudio||stamp!==sequence||!enabled||!withEffects||document.hidden||audio.currentTime-t>.21)return;
+    if(!buffer){
+      if(heavy)sample(44,true,.56,.82,0);
+      if(rise)sound('counter');
+      return;
+    }
+    const now=audio.currentTime,src=audio.createBufferSource(),gain=audio.createGain();
+    src.buffer=buffer;
+    const pitch=arrival?1.17:echo?1.37:rise?1.13:1;
+    const length=heavy?1.995:echo?.29:rise?.495:arrival?1.14:1.98;
+    src.playbackRate.value=pitch;
+    src.connect(gain);
+    const volume=heavy?.98:echo?.38:rise?.59:arrival?.53:.84;
+    gain.gain.setValueAtTime(volume,now);
+    gain.gain.setTargetAtTime(0,now+length/pitch*(echo?.52:.79),length/pitch*.059);
+    // This cue bypasses the muffled bed but still obeys the master switch,
+    // effects mute, limiter, visibility changes and scene cancellation.
+    if(pan&&audio.createStereoPanner){
+      const p=audio.createStereoPanner();
+      p.pan.value=pan*(rise?.36:-.19);gain.connect(p).connect(mix);
+    }else gain.connect(mix);
+    const voice={node:src,gain,priority:4};
+    voices.add(voice);src.onended=()=>voices.delete(voice);
+    src.start(now,accent?2.5:rise?2:0,length);
+  });
+}
 // Independent one-shots. A muted game must still mark the actual art release.
 function loadDebut(){
   return debutBank??=clip('debut').catch(()=>{debutBank=null;return null});
@@ -166,6 +217,7 @@ function playScore(){
   });
 }
 export function scoreFor(g){
+  if(audio&&withEffects&&enabled)armChapter(g?.lane&&g.info?.stage===10&&(!g.trial||g.relay)?g.info.map:null);
   if(g?.trance?.charge>=70&&enabled&&withMusic&&audio&&!tracks.trance.buffer&&
     Date.now()>=(tracks.trance.retryAt||0))loadScore('trance');
   currentBurst=g?.state==='fight'?g.trance?.active:null;
@@ -193,8 +245,11 @@ export function switchAudio(p){
     const limiter=audio.createDynamicsCompressor();
     limiter.threshold.value=-9;limiter.knee.value=8;limiter.ratio.value=7;
     limiter.attack.value=.003;limiter.release.value=.11;mix.connect(limiter).connect(audio.destination);
-    effects=audio.createGain();effects.connect(mix);
-    bed=audio.createGain();bed.gain.value=.31;bed.connect(mix);
+    focusBus=audio.createGain();focusFilter=audio.createBiquadFilter();
+    focusFilter.type='lowpass';focusFilter.Q.value=-3;focusFilter.frequency.value=21000;
+    focusBus.connect(focusFilter).connect(mix);
+    effects=audio.createGain();effects.connect(focusBus);
+    bed=audio.createGain();bed.gain.value=.31;bed.connect(focusBus);
   }
   if(!audio)return;
   if(enabled&&withEffects){loadCombat();loadRise();loadDebut()}
@@ -222,6 +277,11 @@ function stopVoice(v){
 }
 export function silenceArts(){
   sequence++;recent.clear();
+  if(focusBus){
+    const t=audio.currentTime;
+    focusBus.gain.cancelScheduledValues(t);focusBus.gain.setTargetAtTime(1,t,.009);
+    focusFilter.frequency.cancelScheduledValues(t);focusFilter.frequency.setTargetAtTime(21000,t,.009);
+  }
   for(const v of voices)stopVoice(v);
 }
 function sample(id,hit,volume,pitch,pan,special=false,priority=0){
@@ -266,6 +326,7 @@ export function sound(name,id=-1,arg=0){
   if(name==='debut'||name==='treasure')return debutCue(name==='treasure',id>0);
   if(name==='rise'||name==='polish'||name==='surge')return riseCue(name,Math.max(1,id));
   const t=audio.currentTime;
+  if(name==='arrival'||name==='awaken'||name==='turn'||name==='reversal'||name==='recoil')return material(name,id,arg,t);
   if(name==='gift'){
     loadGift().then(data=>{
       if(!enabled||!withEffects||document.hidden||audio.currentTime-t>.5)return;

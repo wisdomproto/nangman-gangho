@@ -57,7 +57,7 @@ export function trimHuntAssets(g,skin,ascents){
   const floor=heavyFloor(g?.loadout||p,info?.map);
   if(!g)releaseArt(['field-army','field-guests','raid-waves']);
   for(const key of Object.keys(atlas)){
-    if(/^(fury|wrath|glare|ruin|wreck|squall)-/.test(key)||key.startsWith('breach-')&&key!==floor||
+    if(/^(fury|wrath|glare|ruin|wreck|squall|turn)-/.test(key)||key.startsWith('breach-')&&key!==floor||
       key.startsWith('rise-')&&!returning||
       key.startsWith('rare-')&&key!=='rare-'+g?.hunt?.event?.kind&&key!=='rare-'+g?.fieldClock?.wait?.kind||
       key.startsWith('stance-')||key.startsWith('rivals-')&&key!==rival||

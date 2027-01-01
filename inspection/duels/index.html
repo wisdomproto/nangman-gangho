@@ -35,7 +35,7 @@ button[aria-pressed=true],#pause{background:linear-gradient(#fff1b5,#f9b960);col
 .stage{position:relative;overflow:hidden;background:#2c2034;border-radius:17px;border:2px solid #c48b56;box-shadow:0 7px 18px #07060b70}
 canvas{display:block;width:100%;height:auto}
 .stage.motion{background:linear-gradient(#fff3d4e6,#eab878dc),url('/murim/art/courtyard.webp') center/cover}
-#motion{padding:0 10px;min-height:30px;font-size:14px;white-space:nowrap}
+#motion,#turn{padding:0 9px;min-height:32px;font-size:14px;white-space:nowrap}
 #notice{position:absolute;top:46%;width:100%;text-align:center;color:#ffe390}
 #badge{position:absolute;left:12px;top:11px;padding:5px 10px;border-radius:6px;background:#1b1225da;color:#ffe3a2;font-size:15px}
 .chief #badge{top:auto;bottom:8px;left:auto;right:8px}
@@ -80,7 +80,7 @@ p{font:14px/1.5 system-ui;color:#d3bcd1;margin-top:12px;word-break:keep-all}
 <canvas id="scene" width="1120" height="718" aria-label="일대일 대련 시연"></canvas>
 <span id="notice">시연을 준비하고 있어요</span><span id="badge" hidden></span>
 </div>
-<div class="scrub"><button id="motion" aria-pressed="false">동작 확대</button><input type="range" aria-label="시연 시간" step="0.00833333" value="0" min="0" max="3" id="scrub"><output id="time">0.00초</output></div>
+<div class="scrub"><button id="motion" aria-pressed="false">동작 확대</button><button id="turn" hidden aria-pressed="false">환경 반격</button><input type="range" aria-label="시연 시간" step="0.00833333" value="0" min="0" max="3" id="scrub"><output id="time">0.00초</output></div>
 <div class="controls"><button id="pause">멈춤</button><button id="restart">다시</button><button id="speed">1배속</button><button id="hit">타격점</button><button id="audio" aria-pressed="false">소리 끔</button></div>
 <div class="row"><h2 id="title">무공</h2><div id="stats"></div></div>
 <div id="arts" role="group" aria-label="무공 목록"></div>
@@ -99,7 +99,9 @@ import {Battle} from '../../combat.js';
 import {castDuel} from '../../duel.js';
 import {duelSheets,chiefSheets,chiefPortrait,masterBody,masterPose} from '../../duel-art.js';
 import {chiefStance,masterStance} from '../../stances.js';
-import {acts} from '../../codex.js';
+import {acts,dashId} from '../../codex.js';
+import {threat,onBeat,damageZone} from '../../riposte.js';
+import {reversals} from '../../reversal.js';
 import {chapterBoss} from '../../chiefs.js';
 import {laneClear} from '../../challenge.js';
 import {sound,switchAudio,silenceArts,scoreFor} from '../../sound.js';
@@ -109,7 +111,9 @@ const choice=(key,max,fallback)=>{const v=Number(qs.get(key));return Number.isIn
 const boss=choice('boss',10,0);
 let path=choice('path',3,1),rank=boss||choice('rank',exams.length,9),selected,arts;
 let phase=choice('phase',3,1),cut=0,loading=0;
-let motion=qs.get('motion')==='1';
+let counter=qs.get('turn')==='1',contacts=[];
+const showingCounter=()=>boss&&phase===3&&counter;
+let motion=qs.get('motion')==='1'&&!showingCounter();
 let game,cast,playing=true,ready=false,audio=false,speed=motion||qs.get('slow')==='1'?.25:1,prev=0;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const profile=fresh();
@@ -146,7 +150,14 @@ function launch(mute=false){
   cast=castDuel(g,g.boss,arts[selected]);
   g.sound=cue;
   g.boss.next=Infinity;
-  range.max=cut+cast.last+1.1;
+  contacts=cast.beats;
+  if(showingCounter()){
+    // Recreate the same manual press on every replay, including a backward seek.
+    g.cds[dashId]=0;
+    const first=g.lane.hazards.find(z=>z.duel===cast&&damageZone(z,g.hero));
+    contacts=reversals[rank-1].beats.map(([delay])=>(first?.impact??cast.impact)+delay);
+  }
+  range.max=cut+contacts.at(-1)+1.1;
 }
 function closeUp(g){
   const e=g.boss,m=e.cast?masterPose(e.cast,g.time):null;
@@ -176,6 +187,10 @@ function show(){
   const n=cast.beats.filter(b=>g.time>=b).length;
   $('badge').hidden=!!g.lane.fury;
   $('badge').textContent=(boss?rank+'-10  '+g.name:rank+'단계')+' · '+(n===0?'준비':g.time>cast.last+.25?'마무리':n+'차 판정');
+  if(showingCounter()){
+    const r=g.lane.reversal;
+    $('badge').textContent=r?r.rule.name+' · '+(r.hit?r.hit+'타':'반격'):(g.lane.dodge?'경공 성공':'경공 대기');
+  }
 }
 function setAudio(){
   if(audio&&boss&&game)scoreFor(game);
@@ -184,6 +199,13 @@ function setAudio(){
 function toggle(v){
   playing=v;prev=0;$('pause').textContent=v?'멈춤':'재생';
   if(audio&&boss)setAudio();
+}
+function advance(g,dt){
+  if(showingCounter()&&!g.lane.reversal){
+    const z=threat(g);
+    if(z&&onBeat(g,z))g.request(dashId);
+  }
+  g.tick(dt);
 }
 function playTo(t){
   const g=game;
@@ -194,8 +216,8 @@ function playTo(t){
   // Subtracting the intro can round a scrub to just before the hit.
   t-=cut;
   t=cast.beats.find(beat=>Math.abs(beat-t)<1e-8)??t;
-  while(g.time+1/120<t-1e-8)g.tick(1/120);
-  if(g.time<t)g.tick(t-g.time);
+  while(g.time+1/120<t-1e-8&&g.state==='fight')advance(g,1/120);
+  if(g.time<t)advance(g,t-g.time);
 }
 function seek(t){
   if(!ready)return;
@@ -207,8 +229,15 @@ function choose(i){
   $('title').textContent=cast.art.name;
   const who=boss?game.name:schools[path].mentor;
   $('stats').textContent=who+' · '+cast.beats.length+'회 판정 · 첫 판정 '+(cast.impact+cut).toFixed(2)+'초';
+  $('turn').hidden=!boss||phase!==3;
+  press($('turn'),!!showingCounter());
+  if(showingCounter()){
+    const rule=reversals[rank-1];
+    $('title').textContent=rule.name;
+    $('stats').textContent=rule.hint+' · '+rule.effect;
+  }
   const params=boss?'?boss='+rank+'&phase='+phase:'?path='+path+'&rank='+rank;
-  history.replaceState(null,'',params+'&move='+(selected+1)+(motion?'&motion=1':'')+(speed===.25?'&slow=1':''));
+  history.replaceState(null,'',params+'&move='+(selected+1)+(motion?'&motion=1':'')+(showingCounter()?'&turn=1':'')+(speed===.25?'&slow=1':''));
   show();toggle(true);
 }
 async function selectTier(initial=false){
@@ -252,15 +281,28 @@ function updateMode(){
 }
 $('motion').onclick=()=>{
   motion=!motion;updateMode();
+  if(motion&&counter){counter=false;if(ready)choose(selected);return}
   const url=new URL(location.href);
   if(motion)url.searchParams.set('motion','1');else url.searchParams.delete('motion');
   history.replaceState(null,'',url);
   if(ready)show();
 };
 updateMode();
+$('turn').onclick=()=>{
+  if(!ready)return;
+  counter=!counter;motion=false;updateMode();choose(selected);
+};
 $('pause').onclick=()=>toggle(!playing);
 $('restart').onclick=()=>{if(ready)choose(selected)};
-$('hit').onclick=()=>{if(ready)seek(cut+(cast.beats.find(t=>t>game.time+.002)??cast.beats[0]))};
+$('hit').onclick=()=>{
+  if(!ready)return;
+  if(showingCounter()){
+    // Hit stop changes the clock around the primary impact. Count contacts
+    // already applied instead of comparing a scrub time against that clock.
+    const next=game.lane.reversal?.hit||0;
+    seek(cut+(contacts[next]??contacts[0])+1/60);
+  }else seek(cut+(contacts.find(t=>t>game.time+.002)??contacts[0]));
+};
 $('speed').onclick=()=>{speed=speed===1?.5:speed===.5?.25:1;$('speed').textContent=speed+'배속'};
 $('audio').onclick=()=>{audio=!audio;setAudio();press($('audio'),audio);$('audio').textContent=audio?'소리 켬':'소리 끔'};
 range.oninput=()=>seek(Number(range.value));
@@ -273,7 +315,7 @@ try{
   }
   const poses=boss?acts.map((_,i)=>chiefStance(i)):[1,2,3].map(masterStance);
   await loadArt([...poses,...impactArt,...(boss?chiefSheets.flat():duelSheets),'young','cast','omens','highways','horizons','objects','groundA','groundB','groundC',
-    'forces','ultimates','impacts','qi','fissure','glacier','thunder','gate-beasts','twin-spirits','wingbeats','silk-flame'],
+    'forces','ultimates','impacts','qi','fissure','glacier','thunder','gate-beasts','twin-spirits','wingbeats','silk-flame','sword-aura'],
     (n,total)=>$('notice').textContent='무공 준비 중　'+Math.round(n*100/total)+'%');
   prepareSpirits();
   await prepareDuelEffects();

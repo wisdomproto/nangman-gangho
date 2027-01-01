@@ -35,6 +35,7 @@ import {drawCounter} from './counter-art.js';
 import {defeatView,drawDefeat} from './defeat-art.js';
 import {drawFinish,finishView,brokenArt,stoop} from './guard-art.js';
 import {drawRiposte,drawRiposteHit,drawOpening} from './riposte-art.js';
+import {drawReversal,turnShade} from './reversal-art.js';
 import {electric} from './elements.js';
 import {drawTranscend,drawVisage} from './transcendent-art.js';
 import {sheets,spiritSheet,flightLift,whiteTiger,drawSpirit,wake,cutMotion} from './technique-effects.js';
@@ -1969,6 +1970,7 @@ export function paint(canvas,map,g,w,h,view=null){
     drawFury(c,g,{x,y,vw,vh},hero,chiefSprite);
     return;
   }
+  if(g.lane?.reversal)turnShade(c,g,x,y,vw,vh);
   const trance=g.state==='fight'&&g.trance?.active;
   if(trance)tranceLight(c,g,{x,y,vw,vh});
   const canSee=e=>e.x>x-150&&e.y>y-105&&e.x<x+vw+150&&e.y<y+vh+160;
@@ -2124,6 +2126,7 @@ export function paint(canvas,map,g,w,h,view=null){
     else signature(c,z,t,g.reducedMotion);
   }
   if(g.lane?.riposte)drawRiposte(c,g,g.lane.riposte);
+  if(g.lane?.reversal)drawReversal(c,g,x,y,vw,vh);
   if(g.boss?.hp>0&&g.boss.brokenUntil>t)brokenArt(c,g.boss,t,g.reducedMotion);
   else if(!g.reducedMotion)drawOpening(c,g.boss,t);
   // Keep the diving keeper visible through the ice / feather burst at landing.

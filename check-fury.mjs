@@ -42,7 +42,7 @@ test('the 30% cut replaces the previous cast once, freezing all combat clocks an
     while(l.fury&&n<240){step(g);n++}
     assert.equal(n,224);
     assert.deepEqual(clocks(),before);
-    assert.deepEqual(sounds,['windup','cast','rupture']);
+    assert.deepEqual(sounds,['windup','awaken','cast','rupture']);
     hit(g,1);
     for(let i=0;i<10;i++)step(g);
     assert.ok(!l.fury);

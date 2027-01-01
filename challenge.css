@@ -262,6 +262,9 @@
   background:linear-gradient(110deg,#14223aef,#075250fa 60%,#1c2639f7);min-width:258px;
 }
 #dodgeCue[data-cue=success] span{display:block}
+#dodgeCue[data-cue=ready][data-turn]:not([data-turn=""]){white-space:nowrap;color:#fff0ad;border-color:#ffdb85;background:linear-gradient(#41283a,#18132a)}
+#dodgeCue[data-cue=success][data-turn]:not([data-turn=""]){border-color:#fff6a8;background:linear-gradient(105deg,#271936,#783019 50%,#271936);color:#ffef94}
+#dodgeCue[data-cue=success][data-turn]:not([data-turn=""]) strong{font-size:23px;text-shadow:0 2px #511d18,0 0 9px #fc943e}
 #dodgeCue[data-cue=success] i{height:6px;background:linear-gradient(90deg,#62fff0,#fff7aa var(--position),#150f24 var(--position))}
 #view.onRoad #dash{touch-action:none}
 #view #dash[data-timing=ready] .pic{border-color:#77ffed;box-shadow:0 0 0 3px #0c4651,0 0 13px 4px #51e9f5}

@@ -29,6 +29,7 @@ import {patterns,bonus} from './chief-counter.js';
 import {skipDefeat} from './boss-defeat.js';
 import {canFinish,perfectOpening,relaySlow,relayWindow,breakSeconds,perfectBonus,finishRatio,finishers} from './guard-break.js';
 import {threat,onBeat,windowSeconds,counters,opening,exposure,counterRatio} from './riposte.js';
+import {opportunity,reversals} from './reversal.js';
 import {skins,steeds,books,techniques,dashId,acts} from './codex.js';
 import {friends,ranks,save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,reward,menuAlerts,fee} from './progress.js';
 import {createScreenWake} from './screen-wake.js';
@@ -647,19 +648,23 @@ function dodgeHud(g){
     return;
   }
   const cue=open?'success':armed?'evade':onBeat(g,zone)?'now':'ready';
-  if(dodgeCue.dataset.cue!==cue||dodgeCue.hidden){
+  const turn=g.lane?.reversal;
+  const active=open&&turn&&now<turn.at+turn.openSpan;
+  const rule=active?turn.rule:opportunity(g,armed?.zone||zone);
+  if(dodgeCue.dataset.cue!==cue||dodgeCue.hidden||dodgeCue.dataset.turn!==(rule?.name||'')){
+    dodgeCue.dataset.turn=rule?.name||'';
     dodgeCue.dataset.cue=cue;
     dashButton.dataset.timing=cue;
     dodgeCue.hidden=false;
-    write(dodgeTitle,open?'완벽 회피 · '+counters[g.p.path||0].name:
-      armed?'경공!':cue==='now'?'지금 경공!':'금빛에 경공 누르기');
+    write(dodgeTitle,open?(rule?'환경 반격 · '+rule.name:'완벽 회피 · '+counters[g.p.path||0].name):
+      armed?rule?.hint||'경공!':cue==='now'?'지금 경공!':rule?'금빛에 경공 · '+rule.hint:'금빛에 경공 누르기');
   }
   const delay=zone?zone.impact-now:0;
   const span=zone?Math.max(windowSeconds,zone.impact-zone.at):1;
   if(open){
-    const left=Math.min(opening,boss.openUntil-now);
-    write(dodgeHint,'추가 피해 +'+exposurePercent+'%  ·  '+(Math.ceil(left*10)/10).toFixed(1)+'초');
-    dodgeCue.style.setProperty('--position',100*left/opening+'%');
+    const seconds=active?turn.openSpan:opening,left=Math.min(seconds,boss.openUntil-now);
+    write(dodgeHint,active&&now<turn.until?rule.effect:'추가 피해 +'+exposurePercent+'%  ·  '+(Math.ceil(left*10)/10).toFixed(1)+'초');
+    dodgeCue.style.setProperty('--position',100*left/seconds+'%');
   }else if(zone){
     dodgeCue.style.setProperty('--gold',100*(1-windowSeconds/span)+'%');
     dodgeCue.style.setProperty('--position',100*clamp(1-delay/span,0,1)+'%');
@@ -1117,7 +1122,7 @@ function gameMenu(){
     option('display:showHints','지령 안내','<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01"/>')+
     (canExpand?option('fullscreen','전체 화면','<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>'):'')+
     (navigator.vibrate?option('display:haptics','버튼 진동','<rect x="7" y="4" width="10" height="16" rx="2"/><path d="M4 7v10m16-10v10M1 9v6m22-6v6"/>'):'')+
-    (navigator.vibrate?option('display:combatHaptics','전투 진동','<path d="m14 2-9 12h6l-1 8 9-12h-6z"/>','치명타 · 조합 타격 · 보스 격파'):'')+
+    (navigator.vibrate?option('display:combatHaptics','전투 진동','<path d="m14 2-9 12h6l-1 8 9-12h-6z"/>','치명타 · 조합 타격 · 환경 반격 · 보스 격파'):'')+
     option('display:batterySaver','자동 사냥 절전','<rect x="2" y="6" width="18" height="12" rx="3"/><path d="M22 10v4M12 8l-4 5h6l-4 4"/>','1분간 입력 없으면 30fps<br>터치하면 원래 속도로')+
     option('display:keepAwake','자동 사냥 중 화면 유지','<circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/>')+
     '</div><p id="fullscreenHint" class="hint" role="status"'+(canExpand||installed||!touchScreen?' hidden':'')+
@@ -1165,7 +1170,7 @@ function pause(){
     foot(action('audio:music','배경음악 '+(p.sound&&p.music?'켬':'끔'),p.sound&&p.music?'green':'secondary')+
       action('audio:effects','효과음 '+(p.sound&&p.effects?'켬':'끔'),p.sound&&p.effects?'green':'secondary'))+
     hint('전장을 드래그해 이동해요. 자동 모드에선 손을 떼면 다시 적을 찾아가요.<br>수동 모드에서는 기본 공격만 자동으로 나가요.')+
-    (chapterChief?hint('폭주 · 두목 체력이 금색 표시('+Math.round(furyThreshold*100)+'%)까지 떨어지면 두목과 전장이 변해요. 변신 중에는 전투 시간이 멈춰요.'):'')+
+    (chapterChief?hint('폭주 · 두목 체력이 '+Math.round(furyThreshold*100)+'%가 되면 전장이 변해요. 변신 중에는 시간이 멈춰요.<br>환경 반격 · 폭주 후 첫 완벽 회피 때 발동해요. 게이지가 금빛일 때 경공을 누르세요.<br>'+reversals[battle.info.map].hint+' → '+reversals[battle.info.map].name+' · '+reversals[battle.info.map].effect):'')+
     (battle.relay?hint('파훼 · '+patterns[battle.info.map].name+'<br>'+patterns[battle.info.map].hint+'. 파훼에 성공하면 두목 체력 12%에서 2초간 마무리 기회가 생겨요. 마무리를 직접 누르면 완벽 격파!<br>남은 체력으로 다음 상대와 싸워요. 완벽 격파마다 최대 체력의 15%를 회복하고 이번 연전 공격력이 8%씩 올라요.'):
     battle.lane&&!battle.trial&&battle.elite?hint((battle.info.stage===10?'필살기 파훼 · '+patterns[battle.info.map].name+'<br>'+patterns[battle.info.map].hint+'. 첫 필살기를 끊으면 무력화 게이지가 '+Math.round(100*bonus)+'% 차요. 파훼 중에는 전투 시간이 멈춰요. 파훼에 성공한 뒤 마무리 일격으로 두목을 쓰러뜨리면 완벽 격파가 돼요.<br><br>':'')+'완벽 회피 · '+counters[p.path||0].name+'<br>공격 범위 안에서 게이지가 금빛이 될 때 경공을 누르세요. 자동 전투 중에도 직접 눌러야 해요.<br>마지막 '+windowSeconds+'초에 피하면 반격으로 보스 최대 체력의 '+Math.round(counterRatio*100)+'%를 깎고, '+opening+'초 동안 보스가 받는 피해가 '+exposurePercent+'% 늘어요.<br><br>무력화 · '+finishers[p.path||0].name+'<br>보스에게 피해를 주면 무력화가 쌓이고 완벽 회피로 '+Math.round(perfectBonus*100)+'%가 더 차요. 가득 차면 '+breakSeconds+'초간 경공 자리에 마무리 버튼이 나타나요. 누르면 보스 최대 체력의 '+Math.round(finishRatio*100)+'%만큼 피해를 줘요.'):
     battle.endless?arenaHint(battle.endless):battle.bounty?hint(remnants[battle.bounty.id].tip+'<br>약점을 공략하면 3.2초간 2.4배 피해를 줘요.'):battle.travel?hint('이번 여정에만 적용되는 효과예요.<br>'+battle.trial.picks.map(i=>scrolls[i].name+' · '+scrolls[i].text).join('<br>')):
@@ -1577,10 +1582,16 @@ function showLoss(report){
 }
 // Stream the visitors while the first field is already playable.
 let nextPulse=0;
+const turnPulse=[[14,43,26],[10,30,10,30,19],[56,43,18],[16,35,16],[19,23,39],[28,52,41],[11,35,12],[12,22,46],[19,39,30],[32,38,68]];
 function battleCue(name,id,arg){
   if(modal)return;
   sound(name,id,arg);
   if(!p.combatHaptics||!navigator.vibrate||document.hidden)return;
+  if(name==='reversal'||name==='turn'){
+    nextPulse=performance.now()+300;
+    navigator.vibrate(name==='turn'?9:turnPulse[id]);
+    return;
+  }
   const finish=name==='bossDown'||name==='rareLoot';
   if(!finish&&name!=='critical'&&name!=='linkHit')return;
   const now=performance.now();

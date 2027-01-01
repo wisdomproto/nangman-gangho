@@ -389,6 +389,13 @@ export class Battle{
     }
     // A manual counter or finisher shares a fixed budget across all its blows.
     let raw=fixed??Math.max(1,Math.round(power*this.status.attack*(crit?this.status.critPower:1)*(shock?1.12:1)));
+    // The redirected debris has a final, heavy contact. An earlier beat of
+    // this same counter can't end the fight before it. Allies still can.
+    const turn=this.lane?.riposte?.reversal;
+    if(turn&&e===turn.boss&&impact?.riposte!=null){
+      raw=Math.min(raw,e.hp-(turn.hit<turn.rule.beats.length?1:0));
+      if(raw<=0)return;
+    }
     // Keep the last 12% available for the player's finishing input. All
     // damage sources, including an ongoing volley and partner, share this cap.
     if(this.relay&&e===this.boss&&this.lane.poise.reserve&&impact?.finishDamage==null){
@@ -417,7 +424,7 @@ export class Battle{
         if(id>=0&&impact?.setArt==null&&!impact?.partner)resonate(this,e,id,type,impact?.link);
       }
       if(impact?.setArt==null&&!impact?.discipline&&!impact?.iceBreak)fistContact(this,e,crit);
-      if(impact?.setArt==null&&impact?.credit!=='trance'){
+      if(impact?.setArt==null&&impact?.credit!=='trance'&&!(turn&&impact?.riposte!=null)){
         const lead=linkTags[impact?.link];
         this.sound(lead!=null?'linkHit':'impact',lead??type,e.x-this.hero.x);
         if(crit)this.sound('critical');
@@ -426,6 +433,7 @@ export class Battle{
     // On the raid opener, sample the labels only. Every soldier still takes a real hit.
     const label=impact?.surge&&e.number%13!==0?{}:this.text(e,String(raw),dot?'burn':shock?'shock':crit?'crit':'normal',undefined,impact?.sunIndex!==undefined);
     label.mark=dot?'火':impact?.partner?'':hitMark(impact?.element??type)||(shock?'雷':'');
+    if(turn&&impact?.riposte!=null)label.y=Math.min(label.y,e.y-e.size-20);
     if((type===20||type===24)&&!dot)label.y=Math.min(label.y,this.hero.y-(this.p.ride===4?89:111));
     if((type===34||type===46)&&!dot)label.y=Math.min(label.y,e.y-(type===46?106:87));
     if(type===44&&!dot&&Math.abs(e.x-this.hero.x)<90&&Math.abs(e.y-this.hero.y)<102)
@@ -805,7 +813,10 @@ export class Battle{
     if(e.guest&&moveGuest(this,e,dt))return;
     if(this.arena&&!this.arena.archive){arenaFoe(this,e,dt);return}
     if(e.home&&patrol(this,e,dt,d))return;
-    if(e.chief&&d<412&&this.lane.sighted==null)this.lane.sighted=t;
+    if(e.chief&&d<412&&this.lane.sighted==null){
+      this.lane.sighted=t;
+      if(this.live&&!e.fury&&(!this.trial||this.relay))this.sound('arrival',e.chief.map);
+    }
     if(this.lane&&e.camp&&!e.camp.awake){
       if(d>237&&e!==this.pursuit)return;
       e.camp.awake=true;

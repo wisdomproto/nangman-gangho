@@ -5,7 +5,7 @@ import {openRuin} from './breakage.js';
 // life each chapter chief can shed its first form once, on the real HP bar.
 export const furyThreshold=.30;
 export const furyActorSheets=i=>['fury-'+(i+1),'glare-'+(i+1),'wrath-'+(i+1)];
-export const furySheets=i=>[...furyActorSheets(i),'ruin-'+(i+1),'wreck-'+(i+1)];
+export const furySheets=i=>[...furyActorSheets(i),'ruin-'+(i+1),'wreck-'+(i+1),'turn-'+(i+1)];
 // Title, challenge, opening technique, posture, cue, following technique,
 // posture, cue. The two signatures alternate with the existing rage book.
 export const furies=[
@@ -50,6 +50,7 @@ export function enterFury(g,show=g.live){
     const quiet=!!g.reducedMotion;
     l.fury={age:0,quiet,span:quiet?.82:1.86,side:g.hero.x<b.x?-1:1};
     g.sound('windup',furies[b.chief.map][4],.54);
+    g.sound('awaken',b.chief.map);
   }
   return true;
 }

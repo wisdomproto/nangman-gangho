@@ -1,6 +1,7 @@
 import {clamp} from './terrain.js';
 import {chargeBreak} from './guard-break.js';
 import {dashId} from './codex.js';
+import {reverseStage,advanceReversal} from './reversal.js';
 
 export const windowSeconds=.15;
 export const counterRatio=.05;
@@ -79,11 +80,14 @@ export function resolveDodge(g){
   const finish=beats.at(-1)+.137;
   l.riposte={path,origin,boss:e,at:t,from,end,face,finish,count:0,
     span:[.14,.167,.112,.193][path],damage:Math.round(e.max*counterRatio)};
+  reverseStage(g,d,l.riposte);
   h.state=null;h.dash=null;h.moving=false;
-  h.guard=Math.max(h.guard,t+finish);
+  h.guard=Math.max(h.guard,t+l.riposte.finish);
   h.angle=face;
-  g.sound('counter');
-  g.sound('cast',cue,face);
+  if(!l.riposte.reversal){
+    g.sound('counter');
+    g.sound('cast',cue,face);
+  }
 }
 
 // The camera, footsteps, silhouette trail and hit coordinates all sample
@@ -96,7 +100,7 @@ export function advanceRiposte(g){
   const a=g.lane?.riposte;
   if(!a)return false;
   const e=a.boss,h=g.hero,age=g.time-a.at;
-  if(e!==g.boss||e.hp<=0||e.seal>g.time||h.hp<=0||age>=a.finish){
+  if(e!==g.boss||e.hp<=0||e.seal>g.time||h.hp<=0||!a.reversal&&age>=a.finish){
     g.lane.riposte=null;
     return false;
   }
@@ -110,6 +114,11 @@ export function advanceRiposte(g){
     g.damage(e,0,-1,{riposte:damage,credit:'riposte',discipline:true,last,dir:a.face,origin:point(h)});
     if(last&&!g.reducedMotion)g.shake=Math.max(4.8,g.shake);
   }
+  if(a.reversal)advanceReversal(g,a.reversal);
+  if(age>=a.finish){
+    g.lane.riposte=null;
+    return false;
+  }
   return true;
 }
 
@@ -118,5 +127,7 @@ export function advanceRiposte(g){
 export function counterSpeed(g){
   const a=g.lane?.riposte;
   if(!a||g.reducedMotion)return 1;
-  return .37+.63*smooth((g.time-a.at)/.19);
+  const age=g.time-a.at;
+  if(a.reversal&&age>=a.reversal.peak)return .46+.54*smooth((age-a.reversal.peak)/.117);
+  return .37+.63*smooth(age/.19);
 }

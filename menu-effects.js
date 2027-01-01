@@ -1,3 +1,4 @@
+import {comet,eruption,orbit,wings} from './rise-art.js';
 import {decal} from './render.js';
 import {atlas,rider} from './actors.js';
 import {expeditionItem} from './arena-art.js';
@@ -36,28 +37,32 @@ export function playAscension(canvas,skin,sound,manual=false,previous=skin){
     const flash=Math.sin(Math.PI*Math.sqrt(burst));
     if(!struck&&burst>0){struck=true;sound('learn')}
     c.clearRect(0,0,800,430);
-    function stamp(index,y,w,h,alpha,angle=0){
-      c.save();c.translate(400,y);c.rotate(angle);c.globalAlpha=clamp(alpha);
+    function stamp(index,y,w,h,alpha){
+      c.save();c.translate(400,y);c.globalAlpha=clamp(alpha);
       c.drawImage(layers[index],-w/2,-h/2,w,h);c.restore();
     }
-    const size=460-200*gather+134*unfold;
-    stamp(0,229,size,size,.76*gather,-2*(1-gather)**2+t*.28);
-    stamp(1,216,200+546*unfold,397,.87*unfold);
-    stamp(2,292,625,180,.44+.35*gather,t*.04);
+    // The permanent insignia stays behind the new garment. Its reveal,
+    // the converging pearls and the eruption share the outfit-change beat.
+    stamp(0,214,367,367,.32+.44*gather);
+    stamp(1,216,718,386,.82*unfold);
+    const ring=11*clamp(t/1.86);
+    if(!reduced){
+      orbit(c,400,338,538,152,ring,false);
+      eruption(c,400,355,504,401,(t-.255)/1.65);
+      c.save();c.translate(400,277);
+      wings(c,28,0,350,5*clamp((t-.36)/1.32));c.restore();
+      const k=clamp((t-.12)/.63);
+      for(const dir of [-1,1]){
+        const x=dir*318*(1-k),rise=93*Math.sin(Math.PI*k);
+        comet(c,400+x,231+dir*rise,Math.atan2(dir*292*Math.cos(Math.PI*k),-dir*318),190,dir>0,k);
+      }
+      orbit(c,400,215,357,357,11*clamp((t-.46)/1.13));
+      stamp(3,230,465,322,flash*.75);
+    }
     c.save();c.translate(400,356-34*gather-18*flash+18*burst);
     const scale=2.76+.4*unfold;
     c.scale(scale,scale);rider(c,burst<.14?previous:skin,4,t,Math.PI/2);c.restore();
-    stamp(3,231,220+576*unfold,210+410*unfold,flash);
-    c.save();c.globalCompositeOperation='lighter';
-    for(let i=0;i<52;i++){
-      const a=2.4*i+t*.79,r=220-182*gather+unfold*(118+i%6*36);
-      const x=400+Math.cos(a)*r,y=233+Math.sin(a)*r*.68-45*(t*i%5)/5;
-      c.translate(x,y);c.rotate(a);
-      c.fillStyle=i%2?'#ffcf72':'#64ffdf';
-      c.globalAlpha=.58+.4*Math.sin(t*7+i);
-      c.fillRect(-2,-1,4+19*flash,2.7);c.resetTransform();
-    }
-    c.restore();
+    if(!reduced)orbit(c,400,338,538,152,ring,true);
     if(!manual&&t<2.45)requestAnimationFrame(frame);
   }
   if(manual)return t=>frame(start+t*1000);
@@ -179,26 +184,12 @@ export function playUpgrade(dialog,markup){
     if(!banner.isConnected)return;
     const elapsed=now-start;
     if(elapsed>=duration){banner.remove();return}
-    const t=elapsed/1000,u=clamp(t/.62),ease=1-(1-u)**3;
+    const u=clamp(elapsed/1130);
     banner.style.opacity=clamp((duration-elapsed)/230);
     c.clearRect(0,0,w,h);
-    c.globalCompositeOperation='lighter';
-    // Rising jade sparks for a new level.
-    if(u<1){
-      const size=205-83*ease;
-      decal(c,x,y,size,size,'qi',4,0,3*u,1-u*u);
-    }
-    c.save();
-    for(let i=0;i<34;i++){
-      const a=i*2.4,phase=(t*.81+i*.618)%1;
-      const px=(i*79)%w+6*Math.sin(a+t*6),py=h*(1-phase);
-      c.fillStyle=i%3===0?'#fff8bc':'#4fffe3';
-      c.globalAlpha=Math.sin(phase*Math.PI)*(.33+.56*(1-u));
-      const size=1+i%3;
-      c.fillRect(px-size,py-1,size*2,2);
-      c.fillRect(px-1,py-size,2,size*4);
-    }
-    c.restore();
+    orbit(c,x,y,122,122,11*u);
+    const wisp=clamp((elapsed-85)/760);
+    comet(c,x+(w-x)*wisp,h-7,0,65,true,wisp);
     requestAnimationFrame(frame);
   }
   frame(start);
@@ -226,7 +217,7 @@ export function playMenuEffect(body,kind,sound,source=''){
   const layer=document.createElement('button'),canvas=document.createElement('canvas');
   layer.type='button';layer.className='menuFx';layer.setAttribute('aria-label','연출 건너뛰기');
   layer.append(canvas);body.append(layer);
-  const c=canvas.getContext('2d'),ratio=Math.min(devicePixelRatio,1.6);
+  const c=canvas.getContext('2d'),ratio=Math.min(devicePixelRatio,promotion||forge?2.4:1.6);
   canvas.width=w*ratio;canvas.height=h*ratio;c.scale(ratio,ratio);
   const animations=[],hit=promotion?0:forge?.3:fusion?.42:split?.35:.32;
   const fail=kind==='fail';
@@ -286,13 +277,9 @@ export function playMenuEffect(body,kind,sound,source=''){
     if(age>=0&&!struck){struck=true;if(forge)sound(hitSound)}
     c.clearRect(0,0,w,h);
     if(forge){
-      for(let i=6;i>=0;i--){
-        const u=(t-.016*i)/hit;
-        if(u<0||u>1)continue;
-        const px=lerp(sx,x,u)+Math.sin(u*Math.PI)*(x<sx?48:-48),py=lerp(sy,y,u);
-        const d=85-i*10;
-        decal(c,px,py,d,d,'qi',4,1,1.3,1-i/7);
-      }
+      const u=clamp(t/hit),bend=x<sx?48:-48;
+      const px=lerp(sx,x,u)+Math.sin(u*Math.PI)*bend,py=lerp(sy,y,u);
+      comet(c,px,py,Math.atan2(y-sy,x-sx+Math.PI*bend*Math.cos(u*Math.PI)),98,false,u);
     }else if(!promotion){
       c.fillStyle='rgba(24,14,33,'+(.88*clamp(1-age/.22))+')';c.fillRect(0,0,w,h);
       if(kind==='summon'){
@@ -303,8 +290,17 @@ export function playMenuEffect(body,kind,sound,source=''){
       }
       burst(x,y,t/(hit+.26),394,'qi',split?0:1);
     }
-    burst(x,y,age/.5,target&&!promotion?192:348,split||promotion?'resonance':'impacts',split?1:fail?3:4);
-    sparks(x,y,age/.56,target?98:213,32,split?'#c39eff':fail?'#df6345':'#ffcc49');
+    if(promotion){
+      c.save();c.translate(x,y);
+      wings(c,15,17,131,5*age/.59);
+      orbit(c,0,0,163,163,11*age/.59);
+      c.restore();
+    }else if(kind==='success'){
+      orbit(c,x,y,140,140,11*age/.59);
+    }else{
+      burst(x,y,age/.5,target?192:348,split?'resonance':'impacts',split?1:fail?3:4);
+      sparks(x,y,age/.56,target?98:213,32,split?'#c39eff':fail?'#df6345':'#ffcc49');
+    }
     for(const {point:[px,py],delay,rare:isRare} of cards){
       const u=(age-delay)/.35;
       if(u<0||u>=1)continue;

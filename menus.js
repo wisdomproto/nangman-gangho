@@ -66,7 +66,7 @@ function artBanner(p,id,previous=null,notice=''){
   const upgrade=previous!==null;
   const awaken=upgrade&&previous===awakeningLevel-1&&awakened(p,id,tier(p,id));
   const detail=upgrade?`Lv.${previous} → <b>Lv.${tier(p,id)}</b>`:'Lv.1 · 무공 편성하기 ›';
-  const star=Array.from({length:11},(_,j)=>`<i style="--a:${j*137}deg;--dist:${46+j%3*14}px;--delay:${j*32}ms"></i>`).join('');
+  const star=upgrade?'':Array.from({length:11},(_,j)=>`<i style="--a:${j*137}deg;--dist:${46+j%3*14}px;--delay:${j*32}ms"></i>`).join('');
   return `<div class="artReveal${awaken?' awakenReveal':upgrade?' artUpgrade':''}" role="status"><div class="artGlow">${artIcon(id)}${star}</div>
     <div><small>${awaken?'무공 각성':upgrade?'강화 성공':'새 무공 습득'}</small><strong>${books[id].name}</strong><span>${detail}${awaken?' · 전투 효과 +1단계':''}</span>${notice}</div></div>`;
 }
@@ -292,6 +292,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     }else avatar(canvas,p,kind==='steed'?mount:p.ride,t,kind==='face'?'face':'full');
   }
   function screen(section,title,top,center,foot='',classes=''){
+    if(!viewing)rise.prepare();
     const page=`<div class="dojo ${classes}">${top?`<div class="pin">${top}</div>`:''}<div class="shelf">${center}</div>${foot?`<div class="rail">${foot}</div>`:''}</div>`;
     if(isDialog(route)){
       showDialog(section,title,page);mountFlames(dialog);mountIcons(dialog);

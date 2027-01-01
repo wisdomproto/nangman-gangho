@@ -46,9 +46,11 @@ export function trimHuntAssets(g,skin,ascents){
   releaseArt(['gate-beasts','armory-fist','armory-blade','chief-a','chief-b','duel-1','duel-2','duel-3']);
   const rival=p.signature==null?null:'rivals-'+Math.floor(p.signature/6);
   const partner=pet&&'party-'+partners[pet.id].key;
+  const returning=g?.growthAt!==undefined&&g.time-g.growthAt<1.16;
   if(!g)releaseArt(['field-army','field-guests','raid-waves']);
   for(const key of Object.keys(atlas)){
-    if(key.startsWith('rare-')&&key!=='rare-'+g?.hunt?.event?.kind&&key!=='rare-'+g?.fieldClock?.wait?.kind||
+    if(key.startsWith('rise-')&&!returning||
+      key.startsWith('rare-')&&key!=='rare-'+g?.hunt?.event?.kind&&key!=='rare-'+g?.fieldClock?.wait?.kind||
       key.startsWith('stance-')||key.startsWith('rivals-')&&key!==rival||
       key.startsWith('party-')&&key!==partner&&(!partner||key!=='party-effects')||
       key.startsWith('trance-')&&key!==tranceSheet(p.path))releaseArt([key]);

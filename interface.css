@@ -266,6 +266,7 @@
 #view .prizeLine>span{min-width:93px}
 @media(prefers-reduced-motion:no-preference){
   #view #panel[data-framed],#view .popupBody{animation:unfoldSeal .19s ease-out}
+  #view .itemVeil.sameDetail .popupBody{animation:none}
   #view .rewardCards>.rewardTile{animation:collectDrop .34s cubic-bezier(.18,.72,.32,1.2) backwards;animation-delay:calc(.055s * var(--order))}
   #view .rewardTile>div:before{content:"";position:absolute;pointer-events:none;z-index:2;right:3px;top:0;width:21px;height:21px;
     clip-path:polygon(50% 0,60% 39%,100% 50%,60% 61%,50% 100%,40% 61%,0 50%,40% 39%);background:#fff9c2;
@@ -281,3 +282,6 @@
   #view .gateStats,#view .rewardTile,.trialRecord{animation:none}
 }
 #view .powerRise{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:18}
+#view.menuOpen.showingGain #battle :is(#chapter,#combo,#xpGain){visibility:hidden}
+#view.menuOpen.tightGain :is(#statusBar,#system){opacity:.1}
+#view .artReveal.artResult small{letter-spacing:0}

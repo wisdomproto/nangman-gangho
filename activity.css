@@ -1110,8 +1110,7 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 .artResult .artGlow .glyph{width:78px;height:78px}
 .artResult.artUpgrade{border-color:#13474a;background:radial-gradient(ellipse at 21% 49%,#137969,transparent 51%),
   linear-gradient(115deg,#124840,#10213b 65%,#104443);box-shadow:inset 0 0 0 2px #85fad6,0 4px 10px #12343166;text-shadow:0 2px #09252b}
-.artUpgrade .artGlow:before{background:repeating-conic-gradient(#53fed477 0deg,transparent 8deg,transparent 21deg)}
-.artUpgrade .artGlow i{background:#b9ffef}
+.artResult .artGlow:before{content:none}
 #view .artUpgrade small{color:#82ffdb}
 #view .artUpgrade>div:last-child>span{font-size:21px;color:#cbebff}
 .artUpgrade b{display:inline-block;color:#ffe474;font-size:24px;font-weight:400}
@@ -1120,11 +1119,10 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
  .artGlow:before{animation:turnRays 20s linear infinite}
  .artGlow .glyph{animation:unseal .62s cubic-bezier(.21,.78,.21,1.2) both}
  .artGlow i{animation:starlight 1.2s var(--delay) ease-out 2 both}
- .artResult .artGlow:before{animation-duration:5s}
  .artResult.artUpgrade{animation:levelRise .26s ease-out both}
  .artUpgrade .artGlow .glyph{animation:levelPop .38s ease-out both}
  .artUpgrade b{animation:levelPop .36s .15s ease-out both}
- .artReveal:after{content:'';pointer-events:none;position:absolute;inset:0;
+ .artReveal:not(.artResult):after{content:'';pointer-events:none;position:absolute;inset:0;
   background:linear-gradient(115deg,transparent 37%,#fff1be88 50%,transparent 62%);animation:scriptShine 1s .25s both}
 }
 @keyframes revealScroll{from{clip-path:inset(0 50%)}to{clip-path:inset(0)}}

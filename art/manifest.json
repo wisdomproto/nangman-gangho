@@ -1045,6 +1045,41 @@
     "bytes": 195170,
     "sha256": "9c702cf17f4dafab0dc1ccbbf98f63d32f653f442748ca3c3055c8f699048057"
   },
+  "rise-burst.webp": {
+    "bytes": 527976,
+    "sha256": "236dbee9b708772dff3575b688c7f848faa9ed23c7eadc569969afb7c660d8c1",
+    "versioned": true
+  },
+  "rise-crests.webp": {
+    "bytes": 277978,
+    "sha256": "ae6203361343b8059edb0a4beeb95a3b922eea486146a52875fdb630f2a7fa3f",
+    "versioned": true
+  },
+  "rise-gather.webp": {
+    "bytes": 450202,
+    "sha256": "c94378539c0fd7c880e0b2980567aefab964f90574c4cda1e9e80e384bdc1958",
+    "versioned": true
+  },
+  "rise-ink.webp": {
+    "bytes": 350000,
+    "sha256": "ced235c24bbac4897322cb3db338886d8742c075d82572c34eb423394e1c3ef6",
+    "versioned": true
+  },
+  "rise-orbit.webp": {
+    "bytes": 681868,
+    "sha256": "212ee13a8e4901b2ebf9bf1ab6fa3070022602e4759d96343460f4fd51a00587",
+    "versioned": true
+  },
+  "rise-pearls.webp": {
+    "bytes": 261350,
+    "sha256": "82546bb78e98b000d22f92160ef6f383cf7fd219cb1a954cf5f30ad2cbe9a973",
+    "versioned": true
+  },
+  "rise-plumes.webp": {
+    "bytes": 239862,
+    "sha256": "fe3ba4fe05ee3dc98c973e3ee663d978d54e2bc55816ea9da8ac7c4e7adb6db9",
+    "versioned": true
+  },
   "rivals-0.webp": {
     "bytes": 990618,
     "sha256": "11ad86b7679b0b3ffa005ced3c2054cafa51a6d29d0f9fd7eca6ac2f5590009f",

@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {gainStep,reading} from './power-rise.js';
+import {gainStep,reading,returnAura} from './power-rise.js';
+import {brush,crest,comet,wings,orbit,eruption} from './rise-art.js';
+import {atlas,releaseArt} from './actors.js';
+import {trimHuntAssets} from './field-memory.js';
 import {weatherLevel} from './atmosphere.js';
 import {acts} from './codex.js';
 import {fresh,stats,train,investGrowth} from './progress.js';
@@ -60,4 +63,51 @@ test('all chapter beds and the growth samples stay under a megabyte together',()
   assert.ok(rise.length>30000);
   assert.ok(beds.reduce((sum,b)=>sum+b.length,rise.length)<1000000);
   assert.equal(new Set(beds.map(b=>b.subarray(3000,3300).toString('hex'))).size,acts.length);
+});
+
+test('growth plays every painted cel, stays within each atlas and releases it after returning',t=>{
+  const sheets={
+    crests:[1536,1024,3],ink:[1536,1024,3],plumes:[1152,768,6],
+    orbit:[1152,864,12],pearls:[960,640,12],gather:[1536,1024,6],burst:[1536,1024,6]
+  };
+  const keys=Object.keys(sheets).map(name=>'rise-'+name),closed=[];
+  t.after(()=>releaseArt(keys));
+  const manifest=JSON.parse(readFileSync(new URL('art/manifest.json',import.meta.url),'utf8'));
+  let bytes=0;
+  for(const key of keys){
+    const [width,height]=sheets[key.slice(5)];
+    bytes+=manifest[key+'.webp'].bytes;
+    atlas[key]={width,height,seen:new Set(),close:()=>closed.push(key)};
+  }
+  assert.ok(bytes<3*1024*1024);
+  const stack=[];
+  const ctx={globalAlpha:1,save(){stack.push(this.globalAlpha)},restore(){this.globalAlpha=stack.pop()},
+    translate(){},scale(){},rotate(){},beginPath(){},rect(){},clip(){},
+    drawImage(pic,x,y,w,h,dx,dy,dw,dh){
+      assert.ok(x>=0&&y>=0&&x+w<=pic.width&&y+h<=pic.height);
+      assert.ok([dx,dy,dw,dh].every(Number.isFinite));
+      assert.ok(this.globalAlpha>=0&&this.globalAlpha<=1);
+      if(this.globalAlpha>0)pic.seen.add(x+':'+y);
+    }};
+  const g={hero:{x:30,y:270},time:10.4,growthAt:10,p:{ride:4}};
+  for(const flag of ['peek','lane','reducedMotion'])returnAura(ctx,{...g,[flag]:true},false);
+  assert.ok(keys.every(k=>!atlas[k].seen.size));
+  for(let rank=0;rank<3;rank++)crest(ctx,rank);
+  for(let i=0;i<=120;i++){
+    const u=i/120;
+    brush(ctx,u*2,540);
+    wings(ctx,20,0,132,u*5);
+    for(const jade of [true,false])comet(ctx,2,2,0,72,jade,u);
+    orbit(ctx,0,0,115,115,11*u);
+    eruption(ctx,0,0,232,241,u);
+  }
+  assert.equal(stack.length,0);
+  assert.equal(ctx.globalAlpha,1);
+  for(const key of keys)assert.equal(atlas[key].seen.size,sheets[key.slice(5)][2],key);
+  trimHuntAssets(g,0,[]);
+  assert.equal(closed.length,0);
+  returnAura(ctx,g,false);returnAura(ctx,g,true);
+  assert.equal(stack.length,0);
+  trimHuntAssets({...g,time:12},0,[]);
+  assert.deepEqual(closed.sort(),keys.sort());
 });

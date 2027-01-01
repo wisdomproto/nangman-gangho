@@ -16,7 +16,7 @@ import {ascents,transcendCost,hasTranscendence,canTranscend,transcend} from './t
 import {motionIcon,mountIcons} from './transcendent-icons.js';
 import {mountFlames,joinAnimation} from './link-flame.js';
 import {requirement,recordExperience,experiencePatch} from './chapter-unlocks.js';
-import {introductory,simpleBook,trainingTarget,detailClaim} from './guidance.js';
+import {introductory,simpleBook,trainingTarget,detailClaim,orderClaimLabel} from './guidance.js';
 import {rivals,signaturesOpen} from './rivals.js';
 import {pairs,activePairs,pairBadge,pairLevel,newPair,unlocked,changePair,maintainPairs,neededSlots} from './links.js';
 import {talismans,wearTalisman,ownsTalisman} from './invasion.js';
@@ -248,7 +248,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     dialog.innerHTML=`<div class="popupBody">${contents}<div class="dialogNotice" role="status" hidden></div></div>
       <button class="popupClose" data-menu="back" aria-label="팝업 닫기">×</button>`;
     if(detailClaim(p,job,section,name)){
-      const receipt=`<button class="go green" id="claimDetail" data-do="claimDetail:${job.n}">${job.unlock?'체험':'지령 '+job.n} 완료 · 보상 받기 ›</button>`;
+      const receipt=`<button class="go green" id="claimDetail" data-do="claimDetail:${job.n}">${orderClaimLabel(p,job)}</button>`;
       const confirm=dialog.querySelector('.rail .barActions > [data-menu="back"]:only-child');
       if(confirm)confirm.outerHTML=receipt;
       else{

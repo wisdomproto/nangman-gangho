@@ -185,6 +185,7 @@
 #guide.pay:after{content:'';position:absolute;right:-8px;top:-12px;width:27px;height:30px;
   background:#fff9bb;clip-path:polygon(50% 0,61% 35%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,39% 37%)}
 .menuOpen #guide,.onRoad #guide{display:none}
+#view:has(> .lessonPrize) :is(#guide,#lessonCue,#xpRoute,#taskHint){visibility:hidden}
 #guideHand{position:absolute;z-index:60;pointer-events:none;box-shadow:0 0 0 220vmax #160d1ca8}
 #guideHand *{pointer-events:none}
 #guideHand.onRequest{box-shadow:0 0 0 220vmax #160d1c60}

@@ -54,6 +54,8 @@ const tourSections={rivals:'book',awakening:'book',temper:'book',promotion:'char
   mount:'gear',mirror:'gear',craft:'gear'};
 export const inlineClaim=(p,job,modal)=>p.showHints&&!job.paid&&job.count>=job.goal&&
   ['character','book','gear'].includes(modal)&&(job.unlock?tourSections[job.unlock]:orderSections[job.event])===modal;
+export const orderClaimLabel=(p,job)=>(job.unlock?'체험':'지령 '+job.n)+' 완료 · '+
+  (introductory(p)?'보상 받고 닫기':'보상 받기 ›');
 
 // Only show a receipt on the result of the current action. Keep the normal
 // close button and all the original actions, including equipping a new art.

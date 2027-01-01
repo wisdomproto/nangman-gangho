@@ -1,4 +1,4 @@
-import {introductory,fieldLesson,simpleBook,inlineClaim,detailClaim,orderSections,nextDungeon} from './guidance.js';
+import {introductory,fieldLesson,simpleBook,inlineClaim,detailClaim,orderClaimLabel,orderSections,nextDungeon} from './guidance.js';
 import {tranceAllowed,tranceSpan,tranceStyles,unleash} from './trance.js';
 import {tranceBadge,tranceSheet} from './trance-art.js';
 import {appearance,aspectArt,wearLook} from './attire.js';
@@ -329,7 +329,7 @@ function teachField(job,canLevel){
   const done=inlineClaim(p,job,modal)&&['char','library','armory','friend','mount'].includes(panel.dataset.page);
   setHidden(receipt,!done);
   if(done){
-    write(receipt,(job.unlock?'체험':'지령 '+job.n)+' 완료 · 보상 받기 ›');
+    write(receipt,orderClaimLabel(p,job));
     if(receipt.dataset.order!==String(job.n))receipt.dataset.order=String(job.n);
   }
   const cue=$('lessonCue');
@@ -1952,8 +1952,8 @@ function claimMenuOrder(n,detail=false){
   if(detail?!detailClaim(p,job,modal,dialog?.dataset.detail):!!dialog)return;
   events.claimMain(present=>{
     const next=mainJob(p);
-    if(orderSections[next.event]===modal&&next.count<next.goal){
-      // A new action on the same screen has no field tap to start its hint.
+    // Finish the opening lesson on the field, even if both orders use the same menu.
+    if(!introductory(p)&&orderSections[next.event]===modal&&next.count<next.goal){
       onboarding.request(next);
       openOrderMenu(next);
     }

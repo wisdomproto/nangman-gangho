@@ -1,4 +1,4 @@
-import {orderSections as section,inlineClaim,detailClaim,showDungeon,trainingTarget} from './guidance.js';
+import {orderSections as section,introductory,inlineClaim,detailClaim,showDungeon,trainingTarget} from './guidance.js';
 import {optionFee,optionGrade} from './option-rules.js';
 import {village} from './village.js';
 import {archiveRun,awardManual,campaignGate,trainingCost,resetPeriods,mainJob,firstMission,drawCost,listJobs,claimable,claimCount,claim,claimGuidedOrder,claimAll,offers,available,rewardTicket,trials,dungeon,complete,dailyKeys,readyXPQuest} from './economy.js';
@@ -105,7 +105,7 @@ export function orderButton(j){
     <span>지령 ${j.n} 완료</span><span class="gatePay">${prize(j)}</span>
     <strong>${next} ›</strong></button>`;
 }
-function showPayout(view,reward,all,order){
+function showPayout(view,reward,all,order,lesson){
   const old=view.querySelector('.questPrize');
   const total={count:all?reward.count:1+(reward.alsoClaimed?.length||0),gold:reward.gold||0,xp:reward.xp||0,stones:reward.stones||0};
   if(old){
@@ -115,12 +115,13 @@ function showPayout(view,reward,all,order){
   const layer=document.createElement('div');
   layer.total=total;layer.start=performance.now();
   layer.className='questPrize';layer.setAttribute('role','status');
+  if(lesson)layer.classList.add('lessonPrize');
   const items=[['gold','금화',total.gold,'#currency .g13'],['xp','경험치',total.xp,'#profile .xp'],
     ['crystal','소환석',total.stones,'#currency .crystal']].filter(([,,value])=>value);
   const title=reward.seal?'강호패 +1 · 임무 보상':reward.alsoClaimed?'지령 '+total.count+'건 완료':
-    total.count>1?'보상 '+fmt(total.count)+'건 획득':order?'지령 보상':'임무 보상';
+    total.count>1?'보상 '+fmt(total.count)+'건 획득':lesson?'지령 '+reward.n+' 완료':order?'지령 보상':'임무 보상';
   const included=reward.alsoClaimed?`<div class="prizeNote">${reward.alsoClaimed.join(' · ')} 포함</div>`:'';
-  layer.innerHTML=`<div class="prizeRibbon"><strong>${title}</strong><div class="prizeLine">${items.map(([kind,label,qty],i)=>
+  layer.innerHTML=`<div class="prizeRibbon"><strong>${title}</strong>${lesson?'<div class="prizeNote">'+reward.name+'</div>':''}<div class="prizeLine">${items.map(([kind,label,qty],i)=>
     `<span style="--delay:${i*65}ms">${icon(kind)}<small>${label}</small><b>+${fmt(qty)}</b></span>`).join('')}</div>${included}</div>`;
   view.append(layer);
   setTimeout(()=>layer.remove(),1950);
@@ -488,7 +489,7 @@ function activities({p,show,save,refresh,launch,sound,say,view,adAudio}){
     Object.assign(p,next);
     refresh();
     if(!field)redraw();
-    const present=()=>{sound('quest');showPayout(view,receipt,all,field)};
+    const present=()=>{sound('quest');showPayout(view,receipt,all,field,field&&introductory(p)&&!receipt.unlock)};
     if(onClaim)onClaim(present);else present();
     return true;
   }
@@ -928,7 +929,8 @@ export function guideCopy(p,job,key){
         gate+' 돌파 시 한도 Lv.'+level+' · '+remaining+'관문 남음'];
     }
     case 'claimDetail':
-    case 'settle':return [job.name+' 완료!',(job.gold?'금화 '+fmt(job.gold)+'냥과 ':'')+'소환석 '+fmt(job.stones)+'개를 받아요.'];
+    case 'settle':return [job.name+' 완료!',(job.gold?'금화 '+fmt(job.gold)+'냥과 ':'')+'소환석 '+fmt(job.stones)+'개를 '+
+      (introductory(p)?'받고\n전장으로 돌아가요.':'받아요.')];
     case 'guide':
       return event==='kill'
         ? ['첫 지령 완료!', '여기서 금화와 소환석을 받으면\n다음 지령이 열려요.']
@@ -978,6 +980,7 @@ export function guideCopy(p,job,key){
     case 'pairConfirm':return [pairs[i].name+' 조합 완성','두 칸이 하나의 버튼으로 합쳐져요.\n두 무공을 강화할수록 더 강해져요.'];
     case 'autoDraw':return ['자동 소환','장비마다 소환석 '+fmt(drawCost)+'개를 써요.\n전장에서 소환 중지를 눌러 멈춰요.'];
     case 'character':
+      if(job.tutorial&&event==='attack')return ['지령 '+job.n+' · 공격력 수련','캐릭터를 열고 금화로\n공격력을 한 번 올려 봐요.'];
       if(event==='level')return ['레벨을 올릴 시간이에요','적을 잡으면 경험치가 바로 쌓여요.\n캐릭터에서 직접 레벨을 올려요.'];
       if(event==='points')return ['캐릭터 → 성장','아래 캐릭터를 눌러요.\n성장 탭에서 포인트를 써요.'];
       if(event==='career')return ['캐릭터 → 전직','전직 탭에서 사부에게 도전해요.'];

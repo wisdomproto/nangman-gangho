@@ -26,42 +26,40 @@ function until(g,predicate){
   }
   assert.fail(`Condition missed at ${g.time}s (${g.state}, ${g.reason})`);
 }
-test('6-10 retunes the boss in rounds one and two and the three invasion captains in round two',()=>{
-  for(const [round,boss] of [[1,2380000],[2,156000000]]){
-    const base=chapterStats(59,round);
-    assert.equal(base.boss,round===1?2860000:176000000);
-    const g=new Battle({...fresh(),step:59,round},undefined,undefined,true);
-    assert.deepEqual(g.lane.stats,{...base,boss,...(round===2?{captain:17600000}:{})});
-    assert.equal(g.lane.span,30);
-    assert.equal(g.lane.groups.length,4);
-    for(let i=0;i<3;i++){
-      assert.ok(!g.boss);
-      const captains=g.mobs.filter(e=>e.eliteKind!=null);
-      assert.equal(captains.length,round===2?1:0);
-      for(const captain of captains)assert.equal(captain.max,captain.eliteKind===0?21120000:17600000);
-      g.mobs.length=0;
-      assert.equal(laneClear(g),false);
+for(const [step,field,first,invasion,boss,captain] of [
+  [49,1280000,1280000,142000000,130000000,14500000],
+  [59,2860000,2380000,176000000,156000000,17600000],
+  [69,7080000,6230400,202000000,192000000,26000000]
+]){
+  test(`${Math.ceil(step/10)}-10 keeps four waves on one clock with gate-only captain and chief HP`,()=>{
+    for(const round of [1,2]){
+      const base=chapterStats(step,round);
+      assert.equal(base.boss,round===1?field:invasion);
+      const expected=round===1?{...base,boss:first}:{...base,boss,captain};
+      const g=new Battle({...fresh(),step,round},undefined,undefined,true);
+      assert.deepEqual(g.lane.stats,expected);
+      assert.equal(g.lane.span,30);
+      assert.equal(g.lane.groups.length,4);
+      for(let i=0;i<3;i++){
+        assert.ok(!g.boss);
+        const captains=g.mobs.filter(e=>e.eliteKind!=null);
+        assert.equal(captains.length,round===2?1:0);
+        for(const e of captains)assert.equal(e.max,Math.ceil(captain*(e.eliteKind===0?1.2:1)));
+        g.mobs.length=0;
+        assert.equal(laneClear(g),false);
+      }
+      assert.equal(g.boss.max,expected.boss);
+      assert.equal(g.boss.hp,g.boss.max);
+      assert.ok(challengeStats(step-10,round).boss<g.boss.max&&g.boss.max<challengeStats(step+10,round).boss);
+      for(const other of [step-5,step-1,step+1])assert.deepEqual(challengeStats(other,round),chapterStats(other,round));
     }
-    assert.equal(g.boss.max,boss);
-    assert.ok(challengeStats(49,round).boss<boss&&boss<challengeStats(69,round).boss);
-    for(const step of [54,58,60])assert.deepEqual(challengeStats(step,round),chapterStats(step,round));
-  }
-  assert.deepEqual(challengeStats(59,3),chapterStats(59,3));
-});
-test('7-10 has separate campaign and invasion curves with four waves and a 30-second limit',()=>{
-  for(const [round,expected] of [[1,6230400],[2,202000000]]){
-    const g=new Battle({...fresh(),step:69,round},undefined,undefined,true);
-    assert.equal(g.lane.span,30);
-    assert.equal(g.lane.groups.length,4);
-    assert.equal(g.lane.stats.common,round===1?34000:160950);
-    assert.equal(g.lane.stats.attack,round===1?45:326.7);
-    for(let i=0;i<3;i++){
-      assert.ok(!g.boss);
-      g.mobs.length=0;
-      assert.equal(laneClear(g),false);
-    }
-    assert.equal(g.boss.max,expected);
-    assert.equal(g.boss.hp,g.boss.max);
+    assert.deepEqual(challengeStats(step,3),chapterStats(step,3));
+  });
+}
+test('7-10 keeps its ordinary enemies and attack values on both curves',()=>{
+  for(const [round,common,attack] of [[1,34000,45],[2,160950,326.7]]){
+    assert.equal(challengeStats(69,round).common,common);
+    assert.equal(challengeStats(69,round).attack,attack);
   }
   assert.equal(challengeStats(64).boss,4220000);
   assert.equal(challengeStats(79).boss,12000000);

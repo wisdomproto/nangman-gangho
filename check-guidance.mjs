@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {fresh,restore,save,resetProgress,levelUp,levelXP,train,menuAlerts,characterAlerts,investGrowth,
   learn,requirements,manualAlert,forgeAlerts,forgeFee,enhance} from './progress.js';
 import {mainJob,record,claim,claimAll} from './economy.js';
-import {fieldLesson,inlineClaim,introductory,simpleBook,showDungeon,trainingTarget} from './guidance.js';
-import {firstStep,activities} from './activities.js';
+import {fieldLesson,inlineClaim,introductory,simpleBook,showDungeon,trainingTarget,orderClaimLabel} from './guidance.js';
+import {firstStep,activities,guideCopy} from './activities.js';
 import {village} from './village.js';
 import {accessible,queueUnlock,chapterOrder,requirement} from './chapter-unlocks.js';
 import {changeJourney} from './journey.js';
@@ -75,8 +75,13 @@ test('level, train, then challenge, with one receipt in the right menu per order
   assert.equal(field(p).gift,true);
   assert.ok(levelUp(p));
   assert.equal(firstStep(p,mainJob(p),'character'),'#settle');
+  assert.equal(orderClaimLabel(p,mainJob(p)),'지령 2 완료 · 보상 받고 닫기');
+  assert.match(guideCopy(p,mainJob(p),'settle')[1],/전장으로 돌아가요/);
+  assert.equal(orderClaimLabel({...p,step:10},mainJob(p)),'지령 2 완료 · 보상 받기 ›');
   assert.equal(inlineClaim(p,mainJob(p),'gear'),false);
   assert.ok(claim(p,'main',0));
+  assert.equal(firstStep(p,mainJob(p)),'#nav [data-pane="character"]');
+  assert.equal(guideCopy(p,mainJob(p),'character')[0],'지령 3 · 공격력 수련');
   assert.equal(trainingTarget(mainJob(p)),0);
   assert.equal(inlineClaim(p,mainJob(p),'character'),false);
   assert.equal(claim(p,'main',0),false);

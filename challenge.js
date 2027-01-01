@@ -48,6 +48,12 @@ export function chapterStats(step,round=1){
   const blend=i=>prev[i]+(current[i]-prev[i])*stage/10;
   return {common:blend(0),boss:current[stage===5?1:2],guard:guards[step+1]||0,attack:blend(3)};
 }
+// Three captains and the chief share one 30-second clock on each invasion gate.
+const invasionGates={
+  50:{captain:14500000,boss:130000000},
+  60:{captain:17600000,boss:156000000},
+  70:{captain:26000000,boss:192000000}
+};
 export function challengeStats(step,round=1){
   const stats=chapterStats(step,round),gate=step+1;
   // Gate-only tuning leaves the field, duels and curse curve intact.
@@ -60,10 +66,8 @@ export function challengeStats(step,round=1){
       case 60:stats.boss=2380000;break;
       case 70:stats.boss*=.88;break;
     }
-  }else if(round===2&&gate===60){
-    // All three captains share the 30-second clock with the river chief.
-    stats.captain=17600000;
-    stats.boss=156000000;
+  }else if(round===2&&invasionGates[gate]){
+    Object.assign(stats,invasionGates[gate]);
   }
   return stats;
 }

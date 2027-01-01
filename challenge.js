@@ -228,7 +228,10 @@ function resolve(g){
     }else if(z.duel){
       const final=z.duel.last===z.impact;
       if(!g.reducedMotion)g.shake=Math.max(g.shake,final?(z.duel.grand?8:4):2);
-      g.sound('impact',z.duel.art.cue,z.focus-z.boss.x);
+      if(z.duel.sounded!==z.impact){
+        z.duel.sounded=z.impact;
+        g.sound('impact',z.duel.art.cue,z.focus-z.boss.x);
+      }
     }else{
       g.shake=Math.max(g.shake,z.id===4?9:4);g.sound(z.id===0?'cut':'boom');
     }

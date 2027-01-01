@@ -52,7 +52,8 @@ import {drawFoe,drawFallen,drawPatrol,foeSheet} from './foes.js';
 import {raidContact,raidStrike,vaultWind} from './raid-effects.js';
 import {foeArt} from './keepers.js';
 import {foeWindup,foeStrike,keeperStrike,heroVisibility} from './foe-effects.js';
-import {masterBody,masterPose,duelStrike,duelContact,windMaster,chiefSheets} from './duel-art.js';
+import {masterBody,masterPose,duelStrike,duelContact,windMaster,chiefSheets,chiefSprite} from './duel-art.js';
+import {chiefView,drawFury} from './fury-art.js';
 import {arenaView,court,treasure,arenaFlare,arenaMotes,timingBand} from './arena-art.js';
 import {recoilPose,strikeAge} from './reactions.js';
 import {refract,prepareRefraction} from './shockwave.js';
@@ -1814,7 +1815,7 @@ function signature(c,z,t,reduced){
 }
 export function viewRect(g,w,h){
   const view=tranceView(g,baseView(g,w,h));
-  if(!g.debutZoom||g.peek||g.reducedMotion||g.lane?.defeat||g.lane?.finishing||g.lane?.parry)return view;
+  if(!g.debutZoom||g.peek||g.reducedMotion||g.lane?.defeat||g.lane?.finishing||g.lane?.parry||g.lane?.fury)return view;
   // Crop towards the hero inside the original rectangle. Pointer hit testing
   // uses the same camera even during the brief push in.
   const {x,y,vw,vh}=view,k=g.debutZoom;
@@ -1838,7 +1839,7 @@ function baseView(g,w,h){
     const y=g.lane.midY-vh*(portrait?(gate?.505:.477):.56)+shake*Math.cos(t*148);
     const rect={x,y,vw,vh};
     if(g.lane.defeat)return defeatView(g,rect);
-    return g.lane.finishing?finishView(g.lane.finishing,rect):rect;
+    return g.lane.finishing?finishView(g.lane.finishing,rect):chiefView(g,rect);
   }
   const reach=(1+(g.hunt?.extra||0)/160)*raidScale(g);
   const zoom=Math.max(w/W,h/H,Math.min(w/530,h/615)/reach);
@@ -1949,6 +1950,11 @@ export function paint(canvas,map,g,w,h,view=null){
   if(g.lane?.finishing){
     c.imageSmoothingQuality='medium';
     drawFinish(c,g,{x,y,vw,vh},foe,decal,lettering);
+    return;
+  }
+  if(g.lane?.fury){
+    c.imageSmoothingQuality='high';
+    drawFury(c,g,{x,y,vw,vh},hero,chiefSprite);
     return;
   }
   const trance=g.state==='fight'&&g.trance?.active;

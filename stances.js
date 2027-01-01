@@ -235,8 +235,21 @@ export function regionalStance(e,t,atlas){
 // Low recovery poses in each boss's own atlas. The last frame is not
 // always grounded (several keepers finish their last move in midair).
 const lowChief=[11,8,11,8,17,14,23,23,23,23],lowKeeper=[0,2,5,5,2,2,4,2,5,2];
+// Four columns and two rows. Each body is anchored on the same foot line
+// rather than scaled to its bounding box (a crouch really gets shorter).
+const furyHeights=[250,260,266,265,281,279,284,279,266,275];
+export function furyCell(c,atlas,map,frame,dir,size){
+  const pic=atlas['fury-'+(map+1)];
+  if(!pic)return false;
+  const w=pic.width/4,h=pic.height/2,s=size*(map<5?1.11:1.23)/furyHeights[map];
+  c.save();c.scale(s*dir,s);
+  c.drawImage(pic,frame%4*w,(frame>>2)*h,w,h,-w*.5,-h+11,w,h);
+  c.restore();
+  return true;
+}
 export function chiefCell(c,atlas,e,n,dir){
   const i=e.chief.map,sheet=chiefStance(i);
+  if(e.fury&&furyCell(c,atlas,i,n===lowChief[i]?3:7,dir,e.size))return true;
   if(!atlas[sheet])return false;
   drawStance(c,atlas,{sheet,height:chiefSize[i],row:Math.floor(n/6),frame:n%6},e.size,dir);
   return true;

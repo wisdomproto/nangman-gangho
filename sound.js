@@ -34,6 +34,7 @@ export function preloadCues(){
 }
 // Keep the score on the music bus so a new phase never cuts off a skill sound.
 const tracks={
+  fury:{file:'fury',level:1.05},
   field:{file:'bamboo',level:1},pass:{file:'pass',level:1},boss:{file:'summit',level:1.14},trance:{file:'trance',level:1.14}
 };
 let theme='field',change=0,currentBurst,finishedBurst;
@@ -144,17 +145,17 @@ function playScore(){
   const revision=++change;
   audio.resume().catch(()=>{});
   atmosphere();
-  if(!withMusic){fadeOut(.12);return}
+  if(!withMusic||theme==='hush'){fadeOut(.12);return}
   if(music?.id===theme)return;
   const id=theme;
   loadScore(id).then(buffer=>{
     if(!buffer||revision!==change||document.hidden||!withMusic||!enabled)return;
     const track=tracks[id],node=audio.createBufferSource(),gain=audio.createGain();
-    const t=audio.currentTime,offset=id==='boss'||id==='trance'?0:track.offset||0;
+    const t=audio.currentTime,offset=id==='boss'||id==='fury'||id==='trance'?0:track.offset||0;
     fadeOut(.48);
     node.loop=id!=='trance';node.buffer=buffer;node.connect(gain).connect(bed);
     gain.gain.setValueAtTime(0,t);
-    gain.gain.linearRampToValueAtTime(track.level,t+(id==='boss'?.08:.25));
+    gain.gain.linearRampToValueAtTime(track.level,t+(id==='fury'?.025:id==='boss'?.08:.25));
     node.onended=()=>{
       node.disconnect();gain.disconnect();
       // A boss input window can freeze combat time beyond the one-shot cue.
@@ -169,7 +170,10 @@ export function scoreFor(g){
     Date.now()>=(tracks.trance.retryAt||0))loadScore('trance');
   currentBurst=g?.state==='fight'?g.trance?.active:null;
   if(!currentBurst)finishedBurst=null;
-  const next=currentBurst&&currentBurst!==finishedBurst?'trance':!g?.lane?'field':g.boss?'boss':'pass';
+  const cut=g?.lane?.fury;
+  const next=cut?(cut.struck?'fury':'hush'):currentBurst&&currentBurst!==finishedBurst?'trance':
+    !g?.lane?'field':g.boss?.fury?'fury':g.boss?'boss':'pass';
+  if(g?.boss?.chief&&(!g.trial||g.relay)&&enabled&&withMusic&&audio&&!tracks.fury.buffer)loadScore('fury');
   const map=g?.info&&!g.trial&&!g.preview?g.info.map:-1;
   if(next===theme&&region===map)return;
   region=map;

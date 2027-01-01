@@ -7,13 +7,15 @@
 <link rel="icon" href="/murim/art/dragon-icon.webp">
 <style>
 @font-face{font-family:Jua;src:url('/murim/Jua-Regular.ttf') format('truetype');font-display:swap}
+@font-face{font-family:Brush;src:url('/murim/Brush.ttf') format('truetype');font-display:swap}
 *{box-sizing:border-box}
 body{margin:0;color:#fff2d6;background:radial-gradient(ellipse at 55% 0,#47283c 0,#211b2d 50%,#13131d);font:17px/1.25 Jua,sans-serif;min-height:100svh}
 main{max-width:810px;margin:auto;padding:15px clamp(10px,2.5vw,22px)}
 header,.row,.controls,.scrub{display:flex;align-items:center;gap:8px;justify-content:space-between}
 header{margin-bottom:14px}
 #other{margin-right:auto;background:#543348;color:#ffdcad;border-radius:12px;padding:6px 9px;border:1px solid #815359}
-.chief #teacher{grid-template-columns:repeat(2,1fr)}
+.chief #teacher{grid-template-columns:repeat(3,1fr)}
+.chief #teacher button{min-width:0;font-size:clamp(14px,3.8vw,18px);padding-inline:2px}
 .chief #tiers{grid-template-columns:repeat(10,1fr)}
 .chief #tiers button{padding:2px 0 4px;background:linear-gradient(#5b3a50,#24192b);font-size:14px}
 .chief #tiers button[aria-pressed=true]{border-color:#ffcf71;box-shadow:inset 0 0 0 1px #ffdd7e;background:linear-gradient(#fff1b5,#f5ac54)}
@@ -42,6 +44,7 @@ input{flex:1;min-width:0;accent-color:#ffc778;cursor:pointer;margin:0;height:35p
 .row{margin:18px 0 9px}
 #stats{font-size:15px;color:#ffd7b5;text-align:right}
 #arts{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+#arts.fury{grid-template-columns:repeat(2,1fr)}
 #arts button{font-size:16px;min-height:43px;padding:0 4px;white-space:nowrap}
 p{font:14px/1.5 system-ui;color:#d3bcd1;margin-top:12px;word-break:keep-all}
 @media(min-width:601px) and (max-height:880px){
@@ -70,7 +73,7 @@ p{font:14px/1.5 system-ui;color:#d3bcd1;margin-top:12px;word-break:keep-all}
 </head>
 <body>
 <main>
-<header><h1 id="heading">사부의 비전</h1><a id="other" href="?boss=10&amp;phase=2">관문 두목 ›</a><a href="/murim/?portrait=1">게임으로 ›</a></header>
+<header><h1 id="heading">사부의 비전</h1><a id="other" href="?boss=10&amp;phase=3">관문 두목 ›</a><a href="/murim/?portrait=1">게임으로 ›</a></header>
 <nav aria-label="대련 사부" id="teacher"></nav>
 <div id="tiers" role="group" aria-label="시험 단계"></div>
 <div class="stage">
@@ -84,7 +87,8 @@ p{font:14px/1.5 system-ui;color:#d3bcd1;margin-top:12px;word-break:keep-all}
 <p>시간 막대를 움직여 자세를 살펴보세요. 타격점을 누르면 다음 공격 판정 순간에 멈춰요. 시연은 게임 진행 기록에 영향을 주지 않아요.</p>
 </main>
 <script type="module">
-import {loadArt} from '../../actors.js';
+import {loadArt,releaseArt} from '../../actors.js';
+import {furySheets,furyMoves,enterFury,advanceFury} from '../../fury.js';
 import {encounterHD} from '../../hd-effects.js';
 import {impactArt} from '../../impact-art.js';
 import {paint,prepareSpirits} from '../../render.js';
@@ -97,15 +101,15 @@ import {chiefStance,masterStance} from '../../stances.js';
 import {acts} from '../../codex.js';
 import {chapterBoss} from '../../chiefs.js';
 import {laneClear} from '../../challenge.js';
-import {sound,switchAudio,silenceArts} from '../../sound.js';
+import {sound,switchAudio,silenceArts,scoreFor} from '../../sound.js';
 const $=id=>document.getElementById(id),canvas=$('scene'),range=$('scrub');
 const qs=new URLSearchParams(location.search);
 const choice=(key,max,fallback)=>{const v=Number(qs.get(key));return Number.isInteger(v)&&v>=1&&v<=max?v:fallback};
 const boss=choice('boss',10,0);
 let path=choice('path',3,1),rank=boss||choice('rank',exams.length,9),selected,arts;
-let phase=choice('phase',2,1);
+let phase=choice('phase',3,1),cut=0,loading=0;
 let motion=qs.get('motion')==='1';
-let game,cast,playing=true,ready=false,audio=false,speed=motion?.25:1,prev=0;
+let game,cast,playing=true,ready=false,audio=false,speed=motion||qs.get('slow')==='1'?.25:1,prev=0;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const profile=fresh();
 profile.auto=false;profile.level=200;profile.damageNumbers=true;
@@ -118,22 +122,30 @@ function buttons(id,n,content,choose){
 function buttonsOn(id,idx){[...$(id).children].forEach((el,i)=>press(el,i===idx))}
 function launch(mute=false){
   if(!ready)return;
+  cut=0;
   const g=game;
   g.sound=mute?()=>{}:sound;
   g.time=0;g.begin(true,true,g.trial,.01);g.lane.entry=0;g.cooldown=Infinity;
   encounterHD(g.trial,g);
   if(boss){
     g.mobs=[];g.lane.group=g.lane.groups.length-2;
-    laneClear(g);g.second=phase===2;
-    if(g.second)g.boss.hp=Math.round(g.boss.max*.45);
+    laneClear(g);g.second=phase>=2;
+    if(g.second)g.boss.hp=Math.round(g.boss.max*(phase===3?.3:.45));
   }
   Object.assign(g.hero,{x:358,guard:0,hp:50000,angle:0});
   g.status.max=50000;g.status.resist=1;
   Object.assign(g.boss,{x:548,next:Infinity,speed:0,angle:Math.PI});
   g.boss.camp.awake=true;
+  if(boss&&phase===3){
+    g.lane.sighted=-2;
+    enterFury(g,true);cut=g.lane.fury.span;
+  }
+  const cue=g.sound;
+  if(cut)g.sound=()=>{};
   cast=castDuel(g,g.boss,arts[selected]);
+  g.sound=cue;
   g.boss.next=Infinity;
-  range.max=cast.last+1.1;
+  range.max=cut+cast.last+1.1;
 }
 function closeUp(g){
   const e=g.boss,m=e.cast?masterPose(e.cast,g.time):null;
@@ -149,21 +161,38 @@ function closeUp(g){
   c.translate(0,-air);
   masterBody(c,e,Math.cos(e.angle)<0?-1:1,m);c.restore();
 }
+function clock(){return game.lane.fury?.age??(cut+game.time)}
 function show(){
   const g=game;
+  if(audio&&boss)scoreFor(g);
   const w=560,h=w*canvas.height/canvas.width;
   const shake=reduced?0:g.shake*.57;
   const view={x:455-w/2+Math.sin(g.time*174)*shake,y:1000-h*.68+Math.cos(g.time*151)*shake,vw:w,vh:h};
   g.boss.moving=false;
-  if(motion)closeUp(g);
-  else paint(canvas,null,g,canvas.width,canvas.height,view);
-  range.value=g.time;$('time').textContent=g.time.toFixed(2)+'초';
+  if(motion&&!g.lane.fury)closeUp(g);
+  else paint(canvas,null,g,canvas.width,canvas.height,cut?null:view);
+  range.value=clock();$('time').textContent=clock().toFixed(2)+'초';
   const n=cast.beats.filter(b=>g.time>=b).length;
+  $('badge').hidden=!!g.lane.fury;
   $('badge').textContent=(boss?rank+'-10  '+g.name:rank+'단계')+' · '+(n===0?'준비':g.time>cast.last+.25?'마무리':n+'차 판정');
 }
-function toggle(v){playing=v;prev=0;$('pause').textContent=v?'멈춤':'재생'}
+function setAudio(){
+  if(audio&&boss&&game)scoreFor(game);
+  switchAudio({sound:audio,effects:true,music:!!boss&&playing});
+}
+function toggle(v){
+  playing=v;prev=0;$('pause').textContent=v?'멈춤':'재생';
+  if(audio&&boss)setAudio();
+}
 function playTo(t){
   const g=game;
+  if(g.lane.fury){
+    advanceFury(g,Math.min(t,cut)-g.lane.fury.age);
+    if(!g.lane.fury)g.sound('windup',cast.art.cue,cast.impact);
+  }
+  // Subtracting the intro can round a scrub to just before the hit.
+  t-=cut;
+  t=cast.beats.find(beat=>Math.abs(beat-t)<1e-8)??t;
   while(g.time+1/120<t-1e-8)g.tick(1/120);
   if(g.time<t)g.tick(t-g.time);
 }
@@ -172,29 +201,44 @@ function seek(t){
   toggle(false);silenceArts();launch(true);playTo(t);game.sound=sound;show();
 }
 function choose(i){
+  if(!ready)return;
   selected=i;buttonsOn('arts',i);silenceArts();launch();
   $('title').textContent=cast.art.name;
   const who=boss?game.name:schools[path].mentor;
-  $('stats').textContent=who+' · '+cast.beats.length+'회 판정 · 첫 판정 '+cast.impact.toFixed(2)+'초';
+  $('stats').textContent=who+' · '+cast.beats.length+'회 판정 · 첫 판정 '+(cast.impact+cut).toFixed(2)+'초';
   const params=boss?'?boss='+rank+'&phase='+phase:'?path='+path+'&rank='+rank;
-  history.replaceState(null,'',params+'&move='+(selected+1)+(motion?'&motion=1':''));
+  history.replaceState(null,'',params+'&move='+(selected+1)+(motion?'&motion=1':'')+(speed===.25?'&slow=1':''));
   show();toggle(true);
 }
-function selectTier(initial=false){
+async function selectTier(initial=false){
+  const id=++loading;
   buttonsOn('teacher',(boss?phase:path)-1);buttonsOn('tiers',rank-1);
+  if(boss){
+    toggle(false);ready=false;$('notice').hidden=false;$('notice').textContent='두목 준비 중…';
+    const map=rank-1;
+    if(phase===3){
+      try{await loadArt(furySheets(map))}
+      catch{if(id===loading)$('notice').textContent='다시 불러오려면 두목을 누르세요';return}
+      if(id!==loading){if(map!==rank-1||phase!==3)releaseArt(furySheets(map));return}
+    }
+    for(let i=0;i<10;i++)if(i!==map||phase!==3)releaseArt(furySheets(i));
+  }
+  $('notice').hidden=true;ready=true;
   profile.step=boss?rank*10-1:exams[rank-1][1];
   profile.career.rank=boss?0:rank-1;
   const run=boss?null:prepareExam(profile,path);
   game=new Battle(profile);game.preview=true;game.reducedMotion=reduced;game.trial=run;
   const book=run??chapterBoss(rank-1);
-  arts=phase===2&&boss?book.awakened:book.arts;
+  arts=boss&&phase===3?furyMoves(rank-1):phase===2&&boss?book.awakened:book.arts;
+  $('arts').classList.toggle('fury',boss&&phase===3);
   buttons('arts',arts.length,i=>arts[i].name,choose);
-  choose((initial?choice('move',arts.length,arts.length):arts.length)-1);
+  const first=phase===3?1:arts.length;
+  choose((initial?choice('move',arts.length,first):first)-1);
 }
 function loop(now){
   const dt=Math.min(.05,Math.max(0,(now-(prev||now))*.001));prev=now;
-  if(playing&&!document.hidden){
-    if(game.time>=Number(range.max))launch();else playTo(game.time+dt*speed);
+  if(playing&&ready&&!document.hidden){
+    if(clock()>=Number(range.max))launch();else playTo(clock()+dt*speed);
     show();
   }
   requestAnimationFrame(loop);
@@ -214,9 +258,9 @@ $('motion').onclick=()=>{
 updateMode();
 $('pause').onclick=()=>toggle(!playing);
 $('restart').onclick=()=>{if(ready)choose(selected)};
-$('hit').onclick=()=>{if(ready)seek(cast.beats.find(t=>t>game.time+.002)??cast.beats[0])};
+$('hit').onclick=()=>{if(ready)seek(cut+(cast.beats.find(t=>t>game.time+.002)??cast.beats[0]))};
 $('speed').onclick=()=>{speed=speed===1?.5:speed===.5?.25:1;$('speed').textContent=speed+'배속'};
-$('audio').onclick=()=>{audio=!audio;switchAudio({sound:audio,effects:true,music:false});press($('audio'),audio);$('audio').textContent=audio?'소리 켬':'소리 끔'};
+$('audio').onclick=()=>{audio=!audio;setAudio();press($('audio'),audio);$('audio').textContent=audio?'소리 켬':'소리 끔'};
 range.oninput=()=>seek(Number(range.value));
 try{
   if(boss){
@@ -230,7 +274,7 @@ try{
     'forces','ultimates','impacts','qi','fissure','glacier','thunder','gate-beasts','twin-spirits','wingbeats'],
     (n,total)=>$('notice').textContent='무공 준비 중　'+Math.round(n*100/total)+'%');
   prepareSpirits();
-  if(boss)buttons('teacher',2,i=>i?'격노 · 체력 54% 이하':'전반',i=>{phase=i+1;selectTier()});
+  if(boss)buttons('teacher',3,i=>['1페이즈','격노 · 54%','2페이즈 · 폭주'][i],i=>{phase=i+1;selectTier()});
   else buttons('teacher',3,i=>'<i style="--pos:0 '+(schools[i+1].portrait/3*100)+'%"></i><span>'+schools[i+1].mentor+'<small>'+schools[i+1].weapon+'</small></span>',i=>{path=i+1;selectTier()});
   buttons('tiers',boss?acts.length:exams.length,i=>boss
     ?'<canvas aria-hidden="true" width="136" height="116"></canvas>'+(i+1)+'-10'
@@ -242,7 +286,7 @@ try{
       chiefPortrait(b.querySelector('canvas'),i);
     }
   });
-  ready=true;selectTier(true);$('notice').hidden=true;$('badge').hidden=false;requestAnimationFrame(loop);
+  await selectTier(true);requestAnimationFrame(loop);
 }catch(err){$('notice').textContent='시연을 불러오지 못했어요. 새로고침해 주세요.';console.error(err)}
 </script>
 </body></html>

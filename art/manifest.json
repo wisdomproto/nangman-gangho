@@ -403,6 +403,56 @@
     "sha256": "cfd9a9fd81170d233c172032844d9459c6400df94bb0e4abf27c9e432ade0a2d",
     "versioned": true
   },
+  "fury-1.webp": {
+    "bytes": 364208,
+    "sha256": "743c4065e63f75b68e162e2e5f4cb37f1050d8525f6b2c3ef438c624fa28ac8c",
+    "versioned": true
+  },
+  "fury-10.webp": {
+    "bytes": 423754,
+    "sha256": "7f16e8414d661f3c7954dfbac42603216c0a505821e018c254de2bc920f86d13",
+    "versioned": true
+  },
+  "fury-2.webp": {
+    "bytes": 402396,
+    "sha256": "7c2a4b282b43226fefd56b9335192c35b95895032508008c6749ac5e0a469991",
+    "versioned": true
+  },
+  "fury-3.webp": {
+    "bytes": 359340,
+    "sha256": "349dea5266d165a6215cfd0f3cdcda17be8b6047aab7ccecb0ad95e3a62e61ca",
+    "versioned": true
+  },
+  "fury-4.webp": {
+    "bytes": 386204,
+    "sha256": "a20c6489509f2125e61601f5ec9310b6f86c2d995966d4d15d3b7b03e5b0c44b",
+    "versioned": true
+  },
+  "fury-5.webp": {
+    "bytes": 425634,
+    "sha256": "5264989a8e86f47ed62977d0d03d9e0e6b2147a9fa922a0060acd8c14e3e4555",
+    "versioned": true
+  },
+  "fury-6.webp": {
+    "bytes": 423306,
+    "sha256": "b744e98e935272dfa7609ac2ce9f1e8fa2d705fe9e8e5aaf08c592e820ee58e1",
+    "versioned": true
+  },
+  "fury-7.webp": {
+    "bytes": 417770,
+    "sha256": "ea02fbec7ae76305fb343e4ec0ef4663b09afa5fca353f3fb6212d418220ec1c",
+    "versioned": true
+  },
+  "fury-8.webp": {
+    "bytes": 443984,
+    "sha256": "fddab2c78858cd9a046234f919fcea645f36781d82ca48561b482d1d56b33896",
+    "versioned": true
+  },
+  "fury-9.webp": {
+    "bytes": 409298,
+    "sha256": "3f2983c3d7afe81f55465da6a8a00859029665a439000a9ae9f09aad3d3118c5",
+    "versioned": true
+  },
   "gangho-village.webp": {
     "bytes": 258970,
     "sha256": "0b56285f9b151b4d026272841210c054419f434a11fcc365ac88721e18d0d976",
@@ -426,6 +476,56 @@
   "glacier.webp": {
     "bytes": 239668,
     "sha256": "fd38c2ce40de49d5b66c707be97bff784d4b5bccd24f0bd3cf08626dfbe6601b"
+  },
+  "glare-1.webp": {
+    "bytes": 165936,
+    "sha256": "ca98fd2cf56bcc1c6dcebe889764a2e2982bfc4df70a2d68e76d29071b5e75c9",
+    "versioned": true
+  },
+  "glare-10.webp": {
+    "bytes": 212050,
+    "sha256": "4e5bef2f0a36249200af806d8aa31ac8f2921e743c9d378b9ec022975ccf9827",
+    "versioned": true
+  },
+  "glare-2.webp": {
+    "bytes": 170044,
+    "sha256": "2c2a430e28d86bf03862bccd8ee41ecdbc2882262eafa0d34ebb9d9f41bdbec8",
+    "versioned": true
+  },
+  "glare-3.webp": {
+    "bytes": 174794,
+    "sha256": "94fa86a91e9542ddbfcaf199b7ca7a78d2b4760cc02502e9308b2c82efda20ae",
+    "versioned": true
+  },
+  "glare-4.webp": {
+    "bytes": 162180,
+    "sha256": "402d35e01812978d53fc6df1a23e8ec63ae04a2bfc1971a3aa0048e88b9e8dff",
+    "versioned": true
+  },
+  "glare-5.webp": {
+    "bytes": 168362,
+    "sha256": "5874ac661975d32a2a438b7ed91b3d5c22c5a81694689d6d2e05dd083e15d106",
+    "versioned": true
+  },
+  "glare-6.webp": {
+    "bytes": 153786,
+    "sha256": "0aac7f41b09bbec5be99ac8d516b457692ce0ff41f8d1fe12381842585fbb29a",
+    "versioned": true
+  },
+  "glare-7.webp": {
+    "bytes": 159150,
+    "sha256": "551795002c7e0787825599967d75094722afdbdd175293480ca1ce0614ab9189",
+    "versioned": true
+  },
+  "glare-8.webp": {
+    "bytes": 166424,
+    "sha256": "5f6348112f834edfa79618caa212cc2e0777528c9861c4eb01c43e9d43b2e6e2",
+    "versioned": true
+  },
+  "glare-9.webp": {
+    "bytes": 201026,
+    "sha256": "8313a424e32cca7684d42ae5f76a994b8dafef7b90d57f0b4bfed89bd1e8d224",
+    "versioned": true
   },
   "gold-dragon.webp": {
     "bytes": 415596,
@@ -1463,6 +1563,56 @@
   "wingbeats.webp": {
     "bytes": 212814,
     "sha256": "5d93dc60002c61332f5d078e3d90824e5e44c9d3b0ebfe079fa99e656227232c",
+    "versioned": true
+  },
+  "wrath-1.webp": {
+    "bytes": 461912,
+    "sha256": "b0f662314da1814ecf23b799518f2814dd20e49e3360e9a154ba1501e472a3ee",
+    "versioned": true
+  },
+  "wrath-10.webp": {
+    "bytes": 499160,
+    "sha256": "ab5320b15d7e125c77917f34c1d6d9e209b47de2046c467b3dee933cb9510539",
+    "versioned": true
+  },
+  "wrath-2.webp": {
+    "bytes": 466330,
+    "sha256": "896185d7bc1df8f43f1f9241bfeaa6a5e1238b249340576cfc6502b9ea5c77c7",
+    "versioned": true
+  },
+  "wrath-3.webp": {
+    "bytes": 394770,
+    "sha256": "943bb42ded59613d647bb6566ca58928bad1227808733a88fe4da7664bc42f92",
+    "versioned": true
+  },
+  "wrath-4.webp": {
+    "bytes": 457606,
+    "sha256": "e3aae8ecb111dcdf1a4148bb5114899080f039ad99c3f91c491aa2dde9e1c52c",
+    "versioned": true
+  },
+  "wrath-5.webp": {
+    "bytes": 474824,
+    "sha256": "1bdc46b8fc12a6db5d305ce6018ab5711d66c9198bdc252c846f089d646b12ba",
+    "versioned": true
+  },
+  "wrath-6.webp": {
+    "bytes": 494844,
+    "sha256": "5599ecf597930b139c5a5b9ab42b5705c1a40612c812736296de11e40e24a201",
+    "versioned": true
+  },
+  "wrath-7.webp": {
+    "bytes": 450510,
+    "sha256": "3ae8ed4f64a5a2c7bcd510d1c9d5cbee06a2a65af3f8fa631a905f9be327d402",
+    "versioned": true
+  },
+  "wrath-8.webp": {
+    "bytes": 504782,
+    "sha256": "1be2bb27dafc83c8ca38849713009b5d81401460f4c360181f367dd187cfa0ac",
+    "versioned": true
+  },
+  "wrath-9.webp": {
+    "bytes": 417694,
+    "sha256": "86829ce39dbf0655850dee068b185cbfa4d680db7ee22105bda209b70b71ece9",
     "versioned": true
   },
   "young.webp": {

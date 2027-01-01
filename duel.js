@@ -1,4 +1,5 @@
 import {chiefCombo} from './chiefs.js';
+import {furyMoves,furyCombo} from './fury.js';
 
 // The order in each school is also its unlock order. Pose rows on the three
 // atlases are strike, leap, channel and lunge. Sounds use the combat cue bank.
@@ -36,10 +37,14 @@ export function castDuel(g,e,chosen){
   // health bring the strongest attack forward without losing the rotation.
   const turn=l.turn%arts.length;
   const idx=turn%2?(turn-1)/2:arts.length-1-turn/2;
-  const art=chosen??arts[l.reprise?arts.length-1:idx];
-  if(!l.reprise||idx===arts.length-1)l.turn++;
+  // Retain the original rage rotation, including later journey curses.
+  // The new form opens with both unique attacks, then interleaves old ones.
+  const step=e.fury&&!chosen?e.furyStep++%3:2;
+  const art=chosen??(step<2?furyMoves(map)[step]:arts[l.reprise?arts.length-1:idx]);
+  if(step===2&&(!l.reprise||idx===arts.length-1))l.turn++;
   l.reprise=false;
   const a=planDuel(book,e,h,art,at,l,g.second);
+  a.transformed=!!e.fury;
   const {dir}=a,{style,index}=art,wind=a.impact-at;
   // Rapid contacts share a damage budget. Hero invulnerability after taking
   // damage still applies to overlapping circles, exactly as in gate battles.
@@ -66,7 +71,7 @@ export function planDuel(book,e,h,art,at,l,second=false,allied=false){
   const limit=x=>Math.max(l.left,Math.min(l.end,x));
   const aim=h.x,y=h.y,sx=e.x,sy=e.y;
   const grand=longCasts.has(style)||style==='emblem'&&(map>=4||art.rage);
-  const rush=rushes.has(style),jump=row===1;
+  const rush=rushes.has(style)||art.fury!=null&&row===3,jump=row===1;
   const wind=art.wind??(allied?.55:1)*((grand?1.12:jump?.9:rush?.73:.81)+(rank<3?.15:0)-(second?.1:0));
   const impact=at+wind;
   const reach=e.chief?e.size*.78:61;
@@ -91,14 +96,15 @@ export function planDuel(book,e,h,art,at,l,second=false,allied=false){
     const when=impact+offset;
     const z={id,duel:a,effect:type,boss:e,dir:side,at:offset?when-Math.min(.53,wind):at,
       impact:when,x:limit(x),ex:limit(ex),y,r:r*size,focus:aim,hit:false,
-      duration:type==='emblem'?.59:type==='spirit'?.62:.49};
+      duration:type==='wrath'?.54:type==='emblem'?.59:type==='spirit'?.62:.49};
     // Keep one source of truth for both wound timing and painted frames.
     if(a.beats.at(-1)!==when)a.beats.push(when);
     l.hazards.push(z);
   }
   const pass=(i,from,to)=>beat(i*.395,'dash',from,34,to,Math.sign(to-from)||dir);
   const spirit=(delay,side=dir)=>beat(delay,'spirit',aim,61,aim,side);
-  if(art.volley!=null)huntVolley(art.volley,a,beat,leg,through,limit);
+  if(art.fury!=null)furyCombo(a,beat,leg,through,limit);
+  else if(art.volley!=null)huntVolley(art.volley,a,beat,leg,through,limit);
   else switch(style){
     case 'emblem':chiefCombo(a,beat);break;
     case 'cut':case 'punch':beat(0,style,aim,53);break;

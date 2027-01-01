@@ -414,8 +414,17 @@ export function drawCounter(c,g,rect){
   c.save();c.fillStyle=veil;c.globalAlpha=focus*(q.quiet?.57:.83);c.fillRect(x,y,vw,vh);c.restore();
   const shake=q.shake&&u>=0?6*unit(1-u/.26):0;
   c.save();c.translate(cx+shake*Math.sin(u*172),cy+shake*Math.sin(u*106));
-  const zoom=q.quiet?1:1+.079*arc(u,-.095,.24);
+  // Ease out for the counter wind-up, then snap in exactly on contact.
+  const zoom=q.quiet||result!=='win'?1:1-.05*arc(u,-.32,-.10)+.14*arc(u,-.11,.18)+.036*arc(u,.18,.48);
   c.scale(scale*q.dir*zoom,scale*zoom);
+  // Keep the UI and the selectable copies stationary until the player wins.
+  // For the moon dash the hero ends on the far side of the strike.
+  const dx=id===0?-152:id===3?slot(q.answer)*q.dir:id===6?155:118;
+  if(!q.quiet&&result==='win'){
+    const pan=rise(v,.035,.41)*(1-rise(u,.26,.65));
+    const weight=id===8?.68:id===3?.54:id===0?.50:.35;
+    c.translate(-dx*weight*pan,0);
+  }
   s.b=opponent(s);
   const b=s.b;
   c.save();c.globalAlpha*=focus;
@@ -434,7 +443,6 @@ export function drawCounter(c,g,rect){
   c.save();c.globalAlpha*=focus;
   if(id!==0&&id!==3&&id!==6)stages[id](c,s);
   if(u>=0){
-    const dx=id===0?-152:id===3?slot(q.answer)*q.dir:id===6?155:118;
     const h=id===0?-32:-44;
     const a=u/.53;
     if(!q.quiet){

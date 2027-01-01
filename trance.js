@@ -33,7 +33,7 @@ function nearby(g){
 }
 export function unleash(g){
   if(!tranceAllowed(g)||g.trance.active||g.trance.charge<100||g.hero.hp<=0||
-    g.lane?.entry>g.time||g.lane?.parry||g.lane?.finishing||g.lane?.riposte)return false;
+    g.lane?.entry>g.time||g.lane?.parry||g.lane?.finishing||g.lane?.fury||g.lane?.riposte)return false;
   const h=g.hero,t=g.time,path=g.p.path,first=nearby(g)[0];
   g.trance.charge=0;
   g.trance.active={path,at:t,until:t+tranceSpan,next:t+.28,beat:t+.28,volley:0,shots:[],

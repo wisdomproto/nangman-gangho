@@ -89,7 +89,7 @@ export function trancePose(g,time=g.time){
 }
 export function tranceView(g,rect){
   const a=g.trance?.active;
-  if(!a||g.state!=='fight'||g.reducedMotion||g.peek||g.dock||g.lane?.parry||g.lane?.finishing)return rect;
+  if(!a||g.state!=='fight'||g.reducedMotion||g.peek||g.dock||g.lane?.parry||g.lane?.finishing||g.lane?.fury)return rect;
   const t=g.time-a.at,left=a.until-g.time;
   const breath=ease(t/.16)*(1-ease((t-.19)/.44));
   const close=a.finale?ease((g.time-a.finale)/.17)*ease(left/.47):0;

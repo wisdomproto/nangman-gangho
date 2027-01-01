@@ -44,7 +44,7 @@ export function stepBreak(g){
 }
 
 export function canFinish(g){
-  return !!(g.lane?.poise&&(!g.trial||g.relay)&&g.state==='fight'&&g.hero.hp>0&&g.boss?.hp>0&&
+  return !!(g.lane?.poise&&!g.lane.fury&&(!g.trial||g.relay)&&g.state==='fight'&&g.hero.hp>0&&g.boss?.hp>0&&
     g.boss.brokenUntil>g.time&&!(g.boss.seal>g.time)&&!g.lane.poise.spent);
 }
 

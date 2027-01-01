@@ -2,7 +2,9 @@ import {hd,hdRow,hdStream} from './hd-effects.js';
 import {rivalPose,rivalSprite} from './rival-art.js';
 import {atlas,loadArt} from './actors.js';
 import {duelPosition} from './duel.js';
-import {masterStance,chiefStance,duelStance,drawStance} from './stances.js';
+import {masterStance,chiefStance,duelStance,drawStance,furyCell} from './stances.js';
+import {furyColors,furyFlecks,furyPose,wrathStrike} from './fury-art.js';
+import {furySheets} from './fury.js';
 import {chiefColors as aura} from './chiefs.js';
 import {cel,flap,rushSpirit,streamers} from './spirit-flight.js';
 import {cutMotion} from './technique-effects.js';
@@ -23,10 +25,11 @@ export const chiefSheets=[['chief-a','chief-fx-a'],['chief-b','chief-fx-b']];
 const beastRows={4:0,6:1,7:2,9:3};
 const chiefFragments=['gold','ice','gold','plum','violet','ice','jade','ice','violet','fire'];
 const mentorFragments=[null,'ice','fire','violet'];
-const fragmentsFor=a=>a.art.revenge&&a.map===5?'gold':
+const fragmentsFor=a=>a.transformed?furyFlecks[a.map]:a.art.revenge&&a.map===5?'gold':
   a.art.revenge&&a.map===1?'feather':chiefFragments[a.map]??mentorFragments[a.path];
-export function loadChief(map){
+export function loadChief(map,fury=false){
   const files=[...chiefSheets[map<5?0:1],chiefStance(map)];
+  if(fury)files.push(...furySheets(map));
   return loadArt(map in beastRows?[...files,'gate-beasts']:files);
 }
 
@@ -109,6 +112,7 @@ function sprite(c,path,size,row,frame,dir,opacity=1){
 // pose at the apex. The rest of the body is never suspended in space.
 export function masterPose(a,t){
   if(a.rival!=null)return rivalPose(a,t);
+  if(a.transformed&&atlas['fury-'+(a.map+1)])return furyPose(a,t);
   const stance=duelStance(a,t,atlas);
   if(stance)return stance;
   // Keep the original six-column motion while a new sheet is in flight.
@@ -150,6 +154,10 @@ export function masterPose(a,t){
 
 export function masterBody(c,e,dir,m,size=e.size){
   if(m){c.translate(m.x*dir,0);c.rotate(m.lean*dir)}
+  if(e.fury){
+    const frame=m?.furyFrame??(e.moving?[1,2,1,0][Math.floor(e.stride*4)%4]:0);
+    if(furyCell(c,atlas,e.chief.map,frame,dir,size))return true;
+  }
   if(e.rival!=null)return rivalSprite(c,e.rival,dir,size,m?.frame??(e.moving?[1,2,1,0][Math.floor(e.stride*4)%4]:0));
   if(m?.sheet){
     drawStance(c,atlas,m,size,dir);
@@ -343,11 +351,11 @@ export function windMaster(c,e,t,reduced,decal){
   const light=ease(k*4)*(1-ease((t-a.last)/.22));
   if(light<=0)return;
   const power=55+rank*5+27*k;
-  const color=aura[a.map]??colors[path];
+  const color=a.transformed?furyColors[a.map]:aura[a.map]??colors[path];
   const face=Math.cos(e.angle)<0?-1:1;
   c.save();c.translate(e.x,e.y-pose.air);c.scale(face,1);
   c.translate(pose.x,0);c.rotate(pose.lean);
-  glow(c,0,-e.size*.43,power,ink[path],light*.47);
+  glow(c,0,-e.size*.43,power,a.transformed?color:ink[path],light*.47);
   const [reach,lift]=chargeOrigin(e,a,pose,k);
   glow(c,reach,-lift,power*.58,color,light*.81);
   if(!reduced){
@@ -361,7 +369,8 @@ export function windMaster(c,e,t,reduced,decal){
   }
   if(age<.14){
     const size=(34+63*k)*(grand?1.2:1)*Math.min(1,e.size/97);
-    decal(c,reach,-lift,size,size,'qi',4,[0,0,4,2][path],k*2.9,light*(reduced?.34:.69));
+    if(a.transformed)burstArt(c,fragmentsFor(a),reach,-lift,size,.84-.68*k,light*(reduced?.34:.69));
+    else decal(c,reach,-lift,size,size,'qi',4,[0,0,4,2][path],k*2.9,light*(reduced?.34:.69));
   }
   c.restore();
 }
@@ -374,6 +383,7 @@ function trail(c,path,x,y,len,u,alpha,decal){
 // and timestamps that resolve() checks against the hero.
 export function duelStrike(c,z,t,reduced,decal,sheet){
   if(t<z.at)return;
+  if(z.effect==='wrath'||z.effect==='chain')return wrathStrike(c,z,t,reduced);
   const a=z.duel,{effect,x,y,impact,dir}=z,{path,rank,grand}=a;
   const dt=t-impact,pre=dt<0,u=unit(dt/z.duration),k=unit((t-z.at)/(impact-z.at));
   const fade=1-ease((u-.5)/.5),phase=3*(1-(1-u)**1.45);
@@ -479,7 +489,10 @@ export function duelStrike(c,z,t,reduced,decal,sheet){
     const frame=pre?Math.floor(4*k):u<.24?4:5;
     const pose=duelStance(a,t,atlas);
     if(a.rival!=null){c.globalAlpha*=alpha;rivalSprite(c,a.rival,dir,clone,pre?2:3)}
-    else if(pose?.sheet){
+    else if(z.boss.fury){
+      c.globalAlpha*=alpha;
+      if(!furyCell(c,atlas,a.map,pre?k<.54?3:5:u<.4?6:7,dir,clone))chiefSprite(c,a.map,clone,frame,dir);
+    }else if(pose?.sheet){
       c.globalAlpha*=alpha;
       masterBody(c,z.boss,dir,pose,clone);
     }else if(a.map!=null)chiefSprite(c,a.map,clone,frame,dir,alpha);
@@ -539,7 +552,7 @@ export function duelContact(c,z,t,reduced,decal){
   const {path,grand,rank}=z.duel;
   const x=z.ex===z.x?z.x:z.focus;
   const width=(z.r+42)*(1+rank*.022);
-  const color=aura[z.duel.map]??colors[path];
+  const color=z.duel.transformed?furyColors[z.duel.map]:aura[z.duel.map]??colors[path];
   if(u<.54){
     // A glancing spark leaves the player's face visible through hit stop.
     const contact=x-z.dir*21;

@@ -53,6 +53,7 @@ import {formSheets} from './forms.js';
 import {viewRect,paint,paintMap,prepareEffects,prepareSpirits,laneScenery,trimEncounterEffects} from './render.js';
 import {damageScale} from './damage-art.js';
 import {loadChief} from './duel-art.js';
+import {furySheets,furyThreshold,furies} from './fury.js';
 import {examOpening} from './exam-art.js';
 import {foeSheet} from './foes.js';
 import {chiefStance,keeperStance} from './stances.js';
@@ -86,6 +87,7 @@ import {nextFortune,hasFortune} from './fortunes.js';
 import {rivalMenu} from './rival-ui.js';
 const $=id=>document.getElementById(id);
 const p=restore(),view=$('view'),cover=$('cover'),canvas=$('field');
+$('chapter').style.setProperty('--furyMark',furyThreshold*100+'%');
 const overlay=$('overlay'),content=$('content'),panel=$('panel');
 let battle=null,modal='',lastTime=0,accum=0,w,h,scale,ready=false,announcement=0;
 let draft,preview,pointer=null,afterScene=null,demoTick=null,repeatDemo=null;
@@ -622,6 +624,7 @@ function breakHud(g){
 const victorySkip=$('victorySkip');
 victorySkip.onclick=()=>{if(!modal)skipDefeat(battle)};
 function dodgeHud(g){
+  view.classList.toggle('furyScene',!!g.lane?.fury);
   const cut=g.state==='clear'&&g.lane?.defeat;
   view.classList.toggle('chiefDown',!!cut);
   setHidden(victorySkip,!cut||cut.quiet||cut.age<.32);
@@ -887,11 +890,13 @@ function hud(){
   const entry=campaignGate(p);
   write($('targetStage'),entry.locked?(entry.tower<entry.goal?'연무탑 '+entry.goal+'층 필요':'강호패 '+entry.seals+'/'+entry.need):stageNum+'  ·  '+timeLimit+'초');
   $('chapter').classList.toggle('danger',danger);
+  $('chapter').classList.toggle('hasFury',!!(danger&&boss.chief&&(!g.trial||g.relay)&&!boss.fury));
+  $('chapter').classList.toggle('inFury',!!(danger&&boss.fury));
   if(!lane){updateChest();presents.tick()}
   onboarding.sync(job);
   if(g.endless)endlessHud(g,$,write);
   else{
-    const tag=lane?(danger?(boss.invaded?'마기 잠식':'두목전'):(lane.group+1)+'/'+lane.groups.length+' 무리'):stage===5?'중간 보스':stage===10?'두목':p.round===1&&hasGuard(p.step)?'정예':'';
+    const tag=lane?(danger?(boss.fury?'폭주':boss.invaded?'마기 잠식':'두목전'):(lane.group+1)+'/'+lane.groups.length+' 무리'):stage===5?'중간 보스':stage===10?'두목':p.round===1&&hasGuard(p.step)?'정예':'';
     const exam=['career','rival'].includes(g.trial?.kind)?g.trial:null;
     const arena=g.arena,vault=arena?.vault;
     const task=arena?.archive?(arena.open?'수호령 처치':arena.wrong>g.time?'순서가 틀렸어요':(arena.step+1)+'번 비급을 누르세요'):arena?.mine?'광맥 수호령':arena?.chase?arena.target.raider.name:'';
@@ -899,7 +904,7 @@ function hud(){
     write($('stage'),g.relay?'연전 '+g.trial.level+'/'+relayCount+'  ·  완벽 '+perfects(g.trial.run.marks):g.bounty?'잔당 추적 · 파훼 '+g.bounty.breaks+'회':g.travel?'강호행 · '+g.trial.level+' / 7'+(g.elite?'':' · '+(lane.group+1)+'무리'):exam?'대련 · '+exam.target:
       arena?g.trial.name+' '+g.trial.level+'층 · '+(vault||arena.archive?'공세 '+arena.wave+'/'+lane.groups.length:score+' '+arena.counters+'회'):
       p.round+'회차  ·  '+stageNum+(tag?'  ·  '+tag:'')+(!lane&&p.routes.hunt!=null?' · 편성 '+(g.loadout.preset+1):''));
-    write($('location'),arena?(vault?'금고 방어':task||g.name):g.trial?g.trial.name:danger?g.name:act.name);
+    write($('location'),boss?.fury?furies[boss.chief.map][0]:arena?(vault?'금고 방어':task||g.name):g.trial?g.trial.name:danger?g.name:act.name);
     const left=g.total-g.kills;
     const held=p.huntLoot.kills,target=huntTarget(p);
     const done=task?g.kills+g.mobs.reduce((n,e)=>n+1-Math.max(0,e.hp/e.max),0):0;
@@ -1152,10 +1157,12 @@ function dismiss(){
 function pause(){
   const location=battle.relay?'십대고수 연전 · '+battle.trial.level+'전 '+battle.name:battle.endless?battle.trial.name+' · '+battle.endless.wave+'차 공세 · '+battle.kills+'명 처치':battle.bounty?'마교 잔당 추적전 · '+battle.trial.name:battle.travel?'강호행 · '+battle.trial.level+' / 7 · '+battle.trial.name:
     p.round+'회차 · '+(battle.info.map+1)+'-'+battle.info.stage+' '+battle.info.act.name+' · 누적 '+p.kills+'명';
+  const chapterChief=battle.relay||battle.lane&&!battle.trial&&battle.info.stage===10;
   show('pause','잠시 쉬어가기','<div class="info">'+location+'</div>'+
     foot(action('audio:music','배경음악 '+(p.sound&&p.music?'켬':'끔'),p.sound&&p.music?'green':'secondary')+
       action('audio:effects','효과음 '+(p.sound&&p.effects?'켬':'끔'),p.sound&&p.effects?'green':'secondary'))+
     hint('전장을 드래그해 이동해요. 자동 모드에선 손을 떼면 다시 적을 찾아가요.<br>수동 모드에서는 기본 공격만 자동으로 나가요.')+
+    (chapterChief?hint('폭주 · 두목 체력이 금색 표시('+Math.round(furyThreshold*100)+'%)까지 떨어지면 모습과 공격이 바뀌어요. 변신 중에는 전투 시간이 멈춰요.'):'')+
     (battle.relay?hint('파훼 · '+patterns[battle.info.map].name+'<br>'+patterns[battle.info.map].hint+'. 파훼에 성공하면 두목 체력 12%에서 2초간 마무리 기회가 생겨요. 마무리를 직접 누르면 완벽 격파!<br>남은 체력으로 다음 상대와 싸워요. 완벽 격파마다 최대 체력의 15%를 회복하고 이번 연전 공격력이 8%씩 올라요.'):
     battle.lane&&!battle.trial&&battle.elite?hint((battle.info.stage===10?'필살기 파훼 · '+patterns[battle.info.map].name+'<br>'+patterns[battle.info.map].hint+'. 첫 필살기를 끊으면 무력화 게이지가 '+Math.round(100*bonus)+'% 차요. 파훼 중에는 전투 시간이 멈춰요. 파훼에 성공한 뒤 마무리 일격으로 두목을 쓰러뜨리면 완벽 격파가 돼요.<br><br>':'')+'완벽 회피 · '+counters[p.path||0].name+'<br>공격 범위 안에서 게이지가 금빛이 될 때 경공을 누르세요. 자동 전투 중에도 직접 눌러야 해요.<br>마지막 '+windowSeconds+'초에 피하면 반격으로 보스 최대 체력의 '+Math.round(counterRatio*100)+'%를 깎고, '+opening+'초 동안 보스가 받는 피해가 '+exposurePercent+'% 늘어요.<br><br>무력화 · '+finishers[p.path||0].name+'<br>보스에게 피해를 주면 무력화가 쌓이고 완벽 회피로 '+Math.round(perfectBonus*100)+'%가 더 차요. 가득 차면 '+breakSeconds+'초간 경공 자리에 마무리 버튼이 나타나요. 누르면 보스 최대 체력의 '+Math.round(finishRatio*100)+'%만큼 피해를 줘요.'):
     battle.endless?arenaHint(battle.endless):battle.bounty?hint(remnants[battle.bounty.id].tip+'<br>약점을 공략하면 3.2초간 2.4배 피해를 줘요.'):battle.travel?hint('이번 여정에만 적용되는 효과예요.<br>'+battle.trial.picks.map(i=>scrolls[i].name+' · '+scrolls[i].text).join('<br>')):
@@ -1305,7 +1312,7 @@ function challenge(viaGate=false){
     const next=(map+1)%acts.length;
     loadArt([acts[next].map,foeSheet(next),foeArt(next),map%2?'armory-fist':'armory-blade']).catch(()=>{});
   }
-  if(stage===10)loadChief(map).then(prepareSpirits).catch(()=>say('두목 그림을 불러오지 못해 기본 모습으로 진행해요.'));
+  if(stage===10)loadChief(map,true).then(prepareSpirits).catch(()=>say('두목 그림을 불러오지 못해 기본 모습으로 진행해요.'));
   if(stage===5)loadArt(map===7?[keeperStance(map),'gate-beasts']:[keeperStance(map)]).catch(()=>{});
   battle.begin(true,true,null,viaGate?.84:undefined);close();
 }
@@ -1359,6 +1366,7 @@ function endSurvival(){
 }
 const relayBoard=relayMenu({p,content,show,save,say,refresh});
 function releaseChief(map){
+  releaseArt(furySheets(map));
   if(map!==stageOf(p).map)releaseArt([chiefStance(map)]);
 }
 let retryRelay;
@@ -1369,7 +1377,7 @@ async function enterRelay(run){
     foot(action('relay:quit','연전 중단','secondary')),false);
   const request=++raidRequest;
   try{
-    await loadChief(d.map);
+    await loadChief(d.map,true);
     if(request!==raidRequest)return;
     prepareSpirits();
   }catch{
@@ -1384,7 +1392,7 @@ async function enterRelay(run){
   // Decode just the next stance while this duel runs. A failed prefetch
   // can be retried at the boundary without spending combat time.
   const next=d.map+1;
-  if(next<relayCount)loadChief(next).then(()=>{
+  if(next<relayCount)loadChief(next,true).then(()=>{
     if(battle?.trial!==d&&battle?.trial?.map!==next)releaseChief(next);
   }).catch(()=>{});
 
@@ -2004,7 +2012,7 @@ view.addEventListener('pointerdown',e=>{
   if(p.haptics&&navigator.vibrate)navigator.vibrate(9);
 },{capture:true,passive:true});
 canvas.addEventListener('pointerdown',e=>{
-  if(!battle||modal||pointer||battle.lane?.parry||battle.lane?.defeat)return;
+  if(!battle||modal||pointer||battle.lane?.parry||battle.lane?.defeat||battle.lane?.fury)return;
   if(battle.arena?.archive||battle.hunt?.event?.rare){
     const rect=canvas.getBoundingClientRect(),box=viewRect(battle,w,h);
     const touch=battle.arena?.archive?touchBook:touchRare;

@@ -115,7 +115,7 @@ export function createDebuts({view,p,save,sound,game,visible,frame}){
   function tick(now){
     if(!current)return;
     const {layer,canvas,ctx:c,icon,game:g,data,gear,scene}=current;
-    if(g!==game()||!gear&&(scene!==g.info||!visible()||g.state!=='fight'||g.lane?.finishing||g.lane?.parry))return clear();
+    if(g!==game()||!gear&&(scene!==g.info||!visible()||g.state!=='fight'||g.lane?.finishing||g.lane?.parry||g.lane?.fury))return clear();
     if(document.hidden){current.last=0;return}
     if(current.age==null){
       if(!current.loaded&&now-current.at<(gear?720:90))return;

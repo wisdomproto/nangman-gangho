@@ -5,6 +5,7 @@ import {acts,skins} from './codex.js';
 import {formSheets} from './forms.js';
 import {foeSheet} from './foes.js';
 import {chiefStance,keeperStance} from './stances.js';
+import {furySheets} from './fury.js';
 import {foeArt} from './keepers.js';
 import {raidFiles,raiders} from './raiders.js';
 import {partners} from './companions.js';
@@ -34,7 +35,7 @@ export function dungeonArt(kind){
 const dungeonSheets=['arenas','expeditions',...Object.keys(raiders).flatMap(raidFiles)];
 export function releaseOtherMaps(map){
   for(const key of backdrops)if(key!==acts[map]?.map)releaseArt([key]);
-  for(let i=0;i<acts.length;i++)if(i!==map)releaseArt([foeSheet(i),foeArt(i),chiefStance(i),keeperStance(i)]);
+  for(let i=0;i<acts.length;i++)if(i!==map)releaseArt([foeSheet(i),foeArt(i),chiefStance(i),keeperStance(i),...furySheets(i)]);
 }
 
 // Run after settling back into ordinary hunting, or pass null on exit. HD packs have a
@@ -49,7 +50,7 @@ export function trimHuntAssets(g,skin,ascents){
   const returning=g?.growthAt!==undefined&&g.time-g.growthAt<1.16;
   if(!g)releaseArt(['field-army','field-guests','raid-waves']);
   for(const key of Object.keys(atlas)){
-    if(key.startsWith('rise-')&&!returning||
+    if(/^(fury|wrath|glare)-/.test(key)||key.startsWith('rise-')&&!returning||
       key.startsWith('rare-')&&key!=='rare-'+g?.hunt?.event?.kind&&key!=='rare-'+g?.fieldClock?.wait?.kind||
       key.startsWith('stance-')||key.startsWith('rivals-')&&key!==rival||
       key.startsWith('party-')&&key!==partner&&(!partner||key!=='party-effects')||

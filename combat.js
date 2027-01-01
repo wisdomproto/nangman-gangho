@@ -5,6 +5,7 @@ import {fall,bump,sweepBeat} from './falls.js';
 import {newTrance,buildMomentum,stepTrance} from './trance.js';
 import {chapterDefeated,beginDefeat,stepDefeat} from './boss-defeat.js';
 import {stepCounter} from './chief-counter.js';
+import {enterFury,advanceFury,furyThreshold} from './fury.js';
 import {gearFor,sameGear} from './gear-plans.js';
 import {syncSet,setCast,setContact,stepSpirit} from './set-combat.js';
 import {travelLoadout,scrolls} from './journey.js';
@@ -448,8 +449,11 @@ export class Battle{
         this.notify('사저 소하  ·  지금이야, 연우야!',2.65);
         this.visual('sunder',e,1.1);
         this.shake=7;
-      }else if(!this.arena)this.notify(this.name+' 격노!',.9);
+      }else if(!this.arena&&(!e.chief||this.trial&&!this.relay))this.notify(this.name+' 격노!',.9);
     }
+    // Check again at the next simulation boundary. Simultaneous hits, a
+    // lethal finish or a successful dodge have priority over the cut-in.
+    if(e.chief&&!e.fury&&(!this.trial||this.relay)&&e.hp>0&&e.hp<=e.max*furyThreshold)e.furyReady=true;
     if(this.travel&&!reaction&&impact?.setArt==null&&!impact?.partner)travelContact(this,e,type,power,impact);
     if(this.outfit&&!reaction&&fixed==null)setContact(this,e,crit,impact);
     if(e.guest)guestHit(this,e);
@@ -659,7 +663,7 @@ export class Battle{
   }
   request(i){
     i=this.paired[i]?.id??i;
-    if(this.lane?.parry)return;
+    if(this.lane?.parry||this.lane?.fury)return;
     if(this.state!=='fight'||(this.lane&&this.time<this.lane.entry))return;
     if(this.lane?.finishing)return;
     if(i===dashId&&startFinish(this))return;
@@ -800,6 +804,7 @@ export class Battle{
     if(e.guest&&moveGuest(this,e,dt))return;
     if(this.arena&&!this.arena.archive){arenaFoe(this,e,dt);return}
     if(e.home&&patrol(this,e,dt,d))return;
+    if(e.chief&&d<412&&this.lane.sighted==null)this.lane.sighted=t;
     if(this.lane&&e.camp&&!e.camp.awake){
       if(d>237&&e!==this.pursuit)return;
       e.camp.awake=true;
@@ -892,6 +897,8 @@ export class Battle{
     if(this.state!=='fight'&&this.state!=='clear')return;
     if(this.lane?.parry){stepCounter(this,dt);return}
     if(this.lane?.finishing){stepFinish(this,dt);return}
+    if(this.boss?.furyReady)enterFury(this);
+    if(this.lane?.fury){advanceFury(this,dt);return}
     // Stop the poses on impact, but count elapsed time toward the active trial deadline.
     if(this.hold>1e-6){
       this.hold=Math.max(0,this.hold-dt);

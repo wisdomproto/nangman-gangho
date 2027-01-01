@@ -402,6 +402,13 @@
 #view.short #parry .skipMove{bottom:4%}
 
 #view.chiefDown :is(#battle,#feedback,#system){visibility:hidden}
+#view.furyScene :is(#battle,#feedback,#system){visibility:hidden}
+#chapter.hasFury .wave::after{
+  content:"";position:absolute;top:0;bottom:0;left:var(--furyMark);width:2px;background:#fff6ba;
+  box-shadow:0 0 0 1px #852900,0 0 6px #ffb720;pointer-events:none
+}
+#chapter.inFury #stage{color:#ffcf66}
+#chapter.inFury .wave i{background:linear-gradient(#ffe46e,#ff6723 55%,#e6210e)}
 #victorySkip{
   position:absolute;left:50%;bottom:max(6%,calc(var(--edge-bottom,0px) + 14px));
   transform:translateX(-50%);background:#1d1327ce;color:#ffe5b3;border:1.5px solid #ffe3a883;

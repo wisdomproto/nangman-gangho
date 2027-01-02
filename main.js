@@ -96,6 +96,10 @@ const p=restore({guard:true}),view=$('view'),cover=$('cover'),canvas=$('field');
 $('chapter').style.setProperty('--furyMark',furyThreshold*100+'%');
 const overlay=$('overlay'),content=$('content'),panel=$('panel');
 let battle=null,modal='',lastTime=0,accum=0,w,h,scale,ready=false,announcement=0;
+const diagnostics=globalThis.ganghoErrors;
+diagnostics?.connect(()=>({player:p,game:battle,modal,loading:!$('loading').hidden,passage:!$('passage').hidden}),
+  ()=>{if(modal==='menu')syncMenu()});
+canvas.addEventListener('contextlost',()=>diagnostics?.capture('canvas',null,{reason:'context-lost'}));
 let draft,preview,pointer=null,afterScene=null,demoTick=null,repeatDemo=null;
 const debuts=createDebuts({view,p,save,sound,game:()=>battle,
   visible:()=>!modal&&!passage&&!onboarding.busy,
@@ -1132,7 +1136,7 @@ function syncMenu(saved=true){
   const reduced=battle?.reducedMotion??motionPreference.matches;
   const values={batterySaver:p.batterySaver,haptics:!!p.haptics,combatHaptics:!!p.combatHaptics,music:p.sound&&p.music,effects:p.sound&&p.effects,damageNumbers:p.damageNumbers,screenShake:!reduced&&p.screenShake,showHints:p.showHints,showMap:p.showMap,keepAwake:screenWake.supported&&p.keepAwake};
   for(const button of content.querySelectorAll('[role="switch"]:not([data-do="fullscreen"])')){
-    const key=button.dataset.do.split(':')[1],enabled=values[key];
+    const key=button.dataset.do.split(':')[1],enabled=key==='errors'?diagnostics?.enabled:values[key];
     button.disabled=(key==='screenShake'&&reduced)||(key==='keepAwake'&&!screenWake.supported);
     button.setAttribute('aria-checked',String(enabled));
     write(button.lastElementChild,button.disabled?(key==='keepAwake'?'미지원':'기기 설정으로 끔'):enabled?'켬':'끔');
@@ -1169,6 +1173,7 @@ function gameMenu(){
     option('display:screenShake','흔들림·굴절','<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 8l-1 4 1 4m18-8 1 4-1 4m-10 1h2"/>')+
     option('display:showMap','전장 미니맵','<path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16m6-14v16"/>')+
     option('display:showHints','지령 안내','<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01"/>')+
+    (diagnostics?option('reporting:errors','오류 자동 전송','<path d="M12 3 2 21h20ZM12 9v5m0 3v.2"/>','오류 위치와 게임 버전,<br>전장·무공 정보를 보내요'):'')+
     (canExpand?option('fullscreen','전체 화면','<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>'):'')+
     (navigator.vibrate?option('display:haptics','버튼 진동','<rect x="7" y="4" width="10" height="16" rx="2"/><path d="M4 7v10m16-10v10M1 9v6m22-6v6"/>'):'')+
     (navigator.vibrate?option('display:combatHaptics','전투 진동','<path d="m14 2-9 12h6l-1 8 9-12h-6z"/>','치명타 · 조합 타격 · 환경 반격 · 보스 격파'):'')+
@@ -1678,7 +1683,10 @@ function start(){
   trimAfter=performance.now()+5000;
   battle=new Battle(p,say,battleCue,false,null,{live:true});
   battle.reserveTitle=debuts.windup;
-  battle.onRelease=debuts.release;
+  battle.onRelease=action=>{
+    diagnostics?.released(battle,action);
+    debuts.release(action);
+  };
   updateExpand();
   battle.reducedMotion=motionPreference.matches;
   battle.prepareRare=async key=>{
@@ -1741,6 +1749,12 @@ function command(key){
       break;
     }
     case 'display':p[value]=!p[value];syncMenu(save(p));if((value==='showMap'||value==='showHints')&&battle){hud();markGrowth()}break;
+    case 'reporting':
+      if(modal==='menu'&&diagnostics&&!diagnostics.setEnabled(!diagnostics.enabled)){
+        write($('menuError'),'이 창에만 적용했어요. 기기에 설정을 저장할 수 없어요.');
+        $('menuError').hidden=false;
+      }
+      break;
     case 'fullscreen':void toggleFullscreen();break;
     case 'reset':askReset();break;
     case 'cancelReset':gameMenu();break;
@@ -2370,6 +2384,7 @@ async function enter(fitting=false){
       const bar=$('loadFill').getAnimations?.()||[];
       await Promise.allSettled(bar.filter(a=>a.transitionProperty==='width').map(a=>a.finished));
     }catch(err){
+      diagnostics?.capture('loading',err);
       if(!fitting)switchAudio({...p,sound:false});
       $('loadTrack').hidden=$('loadStatus').parentElement.hidden=true;
       error.hidden=false;
@@ -2391,8 +2406,16 @@ async function enter(fitting=false){
   }else start();
 }
 updateStart();$('start').disabled=false;$('fitting').disabled=false;
-saveData.onProblem(()=>queueMicrotask(()=>{if(!reloading)records.open()}));
+function storageIncident(reason){
+  if(reason&&reason!=='changed')diagnostics?.capture('storage',null,{reason});
+}
+storageIncident(saveData.status.blocked||saveData.status.notice);
+saveData.onProblem(reason=>{
+  storageIncident(reason);
+  queueMicrotask(()=>{if(!reloading)records.open()});
+});
 saveData.onWarning(({failed,degraded})=>{
+  if(failed||degraded)storageIncident(failed?'write':'mirror');
   const warning=$('saveWarning');
   warning.hidden=!failed&&!degraded;
   if(!warning.hidden)write(warning,(failed?'저장 실패':'자동 백업 실패')+' · 메뉴에서 파일로 저장해 주세요');

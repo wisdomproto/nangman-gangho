@@ -1,4 +1,5 @@
 // The build supplies the current manifest (art) and public verification keys (artKeys).
+import {validReport} from '../error-protocol.js';
 const objectKey = hash => 'sha256/' + hash + '.webp';
 const reply = (status, headers={}) => new Response(null, {status, headers:{'Cache-Control':'no-store', ...headers}});
 
@@ -74,10 +75,41 @@ async function feedback(request,bucket){
   }catch{return reply(503)}
 }
 
+// Independent of the manual feedback quota. Only a short-lived throttle sees
+// the connecting address. No request headers are written to the bucket.
+const errorWindows=new Map();
+async function receiveError(request,bucket){
+  if(request.method!=='POST')return reply(405,{Allow:'POST'});
+  if(request.headers.get('Origin')!==new URL(request.url).origin)return reply(403);
+  if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json')return reply(415);
+  const size=Number(request.headers.get('Content-Length'));
+  if(!Number.isInteger(size)||size<1||size>2048||request.headers.has('Content-Encoding'))return reply(413);
+  let data;
+  try{data=await request.json()}catch{return reply(400)}
+  if(!validReport(data))return reply(400);
+  const client=request.headers.get('CF-Connecting-IP'),now=Date.now();
+  if(client){
+    let limit=errorWindows.get(client);
+    if(!limit||limit.until<=now){
+      if(errorWindows.size>=1024)errorWindows.delete(errorWindows.keys().next().value);
+      errorWindows.set(client,limit={until:now+60000,count:0});
+    }
+    if(++limit.count>20)return reply(429,{'Retry-After':'60'});
+  }
+  const key='errors/'+data.version+'/'+data.id+'.json';
+  try{
+    const result=await bucket.put(key,JSON.stringify({received:new Date(now).toISOString(),...data},null,2),{
+      onlyIf:new Headers({'If-None-Match':'*'}),httpMetadata:{contentType:'application/json'}
+    });
+    return reply(result?201:204);
+  }catch{return reply(503)}
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if(url.pathname==='/murim/api/feedback')return feedback(request,env.GAME_ART);
+    if(url.pathname==='/murim/api/errors')return receiveError(request,env.GAME_ART);
     const prefix = '/murim/art/';
     if (!url.pathname.startsWith(prefix)) return env.ASSETS.fetch(request);
     const name = url.pathname.slice(prefix.length);

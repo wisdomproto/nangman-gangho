@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync} from 'node:crypto';
-import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {mkdtemp, rm, writeFile} from 'node:fs/promises';
+import {workerSource} from './tools/worker-source.mjs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -45,9 +46,8 @@ test('signed uploads, retry, activation, access checks and missing objects', asy
   assert.equal(delta.length, 2);
   const pair = generateKeyPairSync('ec', {namedCurve:'prime256v1'});
   const publicKey = pair.publicKey.export({format:'jwk'});
-  const code = await readFile(new URL('./tools/pages-worker.mjs',import.meta.url),'utf8');
   async function workerFor(art) {
-    const src = 'const art = ' + JSON.stringify(art) + ', artKeys = ' + JSON.stringify([publicKey]) + ';\n' + code;
+    const src = await workerSource(art,[publicKey]);
     return (await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'))).default;
   }
   let worker = await workerFor(old);

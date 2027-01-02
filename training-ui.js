@@ -149,6 +149,7 @@ export function trainingHall({p,show,content,sound,finishLesson=()=>{},field=()=
     }
     try{
       worker=new Worker(new URL('./training-worker.js',import.meta.url),{type:'module'});
+      globalThis.ganghoErrors?.watchWorker(worker,'training-worker.js');
       worker.onmessage=e=>accept(e.data);
       worker.onerror=e=>{e.preventDefault();fallback()};
       worker.postMessage({profile,jobs});

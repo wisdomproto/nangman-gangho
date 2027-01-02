@@ -1,6 +1,7 @@
 // Build a static deployment from game files only. Art lives in a dedicated R2 bucket.
 import {copyFile, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {parseManifest, manifest} from './art-files.mjs';
+import {workerSource} from './worker-source.mjs';
 
 const root = new URL('../', import.meta.url);
 const dist = new URL('dist/', root);
@@ -16,7 +17,7 @@ for (const key of artKeys) {
 const base = '/murim/art/';
 
 const js = new Set();
-const queue = ['main.js', 'practice.js', 'foe-preview.js', 'hd-worker.js', 'training-worker.js', 'boss-worker.js'];
+const queue = ['main.js', 'diagnostics.js', 'practice.js', 'foe-preview.js', 'hd-worker.js', 'training-worker.js', 'boss-worker.js'];
 const files = new Map();
 // Follow static imports instead of publishing development scripts beside the game.
 while (queue.length) {
@@ -62,8 +63,6 @@ for (const name of ['media/cloud-stable.mp4','Jua-Regular.ttf','OFL.txt','Brush.
   'skills.mp3','combat-cues.mp3','gift.mp3','bamboo.mp3','summit.mp3','fury.mp3','pass.mp3','trance.mp3','riding.mp3','rise.mp3','debut.mp3',...ambience,...reversals]) {
   await copyFile(new URL(name, root), new URL('murim/' + name, dist));
 }
-const worker = await readFile(new URL('pages-worker.mjs', import.meta.url), 'utf8');
-const config = 'const art = ' + JSON.stringify(art) + ', artKeys = ' + JSON.stringify(artKeys) + ';\n';
-await writeFile(new URL('_worker.js', dist), config + worker);
-await writeFile(new URL('_routes.json', dist), JSON.stringify({version:1, include:[base + '*','/murim/api/feedback'], exclude:[]}));
+await writeFile(new URL('_worker.js', dist), await workerSource(art,artKeys));
+await writeFile(new URL('_routes.json', dist), JSON.stringify({version:1, include:[base + '*','/murim/api/feedback','/murim/api/errors'], exclude:[]}));
 console.log('Built', js.size, 'game modules with', Object.keys(versions).length, 'R2 images.');

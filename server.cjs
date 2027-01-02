@@ -25,9 +25,10 @@ for (const name of ['masters','duels','foes']) {
 }
 routes.set('/murim/game.webmanifest','game.webmanifest');
 
-const inbox=path.join(require('node:os').homedir(),'.nangman-gangho','feedback');
+const inboxRoot=path.join(require('node:os').homedir(),'.nangman-gangho');
 const localInbox={
   async put(key,body){
+    const inbox=path.join(inboxRoot,key.startsWith('errors/')?'errors':'feedback');
     await fs.promises.mkdir(inbox,{recursive:true});
     const file=path.join(inbox,path.basename(key));
     try{await fs.promises.writeFile(file,body,{flag:'wx'});return true}
@@ -35,7 +36,7 @@ const localInbox={
   }
 };
 http.createServer(async (request, response) => {
-  if(request.url.split('?')[0]==='/murim/api/feedback'){
+  if(['/murim/api/feedback','/murim/api/errors'].includes(request.url.split('?')[0])){
     try{
       const worker=(await import('./tools/pages-worker.mjs')).default;
       const req=new Request('http://'+request.headers.host+request.url,{

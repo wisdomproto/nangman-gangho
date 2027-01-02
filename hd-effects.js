@@ -96,6 +96,7 @@ function prepare(name,key){
      typeof createImageBitmap==='undefined'||!globalThis.AbortSignal?.timeout)return;
   if(!worker){
     worker=new Worker(new URL('./hd-worker.js',import.meta.url));
+    globalThis.ganghoErrors?.watchWorker(worker,'hd-worker.js');
     worker.onerror=worker.onmessageerror=stopWorker;
     worker.onmessage=({data:{id,image,cells}})=>{
       if(cells)layouts.set(image,cells);

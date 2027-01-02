@@ -42,7 +42,10 @@ async function readSprite(key){
 function loadImage(key){
   if(atlas[key])return Promise.resolve();
   if(pending.has(key))return pending.get(key);
-  const job=readSprite(key).then(pic=>{atlas[key]=pic}).finally(()=>pending.delete(key));
+  const job=readSprite(key).then(pic=>{atlas[key]=pic},error=>{
+    globalThis.ganghoErrors?.capture('resource',error,{file:key+'.webp',reason:'decode'});
+    throw error;
+  }).finally(()=>pending.delete(key));
   pending.set(key,job);
   return job;
 }

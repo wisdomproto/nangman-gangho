@@ -64,6 +64,7 @@ export function showAdvice(host,p,review){
   if(review.options.length){
     try{
       worker=new Worker(new URL('./boss-worker.js',import.meta.url),{type:'module'});
+      globalThis.ganghoErrors?.watchWorker(worker,'boss-worker.js');
       worker.onmessage=e=>finish(e.data);
       worker.onerror=e=>{e.preventDefault();fallback()};
       worker.onmessageerror=fallback;

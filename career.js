@@ -1,9 +1,9 @@
 import {masterArts} from './duel.js';
 export const paths=[
-  ['견습 무인','첫 무공을 수련 중',1],
-  ['검객','공격력 +12%',2],
-  ['권사','치명타 확률 +10%p',4],
-  ['도사','재사용 가속 +20%',6]
+  ['견습 무인','첫 무공을 수련 중'],
+  ['검객','공격력 +12%'],
+  ['권사','치명타 확률 +10%p'],
+  ['도사','재사용 가속 +20%']
 ];
 export const schools=[null,
   {weapon:'검',family:0,mentor:'설무백',portrait:2,condition:'검법 위력 +50%',
@@ -16,23 +16,25 @@ export const schools=[null,
     advice:'그림자에 속지 마라. 칼끝을 따라가면 길이 보여.',
     titles:['도사', '도사', '진인', '진인', '진인', '천사', '천사', '천사', '신선']}
 ];
-// Fixed requirements and [HP, attack] per instructor (sword, fist, dao).
+// [Level, cleared gates, ...[HP, attack] per instructor (sword, fist, dao)].
+// All schools open together after the first chapter. Keep the field
+// loadout's attack so training and equipping the fourth art matter.
 // Combos land a different number of hits, especially in the second phase.
 // These values never scale with the player's equipment or combat power.
 export const exams=[
-  [  2, 0, [     16000,.65], [     14500,.65], [     14500,.65]],
-  [ 12, 5, [    126000,7.5], [    126000,7.5], [    126000,7.5]],
-  [ 26,14, [    395000, 16], [    395000, 16], [    395000, 16]],
-  [ 41,25, [   2010000, 30], [   2140000, 32], [   1670000, 21]],
-  [ 58,40, [   5600000, 56], [   5600000, 56], [   5600000, 46]],
-  [ 78,54, [  46700000,147], [  46700000,147], [  46700000,147]],
-  [104,68, [  85800000,183], [  85800000,227], [  76100000,144]],
-  [140,82, [ 235000000,414], [ 240000000,419], [ 167000000,288]],
+  [  6,10, [     14200,1.1], [     11800,1.05],[      9850,1.09]],
+  [ 15,20, [     85000,5.0], [     82000,5.0], [    106000,5.0]],
+  [ 26,30, [    395000, 16], [    395000, 16], [    395000, 16]],
+  [ 41,45, [   2010000, 30], [   2140000, 32], [   1670000, 21]],
+  [ 58,60, [   5600000, 56], [   5600000, 56], [   5600000, 46]],
+  [110,80, [  46700000,147], [  46700000,147], [  46700000,147]],
+  [135,85, [  85800000,183], [  85800000,227], [  76100000,144]],
+  [160,90, [ 235000000,414], [ 240000000,419], [ 167000000,288]],
   [180,95, [ 701000000,507], [ 671000000,398], [ 647000000,404]]
 ];
 export const lastRank=exams.length;
 export const titles=['강호 초출','삼류 무사','이류 무사','일류 고수','절정 고수','화경','현경'];
-export const ranks=[0,2,5,10,30,60,100];
+export const ranks=[0,5,15,25,40,70,100];
 export const cleared=p=>(p.round-1)*100+p.step+Number(p.won);
 export const emptyCareer=(legacy=0)=>({levels:[0,0,0],legacy});
 export function restoreCareer(prior){
@@ -73,7 +75,7 @@ export function examState(p,path,rank=currentRank(p,path)){
   const school=schools[path],row=exams[rank-1];
   if(!school||!row)return null;
   const now=rank===schoolRank(p,path)+1,passed=rank<=schoolRank(p,path);
-  const level=Math.max(row[0],paths[path][2]),gate=row[1];
+  const [level,gate]=row;
   const open=now&&p.level>=level&&cleared(p)>=gate;
   const common=Math.max(0,shared(rank)-careerBonus(p,school.family).common);
   return {path,rank,passed,now,open,level,gate,school,common,

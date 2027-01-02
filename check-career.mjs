@@ -13,6 +13,16 @@ globalThis.localStorage={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
 let seed=43;
 Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
 const ids=[1,2,3];
+// Four equipped arts, training, one breakthrough and the first summon drops.
+function starter(){
+  const p=Object.assign(fresh(),{level:6,step:10,rank:1,wear:[1,1,0,1],friend:2,metFriends:4});
+  p.wear.forEach((id,slot)=>p.bag[slot][id]=1);
+  p.training=[5,4,0,1,0,0];p.growth[0]=3;p.options.fill(2);
+  p.forge[0]=2;p.forge[1]=1;
+  p.owned[14]=1;p.owned[18]=3;
+  put(p,14,2);put(p,18,3);
+  return p;
+}
 function fight(p,run){
   const before=structuredClone(p);
   const g=new Battle(p);g.begin(true,true,run);
@@ -27,7 +37,8 @@ function fight(p,run){
   return g;
 }
 {
-  const legacy=fresh();
+  const legacy=starter();
+  legacy.wear[0]=0;
   legacy.path=2;legacy.level=8;delete legacy.career;legacy.pathSeen=6;
   for(let i=0;i<huntTarget(legacy);i++)gain(legacy,false,true,30000);
   delete legacy.huntLoot.kills;save(legacy);
@@ -51,10 +62,13 @@ function fight(p,run){
   assert.ok(resetProgress(p));assert.equal(licensed(p,2),false);
 }
 {
-  const p=fresh();
-  assert.ok(ids.every(id=>!prepareExam(p,id)));
-  p.level=2;
-  assert.deepEqual(characterAlerts(p).newPaths,[false,true,false,false]);
+  for(const [level,step] of [[2,0],[6,9],[5,10],[50,9]]){
+    const locked=Object.assign(fresh(),{level,step});
+    assert.ok(ids.every(id=>!prepareExam(locked,id)));
+    assert.deepEqual(characterAlerts(locked).newPaths,[false,false,false,false]);
+  }
+  const p=starter();
+  assert.deepEqual(characterAlerts(p).newPaths,[false,true,true,true]);
   const first=prepareExam(p,1);
   assert.equal(careerWin(p,{...first,rank:2}),null);
   assert.equal(p.path,0);assert.ok(!licensed(p,1));
@@ -69,9 +83,9 @@ function fight(p,run){
   assert.deepEqual(prepareExam(p,1),run);
   const boss=fight(p,run);assert.equal(boss.state,'won');assert.ok(boss.second);
   assert.ok(commitCareer(p,careerWin(p,run)));assert.equal(p.path,1);
-  assert.ok(!characterAlerts(p).tabs[3]);assert.equal(prepareExam(p,1),null);
+  assert.ok(!characterAlerts(p,{guided:true}).tabs[3]);assert.equal(prepareExam(p,1),null);
   assert.equal(schoolRank(p,1),1);
-  p.level=4;assert.equal(prepareExam(p,2).rank,1);assert.equal(prepareExam(p,3),null);
+  assert.equal(prepareExam(p,2).rank,1);assert.equal(prepareExam(p,3).rank,1);
 }
 
 // Legacy all-school seal, completed and partial trials migrate once.
@@ -98,12 +112,15 @@ for(const id of ids){
 }
 // An open exam is no longer a guaranteed victory with starter gear.
 {
-  const p=Object.assign(fresh(),{level:12,step:5,path:1});
-  p.career.levels[0]=1;
-  const run=prepareExam(p,1),g=fight(p,run);
-  assert.equal(g.state,'lost');
-  assert.ok(g.boss.hp>0);
-  assert.deepEqual(prepareExam(p,1),run);
+  for(const path of ids)for(const rank of [1,2]){
+    const [level,step]=exams[rank-1];
+    const p=Object.assign(fresh(),{level,step,path:rank===1?0:path});
+    p.career.levels[path-1]=rank-1;
+    const run=prepareExam(p,path),g=fight(p,run);
+    assert.equal(g.state,'lost');
+    assert.ok(g.boss.hp>0);
+    assert.deepEqual(prepareExam(p,path),run);
+  }
 }
 // Progression samples from daily training, with a separately equipped weapon per school.
 // Test minimum requirements first, then fight with earned gear and upgraded skills.
@@ -117,13 +134,13 @@ for(let rank=1;rank<=lastRank;rank++){
   assert.equal(prepareExam(p,1),null);
   p.level=level;
   if(step){p.step--;assert.equal(prepareExam(p,1),null);p.step++}
-  p.level=[2,14,27,44,60,109,145,175,190][i];
-  p.step=[0,20,35,40,40,55,70,85,95][i];
-  p.rank=[0,3,4,4,4,4,5,5,5][i];
+  p.level=[6,16,27,44,60,114,145,175,190][i];
+  p.step=[10,20,35,45,60,80,85,90,95][i];
+  p.rank=[1,2,3,4,4,5,5,5,5][i];
   const grade=[0,2,3,4,4,4,5,5,5][i];
   p.wear.fill(grade);p.forge.fill([0,5,8,11,13,18,24,29,30][i]);
   p.forgeBreaks=[0,0,1,1,2,4,5,5,5][i];
-  const attack=[0,32,40,49,71,82,86,97,98][i];
+  const attack=[10,32,40,49,71,82,86,97,98][i];
   p.training=[1,.8,.4,.28,.23,0].map(f=>Math.round(attack*f));
   p.growth.fill(Math.floor((p.level-1)/6));
   p.growthBreaks=Math.floor(p.growth[0]/10);
@@ -133,8 +150,6 @@ for(let rank=1;rank<=lastRank;rank++){
   const skillLevel=[1,4,4,5,5,5,6,6,6][i];
   known.slice(-8).reverse().forEach((id,j)=>{p.owned[id]=skillLevel*(skillLevel+1)/2;put(p,id,j)});
   for(const path of ids){
-    p.level=Math.max(p.level,path*2);
-
     const run=prepareExam(p,path);
     assert.equal(run.rank,rank);
     const family=schools[path].family;
@@ -162,8 +177,15 @@ assert.equal(cleared,27);assert.equal(schoolRank(p,1),lastRank);
 assert.ok(ids.every(id=>!prepareExam(p,id)));assert.ok(!characterAlerts(p).tabs[3]);
 console.log('27 duels, independent ranks, unlock order, retry, legacy credits, loan equipment and storage failures passed.');
 
-// The first job order lands just before 2-5. The old instructor died to
-// the first multi-hit cast on this four-art loadout.
+// Each first exam must stand up to several casts and an actual second phase.
+for(const path of ids){
+  const p=starter(),run=prepareExam(p,path);
+  const g=fight(p,run);
+  assert.equal(g.state,'won');
+  assert.ok(g.second&&g.lane.turn>=3);
+  assert.ok(g.time>=20&&g.time<45,run.name+' took '+g.time);
+}
+// A better geared player who postponed their first exam should feel stronger.
 {
   const novice=fresh();
   Object.assign(novice,{level:10,step:14,wear:[2,31,26,7],friend:2,metFriends:6});

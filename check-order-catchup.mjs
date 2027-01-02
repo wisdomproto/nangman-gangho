@@ -6,6 +6,7 @@ import {claim,mainJob,migrateOrders,record} from './economy.js';
 import {chapterOrder,experienceStep,queueGrowth,queueUnlock,recordExperience,restoreLessons,setTour} from './chapter-unlocks.js';
 import {tourDetails,tourList} from './tour-ui.js';
 import {detailClaim} from './guidance.js';
+import {firstPrompt,firstStep,guideCopy} from './activities.js';
 import {formLesson} from './training.js';
 import {changePair,pairs} from './links.js';
 import {applyPlans} from './tactics.js';
@@ -23,6 +24,67 @@ function reload(p){
   restoreLessons(copy);
   return copy;
 }
+test('early chapters alternate breakthroughs with an informed choice of school',()=>{
+  assert.deepEqual(ranks.slice(1),[5,15,25,40,70,100]);
+  assert.deepEqual(exams[0].slice(0,2),[6,10]);
+  const p=fresh();
+  p.step=5;p.level=4;
+  queueUnlock(p,5);
+  assert.equal(mainJob(p).unlock,'realm1');
+  assert.match(tourDetails(p,'realm1'),/이류 무사.*2-5/);
+  p.rank=1;
+  assert.ok(claim(p,'main',0));
+  p.step=9;p.level=6;
+  queueUnlock(p,9);
+  assert.equal(chapterOrder(p),null);
+  p.step=10;queueUnlock(p,10);
+  assert.equal(mainJob(p).unlock,'career1');
+  assert.match(tourDetails(p,'career1'),/검객, 권사, 도사/);
+  assert.ok([1,2,3].every(id=>prepareExam(p,id)?.rank===1));
+});
+test('every growth order gets a dismissible field prompt and can be followed to its real action',()=>{
+  const ask={requested:true};
+  for(const kind of ['realm','career']){
+    const career=kind==='career';
+    const p=Object.assign(fresh(),{level:200,step:1,round:2,rank:career?6:0,orderHints:{}});
+    if(!career)p.career.levels[0]=9;
+    for(let rank=1;rank<=(career?exams.length:ranks.length-1);rank++){
+      queueGrowth(p);
+      const j=mainJob(p);
+      assert.equal(firstPrompt(p,j),kind+rank);
+      assert.equal(firstPrompt({...p,showHints:false},j),'');
+      p.orderHints[j.unlock]=true;
+      assert.equal(firstPrompt(p,j),'');
+      assert.equal(firstStep(p,j,'','','0',ask),'#guide');
+      assert.match(guideCopy(p,j,'guide')[0],new RegExp(j.name));
+      assert.equal(firstStep(p,j,'chapterOrder','','0',ask),'');
+      assert.equal(firstStep(p,j,'character','',career?'3':'2',ask),career?'[data-menu="exam"]':'[data-menu="ascend"]');
+      if(career){
+        assert.equal(firstStep(p,j,'character','exam','3',ask),'[data-menu="beginExam"]');
+        Object.assign(p,careerWin(p,prepareExam(p,2)));
+      }else p.rank++;
+      const done=mainJob(p);
+      assert.equal(firstPrompt(p,done),'');
+      assert.equal(firstStep(p,done,'character',career?'examEnd':'ascended','0',ask),'#claimDetail');
+      assert.ok(claim(p,'main',0));
+    }
+  }
+});
+test('moving early gates preserves previously earned rewards, not premature invitations',t=>{
+  storage(t);
+  let p=Object.assign(fresh(),{step:2,level:2,path:1,rank:1});
+  p.career.levels[0]=1;
+  p.activities.chapterOrders=[{key:'career1'},{key:'realm1'},{key:'realm2'},{key:'career2'}];
+  p=reload(p);
+  assert.equal(p.path,1);
+  assert.equal(p.rank,1);
+  assert.equal(claim(p,'main',0).unlock,'career1');
+  assert.equal(claim(p,'main',0).unlock,'realm1');
+  p=reload(p);
+  assert.equal(chapterOrder(p),null);
+  p.step=15;queueUnlock(p,15);
+  assert.equal(chapterOrder(p).unlock,'realm2');
+});
 test('all nine exams wait for both gates and level, regardless of which came first',()=>{
   for(const [i,[level,gate]] of exams.entries())for(const gateFirst of [false,true]){
     const p=fresh();

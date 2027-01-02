@@ -256,7 +256,8 @@ async function selectTier(initial=false){
   }
   $('notice').hidden=true;ready=true;
   profile.step=boss?rank*10-1:exams[rank-1][1];
-  profile.career.rank=boss?0:rank-1;
+  profile.career.levels.fill(0);
+  if(!boss)profile.career.levels[path-1]=rank-1;
   const run=boss?null:prepareExam(profile,path);
   game=new Battle(profile);game.preview=true;game.reducedMotion=reduced;game.trial=run;
   const book=run??chapterBoss(rank-1);

@@ -29,7 +29,7 @@ import {mainJob,dungeon} from './economy.js';
 import {growthCap,growthRate,growthNames,growthBonus,growthState,investGrowth,advanceGrowth,refundGrowth,characterAlerts,trainingAlerts} from './progress.js';
 import {trainingLimits} from './battle-stats.js';
 import {prepareExam,trialWeapon,schoolWeapon,commitCareer} from './progress.js';
-import {examState,currentRank,lastRank,schoolRank,licensed,pathTitle,careerWin,careerBonus} from './career.js';
+import {examState,currentRank,lastRank,schoolRank,licensed,pathTitle,careerWin,careerBonus,exams,highestRank} from './career.js';
 import {playMenuEffect,playAscension,playUpgrade,playReveal} from './menu-effects.js';
 import {powerFeedback} from './power-rise.js';
 import {hasFortune,spiritFriend} from './fortunes.js';
@@ -654,7 +654,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         (p.rank?gradeSeal(optionGrade(p,i)):'')+jewel(6+i)+powerNames[i]+'<strong>'+powerText(i,v)+'</strong>'+
         (p.rank?'<span class="lockChip"><i></i>'+(p.locks[i]?'잠김':'잠그기')+'</span>':''),p.locks[i]?'keep':'',!!p.rank)).join('')}</div>`+
       (p.rank?row(change)+
-        note('잠금 '+kept+' / 5 · 기본 40냥 + 잠근 줄마다 20냥'):note('관문을 깨고 무료 돌파 · 공격력과 체력 +4%, 추가 능력치 5줄 개방'));
+        note('잠금 '+kept+' / 5 · 기본 40냥 + 잠근 줄마다 20냥'):note(oneBased(after)+' 돌파 후 '+titles[1]+'로 올라가면 공격력·체력 +4%와 추가 능력치 5줄을 얻어요.'));
   }
   let optionRun=null,nextRollAt=0;
   function autoOptions(){
@@ -760,7 +760,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         <div class="ascendTitle">${banner}</div>
         <div class="realmName">${from} <i>›</i> <b>${to}</b></div></div>`+
       block(gain('전투력',old.strength,now.strength)+gain('공격력',Math.round(old.attack*28),Math.round(now.attack*28))+gain('체력',old.max,now.max))+
-      note(gained+(unlock?'<br>'+unlock:'')),row(go('back','확인')),'realm');
+      note(gained+(unlock?'<br>'+unlock:'')+(ranks[p.rank+1]?'<br>다음 경지 · '+titles[p.rank+1]+' ('+oneBased(ranks[p.rank+1])+' 돌파)':'')),row(go('back','확인')),'realm');
     playAscension(active().querySelector('.ascentStage'),garment,sound,false,jobLook(p.path,p.rank-1));
   }
   function chooseExam(prefer=p.path||1){
@@ -795,7 +795,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const style=discipline(jobPath,jobTier);
     const cards=[1,2,3].map(id=>{
       const x=examState(p,id),n=schoolRank(p,id);
-      const hint=p.path===id?'사용 중':licensed(p,id)?'변경 가능':x.open?'첫 전직':'Lv.'+x.level+' 개방';
+      const hint=p.path===id?'사용 중':licensed(p,id)?'변경 가능':x.open?paths[id][1]:
+        cleared(p)<x.gate?oneBased(x.gate)+' 돌파':'Lv.'+x.level+' 개방';
       return pick('examPath:'+id,`<b>${pathTitle(p,id)}</b>${face('teacher',x.school.portrait)}
         <span class="steps">${x.school.mentor} · ${n}단</span><small>${hint}</small>`,id===jobPath,
         'examCard art'+id+(x.open?' notify':'')+(id===p.path?' passed':''));
@@ -828,7 +829,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         line('사부의 무공',signature.name+' 외 '+(run.arts.length-1)+'종')+
         line(weapon.label,gear[0][weapon.id])+line('시험 중 효과',s.school.condition)+line('첫 승리',examReward(s)))+
       note(s.title+(s.rank>1?' 칭호 · ':' 전직 개방 · ')+paths[s.path][1]+
-        (s.rank===1?'<br>첫 시험에서는 부족한 공격력을 보충해요.':'')+'<br>시험이 끝나면 원래 장비로 돌아와요.'),
+        (s.rank===1?'<br>수련한 능력치와 편성한 무공으로 겨뤄요.':'')+'<br>시험이 끝나면 원래 장비로 돌아와요.'),
       row(go('back','돌아가기',true,'secondary')+go('beginExam','시작하기')),'examDialog');
   }
   function examResult(run,reason,seconds,remaining=0){
@@ -1847,7 +1848,11 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
           const slot=opensSlot(p)?' · '+openSlots(p)+'번 무공 칸 열림':'';
           refresh();render();
           if(unlocked){sound('learn');navigate('learnable')}
-          else info(p.level===2&&!introductory(p)?'전직 시험 개방 · 캐릭터 → 전직에서 사부에게 도전하세요':'연우 Lv.'+p.level+' 달성! · 성장 포인트 +1'+slot);
+          else{
+            const rank=highestRank(p)+1,exam=exams[rank-1];
+            info(exam?.[0]===p.level&&cleared(p)>=exam[1]?
+              '캐릭터 → 전직 · '+(rank===1?'첫 전직':rank+'단 승급')+' 시험 개방':'연우 Lv.'+p.level+' 달성! · 성장 포인트 +1'+slot);
+          }
           if(drawLevel(p)>oldLevel)info('소환 레벨 상승! Lv.'+oldLevel+' → Lv.'+drawLevel(p)+(slot||' · 상위 등급 확률 상승'));
         }
         return;

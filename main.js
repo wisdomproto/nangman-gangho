@@ -77,7 +77,7 @@ import {clamp,trimTerrain,clearTerrain} from './terrain.js';
 
 import {enterDungeon} from './village.js';
 import {accessible,nextUnlock,unlockMessage,queueUnlock,setTour,journeyModes,experienceStep,recordExperience,experiencePatch,milestoneFor,restoreLessons,previewArt,awakeningLesson} from './chapter-unlocks.js';
-import {examPath} from './career.js';
+import {examPath,exams,highestRank,titles} from './career.js';
 import {tourDetails,tourList} from './tour-ui.js';
 import {rivals,signaturesOpen} from './rivals.js';
 import {loadRival,portraitRival} from './rival-art.js';
@@ -353,7 +353,7 @@ function teachField(job,canLevel){
 function markQuests(){
   hasQuestXP=!!readyXPQuest(p);
   const ready=hasQuestXP||!!readyQuest(p);
-  jobsButton.classList.toggle('notify',ready&&(!introductory(p)||p.step>=6||hasQuestXP&&mainJob(p).event==='level'));
+  jobsButton.classList.toggle('notify',ready);
 }
 function markGrowth(){
   menus.summonBadge();
@@ -1558,11 +1558,14 @@ function next(){
   const firstCounter=battle.lane.counteredBoss&&!p.activities.experienced?.counter;
   if(firstFinish)recordExperience(p,'finish');
   if(firstCounter)recordExperience(p,'counter');
+  const rank=highestRank(p)+1,exam=exams[rank-1];
   const unlocks=[
     p.showHints&&firstCounter&&'첫 파훼 성공 · 무력화 게이지가 올랐어요',
     p.showHints&&firstFinish&&'첫 마무리 성공 · 두목 체력 최대 '+Math.round(finishRatio*100)+'% 피해',
     unlockMessage(p.round,clearedNow,p),
-    p.round===1&&ranks.includes(clearedNow)&&'캐릭터 → 돌파 · 공격력과 체력 +4%'
+    p.round===1&&ranks[p.rank+1]===clearedNow&&'캐릭터 → 돌파 · '+titles[p.rank+1]+' 개방',
+    p.round===1&&exam?.[1]===clearedNow&&'캐릭터 → 전직 · '+(rank===1?'첫 전직':rank+'단 승급')+
+      (p.level>=exam[0]?' 시험 개방':' 시험은 Lv.'+exam[0]+'부터')
   ].filter(Boolean).join('<br>');
   battle.state='settled';
   if(p.step===99)p.won=true;else p.step++;
@@ -2051,6 +2054,8 @@ function tourCommand(op,key){
   const milestone=milestoneFor(key);
   if(milestone){
     menus.home('character');
+    const job=mainJob(p);
+    if(job.unlock===key)onboarding.request(job);
     return menus.command(milestone.kind==='realm'?'char:2':'char:3:'+examPath(p,milestone.rank));
   }
   if(key==='hunt')return bounties.home();

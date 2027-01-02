@@ -71,6 +71,7 @@ export function fresh(){
 function hydrate(prior){
     const p=Object.assign(fresh(),prior);
     if(!p.debuts||typeof p.debuts!=='object'||Array.isArray(p.debuts))p.debuts={};
+    p.career=restoreCareer(prior);
     restoreRoutes(p,prior);
     seedInvasion(p);
     if(!ownsTalisman(p,p.talisman))p.talisman=ownsTalisman(p,1)?1:0;
@@ -131,7 +132,6 @@ function hydrate(prior){
     // Preserve an already-earned legacy reward, but never pay a future one twice.
     const pending=p.activities.journey;
     if(pending?.event==='stage'&&pending.xp&&pending.goal>cleared(p))pending.xp=0;
-    p.career=restoreCareer(prior);
     restoreLook(p,prior);
     delete p.pathSeen;
     delete p.autoWear;

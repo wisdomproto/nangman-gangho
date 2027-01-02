@@ -58,7 +58,12 @@ export function restoreRoutes(p,prior){
     if(item?.key==='promotion')item.key='career4';
     if(item?.key==='master')item.key='career5';
     const key=item?.key;
-    if(!Object.hasOwn(tours,key)||seen.has(key)||!(accessible(p,key)||cleared(p)>=lessonGate(key)))return false;
+    if(!Object.hasOwn(tours,key)||seen.has(key))return false;
+    // Earlier saves could reach an exam or breakthrough sooner. Keep
+    // earned receipts, but only re-offer unfinished lessons when eligible.
+    if(milestoneFor(key)){
+      if(!item.credited&&!item.seen&&experienceStep(p,key)==='wait')return false;
+    }else if(!accessible(p,key)&&cleared(p)<lessonGate(key))return false;
     if(item.seen===true)item.credited=true;
     delete item.seen;
     if(item.later&&!item.resumeGate)postpone(p,item);
@@ -80,7 +85,7 @@ const lessons=[
   ...Object.entries(followUps).map(([key,[gate]])=>[key,gate])
 ].sort((a,b)=>a[1]-b[1]);
 // Career and realm eligibility comes from the same tables as the character
-// sheet. Stable IDs are independent of the gate (including the Lv.2 exam).
+// sheet. Stable IDs are independent of the gate.
 const milestones=new Map();
 for(const [i,[level,gate]] of exams.entries()){
   milestones.set('career'+(i+1),{kind:'career',rank:i+1,gate,level,id:301+i,title:i?'직업 승급':'첫 전직'});
@@ -117,9 +122,10 @@ const tours={
 };
 for(const [key,{kind,rank}] of milestones){
   tours[key]=kind==='realm'?
-    [titles[rank]+' 돌파','돌파하러 가기','캐릭터 → 돌파',titles[rank-1]+'에서 '+titles[rank]+'에 오르면 공격력과 체력이 각각 4% 더 올라요.'+(rank===1?' 돌파 옵션도 열려요.':'')]:
-    [rank===1?'첫 전직':rank+'단 승급','시험 준비','캐릭터 → 전직',rank===1?
-      '사부 한 명에게 이기면 첫 직업을 얻어요. 검객은 Lv.2, 권사는 Lv.4, 도사는 Lv.6부터 도전할 수 있어요.':
+    [titles[rank]+' 돌파','돌파하러 가기','캐릭터 → 돌파',titles[rank-1]+'에서 '+titles[rank]+'로 경지를 높이세요. 모든 직업의 공격력과 체력이 각각 4% 더 올라요.'+
+      (rank===1?' 돌파 옵션 5줄도 열려요.':rank===2?' 더 높은 수치의 옵션을 뽑을 수 있어요.':'')]:
+    [rank===1?'첫 전직':rank+'단 승급',rank===1?'직업 고르기':'시험 준비','캐릭터 → 전직',rank===1?
+      '검객, 권사, 도사 중 원하는 직업을 고르세요. 그 사부 한 명을 이기면 바로 전직해요.':
       '사부와 일대일로 겨뤄 '+rank+'단에 오르세요. 한 직업만 통과하면 지령이 완료돼요.'];
 }
 export const tourFor=key=>tours[key];

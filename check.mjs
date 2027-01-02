@@ -811,11 +811,13 @@ console.log('New loadout, six blink contacts, manual override, live tracking, re
   x.coins=35;assert.ok(characterAlerts(x).any);assert.ok(train(x,0));assert.equal(characterAlerts(x).any,false);
   x.coins=34;assert.equal(characterAlerts(x).tabs[0],false);
   x.xp=levelXP(x);assert.ok(characterAlerts(x).level&&characterAlerts(x).tabs[0]);levelUp(x);
-  assert.deepEqual(characterAlerts(x).tabs,[false,true,false,true]);
-  x.step=2;x.path=1;x.career.levels[0]=1;investGrowth(x,0);
+  assert.deepEqual(characterAlerts(x).tabs,[false,true,false,false]);
+  x.step=5;investGrowth(x,0);
   assert.deepEqual(characterAlerts(x).tabs,[false,false,true,false]);
   x.rank=1;assert.equal(characterAlerts(x).any,false);
-  x.level=4;assert.deepEqual(characterAlerts(x).newPaths,[false,false,true,false]);
+  x.level=6;assert.deepEqual(characterAlerts(x).newPaths,[false,false,false,false]);
+  x.step=10;assert.deepEqual(characterAlerts(x).newPaths,[false,true,true,true]);
+  x.path=1;x.career.levels[0]=1;assert.deepEqual(characterAlerts(x).newPaths,[false,false,true,true]);
 }
 // Use the same thresholds as the operation, including separate weapon tracks.
 {

@@ -1,5 +1,5 @@
 import {experienceName,experienceStep,lessonPhase,lessonTitle,lessonGate,tourFor,journeyModes,milestoneFor,awakeningLesson,previewArt} from './chapter-unlocks.js';
-import {examPath,examState,paths} from './career.js';
+import {examPath,examState,paths,ranks,titles} from './career.js';
 import {artGrade,grades,books} from './codex.js';
 import {bookProgress} from './masters.js';
 
@@ -38,7 +38,12 @@ export function tourDetails(p,key){
   const milestone=milestoneFor(key);
   const location=[milestone?.level&&'Lv.'+milestone.level,gate&&(gate>100?'2회차 ':'')+(1+Math.floor(index/10))+'-'+(1+index%10)+' 돌파'].filter(Boolean).join(' · ');
   let note='';
-  if(milestone?.kind==='career'&&phase==='play'){
+  if(milestone?.kind==='realm'&&phase==='play'){
+    const next=milestone.rank+1;
+    note=ranks[next]?'다음 경지 · '+titles[next]+' ('+Math.ceil(ranks[next]/10)+'-'+(ranks[next]%10||10)+' 돌파)':'현경은 강호에서 가장 높은 경지예요.';
+  }else if(key==='career1'&&phase==='play'){
+    note='검객은 공격력, 권사는 치명타 확률, 도사는 무공 재사용 속도가 올라요. 다른 사부의 시험을 통과하면 직업을 바꿀 수 있어요.';
+  }else if(milestone?.kind==='career'&&phase==='play'){
     const id=examPath(p,milestone.rank),s=examState(p,id,milestone.rank);
     note=paths[id][0]+' · '+s.school.mentor+'의 시험'+(s.common?' · 공격력과 체력 +'+s.common+'%':'');
     if(p.path&&p.path!==id)note+=' (현재 직업 유지)';

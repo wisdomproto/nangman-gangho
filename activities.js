@@ -623,10 +623,17 @@ export function forgeSupply(p,job){
 // Only point at actions the player can take. All taps still go through the
 // regular controls, including their costs, confirmations and disabled states.
 export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,walked=false,summoning=false}={}){
-  if(job.unlock||!p.showHints||(!requested&&!firstMission(p,job)))return '';
+  if(!p.showHints||(!requested&&!firstMission(p,job)))return '';
+  if(job.unlock){
+    if(!job.growth)return '';
+    // The order card explains the choice and has its own continue/defer
+    // buttons. Only resume the hand once the player chooses to continue.
+    if(!modal)return job.count>=job.goal?'#taskPay':'#guide';
+    if(modal!=='character')return '';
+  }
   // Keep the stop button usable and let an unattended run keep drawing.
   if(!modal&&summoning&&!requested)return '';
-  const {event,goal,count,slot}=job,home=section[event];
+  const {goal,count,slot}=job,event=job.growth||job.event,home=section[event];
   const done=count>=goal,trial=Object.hasOwn(trials,event);
   if(done&&detailClaim(p,job,modal,detail))return '#claimDetail';
   if(job.discovery&&modal){
@@ -786,9 +793,22 @@ function receiptHint(p,job){
 // Describe the control actually lit up, including detours to collect loot.
 // The menu and the guide use the same prices, skill names and unlock rules.
 export function guideCopy(p,job,key){
+  if(key==='tranceCharge')return ['무아지경 · 기세 모으기','적을 연속으로 처치해 기세를 채워요.\n100%가 되면 눌러서 7초간 몰아쳐요!'];
   if(key==='trance')return ['전투 지령 · 무아지경 발동','연속 처치로 기세가 가득 찼어요.\n지금 누르면 7초간 적을 쓸어버려요!'];
-  const {event,count,goal}=job;
+  const {count,goal}=job,event=job.growth||job.event;
   const [action,arg]=key.split(':'),i=Number(arg);
+  if(job.growth&&count<goal){
+    if(event==='realm'){
+      if(action==='guide')return [job.name+' 가능','관문을 깨서 새 경지가 열렸어요.\n지령을 눌러 돌파해 보세요.'];
+      if(action==='ascend')return [job.name,'공격력과 체력이 4%씩 올라요.\n'+(job.rank===1?'추가 능력치 5줄도 열려요.':'금화는 들지 않아요.')];
+    }
+    if(event==='career'){
+      const first=job.rank===1;
+      if(action==='guide')return [job.name+' 시험 개방',first?'첫 장을 돌파했어요!\n사부 한 명을 골라 직업을 얻어요.':'사부에게 다시 도전하세요.\n한 직업만 '+job.rank+'단에 오르면 돼요.'];
+      if(action==='exam')return [first?'직업을 선택하세요':job.name+' 시험',first?'위에서 원하는 직업을 고른 뒤\n아래 전직 시험을 눌러요.':'지금 선택한 사부와 겨뤄요.\n승급하면 모든 직업이 강해져요.'];
+      if(action==='beginExam')return ['사부와 일대일 대련','60초 안에 사부를 쓰러뜨리세요.\n실패해도 다시 도전할 수 있어요.'];
+    }
+  }
   if(job.discovery){
     if(event==='companion'&&action==='gear')return ['장비 → 동료','장비를 열고 동료 탭을 찾아봐요.'];
     if(action==='eqpage')return ['동료 탭','동료를 골라 함께 사냥할 수 있어요.'];
@@ -1165,6 +1185,7 @@ export function guideCopy(p,job,key){
 // First visits after the opening use a dismissible hand. The normal order
 // stays payable even if the player skips a lesson or has already done it.
 export function firstPrompt(p,job){
+  if(job.growth&&job.unlock)return p.showHints&&job.count<job.goal&&!p.orderHints?.[job.unlock]?job.unlock:'';
   if(!p.showHints||(p.round!==1&&!job.discovery)||job.count>=job.goal||job.unlock||job.tutorial)return '';
   let key=job.event;
   if(key==='forge'||key==='train'){
@@ -1233,6 +1254,7 @@ export function createOnboarding(view,p,state,stopInput){
       if(e.type!=='click'||target.contains(e.target))return;
       // The next-stat shortcut and its node select the very same attribute.
       const menu=target.dataset.menu;
+      if(menu==='exam'&&e.target.closest('[data-menu^="examPath:"]'))return;
       if(menu?.startsWith('attribute:')&&e.target.closest('button')?.dataset.menu===menu)return;
       if(e.target.closest('.touchPoint')){
         e.stopImmediatePropagation();e.preventDefault();target.click();return;
@@ -1288,10 +1310,11 @@ export function createOnboarding(view,p,state,stopInput){
   }
   function explain(job,frame,scale,x,y,w,h,above,point){
     const key=target.id||target.dataset.menu||target.dataset.pane||target.dataset.do||target.dataset.hall;
-    const [heading,message,next]=guideCopy(p,job,chestTip?'firstChest':key);
+    const charging=target===trance&&trance.dataset.state==='building';
+    const [heading,message,next]=guideCopy(p,job,chestTip?'firstChest':charging?'tranceCharge':key);
     // Inside menus the field order is hidden. Reuse the portrait label so
     // the objective stays identifiable without adding a new row.
-    const lesson=introductory(p)&&!chestTip&&target!==cap&&target!==trance;
+    const lesson=introductory(p)&&!job.unlock&&!chestTip&&target!==cap&&target!==trance;
     const label=target.classList.contains('newEquip')?'선택':
       lesson&&!heading.startsWith('지령 ')?'지령 '+job.n:mentor;
     if(badge.textContent!==label)badge.textContent=label;
@@ -1333,7 +1356,7 @@ export function createOnboarding(view,p,state,stopInput){
     // Keep the growth animation visible above the sheet and the new art
     // or fused gear visible inside a short results dialog. Don't point the
     // tail at the intervening red X when using the space below that dialog.
-    const result=target.id==='claimDetail'&&exit;
+    const result=exit&&(target.id==='claimDetail'||target.dataset.menu==='beginExam');
     if(result)lower=Math.max(lower,(exit.getBoundingClientRect().bottom-frame.top)/scale+20);
     const below=upper<top||lower+height<=bottom&&(target.id==='settle'||result||
       !exit&&!point&&above&&target.id!=='challenge'&&target!==chest);
@@ -1415,11 +1438,11 @@ export function createOnboarding(view,p,state,stopInput){
     chestTip=!el&&!modal&&!dialog&&!summoning&&!document.hidden&&job.count<job.goal&&
       !chest.hidden&&(chestTip||firstChest(p));
     if(chestTip)el=chest;
-    // A fully charged field skill can be taught between orders. Never hold
-    // up a gate, dismiss a pending comparison or consume an order reward.
+    // Explain the button on its first appearance between orders. A player
+    // can return to the field with partial charge after the first gate.
     if(!el&&!modal&&!dialog&&!requested&&!summoning&&!document.hidden&&
-        p.round===1&&p.step>=2&&(!p.tranceTaught||target===trance)&&
-        trance?.dataset.state==='ready'&&!trance.hidden&&!p.summon.pending)el=trance;
+        p.round===1&&(!p.tranceTaught||target===trance)&&!trance.hidden&&!p.summon.pending&&
+        (trance.dataset.state==='ready'||trance.dataset.state==='building'&&introductory(p)))el=trance;
     const button=el&&el.closest('button');
     if(!button||button.disabled||button.closest('[hidden],[inert]')){stop();return}
     // Use the actual scaled target, even inside the scrollable sheets and

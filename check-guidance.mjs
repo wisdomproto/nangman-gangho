@@ -6,7 +6,7 @@ import {mainJob,record,claim,claimAll} from './economy.js';
 import {fieldLesson,inlineClaim,introductory,simpleBook,showDungeon,trainingTarget,orderClaimLabel} from './guidance.js';
 import {firstStep,activities,guideCopy} from './activities.js';
 import {village} from './village.js';
-import {accessible,queueUnlock,chapterOrder,requirement,setTour} from './chapter-unlocks.js';
+import {accessible,queueUnlock,chapterOrder,requirement} from './chapter-unlocks.js';
 import {changeJourney} from './journey.js';
 
 function storage(t){
@@ -80,8 +80,8 @@ test('level, train, then challenge, with one receipt in the right menu per order
   assert.equal(orderClaimLabel({...p,step:10},mainJob(p)),'지령 2 완료 · 보상 받기 ›');
   assert.equal(inlineClaim(p,mainJob(p),'gear'),false);
   assert.ok(claim(p,'main',0));
-  assert.equal(mainJob(p).unlock,'career1');
-  assert.ok(setTour(p,'career1',false,()=>true));
+  assert.equal(mainJob(p).event,'attack');
+  assert.equal(chapterOrder(p),null);
   assert.equal(firstStep(p,mainJob(p)),'#nav [data-pane="character"]');
   assert.equal(guideCopy(p,mainJob(p),'character')[0],'지령 3 · 공격력 수련');
   assert.equal(trainingTarget(mainJob(p)),0);

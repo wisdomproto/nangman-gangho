@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import {pairs,activePairs,changePair,neededSlots,pairSpareSlots,artPracticeSlot} from './links.js';
 import {careerWin} from './career.js';
-import {queueGrowth,setTour} from './chapter-unlocks.js';
+import {queueGrowth,queueUnlock} from './chapter-unlocks.js';
 import {tourDetails} from './tour-ui.js';
 import {prepareExam,activeDeck,advanceForge,trainingMax} from './progress.js';
 import {lossChoices} from './defeat.js';
@@ -32,7 +32,7 @@ test('field kills unlock the first two level-ups without opening a chest',()=>{
     assert.equal(tip(p,'character','','3'),'[data-menu="char:0"]');
     assert.ok(guideCopy(p,job,'levelUp')[1].includes(String(levelXP(p))));
     assert.ok(levelUp(p));
-    if(p.level===2)assert.ok(setTour(p,'career1',false,()=>true));
+    assert.equal(prepareExam(p,1),null);
   }
   assert.equal(tip(p),'#taskPay');
 });
@@ -71,7 +71,7 @@ test('opening orders teach one action at a time, including the gold vault after 
   const gate=step=>{
     assert.equal(mainJob(p).goal,step);
     assert.equal(resultOrder(p),null);
-    reward(p);p.step++;
+    reward(p);p.step++;queueUnlock(p,step);
     const earned=resultOrder(p);
     assert.equal(earned.goal,step);
     assert.match(orderButton(earned),new RegExp('data-do="claimOrder:'+earned.n+':stage"'));
@@ -84,8 +84,7 @@ test('opening orders teach one action at a time, including the gold vault after 
   take('kill');
   assert.equal(tip(p),'#nav [data-pane="character"]');
   assert.ok(levelUp(p));take('level');
-  assert.equal(mainJob(p).unlock,'career1');
-  Object.assign(p,careerWin(p,prepareExam(p,1)));take('unlock');
+  assert.equal(mainJob(p).event,'attack');
   assert.equal(tip(p,'character'),'[data-menu="train:0"]');
   assert.ok(train(p,0));take('attack');
   assert.equal(tip(p),'#challenge');
@@ -119,6 +118,8 @@ test('opening orders teach one action at a time, including the gold vault after 
     assert.ok(levelUp(p));
   }
   take('level');gate(5);
+  assert.equal(mainJob(p).unlock,'realm1');
+  p.rank=1;queueGrowth(p);take('unlock');
   assert.equal(tip(p),'#shop');
   assert.equal(tip(p,'shop'),'[data-menu="autoDraw"]');
   const auto=createAutoSummon(p);
@@ -137,6 +138,7 @@ test('A new action is explained once, and a trance tip never changes the main or
   const p=fresh();p.step=2;
   const order=mainJob(p),before=structuredClone(p);
   assert.match(guideCopy(p,order,'trance').join(' '),/무아지경 발동.*연속 처치/s);
+  assert.match(guideCopy(p,order,'tranceCharge').join(' '),/기세 모으기.*100%/s);
   assert.deepEqual(p,before);
   for(const event of ['career','pair','artLevel','slotArt','realm','wear','companion','archiveBook','fusion']){
     const j={event,count:0,goal:1,discovery:['companion','archiveBook','fusion'].includes(event)};
@@ -668,6 +670,11 @@ test('practice respects a finished gate, a pending lesson and players who push a
   const early=atGate(15);
   early.career.levels[1]=1;early.path=2;
   migrateOrders(early);queueGrowth(early);
+  assert.equal(mainJob(early).unlock,undefined);
+  assert.equal(prepareExam(early,2),null);
+  early.step=20;
+  queueUnlock(early,20);
+  assert.equal(claim(early,'main',0).event,'stage');
   assert.equal(mainJob(early).unlock,'career2');
   const after=atGate(25);
   migrateOrders(after);queueGrowth(after);

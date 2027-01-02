@@ -31,6 +31,8 @@ export const exams=[
   [180,95, [ 701000000,507], [ 671000000,398], [ 647000000,404]]
 ];
 export const lastRank=exams.length;
+export const titles=['강호 초출','삼류 무사','이류 무사','일류 고수','절정 고수','화경','현경'];
+export const ranks=[0,2,5,10,30,60,100];
 export const cleared=p=>(p.round-1)*100+p.step+Number(p.won);
 export const emptyCareer=(legacy=0)=>({levels:[0,0,0],legacy});
 export function restoreCareer(prior){
@@ -51,6 +53,13 @@ export function restoreCareer(prior){
   return result;
 }
 export const schoolRank=(p,id)=>p.career.levels[id-1]||0;
+export const highestRank=p=>Math.max(...p.career.levels);
+// A career milestone is shared. Switching to a less advanced school must
+// neither repeat a reward nor send the player to the wrong instructor.
+export function examPath(p,rank){
+  if(p.path&&examState(p,p.path,rank)?.open)return p.path;
+  return paths.findIndex((_,id)=>id>0&&examState(p,id,rank)?.open);
+}
 export const currentRank=(p,id=p.path||1)=>Math.min(lastRank,schoolRank(p,id)+1);
 export const licensed=(p,id)=>!!schools[id]&&(p.career.legacy===id||schoolRank(p,id)>0);
 export const pathTitle=(p,id=p.path)=>schools[id]?.titles[Math.max(0,schoolRank(p,id)-1)]||paths[0][0];

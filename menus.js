@@ -15,7 +15,7 @@ import {discipline} from './discipline.js';
 import {ascents,transcendCost,hasTranscendence,canTranscend,transcend} from './transcend.js';
 import {motionIcon,mountIcons} from './transcendent-icons.js';
 import {mountFlames,joinAnimation} from './link-flame.js';
-import {requirement,recordExperience,experiencePatch} from './chapter-unlocks.js';
+import {requirement,recordExperience,experiencePatch,queueGrowth,setTour} from './chapter-unlocks.js';
 import {introductory,simpleBook,trainingTarget,detailClaim,orderClaimLabel} from './guidance.js';
 import {rivals,signaturesOpen} from './rivals.js';
 import {pairs,activePairs,pairBadge,pairLevel,newPair,unlocked,changePair,maintainPairs,neededSlots} from './links.js';
@@ -389,7 +389,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     // Field shortcuts return directly to the field without resolving a pending drop.
     if(section==='gear'&&shortcut==='spirit'){ally=spiritFriend;navigate('friend',true)}
     else if(section==='gear'&&shortcut==='mount')navigate('mount',true);
-    else if(shortcut==='companion'){ally=2;navigate('friend',true)}
+    else if(shortcut==='companion'||shortcut==='duet'){ally=shortcut==='duet'&&p.friend?p.friend:2;navigate('friend',true)}
     else if(shortcut==='pairGear'||shortcut==='bossSet'||shortcut==='bossPair')navigate(shortcut);
     else if(section==='gear'&&shortcut==='towerWeapon')navigate('towerWeapon');
     else if(section==='shop'&&shortcut&&shortcut!=='order')navigate(shortcut,true);
@@ -831,10 +831,12 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         (s.rank===1?'<br>첫 시험에서는 부족한 공격력을 보충해요.':'')+'<br>시험이 끝나면 원래 장비로 돌아와요.'),
       row(go('back','돌아가기',true,'secondary')+go('beginExam','시작하기')),'examDialog');
   }
-  function examResult(run,reason,seconds){
+  function examResult(run,reason,seconds,remaining=0){
     const old=stats(p),before=p.path;
+    const key='career'+run.rank;
+    const later=reason&&setTour(p,key,false,save,remaining)&&p.activities.chapterOrders.find(t=>t.key===key);
     if(!reason&&!commitCareer(p,careerWin(p,run)))reason='기록을 저장하지 못했어요';
-    report={run,reason,seconds,old,before};
+    report={run,reason,seconds,old,before,later};
     reset();chooseExam(run.path);refresh();
     navigate('char:3');navigate('examEnd');
     if(!reason)rise.add('career',run.rank>1?'승급 완료':'전직 완료',old.strength,stats(p).strength);
@@ -868,7 +870,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const failure=win?'':stopped?'이전 단계는 유지돼요. 언제든 다시 도전하세요.':
       reason.startsWith('체력')?'사부가 무공을 준비하면 경공으로 피하세요.':
       reason.startsWith('시간')?'두목에게 강한 무공을 편성하고 시험 무기를 강화해 보세요.':'다시 도전할 수 있어요.';
-    screen('character',title,'',result+(win?block(gains)+note(message+(weaponTip?'<br>'+weaponTip:'')):block(reason)+note(failure)),
+    const reminder=report.later?'<br>관문 '+(report.later.resumeGate-cleared(p))+'개를 더 깨거나 Lv.'+report.later.resumeLevel+'에 도달하면 시험을 다시 안내해요.':'';
+    screen('character',title,'',result+(win?block(gains)+note(message+(weaponTip?'<br>'+weaponTip:'')):block(reason)+note(failure+reminder)),
       row(win?go('back','시험 목록'):go('back','시험 목록',true,'secondary')+go('retryExam','다시 도전')),'examDialog verdict');
     playExamResult(active().querySelector('.examScene canvas'),run,win&&newClothes?newClothes:appearance(p),win,sound);
   }
@@ -1444,14 +1447,14 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       <span>${tempered(p,i)?'전투 효과 +1단계 적용 중':level<awakeningLevel?'Lv.5 각성 후 사용 가능':'기존 각성에 더해 전투 효과 +1단계'}</span></div>
       ${tempered(p,i)?'<b>✦</b>':go('temper:'+i,'진각성',canTemper(p,i),'green'+(canTemper(p,i)?' notify':''))}
     </div>`:'';
-    const asc=p.round>=2&&level>0&&ascents[i],exalted=hasTranscendence(p,i),eligible=canTranscend(p,i);
+    const asc=p.round>=2&&ascents[i],exalted=hasTranscendence(p,i),eligible=canTranscend(p,i);
     const showing=reelMode(i)?reelMode(i)==='transcend':exalted;
     const compareBar=asc?`<div class="ascentTabs">
       ${pick('compareBase:'+i,tempered(p,i)?'진각성':'기본',!showing)}${pick('compareHigh:'+i,exalted?'✦ 초월':'✦ 초월 미리보기',showing)}
     </div>`:'';
     const upgrade=asc?`<section class="ascentPanel">
       <div class="ascentLead">${artIcon(i,null,true)}<div><strong>${asc.name}</strong>
-      <span>${exalted?'진각성 +1 · 초월 적용 중':!tempered(p,i)?'2회차 진각성 후 초월 가능':'각성석 '+p.cinders+' / '+transcendCost.cinders+'개'}</span></div>
+      <span>${exalted?'진각성 +1 · 초월 적용 중':!level?'미습득 · 시연 전용':!tempered(p,i)?'2회차 진각성 후 초월 가능':'각성석 '+p.cinders+' / '+transcendCost.cinders+'개'}</span></div>
       ${tempered(p,i)&&!exalted?go('transcend:'+i,'초월',eligible,'green'+(eligible?' notify':'')):''}</div>
       <p>${asc.note}</p>
       ${tempered(p,i)&&!exalted?`<div class="ascentCost">소환석 ${fmt(p.stones)} / ${fmt(transcendCost.stones)}</div>`:''}
@@ -1788,7 +1791,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       case 'back':previous();return;
       case 'fullLibrary':fullLibrary=!fullLibrary;bookView=0;render(0);return;
       case 'char':
-        if(i===3)chooseExam();
+        if(i===3)chooseExam(paths[j]&&j>0?j:undefined);
         navigate('char:'+i,route.startsWith('char:'));return;
       case 'catalog':navigate('collection:'+i,true);return;
       case 'seeRate':if(i>0&&i<=maxDrawLevel)navigate('rates:'+i,true);return;
@@ -1879,6 +1882,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
           beforeAscent=stats(p);
           p.rank++;
           if(p.rank===1)p.options.fill(2);
+          queueGrowth(p);
           commit('',false);navigate('ascended');
         }return;
       case 'autoOptions':
@@ -1942,7 +1946,12 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         p.talisman=i;p.activities=next.activities;refresh();render();sound('up');info(talismans[i-1].name+' 장착');return;
       }
       case 'compareBase':case 'compareHigh':
-        if(route!=='art:'+i||p.round<2||!p.owned[i]||!ascents[i])return;
+        if(route!=='art:'+i||p.round<2||!ascents[i])return;
+        if(op==='compareHigh'&&!p.activities.experienced?.preview){
+          const activities=experiencePatch(p,'preview');
+          if(!save({...p,activities}))return info('저장 공간을 확인해 주세요');
+          p.activities=activities;refresh();
+        }
         ascentPreview={id:i,mode:op==='compareHigh'?'transcend':'ordinary'};
         render();return;
       case 'transcend':{
@@ -2095,7 +2104,13 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
         playMenuEffect(active(),p.forge[slot]>level?'success':'fail',sound);return;
       }
       case 'ally':ally=i;render();return;
-      case 'buddyMode':duetMode=i;render(0);return;
+      case 'buddyMode':
+        if(i===1&&route==='friend'&&!p.activities.experienced?.duet){
+          const activities=experiencePatch(p,'duet');
+          if(!save({...p,activities}))return info('저장 공간을 확인해 주세요');
+          p.activities=activities;refresh();
+        }
+        duetMode=i;render(0);return;
       case 'allySet':if(choosePartner(p,ally))commit(friends[ally][0]+' 동행 시작');return;
       case 'allyOff':if(choosePartner(p,0))commit('홀로 여행을 떠나요');return;
       case 'preset':{

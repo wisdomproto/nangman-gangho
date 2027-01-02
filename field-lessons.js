@@ -3,6 +3,7 @@ import {reserved} from './gear-plans.js';
 import {isRelic} from './gear-arts.js';
 import {stats} from './battle-stats.js';
 import {optionFee,optionGrade} from './option-rules.js';
+import {pairs,unlocked} from './links.js';
 
 // Completed actions count even if the player got there before the instructor.
 // Replace just the flag map so trial payouts and automatic rolls can stage saves.
@@ -57,7 +58,7 @@ function manual(p){
 }
 const names={
   companion:'새 동료와 동행',fusion:'장비 합성',archiveBook:'장경각 비급 획득',
-  pairGear:'세트 2부위 비교',reroll:'돌파 옵션 변경',protect:'좋은 옵션 잠금',bossTest:'보스전 편성 비교'
+  pairGear:'세트 2부위 비교',reroll:'돌파 옵션 변경',protect:'좋은 옵션 잠금',bossTest:'보스전 편성 비교',pair:'첫 무공 조합'
 };
 function done(p,event){
   if(p.activities.learned?.[event])return true;
@@ -67,6 +68,7 @@ function done(p,event){
     case 'pairGear':return matchingGear(p.wear);
     case 'reroll':return priorRoll(p);
     case 'protect':return protectedOption(p);
+    case 'pair':return !!p.activities.pairLesson||p.linkedArts.some(list=>list.length);
   }
   return false;
 }
@@ -79,27 +81,34 @@ function available(p,event){
     case 'reroll':return p.rank>0&&p.coins>=optionFee(p)&&!p.locks.every(Boolean);
     case 'protect':return p.rank>0&&keepLine(p)>=0;
     case 'bossTest':return activeDeck(p).filter(id=>id!=null).length>=2;
+    case 'pair':return pairs.some(q=>unlocked(p,q));
   }
 }
 // Keep the regular cursor, including on old saves. Never replace a stage,
 // a first upgrade, or a boss preparation. Only the first occurrence pays.
 export function fieldLessonOrder(p,clear,order,previous){
-  if(p.round!==1||clear<5||clear>=40||previous?.cursor==null)return order;
-  const first=clear===5&&order.event==='stage';
-  const repeat=['attack','health','train'].includes(order.event)&&clear>=8||
+  if(clear<5||previous?.cursor==null)return order;
+  // Running past the introductory gates or missing a material must not
+  // retire the lesson. Insert at most one catch-up before the next gate,
+  // without consuming that gate or replacing a player's growth task.
+  const boundary=order.event==='stage'&&order.goal===clear+1&&!previous.discovery&&p.activities.lastDiscovery!==clear;
+  const repeat=p.round===1&&clear<40&&p.activities.lastDiscovery!==clear&&(['attack','health','train'].includes(order.event)&&clear>=8||
     (clear>=15&&order.event==='draw'&&p.draws>=65)||
-    (clear>=20&&order.event==='forge'&&p.forge[order.slot]>0);
+    (clear>=20&&order.event==='forge'&&p.forge[order.slot]>0));
   const afterRoll=previous.event==='reroll';
-  if(!first&&!repeat&&!afterRoll)return order;
-  const pool=first?['companion']:afterRoll?['protect']:[
+  if(!boundary&&!repeat&&!afterRoll)return order;
+  const pool=afterRoll?['protect']:boundary?[
+    'companion',...(clear>=12?['archiveBook']:[]),...(clear>=15?['pairGear']:[]),
+    ...(clear>=24?['pair','reroll','protect','bossTest']:[]),...(clear>=8?['fusion']:[])
+  ]:[
     ...(clear>=20?['reroll','protect','bossTest']:[]),
     ...(clear>=12?['archiveBook']:[]),...(clear>=15?['pairGear']:[]),'fusion'
   ];
   const event=pool.find(key=>!done(p,key)&&available(p,key));
   if(!event)return order;
-  const insert=first||afterRoll;
+  const insert=boundary||afterRoll;
   return {event,goal:1,discovery:true,cursor:order.cursor-Number(insert),stones:500,gold:0,xp:0,
-    ...(event==='companion'?{ally:2}:event==='archiveBook'?{art:manual(p)}:{}),
+    ...(event==='companion'?{ally:2}:event==='archiveBook'?{art:manual(p)}:event==='pair'?{art:pairs.find(q=>unlocked(p,q)).id}:{}),
     fallback:insert?{event:'kill',cursor:order.cursor-1,goal:20,stones:500,gold:0,xp:0}:order};
 }
 export function lessonJob(p,n,j){
@@ -108,7 +117,7 @@ export function lessonJob(p,n,j){
   if(count)return job;
   if(j.event==='archiveBook')job.name='장경각 비급 얻기';
   if(j.fallback&&(['reroll','fusion','bossTest'].includes(j.event)&&!available(p,j.event)||
-      j.event==='pairGear'&&!p.bag.some((row,s)=>row.some((n,id)=>id>0&&n&&p.bag.some((r,k)=>k>s&&r[id])))))return null;
+      j.event==='pairGear'&&!p.bag.some((row,s)=>row.some((n,id)=>id>0&&!isRelic(id)&&n&&p.bag.some((r,k)=>k>s&&r[id])))))return null;
   if(j.event==='protect'){
     job.line=keepLine(p);
     if(job.line<0)return null;

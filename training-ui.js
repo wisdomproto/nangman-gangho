@@ -5,7 +5,7 @@ import {formBadge,formPicker} from './awakening-ui.js';
 import {forms,formLabels,chooseForm,artForm,paths} from './awakening.js';
 import {crest,fullSet,setOwned} from './gear-arts.js';
 import {gearTag,wearName,setShelf} from './gear-plans-ui.js';
-import {compareForms,compareSets,trainingWear,duration,hz,targets,modes,planMatches,trainingMatch,targetHealth,sourceName} from './training.js';
+import {formLesson,compareForms,compareSets,trainingWear,duration,hz,targets,modes,planMatches,trainingMatch,targetHealth,sourceName} from './training.js';
 import {activeDeck,canAwaken,artGrade,books,deck,studyOrder} from './codex.js';
 import {put,tier} from './progress.js';
 import {activePairs,pairs,changePair,unlocked,maintainPairs} from './links.js';
@@ -85,11 +85,12 @@ export function trainingHall({p,show,content,sound,finishLesson=()=>{},field=()=
   const helpBtn=()=>button('help','?','hallHelp','aria-label="측정 기준"');
   let bossVariant=-1;
   function open(setId,returnTo,lesson=false){
-    profile=structuredClone(p);
+    profile=lesson==='forms'?formLesson(p):structuredClone(p);
     selected=filled(profile,p.preset)?p.preset:Math.max(0,profile.decks.findIndex((_,i)=>filled(profile,i)));
-    mode=lesson?'pack':'boss';sortBy=null;details='';returnToSet=returnTo;
+    mode=lesson===true?'pack':'boss';sortBy=null;details='';returnToSet=returnTo;
     bossVariant=-1;
-    if(lesson)bossVariant=prepareBossTest(profile,selected);
+    if(lesson===true)bossVariant=prepareBossTest(profile,selected);
+    if(lesson==='forms')selected=1;
     show('sparring','무공 수련장','<div class="trainingHall"></div>');
     host=content.querySelector('.trainingHall');
     host.onchange=e=>{
@@ -186,7 +187,7 @@ export function trainingHall({p,show,content,sound,finishLesson=()=>{},field=()=
       ${foot(compareBtn())}`;
     host.querySelector('.planTile[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
   }
-  const returnBtn=()=>button('normal',returnToSet?'‹ 장비로':'‹ 편성 비교','go secondary');
+  const returnBtn=()=>profile.study?.lesson?button('back','‹ 전장으로','go secondary'):button('normal',returnToSet?'‹ 장비로':'‹ 편성 비교','go secondary');
   function studies(){
     const source=baseline?.profile??profile;
     return source.decks.flatMap((_,i)=>activeDeck(withPreset(source,i))
@@ -201,7 +202,8 @@ export function trainingHall({p,show,content,sound,finishLesson=()=>{},field=()=
     selected=mode==='boss'?1:2;sortBy=null;measure();
   }
   function studyTitle(){
-    const {id,preset,level,preview}=profile.study;
+    const {id,preset,level,preview,lesson}=profile.study;
+    if(lesson)return '<div class="studyHead">'+art(id)+'<b>'+books[id].name+' Lv.'+level+' · 각성 체험</b></div>';
     const options=studies().map(o=>`<option value="${o.key}" ${o.id===id&&o.preset===preset?'selected':''}>편성 ${o.preset+1} · ${books[o.id].name}</option>`);
     return `<div class="studyHead">${art(id)}<select class="studySelect" aria-label="각성 비교 대상">${options.join('')}</select>
       <span>Lv.${level} ${preview?'가정':'기준'} · 자동 사용</span></div>`;
@@ -289,6 +291,7 @@ export function trainingHall({p,show,content,sound,finishLesson=()=>{},field=()=
     return rows||'<div class="hallBlank">편성된 무공이 없어요.<br>시험 편성에서 무공을 골라 보세요.</div>';
   }
   function comparisonTip(){
+    if(profile.study?.lesson)return p.activities.experienced?.forms?'비교 완료 · 전장으로 돌아가 보상을 받으세요.':'다수전을 눌러 집중과 광역의 피해량을 비교하세요.';
     const [first,second]=results[mode].filter(Boolean).sort((a,b)=>b.total-a.total);
     if(!first)return '무공을 한 개 이상 넣으면 측정할 수 있어요.';
     if(!second)return '위쪽 빈 편성을 눌러 비교할 무공을 골라 보세요.';
@@ -411,6 +414,7 @@ export function trainingHall({p,show,content,sound,finishLesson=()=>{},field=()=
   function command(key){
     const [op,value]=key.split('-'),i=Number(value);
     if(modes.includes(op)){
+      if(op==='pack'&&profile.study&&results?.pack.some(Boolean))finishLesson('forms');
       if(op==='boss'&&mode==='pack'&&results?.boss.some(Boolean)&&!profile.study&&!profile.gearStudy)finishLesson();
       mode=op;details='';sortBy=null;
       if(match)watch();else compare();

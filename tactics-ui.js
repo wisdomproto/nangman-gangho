@@ -7,7 +7,7 @@ import {discipline} from './discipline.js';
 import {amount,pct,sourceIcon} from './training-ui.js';
 import {sourceName} from './damage-source.js';
 import {bountyOpen} from './bounty.js';
-import {accessible} from './chapter-unlocks.js';
+import {accessible,reportIndex,experiencePatch} from './chapter-unlocks.js';
 import {showDungeon} from './guidance.js';
 import {applyPlans,routes,presetFor,usable,battleReport,totals} from './tactics.js';
 
@@ -166,7 +166,7 @@ function history(records,pos,phase){
 }
 
 export function tacticsMenu({view,p,battle,save,refresh,sound,onPlans}){
-  let layer,records,pos,phase,draft,plans,editing,dimmed,opener;
+  let layer,records,pos,phase,draft,plans,editing,dimmed,opener,lesson;
   function dismiss(){
     layer.remove();layer=null;
     for(const node of dimmed)node.inert=false;
@@ -177,13 +177,17 @@ export function tacticsMenu({view,p,battle,save,refresh,sound,onPlans}){
     const tab=options?'setup':'reports';
     for(const b of layer.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',b.dataset.tab===tab);
     editing=null;
-    layer.querySelector('.tacticPage').innerHTML=options?setup(p,draft,plans):history(records,pos,phase);
+    const hint=lesson!==tab?'':options?'전투 종류 옆의 편성 번호를 고르고 적용하세요.':
+      p.activities.experienced?.reports?'분석 완료 · 닫고 전장에서 보상을 받으세요.':'전체 옆의 한 무리를 눌러 피해 기여도를 확인하세요.';
+    layer.querySelector('.tacticPage').innerHTML=(hint?'<div class="tacticTip">'+hint+'</div>':'')+
+      (options?setup(p,draft,plans):history(records,pos,phase));
   }
-  function open(button){
+  function open(button,key){
     if(layer)return;
     const g=battle();
     if(!g)return;
-    opener=button;draft={...p.routes};plans=readGearPlans(p,p.presetGear);phase=-1;pos=0;
+    lesson=key;opener=button;draft={...p.routes};plans=readGearPlans(p,p.presetGear);
+    phase=-1;pos=key==='reports'?Math.max(0,reportIndex(p)):0;
     records=p.battleLog.slice();
     if(g.phase&&!g.lane)records.push(battleReport(g));
     dimmed=[...view.children].filter(node=>!node.inert);
@@ -220,7 +224,13 @@ export function tacticsMenu({view,p,battle,save,refresh,sound,onPlans}){
         return;
       }
       if(b.dataset.phase){
-        phase=+b.dataset.phase;render(false);
+        phase=+b.dataset.phase;
+        const r=records[pos];
+        if(phase>=0&&r.route==='gate'&&r.phases.length>1&&!p.activities.experienced?.reports){
+          const activities=experiencePatch(p,'reports');
+          if(save({...p,activities})){p.activities=activities;refresh()}
+        }
+        render(false);
         layer.querySelector('[data-phase="'+phase+'"]').focus({preventScroll:true});
         return;
       }
@@ -231,6 +241,11 @@ export function tacticsMenu({view,p,battle,save,refresh,sound,onPlans}){
       }else if(b.hasAttribute('data-reset')){
         draft={};plans=[null,null,null];render(true);
       }else if(b.hasAttribute('data-apply')){
+        if(lesson==='setup'&&!Object.values(draft).some(i=>usable(p,i))){
+          layer.querySelector('.tacticTip').textContent='기본 대신 숫자 1, 2, 3 중 하나를 선택하세요.';
+          layer.querySelector('[data-route][data-choice="0"]:not(:disabled)')?.focus();
+          return;
+        }
         if(!applyPlans(p,draft,plans,save)){
           b.textContent='저장 실패 · 재시도';return;
         }
@@ -241,7 +256,7 @@ export function tacticsMenu({view,p,battle,save,refresh,sound,onPlans}){
         sound('equip');
       }
     };
-    render(button.dataset.strategy==='setup');
+    render((key??button.dataset.strategy)==='setup');
     layer.querySelector('[data-tab][aria-pressed=true]').focus({preventScroll:true});
   }
   view.addEventListener('click',e=>{
@@ -260,5 +275,5 @@ export function tacticsMenu({view,p,battle,save,refresh,sound,onPlans}){
     else if(loss)loss.insertAdjacentHTML('beforeend',button);
     else view.querySelector('#content .foot')?.insertAdjacentHTML('beforebegin',button);
   }
-  return {get visible(){return !!layer},dismiss,attach};
+  return {get visible(){return !!layer},dismiss,attach,openLesson:key=>open(null,key)};
 }

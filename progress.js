@@ -6,7 +6,7 @@ import {autoLook,restoreLook} from './attire.js';
 import {talismans,ownsTalisman,seedInvasion} from './invasion.js';
 import {readBest,seasonFor} from './endless-season.js';
 import {gearArts,setOwned,relics,isRelic,firstRelic} from './gear-arts.js';
-import {accessible,restoreRoutes} from './chapter-unlocks.js';
+import {accessible,restoreRoutes,queueGrowth} from './chapter-unlocks.js';
 import {worldAlert} from './village.js';
 import {introductory} from './guidance.js';
 import {readRelay,relayOpen} from './relay.js';
@@ -22,7 +22,7 @@ export {friends,friendAvailable};
 import {readEncounters,fieldFortune} from './fortunes.js';
 import {learnedSignature,rivals,canUseForm} from './rivals.js';
 import {pairs,newPair,activePairs,maintainPairs,changePair} from './links.js';
-import {emptyCareer,restoreCareer,paths,examState,careerRun,cleared} from './career.js';
+import {emptyCareer,restoreCareer,paths,examState,careerRun,cleared,ranks,titles} from './career.js';
 export {paths,cleared};
 export {nextHuntGate} from './codex.js';
 import {mainJob,recordTrainingSale,trainingCost,ledger,resetPeriods,record,drawCost,forgeFee,levelXP,gateXP,convertLegacyXP,migrateOrders,retireRetryOrders} from './economy.js';
@@ -269,8 +269,7 @@ export function advanceGrowth(p){
 export function refundGrowth(p){
   p.growth.fill(0);p.growthBreaks=0;
 }
-export const titles=['강호 초출','삼류 무사','이류 무사','일류 고수','절정 고수','화경','현경'];
-export const ranks=[0,2,5,10,30,60,100];
+export {ranks,titles};
 // Trial equipment is a temporary loadout. Keep both the campaign set and
 // inventory intact, including on defeat, retreat or an interrupted session.
 export function trialWeapon(p,path){
@@ -303,7 +302,10 @@ export function examProfile(p,run){
   return {...p,wear:[run.weapon,...p.wear.slice(1)]};
 }
 export function commitCareer(p,next){
-  if(!next||!save(next))return false;
+  if(!next)return false;
+  next={...next,activities:structuredClone(next.activities)};
+  queueGrowth(next);
+  if(!save(next))return false;
   Object.assign(p,next);return true;
 }
 export const trainingAlerts=p=>trainingLimits(p).map((max,i)=>p.training[i]<max&&p.coins>=fee(p,i));
@@ -317,7 +319,7 @@ export function characterAlerts(p,{guided=false}={}){
   // Count only tabs the player can open. Earned points are usable even at 1-1.
   if(guided&&introductory(p)){
     const job=mainJob(p);
-    tabs.length=p.path||job.event==='career'||p.step>=5?4:
+    tabs.length=p.path||job.event==='career'||job.growth==='career'||p.step>=5?4:
       p.step>=2||p.rank||rank?3:p.step||job.event==='points'||p.level>1?2:1;
   }
   return {level,tabs,newPaths,any:tabs.some(Boolean)};
@@ -937,6 +939,7 @@ export function levelUp(p,learned=[]){
   const cost=levelXP(p);
   if(p.xp<cost)return false;
   p.xp-=cost;p.level++;record(p,'level');
+  queueGrowth(p,'level');
   // Gate-only lessons and older unclaimed books remain in the library.
   for(const id of studyOrder){
     if(p.owned[id]||syllabus[id][1]!==p.level)continue;

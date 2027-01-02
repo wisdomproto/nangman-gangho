@@ -21,7 +21,7 @@ import {targets as remnants} from './bounty.js';
 import {bountyControls} from './bounty-hud.js';
 import {journeyMenu} from './journey-ui.js';
 import {evolutionFor,completed as evolvedBooks} from './journey-scrolls.js';
-import {scrolls,journeyWeek} from './journey.js';
+import {scrolls,journeyWeek,journeyLeg} from './journey.js';
 import {tacticsMenu} from './tactics-ui.js';
 import {presetFor,rememberBattle} from './tactics.js';
 import {equipHD,previewHD,encounterHD,releaseHD} from './hd-effects.js';
@@ -76,7 +76,8 @@ import {switchAudio,sound,silenceArts,scoreFor} from './sound.js';
 import {clamp,trimTerrain,clearTerrain} from './terrain.js';
 
 import {enterDungeon} from './village.js';
-import {accessible,nextUnlock,unlockMessage,queueUnlock,setTour,journeyModes,experienceStep,recordExperience} from './chapter-unlocks.js';
+import {accessible,nextUnlock,unlockMessage,queueUnlock,setTour,journeyModes,experienceStep,recordExperience,experiencePatch,milestoneFor,restoreLessons,previewArt,awakeningLesson} from './chapter-unlocks.js';
+import {examPath} from './career.js';
 import {tourDetails,tourList} from './tour-ui.js';
 import {rivals,signaturesOpen} from './rivals.js';
 import {loadRival,portraitRival} from './rival-art.js';
@@ -93,6 +94,9 @@ import {nextFortune,hasFortune} from './fortunes.js';
 import {rivalMenu} from './rival-ui.js';
 const $=id=>document.getElementById(id);
 const p=restore({guard:true}),view=$('view'),cover=$('cover'),canvas=$('field');
+// Reconcile only the playable profile. Previewing a backup or validating an
+// import must not enqueue lessons or rotate the player's recovery copies.
+if(!saveData.status.blocked)restoreLessons(p);
 $('chapter').style.setProperty('--furyMark',furyThreshold*100+'%');
 const overlay=$('overlay'),content=$('content'),panel=$('panel');
 let battle=null,modal='',lastTime=0,accum=0,w,h,scale,ready=false,announcement=0;
@@ -119,8 +123,12 @@ const tactics=tacticsMenu({view,p,battle:()=>battle,save,refresh,sound,onPlans()
   if(modal==='book'||modal==='gear')menus.redraw();
   if(modal==='endless')endlessBoard();
 }});
-const hall=trainingHall({p,show,content,sound,finishLesson:()=>{
-  if(!p.activities.learned?.bossTest){learned(p,'bossTest');save(p);refresh()}
+const hall=trainingHall({p,show,content,sound,finishLesson:(key='bossTest')=>{
+  if(key==='forms' ? p.activities.experienced?.forms : p.activities.learned?.bossTest)return;
+  const activities=key==='forms'?experiencePatch(p,key):{...p.activities};
+  if(key==='bossTest')learned({activities},key);
+  if(!save({...p,activities}))return say('저장 공간을 확인해 주세요.');
+  p.activities=activities;refresh();
 },field:()=>battle.loadout,silence:silenceArts,say,back:()=>menus.home('book')});
 $('openHall').onclick=()=>{
   if(modal!=='book'||panel.dataset.page!=='library')return;
@@ -739,7 +747,7 @@ function roadHud(g){
   $('mission').hidden=!intro||entrance;
   if(intro&&!entrance){
     const exam=['career','rival'].includes(g.trial?.kind)?g.trial:null;
-    const title=g.relay?g.trial.level+'전 · '+g.name:g.endless?g.trial.name:g.bounty?'잔당 추적 · '+g.trial.name:g.travel?'강호행 · '+g.trial.level+'번째 길':exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관';
+    const title=g.relay?g.trial.level+'전 · '+g.name:g.endless?g.trial.name:g.bounty?'잔당 추적 · '+g.trial.name:g.travel?'강호행 · '+journeyLeg(g.trial.step):exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관';
     write($('missionTitle'),(!g.trial&&p.round>=2?invasionTitle+' · '+(g.info.map+1)+'-'+g.info.stage:title)+(p.routes[g.route]!=null?' · 편성 '+(g.loadout.preset+1):''));
     write($('missionGoal'),!g.trial&&p.round>=3&&g.info.stage===10?'마기 · '+cursesFor(p,g.info.map).join(' · '):g.endless?(g.endless.rule.name||'사방에서 몰려오는 적을 쓸어버리세요!'):g.bounty?'45초 · '+remnants[g.bounty.id].cue:g.travel?g.trial.name+' · '+(g.elite?'일대일 대결':'적 '+g.total+'명 처치'):g.arena?(g.arena.archive?'떠다니는 비급을 1번부터 순서대로 누르세요':g.arena.chase?'도적 셋 추격 · 질주할 때 포박':g.arena.mine?'광맥 4개 채굴 · 낙석 쳐내기':
       g.arena.vault?'중앙에 맞춰 금종 울리기':g.trial.kind==='xp'&&g.trial.level>=17?'곧! 준비 → 지금! 받아치기':'중앙에 맞춰 받아치기'):
@@ -892,7 +900,7 @@ function hud(){
     }
   }
   const status=ready?'완료':job.unlock?'시작 ›':job.event==='stage'?'도전 ›':job.event==='seal'?(job.status||'›'):job.count+'/'+job.goal;
-  const heading=job.unlock?'체험 지령':
+  const heading=job.growth?'성장 지령':job.unlock?'체험 지령':
     job.event==='xp'&&job.retry&&!ready?'지난 대련 · '+job.retry.left+'% 남음':
     job.finalBoss?(job.coach?'10-10 재도전':'10-10 준비'):
     job.earlyTower&&job.event==='level'&&job.goal<160?'10-'+(p.step%10+1)+' 재도전':
@@ -948,7 +956,7 @@ function hud(){
     const nearBoss=p.showHints&&lane&&!g.trial&&!danger&&g.elite&&lane.group===lane.groups.length-2;
     const optional=nearBoss&&(stage===5&&!p.activities.experienced?.finish?'무력화 때 마무리':
       stage===10&&!p.activities.experienced?.counter?'두목 필살기 파훼':'');
-    write($('stage'),g.relay?'연전 '+g.trial.level+'/'+relayCount+'  ·  완벽 '+perfects(g.trial.run.marks):g.bounty?'잔당 추적 · 파훼 '+g.bounty.breaks+'회':g.travel?'강호행 · '+g.trial.level+' / 7'+(g.elite?'':' · '+(lane.group+1)+'무리'):exam?'대련 · '+exam.target:
+    write($('stage'),g.relay?'연전 '+g.trial.level+'/'+relayCount+'  ·  완벽 '+perfects(g.trial.run.marks):g.bounty?'잔당 추적 · 파훼 '+g.bounty.breaks+'회':g.travel?'강호행 · '+journeyLeg(g.trial.step)+(g.elite?'':' · '+(lane.group+1)+'무리'):exam?'대련 · '+exam.target:
       arena?g.trial.name+' '+g.trial.level+'층 · '+(vault||arena.archive?'공세 '+arena.wave+'/'+lane.groups.length:score+' '+arena.counters+'회'):
       optional?stageNum+' · 선택 · '+optional:
       p.round+'회차  ·  '+stageNum+(tag?'  ·  '+tag:'')+(!lane&&p.routes.hunt!=null?' · 편성 '+(g.loadout.preset+1):''));
@@ -1218,7 +1226,7 @@ function dismiss(){
   else close();
 }
 function pause(){
-  const location=battle.relay?'십대고수 연전 · '+battle.trial.level+'전 '+battle.name:battle.endless?battle.trial.name+' · '+battle.endless.wave+'차 공세 · '+battle.kills+'명 처치':battle.bounty?'마교 잔당 추적전 · '+battle.trial.name:battle.travel?'강호행 · '+battle.trial.level+' / 7 · '+battle.trial.name:
+  const location=battle.relay?'십대고수 연전 · '+battle.trial.level+'전 '+battle.name:battle.endless?battle.trial.name+' · '+battle.endless.wave+'차 공세 · '+battle.kills+'명 처치':battle.bounty?'마교 잔당 추적전 · '+battle.trial.name:battle.travel?'강호행 · '+journeyLeg(battle.trial.step)+' · '+battle.trial.name:
     p.round+'회차 · '+(battle.info.map+1)+'-'+battle.info.stage+' '+battle.info.act.name+' · 누적 '+p.kills+'명';
   const chapterChief=battle.relay||battle.lane&&!battle.trial&&battle.info.stage===10;
   show('pause','잠시 쉬어가기','<div class="info">'+location+'</div>'+
@@ -1318,7 +1326,7 @@ const note=setupFeedback(()=>{
   if(!battle||passage||modal&&!growthModes.includes(modal))return;
   stopInput();
   const {map,stage,act}=battle.info;
-  const place=battle.relay?'십대고수 연전 '+battle.trial.level+'전':battle.endless?'무한 연무대 '+battle.endless.wave+'차':battle.bounty?'잔당 추적 · '+battle.trial.name:battle.travel?'강호행 '+battle.trial.level+'길 · '+battle.trial.name:battle.trial?battle.trial.name+' '+battle.trial.level+'층':
+  const place=battle.relay?'십대고수 연전 '+battle.trial.level+'전':battle.endless?'무한 연무대 '+battle.endless.wave+'차':battle.bounty?'잔당 추적 · '+battle.trial.name:battle.travel?'강호행 '+journeyLeg(battle.trial.step)+' · '+battle.trial.name:battle.trial?battle.trial.name+' '+battle.trial.level+'층':
     (map+1)+'-'+stage+' '+act.name+(battle.lane?' 도전':' 사냥');
   return p.round+'회차 · '+place+' · Lv.'+p.level+(modal?' · '+$('heading').textContent:'');
 });
@@ -1625,7 +1633,7 @@ function lost(){
   }
   if(trial?.kind==='career'){
     const message=reason+' · '+trial.target+' 체력 '+Math.ceil(boss.hp/boss.max*100)+'% 남음';
-    returnField();menus.examResult(trial,message);tactics.attach();return;
+    returnField();menus.examResult(trial,message,0,boss.hp/boss.max);tactics.attach();return;
   }
   const report=lossReport(battle);
   events.stopClimb();silenceArts();
@@ -2012,7 +2020,7 @@ function explainUnlock(key){
   if(!p.activities.chapterOrders?.some(t=>t.key===key))return;
   const step=experienceStep(p,key);
   if(step==='wait'||step==='done')return showTours();
-  show('chapterOrder','체험 지령',tourDetails(p,key));
+  show('chapterOrder',milestoneFor(key)?'성장 지령':'체험 지령',tourDetails(p,key));
 }
 function showTours(){
   show('chapterOrder','이어갈 체험',tourList(p)+foot(action('dungeons','강호로 돌아가기','secondary')));
@@ -2030,13 +2038,21 @@ function tourCommand(op,key){
     close();say('강호 → 체험 지령에서 이어갈 수 있어요.');
     return;
   }
-  if(key==='mount')return menus.home('gear','mount');
+  if(key==='reports'||key==='setup'){close();return tactics.openLesson(key)}
+  if(key==='preview')return menus.direct(previewArt(p));
+  if(key==='awakening'&&step==='learn')return menus.direct(awakeningLesson(p));
+  if(key==='forms')return hall.open(null,close,'forms');
+  if(key==='mount'||key==='duet')return menus.home('gear',key);
   if(step==='equip')return album.signatures(0);
   if(key==='rivals'||key==='second')return album.open();
   if(key==='fortunes'||key==='reunion')return fortunesUI.scene(nextFortune(p));
   if(key==='awakening'&&step==='archive')return events.command('archive:'+artGrade(26)+':26');
   if(key==='awakening'||key==='temper')return menus.direct(26);
-  if(key==='promotion'||key==='master'){menus.home('character');return menus.command('char:3')}
+  const milestone=milestoneFor(key);
+  if(milestone){
+    menus.home('character');
+    return menus.command(milestone.kind==='realm'?'char:2':'char:3:'+examPath(p,milestone.rank));
+  }
   if(key==='hunt')return bounties.home();
   if(key==='craft')return menus.home('gear','craft');
   if(key==='mirror'){menus.home('gear');return menus.command('talismans')}
@@ -2126,7 +2142,7 @@ $('leaveLane').onclick=()=>{
   }
   if(battle.bounty)return bountyResult(null);
   if(battle.travel){
-    show('travelQuit','여정을 포기할까요?',hint('이번 여정의 비급과 엽전이 사라져요.')+
+    show('travelQuit','여정을 포기할까요?',hint('비급과 엽전이 사라지고 1구간부터 다시 시작해요.<br>오늘 완주 보상 횟수는 줄지 않아요.')+
       foot(action('journeyEnd','여정 포기','secondary')+action('resume','전투 계속','green')));return;
   }
   const run=battle.trial;save(p);

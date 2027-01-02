@@ -65,6 +65,58 @@ function tripUI(p,commit=ok){
     say(){},sound(){},refresh(){},rewardCards:()=>''});
   return {...ui,get html(){return html}};
 }
+test('journey route counts five encounters across seven stops and returns to the same step from help',()=>{
+  const p=player(),ui=tripUI(p);
+  const sections=['전투 1/5','정비','전투 2/5','전투 3/5','정비','전투 4/5','보스전 5/5'];
+  const left=[5,4,4,3,2,2,1];
+  for(const [step,name] of sections.entries()){
+    ui.home();
+    assert.ok(ui.html.includes('<h3>'+name+' '));
+    assert.ok(ui.html.includes(step===6?'보스전만 남았어요':'남은 전투 '+left[step]+'회'));
+    assert.equal((ui.html.match(/aria-current="step"/g)||[]).length,1);
+    assert.equal((ui.html.match(/구간 (전투|보스|정비) 완료/g)||[]).length,step);
+    const snap=structuredClone(p.journey);
+    ui.command('rules');
+    assert.match(ui.html,/한 판에 전투 5회/);
+    assert.match(ui.html,/도전은 무제한/);
+    ui.command('home');
+    assert.deepEqual(p.journey,snap);
+    assert.equal(p.journey.daily.clears,0);
+    if(name==='정비'){
+      ui.command('path-'+index(p,'cave'));
+      assert.ok(ui.html.includes((step+1)+'구간 정비 · 남은 전투 '+left[step]+'회'));
+      ui.command('rest');
+      continue;
+    }
+    ui.finish(embark(p,step===6?'chief':'raid'),true,.8,'',12);
+    assert.ok(ui.html.includes((step+1)+'구간 · '+name));
+    if(step<6){
+      ui.command('home');
+      assert.ok(ui.html.includes('다음은 '+(step+2)+'구간 · '+sections[step+1]));
+      ui.command('pick-'+p.journey.run.offer[0]);
+    }
+  }
+  assert.equal(p.journey.daily.clears,1);
+  assert.equal(p.journey.run,null);
+  ui.home();
+  assert.match(ui.html,/한 판 7구간 · 전투 5회/);
+  assert.match(ui.html,/2 \/ 3회 남음/);
+});
+test('defeat preserves all daily clears and a fourth completion can still be attempted for a record',()=>{
+  const p=player(),ui=tripUI(p);
+  ui.finish(embark(p),false,0,'시간 초과',32);
+  assert.match(ui.html,/완주 보상 횟수는 그대로/);
+  ui.home();
+  assert.match(ui.html,/3 \/ 3회 남음/);
+  for(const mode of [0,1,2])fullTrip(p,mode,Date.now());
+  ui.home();
+  assert.match(ui.html,/오늘 완주 보상 3회 수령 완료/);
+  assert.match(ui.html,/유람 기록 도전/);
+  ui.command('start');
+  assert.equal(p.journey.run.step,0);
+  assert.match(ui.html,/기록 도전 중/);
+  assert.equal(p.journey.daily.clears,3);
+});
 test('First cash and first merchant explain spending separately, survive reload and never spend for the player',()=>{
   const previous=globalThis.localStorage;
   let data;

@@ -7,6 +7,7 @@ import {learnedSignature,rivalsOpen,settleRival} from './rivals.js';
 import {fieldFortune,hasFortune,openFortunes,receiveFortune} from './fortunes.js';
 import {artForm,awakeningExample,chooseForm} from './awakening.js';
 import {compareForms} from './training.js';
+import {ranks} from './career.js';
 import {chapterOrder,queueUnlock,setTour,recordExperience,experienceStep,unlockMessage,nextUnlock,accessible} from './chapter-unlocks.js';
 import {mainJob,claim,record,resetPeriods,complete,rewardTicket} from './economy.js';
 import {tourDetails,tourList} from './tour-ui.js';
@@ -17,18 +18,22 @@ import {bountyRun,finishBounty,wanted} from './bounty.js';
 
 const yes=()=>true;
 function stage(n){
-  return {...fresh(),round:n>100?2:1,step:n>100?n-100:Math.min(99,n),won:n===100};
+  const p={...fresh(),round:n>100?2:1,step:n>100?n-100:Math.min(99,n),won:n===100};
+  p.rank=ranks.filter(gate=>gate<=n).length-1;
+  p.activities.lastTour=n-1;
+  return p;
 }
 const rules=['rivals','fortunes','awakening','hunt','endless','stroll','relay','pass','asura'];
 const gates=[60,70,90,100,105,110,120,130,150];
-const schedule=['mount','rivals','fortunes','promotion','awakening','hunt','endless','stroll','craft','relay','pass','asura','mirror','temper','second','reunion','master'];
-const extraGates=[35,75,115,155,165,175,185,195];
+const schedule=['reports','mount','duet','setup','rivals','fortunes','awakening','hunt','endless','stroll','craft','relay','pass','forms','preview','asura','mirror','temper','second','reunion'];
+const extraGates=[28,35,42,48,115,135,145,155,165,175,185];
 const trip=(p,mode)=>changeJourney(p,'start',{mode,art:0},yes);
 test('Core lessons precede one optional activity at a time across the two campaigns',()=>{
   const p=fresh();
   for(let n=1;n<=200;n++){
     const gate=(n-1)%100+1;
     Object.assign(p,{round:n>100?2:1,step:Math.min(99,gate),won:gate===100});
+    p.rank=ranks.filter(gate=>gate<=n).length-1;
     const due=gates.includes(n);
     assert.equal(queueUnlock(p,gate),due||extraGates.includes(n));
     assert.equal(!!unlockMessage(p.round,gate,p),due);
@@ -187,6 +192,7 @@ test('Second campaign training points to a payable sweep or free floor, then ret
 });
 test('A second campaign experience replaces only one future routine review and leaves the active level order alone',()=>{
   const p=stage(155),a=p.activities;
+  p.career.levels[0]=9;
   p.level=233;p.insight=50;p.owned.fill(1);p.talisman=2;
   p.decks[0]=[12,13,24,52,30,26,29,32];
   p.growth=[40,40,40,40,40,31];p.growthBreaks=3;

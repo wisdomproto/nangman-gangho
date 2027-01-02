@@ -18,6 +18,8 @@ assert.equal(mainJob(x).event,'level');
 Object.assign(x,{step:99,level:181,xp:1e15,coins:1e12,ore:1e6,insight:1e6});
 x.training=[34,27,18,29,10,9];x.forge=[13,11,7,4,0,0];x.owned.fill(1);x.growth.fill(30);x.growthBreaks=3;
 delete x.activities.journey;
+// Exercise the endless rotation after the single-use discoveries.
+x.activities.learned={companion:true,fusion:true,archiveBook:true,pairGear:true,reroll:true,protect:true,bossTest:true,pair:true};
 Object.assign(x.activities,{index:2,lesson:33,best:{gold:4,xp:3},keys:{gold:0,xp:0}});
 assert.equal(take(x),false);
 x.won=true;

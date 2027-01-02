@@ -3,7 +3,8 @@ import {validGear,sameGear,readGearPlans} from './gear-plans.js';
 import {gearArts} from './gear-arts.js';
 import {scrolls,paths as journeyModes} from './journey.js';
 import {artForm} from './awakening.js';
-import {activeDeck,books,presetId} from './codex.js';
+import {experiencePatch} from './chapter-unlocks.js';
+import {activeDeck,books,presetId,usable} from './codex.js';
 export {usable,presetFor} from './codex.js';
 import {pairs} from './links.js';
 import {source} from './damage-source.js';
@@ -25,6 +26,7 @@ export function applyPlans(p,routes,gear,save){
   const next=readGearPlans(p,gear);
   if(next.some((row,i)=>!row&&gear[i]!=null))return false;
   const patch={routes:readRoutes(routes),presetGear:next};
+  if(Object.values(patch.routes).some(i=>usable(p,i)))patch.activities=experiencePatch(p,'setup');
   if(!save({...p,...patch}))return false;
   Object.assign(p,patch);
   return true;

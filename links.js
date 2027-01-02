@@ -141,9 +141,13 @@ export function changePair(p,q,enable,removed,save){
     linkedArts[key]=links.map(r=>r.id);
   }else linkedArts[key]=linkedArts[key].filter(id=>id!==q.id);
   decks[key]=list;
-  const seenPairs={...p.seenPairs,[q.id]:true};
-  if(!save({...p,decks,linkedArts,seenPairs}))return false;
-  Object.assign(p,{decks,linkedArts,seenPairs});
+  const patch={decks,linkedArts,seenPairs:{...p.seenPairs,[q.id]:true}};
+  // Looking at a recipe is distinct from ever applying one. Remember
+  // the first link even when it is later removed or the preset changes.
+  if(enable&&p.activities&&!p.activities.learned?.pair)
+    patch.activities={...p.activities,learned:{...p.activities.learned,pair:true}};
+  if(!save({...p,...patch}))return false;
+  Object.assign(p,patch);
   return true;
 }
 // One number per active pair in this preset, independent of slot order.

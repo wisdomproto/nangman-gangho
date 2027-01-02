@@ -1,7 +1,7 @@
 import {parts,forgeNames,powerNames,trainingMax,growthCap,forgeState,
   artGrade,grades,books,requirements,activeDeck,presetFor,openSlots,slotLevels,seekerId,syllabus,nextLesson,huntLevel,forgeIndex,gearGrade} from './codex.js';
 import {tier,bookProgress,artRole} from './masters.js';
-import {cleared,exams} from './career.js';
+import {cleared,highestRank} from './career.js';
 import {pairs,activePairs,unlocked} from './links.js';
 import {fieldLessonOrder,lessonJob,learned} from './field-lessons.js';
 import {chapterOrder,finishTour} from './chapter-unlocks.js';
@@ -186,8 +186,8 @@ function nextOrder(p,cursor,previous){
   if(previous?.event==='stage'&&previous.cursor!=null){
     // Auto-challenge can cross several gates before the displayed order is collected.
     // Leave the first unclaimed reward on a legacy save in its original place.
-    const event=dungeonOrders[(previous.goal-1)%10+1]??dungeonOrders[(clear-1)%10+1]??
-      Object.entries(dungeonOrders).find(([goal,key])=>clear>=goal&&!p.activities.best[key])?.[1];
+    const missed=Object.entries(dungeonOrders).find(([goal,key])=>clear>=goal&&!p.activities.best[key])?.[1];
+    const event=missed??dungeonOrders[(previous.goal-1)%10+1]??dungeonOrders[(clear-1)%10+1];
     if(event){
       const best=p.activities.best[event]??0;
       if(best<Math.min(10,Math.ceil(clear/10))){
@@ -398,11 +398,8 @@ function combatPractice(p){
 // the same opportunities when their current order is already the 6-1 gate.
 const sweepArt=0; // 태극검법
 function sixthChapterPractice(p,stage){
-  if(p.rank<4)return {event:'realm',goal:4};
   const crit=Math.min(16,trainingLimit(p,3));
   if(p.training[3]<crit&&affordable(p,3,crit))return {event:'train',slot:3,goal:crit};
-  const rank=Math.max(...p.career.levels);
-  if(rank<3&&p.level>=exams[rank][0])return {event:'career',goal:rank+1};
   if(stage<51)return;
   const level=syllabus[sweepArt][1];
   if(p.level<level)return {event:'level',goal:level};
@@ -560,13 +557,10 @@ function practiceTask(p,stage){
   if(stage===30)return accessoryPractice(p);
   if(stage===36)return combatPractice(p);
   if(stage<15||stage>24)return;
-  const rank=Math.max(...p.career.levels);
-  // Spread the lessons across the second midboss, the chapter boss and
-  // the next few gates. Don't send an under-levelled player to an exam.
+  // Spread the pair lessons across the second midboss and chapter boss.
   if(stage===20&&p.activities.best.xp===2&&needsXP(p,15))return {event:'xp',goal:3};
   const level=stage===24?19:stage>=22?16:stage>=20?15:10;
   if(p.level<level)return {event:'level',goal:level};
-  if(!rank)return {event:'career',goal:1};
   if(stage<18)return;
   const linked=activePairs(p),done=Math.max(p.activities.pairLesson||0,linked.length);
   const slots=activeDeck(p);
@@ -580,7 +574,6 @@ function practiceTask(p,stage){
     if(lesson)return lesson;
   }
   if(stage>=19&&stage<=20&&linked.length===1)return strengthen(p,linked[0].partner);
-  if(stage>=21&&p.rank<3)return {event:'realm',goal:3};
   if(stage>=23){
     if(p.activities.best.gold===2&&p.training[2]<16&&!affordable(p,2,16))
       return {event:'gold',goal:3};
@@ -589,7 +582,7 @@ function practiceTask(p,stage){
       const upgrade=strengthen(p,q.id)||strengthen(p,q.partner);
       if(upgrade)return upgrade;
     }
-    if(rank<2){
+    if(highestRank(p)<2){
       const slot=forgeIndex(0,p.wear[0]);
       if(p.forge[slot]<8&&forgeState(p).cap>=8&&p.ore>=oreFor(p,slot,8))
         return {event:'forge',slot,goal:8};
@@ -599,7 +592,6 @@ function practiceTask(p,stage){
       const upgrade=strengthen(p,q.id,4);
       if(upgrade)return upgrade;
     }
-    if(rank<2)return {event:'career',goal:2};
   }
 }
 function planPractice(p){
@@ -804,6 +796,12 @@ export function retireRetryOrders(p){
 export function migrateOrders(p){
   const a=p.activities;
   delete a.guideAfterKills;
+  // One owner for each milestone. Existing completed preparations keep
+  // their original payout, unfinished ones are taught one rank at a time.
+  if(a.practice?.event==='career'||a.practice?.event==='realm'){
+    const old=orderJob(p,0,a.practice);
+    if(old.count<old.goal)delete a.practice;
+  }
   if(a.journey?.cursor!=null){
     if(isPreparation(a.practice)&&!activePractice(p))delete a.practice;
     // Retire the old floor 20 detour. A completed task still has a reward.
@@ -1081,7 +1079,7 @@ function mainJob(p){
   if(j.count>=j.goal)return j;
   if(a.chapterOrders?.length){
     const tour=chapterOrder(p);
-    if(tour&&(tour.count||(!j.practice&&!j.fundTraining&&j.event!=='seal'&&!a.progress)))return tour;
+    if(tour&&(tour.count||(!a.progress&&(tour.growth||!j.practice&&!j.fundTraining&&j.event!=='seal'))))return tour;
   }
   if(p.round!==1||p.step<39||p.won||a.seals>=7||d?.seal||j.count>=j.goal)return j;
   const retry=j.event==='stage'&&a.coach?.goal===j.goal;
@@ -1243,7 +1241,7 @@ export function claimGuidedOrder(p,time=Date.now()){
 function payJob(p,key,job,times){
   if(key==='main'&&job.unlock){
     finishTour(p,job.unlock);
-    if(p.round===2)p.activities.reviewUntil=cleared(p)+4;
+    if(p.round===2&&!job.growth)p.activities.reviewUntil=cleared(p)+4;
     p.stones+=job.stones;
     return;
   }
@@ -1306,7 +1304,10 @@ function payJob(p,key,job,times){
       return;
     }
     delete a.coach;delete a.practice;
-    if(job.discovery)learned(p,job.event);
+    if(job.discovery){
+      learned(p,job.event);
+      a.lastDiscovery=cleared(p);
+    }
     a.journey=nextOrder(p,cursor,job);
     planPractice(p);
     return;

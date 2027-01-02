@@ -1,11 +1,13 @@
 import {test} from 'node:test';
 import {pairs,activePairs,changePair,neededSlots,pairSpareSlots,artPracticeSlot} from './links.js';
 import {careerWin} from './career.js';
+import {queueGrowth,setTour} from './chapter-unlocks.js';
+import {tourDetails} from './tour-ui.js';
 import {prepareExam,activeDeck,advanceForge,trainingMax} from './progress.js';
 import {lossChoices} from './defeat.js';
 import assert from 'node:assert/strict';
 import {activities,firstStep,firstPrompt,guideCopy,resultOrder,orderButton,levelSource,levelHint} from './activities.js';
-import {mainJob,record,claim,claimAll,dungeon,complete,coachGate,coachTower,migrateOrders,resetPeriods,campaignGate} from './economy.js';
+import {mainJob,record,claim,claimAll,dungeon,dungeonOrders,complete,coachGate,coachTower,migrateOrders,resetPeriods,campaignGate} from './economy.js';
 import {applyBossPlan,equipTowerWeapon,equip,stats,fresh,levelXP,levelUp,huntTarget,reward,learn,nextLesson,requirements,save,restore,resetProgress,gain,fee,drawCost,forgeFee,train,investGrowth,advanceGrowth,refundGrowth,spare,put,enhance,createAutoSummon} from './progress.js';
 
 const tip=(p,...args)=>firstStep(p,mainJob(p),...args);
@@ -30,6 +32,7 @@ test('field kills unlock the first two level-ups without opening a chest',()=>{
     assert.equal(tip(p,'character','','3'),'[data-menu="char:0"]');
     assert.ok(guideCopy(p,job,'levelUp')[1].includes(String(levelXP(p))));
     assert.ok(levelUp(p));
+    if(p.level===2)assert.ok(setTour(p,'career1',false,()=>true));
   }
   assert.equal(tip(p),'#taskPay');
 });
@@ -81,6 +84,8 @@ test('opening orders teach one action at a time, including the gold vault after 
   take('kill');
   assert.equal(tip(p),'#nav [data-pane="character"]');
   assert.ok(levelUp(p));take('level');
+  assert.equal(mainJob(p).unlock,'career1');
+  Object.assign(p,careerWin(p,prepareExam(p,1)));take('unlock');
   assert.equal(tip(p,'character'),'[data-menu="train:0"]');
   assert.ok(train(p,0));take('attack');
   assert.equal(tip(p),'#challenge');
@@ -138,7 +143,7 @@ test('A new action is explained once, and a trance tip never changes the main or
     assert.equal(firstPrompt(p,j),event);
     assert.equal(firstPrompt({...p,orderHints:{[event]:true}},j),'');
     assert.equal(firstPrompt({...p,showHints:false},j),'');
-    assert.equal(firstPrompt({...p,round:2},j),'');
+    assert.equal(firstPrompt({...p,round:2},j),j.discovery?event:'');
     assert.equal(firstPrompt(p,{...j,count:1}),'');
   }
 });
@@ -146,6 +151,7 @@ test('A new action is explained once, and a trance tip never changes the main or
 test('all four dungeon orders point to the right free floor and skip prior clears',()=>{
   for(const [step,kind] of [[4,'gold'],[6,'xp'],[8,'chase'],[10,'mine']]){
     const p=fresh();p.step=step;
+    for(const [gate,key] of Object.entries(dungeonOrders))if(+gate<step)p.activities.best[key]=1;
     p.activities.journey={event:'stage',goal:step,cursor:30,stones:100};
     p.activities.keys[kind]=0;
     const ahead=structuredClone(p);
@@ -598,6 +604,16 @@ test('a player stuck on 3-4 can follow both careers and pairs without losing the
     const p=atGate(24),a=p.activities,original=structuredClone(a.journey);
     migrateOrders(p);
     const seen=[],mode={requested:true};
+    queueGrowth(p);
+    for(const rank of [1,2]){
+      const j=mainJob(p);
+      assert.equal(j.unlock,'career'+rank);
+      assert.equal(claim(p,'main',0),false);
+      const exam=prepareExam(p,path);
+      assert.equal(exam.rank,rank);
+      Object.assign(p,careerWin(p,exam));
+      seen.push(claim(p,'main',0).name);
+    }
     for(let n=98;n<=120;n++){
       const j=mainJob(p);
       assert.equal(j.n,n);assert.equal(claim(p,'main',0),false);
@@ -607,14 +623,6 @@ test('a player stuck on 3-4 can follow both careers and pairs without losing the
       assert.deepEqual(mainJob(p),j);
       assert.equal(lossChoices(p,{kind:'gate'})[0][0],'coach');
       switch(j.event){
-        case 'career':{
-          assert.equal(tip(p,'character','','3',mode),'[data-menu="exam"]');
-          assert.equal(tip(p,'character','exam','3',mode),'[data-menu="beginExam"]');
-          const exam=prepareExam(p,path);
-          assert.equal(exam.rank,j.goal);
-          Object.assign(p,careerWin(p,exam));seen.push(j.name);
-          break;
-        }
         case 'artLevel':{
           assert.equal(tip(p,'book','art','0',mode),'[data-menu="upgrade:'+j.art+'"]');
           while(mainJob(p).count<j.goal)assert.ok(learn(p,j.art,requirements(p,j.art).fund));
@@ -637,7 +645,7 @@ test('a player stuck on 3-4 can follow both careers and pairs without losing the
       assert.deepEqual(mainJob(p),complete);
       assert.equal(claim(p,'main',0).event,j.event);
     }
-    assert.deepEqual(seen,['첫 전직','파천권','귀영살','2단 승급']);
+    assert.deepEqual(seen,['첫 전직','2단 승급','파천권','귀영살']);
     assert.equal(p.path,path);
     assert.equal(activePairs(p).length,2);
     assert.deepEqual(a.journey,original);
@@ -649,20 +657,21 @@ test('a player stuck on 3-4 can follow both careers and pairs without losing the
 });
 test('practice respects a finished gate, a pending lesson and players who push ahead on their own',()=>{
   const p=atGate(15);
-  migrateOrders(p);
-  assert.equal(mainJob(p).event,'career');
+  migrateOrders(p);queueGrowth(p);
+  assert.equal(mainJob(p).unlock,'career1');
   p.step++;
   migrateOrders(p);
   assert.equal(mainJob(p).event,'stage');
   assert.equal(claim(p,'main',0).gold,480);
+  assert.equal(mainJob(p).unlock,'career1');
   assert.equal(p.activities.practice,undefined);
   const early=atGate(15);
   early.career.levels[1]=1;early.path=2;
-  migrateOrders(early);
-  assert.equal(mainJob(early).event,'stage');
+  migrateOrders(early);queueGrowth(early);
+  assert.equal(mainJob(early).unlock,'career2');
   const after=atGate(25);
-  migrateOrders(after);
-  assert.equal(mainJob(after).event,'stage');
+  migrateOrders(after);queueGrowth(after);
+  assert.equal(mainJob(after).unlock,'career1');
 });
 test('a different eligible combo counts and the guide never asks for unavailable manuals',()=>{
   const p=atGate(18);
@@ -880,19 +889,19 @@ test('before chapter six the current career advances to rank three only once',()
     const p=atGate(45),a=p.activities;
     Object.assign(p,{level:37,path,coins:200000});
     a.seals=2;a.best.xp=6;p.career.levels[path-1]=2;
-    migrateOrders(p);
-    assert.equal(mainJob(p).event,'realm');
-    assert.match(guideCopy(p,mainJob(p),'close')[1],/절정 고수/);
+    migrateOrders(p);queueGrowth(p);
+    assert.equal(mainJob(p).unlock,'realm4');
+    assert.match(tourDetails(p,'realm4'),/절정 고수/);
     p.rank=4;
-    assert.ok(claim(p,'main',0));
-    assert.equal(mainJob(p).slot,3);
-    while(p.training[3]<16)assert.ok(train(p,3));
     assert.ok(claim(p,'main',0));
     assert.equal(mainJob(p).name,'3단 승급');
     assert.equal(claim(p,'main',0),false);
     const exam=prepareExam(p,path);
     assert.equal(exam.rank,3);
     Object.assign(p,careerWin(p,exam));
+    assert.ok(claim(p,'main',0));
+    assert.equal(mainJob(p).slot,3);
+    while(p.training[3]<16)assert.ok(train(p,3));
     assert.ok(claim(p,'main',0));
     migrateOrders(p);
     assert.equal(mainJob(p).name,'5-5 돌파');

@@ -1,7 +1,7 @@
 import {nextDungeon,showDungeon} from './guidance.js';
 import {weeklyNotice} from './endless-season.js';
 import {accessible,lessonPhase} from './chapter-unlocks.js';
-import {journeyLimit} from './journey.js';
+import {journeyLimit,battlesLeft} from './journey.js';
 import {artGrade} from './codex.js';
 import {trials,campaignGate,mainJob} from './economy.js';
 import {fortuneBookOpen,nextFortune} from './fortunes.js';
@@ -36,7 +36,7 @@ function villageNotices(p){
   if(nextFortune(p))notices.fortunes='기연 도착';
   if(accessible(p,'stroll')){
     const s=p.journey,remaining=journeyLimit-s.daily.clears;
-    notices.stroll=s.run?'진행 중':s.boxes?'전설 상자':remaining?'보상 '+remaining+'회':'';
+    notices.stroll=s.run?'전투 '+battlesLeft(s.run.step)+'회 남음':s.boxes?'전설 상자':remaining?'완주 보상 '+remaining+'회':'';
   }
   notices.endless=accessible(p,'endless')&&weeklyNotice(p);
   if(bountyOpen(p))notices.hunt=Object.keys(readBounty(p.bounty).best).length<3;

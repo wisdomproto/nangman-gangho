@@ -50,11 +50,11 @@ export function nextDungeon(p){
   const stage=dungeonStage[key];
   return {key,name:trials[key]?.name??'장경각',requirement:Math.ceil(stage/10)+'-'+(stage%10||10)+' 돌파'};
 }
-const tourSections={rivals:'book',awakening:'book',temper:'book',promotion:'character',master:'character',
-  mount:'gear',mirror:'gear',craft:'gear'};
+const tourSections={preview:'book',rivals:'book',awakening:'book',temper:'book',
+  duet:'gear',mount:'gear',mirror:'gear',craft:'gear'};
 export const inlineClaim=(p,job,modal)=>p.showHints&&!job.paid&&job.count>=job.goal&&
-  ['character','book','gear'].includes(modal)&&(job.unlock?tourSections[job.unlock]:orderSections[job.event])===modal;
-export const orderClaimLabel=(p,job)=>(job.unlock?'체험':'지령 '+job.n)+' 완료 · '+
+  ['character','book','gear'].includes(modal)&&(job.growth?'character':job.unlock?tourSections[job.unlock]:orderSections[job.event])===modal;
+export const orderClaimLabel=(p,job)=>(job.growth?'성장 지령':job.unlock?'체험':'지령 '+job.n)+' 완료 · '+
   (introductory(p)?'보상 받고 닫기':'보상 받기 ›');
 
 // Only show a receipt on the result of the current action. Keep the normal
@@ -63,9 +63,9 @@ const receiptDialogs={
   forge:['forge'],art:['arts','mastery','slotArt','artLevel'],learnable:['level'],
   fused:['fusion'],ascended:['realm'],examEnd:['career']
 };
-const tourDialogs={awakening:'art',temper:'art',mirror:'talismans',promotion:'examEnd',master:'examEnd',craft:'gear'};
+const tourDialogs={preview:'art',awakening:'art',temper:'art',mirror:'talismans',craft:'gear'};
 export const detailClaim=(p,job,modal,detail)=>inlineClaim(p,job,modal)&&
-  (job.unlock?tourDialogs[job.unlock]===detail:!!receiptDialogs[detail]?.includes(job.event));
+  (job.unlock&&!job.growth?tourDialogs[job.unlock]===detail:!!receiptDialogs[detail]?.includes(job.growth??job.event));
 
 export function trainingTarget(job){
   if(job.route==='char'&&job.slot!=null&&job.count<job.goal)return job.slot;

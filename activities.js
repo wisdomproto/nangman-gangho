@@ -1165,7 +1165,7 @@ export function guideCopy(p,job,key){
 // First visits after the opening use a dismissible hand. The normal order
 // stays payable even if the player skips a lesson or has already done it.
 export function firstPrompt(p,job){
-  if(!p.showHints||p.round!==1||job.count>=job.goal||job.unlock||job.tutorial)return '';
+  if(!p.showHints||(p.round!==1&&!job.discovery)||job.count>=job.goal||job.unlock||job.tutorial)return '';
   let key=job.event;
   if(key==='forge'||key==='train'){
     const slot=key==='forge'?forgeTarget(p,job):job.slot;

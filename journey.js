@@ -16,6 +16,14 @@ export const orePrize=30;
 export const journeyLimit=3;
 export const legendaryChoices=[4,10,16,22,28,34];
 const battleSteps=[0,2,3,5,6];
+// A route step can be a rest stop. Keep the fight counter in sync with the
+// five positions that can pay combat rewards, including on a resumed trip.
+export const journeyBattles=battleSteps.length;
+export const battlesLeft=step=>battleSteps.filter(i=>i>=step).length;
+export function journeyLeg(step){
+  const n=battleSteps.indexOf(step)+1;
+  return n?(step===days-1?'보스전 ':'전투 ')+n+'/'+journeyBattles:'정비';
+}
 const multiplier=[1,2,4];
 const emptyPay=()=>({coins:0,stones:0,insight:0});
 const sumPay=(a,b)=>({coins:a.coins+b.coins,stones:a.stones+b.stones,insight:a.insight+b.insight});

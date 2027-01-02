@@ -58,6 +58,22 @@ export function compareForms(profile,preset,id){
   return p;
 }
 
+// One loaner in all three columns isolates the form. The real profile,
+// including the selected loadout, manuals and transcended arts, stays intact.
+export function formLesson(p){
+  const id=4;
+  if(!canAwaken(p,id))return null;
+  const preview=structuredClone(p);
+  preview.decks[p.preset].fill(null);
+  preview.decks[p.preset][0]=id;
+  preview.linkedArts[p.preset]=[];
+  preview.owned[id]=1;
+  preview.temper=[];preview.transcended=[];
+  const trial=compareForms(preview,p.preset,id);
+  trial.study.lesson=true;
+  return trial;
+}
+
 export function targetHealth(p){
   return Math.round(challengeStats(p.step,p.round).common);
 }

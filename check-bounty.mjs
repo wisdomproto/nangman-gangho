@@ -24,6 +24,7 @@ test('10-10 victory adds a tour and a postgame entrance, including subsequent ro
   assert.equal(bountyRun(p,id),null);
   assert.doesNotMatch(village(p),/bounty:next/);
   p.won=true;
+  p.rank=6;p.career.levels[0]=9;p.activities.lastTour=99;
   assert.ok(queueUnlock(p,100));
   assert.match(chapterOrder(p).name,/추적전/);
   assert.ok(bountyOpen(p));

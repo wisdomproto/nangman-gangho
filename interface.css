@@ -285,3 +285,45 @@
 #view.menuOpen.showingGain #battle :is(#chapter,#combo,#xpGain){visibility:hidden}
 #view.menuOpen.tightGain :is(#statusBar,#system){opacity:.1}
 #view .artReveal.artResult small{letter-spacing:0}
+
+/* Local save management, available from both the title and the field. */
+#saveWarning{position:absolute;top:13%;left:50%;transform:translateX(-50%);z-index:4;pointer-events:none;
+  white-space:nowrap;border:2px solid #ffd382;border-radius:12px;background:#862f23;color:#fffbdb;padding:8px 15px;font-size:17px}
+.manageSave{display:flex;align-items:center;gap:9px;width:100%;margin-top:11px;min-height:52px;
+  padding:7px 15px;background:linear-gradient(#f1fff0,#cbf1d8);color:#125142;border:2px solid #328068;
+  box-shadow:inset 0 2px white,0 2px #1c584c;border-radius:15px;font-size:22px}
+.manageSave small{margin-left:auto;font-size:17px}
+.manageSave svg{width:25px;height:25px;fill:none;stroke:#177656;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.2}
+#view #panel[data-pane=records]{width:min(454px,100%)}
+.records{display:grid;gap:10px;padding:2px 2px 5px;text-align:left;color:#5e2d18}
+.records :is(strong,b){font-weight:400}
+.saveSummary,.recordHeading,.saveRow,.recordCard .funds{display:flex;align-items:center;gap:8px}
+.saveSummary{justify-content:space-between;border:2px solid #552615;border-radius:15px;
+  padding:13px;background:linear-gradient(120deg,#85472b,#492524);box-shadow:inset 0 0 0 2px #ffd88052;color:#fff3ce;font-size:18px}
+.saveSummary strong{font-size:22px;color:white}
+.saveSummary b{color:#ffda78}
+.saveHint{margin-top:-5px;text-align:center;color:#116451;font-size:17px}
+.recordHeading{justify-content:space-between;font-size:21px;padding:4px 2px 0}
+.recordHeading small{color:#88532d;font-size:16px}
+.records .transfer,.recordCard,.saveRow{border:2px solid #d39c61;background:#fff9e6;border-radius:15px;box-shadow:inset 0 2px #fff,0 2px #d69454}
+.records .transfer{display:grid;gap:7px;padding:9px 13px}
+.records .recordCopy,.records .recordError,.recordResult{margin:0;line-height:1.4;font-size:17px;text-wrap:pretty;overflow-wrap:anywhere}
+.records>.recordCopy{text-align:center;padding:2px 5px}
+.recordResult{color:#096348}
+.recordResult:empty{display:none}
+.records .recordError{color:#a62d17;background:#fff2cf;border-radius:10px;padding:8px}
+#view .records .foot{display:flex;gap:12px;flex-wrap:nowrap;padding:3px 0 6px}
+#view .records .foot .go{flex:1;min-height:50px;padding-inline:5px;font-size:20px}
+.records .go.secondary{background:linear-gradient(#fffbea,#ffe4aa);color:#703d1d;box-shadow:inset 0 -3px #e8b773,0 2px #83421b;text-shadow:none}
+.saveRow{padding:9px 13px;font-size:20px;text-align:left;line-height:1.25}
+.saveRow span:nth-child(2){margin-left:auto;text-align:right;color:#11604c}
+.saveRow time,.saveRow small{display:block;font-size:16px;color:#7b4826}
+.saveRow>b{font-size:27px;margin-left:3px}
+.recordPair{display:flex;gap:9px}
+.recordCard{flex:1;min-width:0;display:grid;align-content:start;gap:7px;text-align:center;font-size:18px;padding:12px 3px}
+.recordCard small{font-size:18px}
+.recordCard strong{font-size:23px}
+.recordCard .funds{justify-content:center;font-size:19px;gap:5px;overflow-wrap:anywhere}
+.recordCard .drop{width:23px;height:23px}
+.recordCard time{font-size:15px}
+.recordCard.incoming{background:#ecffe6;border-color:#298667;box-shadow:inset 0 2px white,0 2px #155a48;color:#11543f}

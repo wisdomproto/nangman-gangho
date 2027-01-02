@@ -32,7 +32,8 @@ import {canFinish,perfectOpening,relaySlow,relayWindow,breakSeconds,perfectBonus
 import {threat,onBeat,windowSeconds,counters,opening,exposure,counterRatio} from './riposte.js';
 import {opportunity,reversals} from './reversal.js';
 import {skins,steeds,books,techniques,dashId,acts,artGrade} from './codex.js';
-import {friends,ranks,save,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,reward,menuAlerts,fee} from './progress.js';
+import {friends,ranks,save,saveData,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,reward,menuAlerts,fee} from './progress.js';
+import {createSaveMenu} from './save-menu.js';
 import {createScreenWake} from './screen-wake.js';
 import {prologue,prepareOpening,chapterFilm} from './cinema.js';
 import {createGifts} from './gift-ui.js';
@@ -91,7 +92,7 @@ import {fortuneMenu} from './fortune-ui.js';
 import {nextFortune,hasFortune} from './fortunes.js';
 import {rivalMenu} from './rival-ui.js';
 const $=id=>document.getElementById(id);
-const p=restore(),view=$('view'),cover=$('cover'),canvas=$('field');
+const p=restore({guard:true}),view=$('view'),cover=$('cover'),canvas=$('field');
 $('chapter').style.setProperty('--furyMark',furyThreshold*100+'%');
 const overlay=$('overlay'),content=$('content'),panel=$('panel');
 let battle=null,modal='',lastTime=0,accum=0,w,h,scale,ready=false,announcement=0;
@@ -991,7 +992,7 @@ function stopInput(){
 }
 let stopChapter;
 function clearChapter(){stopChapter?.();stopChapter=null}
-const framedWindows=new Set(['gifts','menu','reset','hunt','trialInfo','trialClear','victory','supply','offer',
+const framedWindows=new Set(['gifts','menu','reset','records','hunt','trialInfo','trialClear','victory','supply','offer',
   'chapterOrder','journal','pause','entry','relayQuit','endlessQuit','travelQuit']);
 let gateAdvice;
 function show(mode,title,body,canClose=true){
@@ -1025,7 +1026,7 @@ function close(){
     $('battle').inert=$('system').inert=false;
   }
   if(modal==='trialClear'&&!battle?.arena)events.stopClimb();
-  const fromMenu=modal==='menu'||modal==='reset';
+  const fromMenu=modal==='menu'||modal==='reset'||modal==='records';
   if(modal==='hunt'){
     $('battle').inert=$('system').inert=false;
     (canCollect(p.huntLoot)?$('huntChest'):$('profile')).focus({preventScroll:true});
@@ -1147,10 +1148,20 @@ function menuAvatar(){
   if(atlas[key])draw();
   else loadArt([key,...aspectArt]).then(draw).catch(()=>{face.hidden=true});
 }
+let reloading=false;
+function reloadProgress(){
+  reloading=true;
+  menus.stopSummon();
+  battle=null;
+  location.reload();
+}
+const records=createSaveMenu({p,show,content,setMenuOpen,gameMenu,close,askReset,reload:reloadProgress});
 function gameMenu(){
+  if(saveData.status.blocked)return records.open();
   const option=(cmd,label,path,note='')=>`<button role="switch" data-do="${cmd}" aria-label="${label}"${note?' aria-description="'+note.replace('<br>',' ')+'"':''}>
     <svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>${note?'<div>'+label+'<small>'+note+'</small></div>':label}<span aria-hidden="true"></span></button>`;
   show('menu','게임 메뉴',menuProfile(true)+
+    '<button class="manageSave" data-do="record:open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6ZM8 12l3 3 5-6"/></svg>저장 관리 <small>백업 · 기기 이전</small> ›</button>'+
     '<div class="menuOptions">'+
     option('audio:music','배경음악','<path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/>')+
     option('audio:effects','효과음','<path d="M3 9h4l5-5v16l-5-5H3ZM16 9q3 3 0 6m3-9q6 6 0 12"/>')+
@@ -1173,13 +1184,14 @@ function gameMenu(){
   $('close').focus({preventScroll:true});
 }
 function askReset(){
-  if(modal!=='menu')return;
-  show('reset','진행을 초기화할까요?',menuProfile()+
+  const damaged=saveData.status.blocked==='damaged';
+  if(modal!=='menu'&&!(modal==='records'&&damaged))return;
+  show('reset','진행을 초기화할까요?',(damaged?'':menuProfile())+
     '<p class="resetCopy">이 브라우저에 저장된 레벨과 전장 진행도, 무공, 장비, 재화, 지령과 임무 기록이 모두 사라져요.</p>'+
-    '<p class="resetCopy">소리와 화면 설정은 유지돼요.</p>'+
-    '<p class="menuError" id="resetWarning" role="alert">초기화하면 이전 진행 기록을 되돌릴 수 없어요.</p>'+
+    (damaged?'':'<p class="resetCopy">소리와 화면 설정은 유지돼요.</p>')+
+    '<p class="menuError" id="resetWarning" role="alert">자동 백업과 교체 직전 기록도 삭제돼요. 따로 저장해 둔 파일이 있어야 복원할 수 있어요.</p>'+
     foot(action('cancelReset','취소','green')+action('confirmReset','초기화','confirmReset')));
-  menuAvatar();
+  if(!damaged)menuAvatar();
   content.querySelector('[data-do="cancelReset"]').focus({preventScroll:true});
 }
 function confirmReset(){
@@ -1188,10 +1200,10 @@ function confirmReset(){
     write($('resetWarning'),'저장할 수 없어 초기화하지 않았어요. 저장 공간을 확인해 주세요.');
     return;
   }
-  battle=null;
-  location.reload();
+  reloadProgress();
 }
 function dismiss(){
+  if(modal==='records')return records.back();
   if(modal==='hunt')return leaveChest(false);
   if(modal==='dungeons'&&content.querySelector('.townShade'))return events.dungeons();
   if(modal==='gifts')return presents.dismiss();
@@ -1691,6 +1703,7 @@ function goHome(){
 function command(key){
   if(modal==='gifts'&&key.startsWith('gift:'))return presents.command(key);
   const [op,value]=key.split(':'),i=Number(value);
+  if(op==='record')return records.command(value,Number(key.split(':')[2]));
   if(op==='claimDetail')return claimMenuOrder(i,true);
   if(op==='audio'){changeAudio(value);return}
   if(op!=='claim'&&op!=='claimAll')sound('ui');
@@ -2187,6 +2200,7 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{parryHud.release(e.code,false);bountyHud.release(e.code);if(keys.delete(e.code))steer()});
 window.addEventListener('blur',stopInput);
 document.addEventListener('visibilitychange',()=>{
+  if(reloading)return;
   syncScreenWake();
   lastTime=performance.now();accum=0;stopInput();
   if(document.hidden){if(battle)accrueHunt(p);save(p)}
@@ -2196,7 +2210,9 @@ document.addEventListener('visibilitychange',()=>{
     if(at&&Date.now()-at>=60000&&!introductory(p))presents.welcome(close);
   }
 });
-window.addEventListener('pagehide',()=>{menus.stopSummon();screenWake.set(false);save(p)});
+window.addEventListener('pagehide',()=>{menus.stopSummon();screenWake.set(false);if(!reloading)save(p)});
+window.addEventListener('storage',()=>saveData.check());
+window.addEventListener('pageshow',()=>saveData.check());
 window.addEventListener('pageshow',syncScreenWake);
 let trimAfter=0;
 function tidyField(now){
@@ -2293,6 +2309,7 @@ function progress(label,value){
 }
 const nextFrame=()=>new Promise(requestAnimationFrame);
 async function enter(fitting=false){
+  if(saveData.status.blocked)return records.open();
   const loading=$('loading'),error=$('loadError');
   if(battle||modal||(!loading.hidden&&error.hidden))return;
   // Fullscreen and audio both need the original tap, before any network wait.
@@ -2371,4 +2388,11 @@ async function enter(fitting=false){
   }else start();
 }
 updateStart();$('start').disabled=false;$('fitting').disabled=false;
+saveData.onProblem(()=>queueMicrotask(()=>{if(!reloading)records.open()}));
+saveData.onWarning(({failed,degraded})=>{
+  const warning=$('saveWarning');
+  warning.hidden=!failed&&!degraded;
+  if(!warning.hidden)write(warning,(failed?'저장 실패':'자동 백업 실패')+' · 메뉴에서 파일로 저장해 주세요');
+});
+records.startup();
 requestAnimationFrame(loop);

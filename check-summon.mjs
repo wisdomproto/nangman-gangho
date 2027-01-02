@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {saveKey,copies} from './save-data.js';
 import {drawCost,claim,listJobs,record} from './economy.js';
 import {gear,gearBonus,forgeIndex,combine,fusionPlan,learn,reward,fresh,save,restore,resetProgress,draw,drawLevel,drawProgress,maxDrawLevel,levelXP,levelUp,stats,
   menuAlerts,canDraw,studyOrder,requirements,rollGrade,drawOdds,gradeOpensAt,createAutoSummon,resolveDraw,compareDraw,setDrawPreference} from './progress.js';
@@ -350,7 +351,8 @@ test('a six-item batch charges only real drops and stops on a natural legendary 
   const write=t.mock.method(localStorage,'setItem');
   const auto=createAutoSummon(p);
   assert.ok(auto.start());assert.equal(auto.step(),'compare');
-  assert.equal(write.mock.callCount(),1);
+  assert.equal(write.mock.calls.filter(c=>c.arguments[0]===saveKey).length,1);
+  assert.equal(write.mock.calls.filter(c=>copies.includes(c.arguments[0])).length,1);
   assert.equal(p.stones,150);assert.equal(p.draws,10);
   assert.deepEqual(auto.run.drops.map(d=>d.action),['keep','keep','compare']);
   assert.equal(p.insight,1);assert.equal(p.activities.daily.counts.draw,3);

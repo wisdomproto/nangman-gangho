@@ -1,4 +1,5 @@
 import {optionFee,optionLevel,optionGrade,optionTables} from './option-rules.js';
+import {createSaveStore} from './save-data.js';
 export {optionFee,optionLevel,optionGrade,optionTables};
 import {learned,matchingGear,canCombine,protectedOption} from './field-lessons.js';
 import {autoLook,restoreLook} from './attire.js';
@@ -46,7 +47,7 @@ export const gearOrder=gear[0].map((_,id)=>id).sort((a,b)=>gearGrade(a)-gearGrad
 const equipmentOrder=gearOrder.concat(relics.map((_,i)=>i+firstRelic));
 export const inventoryOrder=p=>accessible(p,'hunt')?equipmentOrder:gearOrder;
 export {canFuse,fusionLevel,rareFusionLevel,mythicFusionLevel} from './codex.js';
-export const saveKey='gangho-journey-v1';
+export {saveKey} from './save-data.js';
 const empty=n=>Array(n).fill(0);
 const bagRow=()=>[1,...empty(gear[0].length-1)];
 const initialDeck=()=>[12,13,null,null,null,null,null,null];
@@ -67,9 +68,7 @@ export function fresh(){
     cinders:0,talisman:0,temper:[],transcended:[],showHints:true,showMap:false,haptics:false,combatHaptics:false,keepAwake:true,batterySaver:true,challengeTaught:false,huntCapTaught:false,xpCurve:2};
   resetPeriods(player);return player;
 }
-export function restore(){
-  try{
-    const prior=JSON.parse(localStorage.getItem(saveKey)||'{}');
+function hydrate(prior){
     const p=Object.assign(fresh(),prior);
     if(!p.debuts||typeof p.debuts!=='object'||Array.isArray(p.debuts))p.debuts={};
     restoreRoutes(p,prior);
@@ -203,19 +202,40 @@ export function restore(){
     storeObsoleteDrop(p);
     p.transcended=Array.isArray(p.transcended)?[...new Set(p.transcended)].filter(i=>Number.isInteger(i)&&hasTranscendence(p,i)):[];
     return p;
-  }catch{return fresh()}
 }
-export function save(p){
-  try{localStorage.setItem(saveKey,JSON.stringify(p));return true}catch{return false}
+function validProgress(p){
+  const count=n=>Number.isSafeInteger(n)&&n>=0;
+  const counts=(list,size)=>Array.isArray(list)&&list.length===size&&list.every(count);
+  const dict=a=>!!a&&typeof a==='object'&&!Array.isArray(a);
+  if(![p.round,p.step,p.level,p.rank,p.path,p.coins,p.stones,p.ore,p.xp,p.kills,p.skin,p.ride,p.preset].every(count)||p.step>99||
+    !p.round||!p.level||p.rank>=ranks.length||p.path>3||p.skin>=3||p.ride>4||p.preset>2||
+    !counts(p.training,6)||!counts(p.growth,6)||!counts(p.owned,books.length)||!counts(p.pages,books.length)||
+    !counts(p.options,5)||!counts(p.optionLevels,5)||!Array.isArray(p.locks)||p.locks.length!==5||
+    !Array.isArray(p.optionSets)||p.optionSets.length!==3||!count(p.optionPage)||p.optionPage>2||
+    !counts(p.wear,parts.length)||!Array.isArray(p.bag)||p.bag.length!==parts.length||!p.bag.every(row=>Array.isArray(row)&&counts(row,row.length))||
+    p.wear.some((id,s)=>id>=p.bag[s].length)||!Array.isArray(p.read)||!p.read.every(count)||
+    !Array.isArray(p.decks)||p.decks.length!==3||!p.decks.every(a=>Array.isArray(a)&&a.length===8&&
+      a.every(id=>id===null||count(id)&&id<books.length)))return false;
+  const a=p.activities;
+  if(![a,a.keys,a.best,a.views,a.daily,a.weekly,a.repeat].every(dict)||
+    ![a.daily,a.weekly,a.repeat].every(period=>dict(period.counts)&&dict(period.claimed)))return false;
+  return true;
 }
+export const saveData=createSaveStore({storage:()=>globalThis.localStorage,fresh,hydrate,valid:validProgress});
+export const restore=saveData.load;
+export const save=saveData.save;
+function swapPlayer(p,next){
+  if(!next)return false;
+  for(const key of Object.keys(p))delete p[key];
+  Object.assign(p,next);
+  return true;
+}
+export const replaceProgress=(p,raw)=>swapPlayer(p,saveData.replace(p,raw));
 export function resetProgress(p){
   const next=fresh();
   for(const key of ['sound','music','effects','damageNumbers','screenShake','showHints','showMap','keepAwake','batterySaver'])next[key]=p[key];
   // Commit only this game's save. The pagehide handler also saves the live object.
-  if(!save(next))return false;
-  for(const key of Object.keys(p))delete p[key];
-  Object.assign(p,next);
-  return true;
+  return saveData.reset(next)&&swapPlayer(p,next);
 }
 
 export const stageOf=p=>({map:Math.floor(p.step/10),stage:p.step%10+1,act:acts[Math.floor(p.step/10)]});

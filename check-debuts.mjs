@@ -63,7 +63,9 @@ test('First release survives reload, older saves and reset work independently',t
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>data,setItem:(_,raw)=>{data=raw}}});
   t.after(()=>{if(original)Object.defineProperty(globalThis,'localStorage',original);else delete globalThis.localStorage});
   for(const raw of ['{}','{"debuts":null}','{"debuts":[]}']){
-    data=raw;assert.deepEqual(restore().debuts,{});
+    // Exercise the migration on a real pre-backup save, not a missing profile.
+    const {debuts,...old}=fresh();
+    data=JSON.stringify({...old,...JSON.parse(raw)});assert.deepEqual(restore().debuts,{});
   }
   const {g,p,target,advance}=setup(4);
   g.cast(4,target);advance();assert.ok(save(p));

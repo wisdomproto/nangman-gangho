@@ -133,11 +133,13 @@ console.log('Growth caps, manual promotions, old allocations, reset and fusion p
   player.owned[3]=4;player.bag[0][6]=5;player.activities.keys.gold=1;
   const before=structuredClone(player);
   memory.set('other-game','keep');save(player);
+  const original=memory.get(saveKey);
   const write=localStorage.setItem;
   localStorage.setItem=()=>{throw Error('storage full')};
   assert.equal(resetProgress(player),false);
   assert.deepEqual(player,before);
-  assert.equal(memory.get(saveKey),JSON.stringify(before));
+  assert.equal(memory.get(saveKey),original);
+  assert.deepEqual(restore(),before);
   localStorage.setItem=write;
   assert.equal(resetProgress(player),true);
   const initial={...fresh(),...settings};

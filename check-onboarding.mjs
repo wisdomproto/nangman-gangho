@@ -414,7 +414,7 @@ test('the hunting guide counts the current gate and distinguishes banked XP from
   assert.match(copy()[2],/1-4 돌파 시 한도 Lv\.5 · 2관문 남음/);
 });
 test('the hunting guide is remembered per save and cleared on a new game',()=>{
-  let stored='{}';
+  let stored;
   globalThis.localStorage={setItem:(_,data)=>{stored=data},getItem:()=>stored};
   const p=restore();
   assert.equal(p.huntCapTaught,false);

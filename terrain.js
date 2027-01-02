@@ -23,6 +23,11 @@ function feather(c,x0,y0,x1,y1){
 // Field and skill preview are drawn back to back at different pixel scales.
 // Keep a bounded tile pool per scale so they never invalidate one another.
 const edge=480,sections=[new Map(),new Map()];
+const warmTiles=12,fullMap=Math.ceil(W/edge)*Math.ceil(H/edge);
+// Same spare budget as the two old pools of twelve tiles. A 2× tile costs
+// four 1× tiles. Both the menu preview and the live field can be in view.
+const tileBudget=warmTiles*(1+4);
+const windows=[null,null];
 let current=-1,layers=[],source;
 const lastUse=[0,0],loading=new Set();
 function layout(i){
@@ -133,15 +138,22 @@ function paintLayers(c,x,y,w,h){
     c.drawImage(p.image,0,0,p.w,p.h);c.restore();
   }
 }
-function freeSections(cache){
-  for(const buffer of cache.values())buffer.width=buffer.height=1;
-  cache.clear();
+function freeSections(cache,keep=0){
+  for(const [id,buffer] of cache){
+    if(cache.size<=keep)break;
+    cache.delete(id);
+    buffer.width=buffer.height=1;
+  }
 }
 export function trimTerrain(now){
-  for(let i=0;i<sections.length;i++)if(now-lastUse[i]>5000)freeSections(sections[i]);
+  for(let i=0;i<sections.length;i++)if(now-lastUse[i]>5000){
+    freeSections(sections[i]);
+    windows[i]=null;
+  }
 }
 export function clearTerrain(){
-  sections.forEach(freeSections);
+  for(const cache of sections)freeSections(cache);
+  windows.fill(null);
   for(const image of new Set(layers.map(l=>l.image)))image.width=image.height=1;
   current=-1;source=null;layers=[];
 }
@@ -161,14 +173,34 @@ export function overview(c,i){
   c.save();c.scale(c.canvas.width/W,c.canvas.height/H);
   paintLayers(c,0,0,W,H);c.restore();
 }
-function section(x,y,density){
+// A late raid on a tall phone can expose 3 × 5 tiles. With a fixed 12-tile LRU,
+// the first miss then evicts the next visible tile, every frame. Move all hits
+// to the back BEFORE painting any misses, even when panning up or to the left.
+function reserveView(density,left,top,right,bottom){
+  const i=density-1,cache=sections[i],previous=windows[i];
+  if(previous&&previous.left===left&&previous.top===top&&previous.right===right&&previous.bottom===bottom)return previous.limit;
+  let count=0;
+  for(let y=top;y<bottom;y+=edge)for(let x=left;x<right;x+=edge){
+    const id=x+y*W,buffer=cache.get(id);
+    if(buffer){cache.delete(id);cache.set(id,buffer)}
+    count++;
+  }
+  // Borrow space from the other scale's unused tiles before allocating more.
+  // Keep both visible sets even if they alone exceed the spare budget.
+  const other=sections[1-i],area=density*density,otherArea=i?1:4;
+  const keep=Math.max(windows[1-i]?.count??0,Math.floor((tileBudget-count*area)/otherArea));
+  if(other.size>keep)freeSections(other,keep);
+  const room=Math.floor((tileBudget-other.size*otherArea)/area);
+  const limit=Math.min(fullMap,Math.max(count,Math.min(warmTiles,room)));
+  if(cache.size>limit)freeSections(cache,limit);
+  windows[i]={left,top,right,bottom,count,limit};
+  return limit;
+}
+function section(x,y,density,limit){
   const cache=sections[density-1],id=x+y*W;
   let buffer=cache.get(id);
-  if(buffer){
-    cache.delete(id);cache.set(id,buffer);return buffer;
-  }
-  // At most 12 sections at each resolution stay resident. Recycle instead of reallocating.
-  if(cache.size>=12){
+  if(buffer)return buffer;
+  if(cache.size>=limit){
     const oldest=cache.keys().next().value;
     buffer=cache.get(oldest);cache.delete(oldest);
   }else buffer=canvas((edge+2)*density,(edge+2)*density);
@@ -185,12 +217,15 @@ export function terrain(c,i,x,y,vw,vh){
   // Snap both sides of every section to the same physical pixel, including at
   // fractional viewport scales. A narrow gap between adjacent images would flicker.
   const sx=c.canvas.width/vw,sy=c.canvas.height/vh;
+  const left=Math.floor(x/edge)*edge,top=Math.floor(y/edge)*edge;
+  const right=Math.ceil(Math.min(W,x+vw)/edge)*edge,bottom=Math.ceil(Math.min(H,y+vh)/edge)*edge;
+  const limit=reserveView(d,left,top,right,bottom);
   c.save();c.resetTransform();
-  for(let v=Math.floor(y/edge)*edge;v<y+vh&&v<H;v+=edge){
-    for(let u=Math.floor(x/edge)*edge;u<x+vw&&u<W;u+=edge){
+  for(let v=top;v<bottom;v+=edge){
+    for(let u=left;u<right;u+=edge){
       const l=Math.round((u-x)*sx),r=Math.round((u+edge-x)*sx);
       const t=Math.round((v-y)*sy),b=Math.round((v+edge-y)*sy);
-      c.drawImage(section(u,v,d),d,d,d*edge,d*edge,l,t,r-l,b-t);
+      c.drawImage(section(u,v,d,limit),d,d,d*edge,d*edge,l,t,r-l,b-t);
     }
   }
   c.restore();

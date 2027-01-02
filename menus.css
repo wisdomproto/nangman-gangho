@@ -308,6 +308,8 @@
 .deckCell small{color:#fff0cc;font-size:17px}
 .deckCell.empty small{color:#e1ae85}
 .deckCell.moving .glyph{outline:4px solid #5df1ac}
+.deckCell.towerPick{outline:4px solid #70ffcd;border-radius:15px;box-shadow:0 0 15px #53ffd8}
+.deckCell.towerPick:after{content:"추천";position:absolute;bottom:-6px;padding:1px 9px;border:1px solid #8bffdc;border-radius:9px;color:#fff;background:#00664c;font-size:15px;line-height:18px}
 .deckCell:not(.empty) i{left:auto;right:8px}
 .dojo.manuals .subhead:last-child{margin-top:6px}
 .manuals .shelf{margin:0 13px 5px;padding:3px 10px 15px;background:#fff2d1a6;border:2px solid #d59d62;border-radius:15px}

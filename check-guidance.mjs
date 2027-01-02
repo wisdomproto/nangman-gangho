@@ -115,6 +115,27 @@ test('the summon and ad controls appear separately and never hide an existing co
   assert.ok(!inlineClaim(p,{count:1,goal:1,event:'forge'},'gear'));
 });
 
+test('an XP detour continues from mission rewards straight back to the unfinished level order',()=>{
+  const p=Object.assign(fresh(),{step:6,level:5,xp:0,auto:true});
+  p.activities.index=21;
+  p.activities.journey={cursor:17,event:'level',goal:6,stones:500,gold:240};
+  const tip=modal=>firstStep(p,mainJob(p),modal,'','0',{requested:true});
+  assert.equal(tip('character'),'#close');
+  assert.match(guideCopy(p,mainJob(p),'close')[0],/Lv\.6.*경험치/);
+  p.xp=levelXP(p)-171;
+  record(p,'xp');
+  assert.equal(tip('character'),'#levelSource');
+  assert.match(guideCopy(p,mainJob(p),'levelSource')[0],/Lv\.6.*171/);
+  assert.equal(tip('jobs'),'[data-do^="claimAll:"]');
+  assert.ok(claimAll(p).xp>=171);
+  assert.equal(tip('jobs'),'#nav [data-pane="character"]');
+  assert.equal(tip('character'),'[data-menu="levelUp"]');
+  assert.equal(mainJob(p).n,22);
+  assert.equal(p.level,5);
+  assert.ok(levelUp(p));
+  assert.equal(tip('character'),'#settle');
+});
+
 test('guided menu claims continue after the first boss and only in the matching section',()=>{
   const p=fresh();
   p.step=14;

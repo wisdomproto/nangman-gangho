@@ -110,7 +110,7 @@
   color:#73654f;text-shadow:0 1px #f7eccf;box-shadow:inset 0 2px #fff1cb69,0 2px #a49175
 }
 #view .barActions{gap:13px}
-#view .dojo .barActions>.go{min-height:56px}
+#view .dojo .barActions>.go{min-height:var(--control,56px)}
 #view :is(.foot,.barActions)>.go:enabled:active,#view .gateClaim:active,#view .job[data-do]:active{
   scale:.975;translate:0 2px;filter:brightness(.98)
 }

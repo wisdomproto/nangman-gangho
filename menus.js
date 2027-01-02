@@ -27,6 +27,7 @@ import {reactionInfo} from './resonance.js';
 import {statusText} from './elements.js';
 import {mainJob,dungeon} from './economy.js';
 import {growthCap,growthRate,growthNames,growthBonus,growthState,investGrowth,advanceGrowth,refundGrowth,characterAlerts,trainingAlerts} from './progress.js';
+import {trainingLimits} from './battle-stats.js';
 import {prepareExam,trialWeapon,schoolWeapon,commitCareer} from './progress.js';
 import {examState,currentRank,lastRank,schoolRank,licensed,pathTitle,careerWin,careerBonus} from './career.js';
 import {playMenuEffect,playAscension,playUpgrade,playReveal} from './menu-effects.js';
@@ -159,6 +160,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   // The drill buttons are replaced every time a level is paid for. Capture a
   // long press on the stable container so release cannot buy one extra level.
   let press=null,heldKey='';
+  let retryDrill=null;
   function stopDrill(){
     if(!press)return;
     const {key,timeout}=press;
@@ -274,6 +276,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   }
   function reset(){
     stopDrill();
+    retryDrill=null;
     rise.clear();
     hideDialog();
     fitting=null;stack=[];route='';back.hidden=true;pop.hidden=true;animated=null;viewing=false;
@@ -370,6 +373,10 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   function home(section,shortcut=''){
     reset();dir=0;scene=0;
     if(section==='character')attribute=-1;
+    if(section==='character'&&shortcut.startsWith('drill:')){
+      const index=Number(shortcut.split(':')[1]);
+      retryDrill={index,level:p.training[index]};
+    }
     if(section==='book'&&simpleBook(p)){bookView=0;fullLibrary=false}
     if(section==='book'&&['arts','mastery','slotArt','artLevel','loadout'].includes(mainJob(p).event))bookView=0;
     if(section==='gear'){
@@ -378,6 +385,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     }
     const marketPage=shortcut==='order'?'market:order':'market';
     navigate(({character:'char:0',gear:'armory',book:'library',shop:marketPage,profile:'profile'})[section]);
+    if(retryDrill)body.querySelector('.drill.guided')?.scrollIntoView({block:'nearest'});
     // Field shortcuts return directly to the field without resolving a pending drop.
     if(section==='gear'&&shortcut==='spirit'){ally=spiritFriend;navigate('friend',true)}
     else if(section==='gear'&&shortcut==='mount')navigate('mount',true);
@@ -473,7 +481,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       case 'pairPick':pickReplacement(i);break;
       case 'legacy':legacy();break;
       case 'art':detail(i);break;
-      case 'place':place(i);break;
+      case 'place':place(i,j);break;
       case 'choose':choose(i);break;
       case 'market':market();break;
       case 'rates':rates(i);break;
@@ -573,13 +581,16 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
   }
   function training(){
     const display=(s,i)=>[fmt(Math.round(s.attack*28)),fmt(s.max),pct(s.critPower),pct(s.crit),pct(1-s.resist),fmt(Math.round(s.speed))][i];
-    const current=stats(p),job=mainJob(p),focus=trainingTarget(job);
+    const current=stats(p),job=mainJob(p);
+    const retry=retryDrill&&p.training[retryDrill.index]===retryDrill.level;
+    const focus=retry?retryDrill.index:trainingTarget(job),limits=trainingLimits(p);
     return `<div class="trainGrid">${powerNames.map((n,i)=>{
       const k=p.training[i],cost=fee(p,i),training=p.training.slice();
-      const target=focus===i;
+      const target=focus===i,capped=k>=limits[i];
       training[i]++;const next=stats({...p,training});
-      return `<div class="drill${target?' guided':''}">${jewel(6+i)}<div><span>Lv.${k}${target?' / '+job.goal:''}</span> ${n}<strong>${display(current,i)} <i>›</i> ${k<trainingMax[i]?display(next,i):'최대'}</strong></div>
-        ${k===trainingMax[i]?go('','최대 수련',false):paid('train:'+i,'수련 '+cash(cost),cost,'go coinBtn')}</div>`;
+      const hint=target?(retry?' · 추천':' / '+job.goal):'';
+      return `<div class="drill${target?' guided':''}">${jewel(6+i)}<div><span>Lv.${k}${hint}</span> ${n}<strong>${display(current,i)} <i>›</i> ${capped?'최대':display(next,i)}</strong></div>
+        ${capped?go('',k>=trainingMax[i]?'최대 수련':'현재 능력치 상한',false):paid('train:'+i,'수련 '+cash(cost),cost,'go coinBtn')}</div>`;
     }).join('')}</div>`;
   }
   function growth(){
@@ -1192,7 +1203,7 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     demo(ally,duetMode,'companion');
   }
 
-  function formation(moving=-1,target=-1){
+  function formation(moving=-1,target=-1,pick=-1){
     const editing=moving>=0||target>=0;
     const open=activeDeck(p),linked=activePairs(p),freshPair=pairs.findIndex(q=>newPair(p,q));
     const candidate=pairs.findIndex(q=>unlocked(p,q)&&open.includes(q.id)&&open.includes(q.partner)&&!linked.includes(q));
@@ -1217,8 +1228,8 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
       const fire=leader?'<canvas class="pairFlame" aria-hidden="true"></canvas>':'';
       const mark=target===k||moving===id;
       const remove=!editing&&book?`<button class="slotStep minus" data-menu="remove:${id}" aria-label="${k+1}번 ${book.name} 해제">−</button>`:'';
-      const prompt=moving>=0?(book?'교체':'장착'):!book?'무공 고르기':'상세';
-      return `<div class="slotWrap" data-art="${id??''}">${fire}<button class="deckCell${book?'':' empty'}${mark?' moving':''}" data-menu="${key}"
+      const prompt=(pick===k?'연무탑 추천 ':'')+(moving>=0?(book?'교체':'장착'):!book?'무공 고르기':'상세');
+      return `<div class="slotWrap" data-art="${id??''}">${fire}<button class="deckCell${book?'':' empty'}${mark?' moving':''}${pick===k?' towerPick':''}" data-menu="${key}"
         aria-label="${k+1}번 ${book?book.name+' '+rankLabel(id):'빈칸'} ${pair?pair.name+' 조합 중':''} ${prompt}" ${mark||target>=0&&book?'disabled':''}>${text}</button>${remove}${chain}</div>`;
     }).join('');
     return `<div class="formation${moving>=0?' placing':''}">${barTop}<div class="deckGrid">${cells}</div></div>`;
@@ -1338,11 +1349,14 @@ export function createMenus({p,show,refresh,sound,say,demo,exit,launchExam,openB
     const hiddenArt=hasFortune(p,'cave')?'<button class="moonSlot" data-do="fortune:cave"><i class="fateArt cave"></i>잔월비검 <small>기연 · 자동 발동</small><span>시연 ›</span></button>':'';
     screen('book',title,formation()+hiddenArt+tools,fullLibrary?more+list:list+more,basic&&!fullLibrary?'':tacticsNav(p),'manuals');
   }
-  function place(i){
+  function place(i,pick){
     const active=assigned(p,i),b=books[i];
+    const from=deck(p)[pick];
+    const hint=Number.isInteger(pick)?'연무탑 추천 · '+(pick+1)+'번 '+(from==null?'빈칸':books[from].name)+' → '+b.name:
+      active?'위에서 자리를 바꿀 무공이나 빈칸을 누르세요.':'위에서 교체할 무공을 누르세요.';
     const detail=`<div class="pickedArt" aria-label="${b.name} ${rankLabel(i)}">${skillIcon(i)}
-      <span>${active?'위에서 자리를 바꿀 무공이나 빈칸을 누르세요.':'위에서 교체할 무공을 누르세요.'}</span></div>`;
-    screen('book','무공 편성',formation(i),detail,row(go('back','취소',true,'secondary')),'manuals selecting');
+      <span>${hint}</span></div>`;
+    screen('book','무공 편성',formation(i,-1,pick),detail,row(go('back','취소',true,'secondary')),'manuals selecting');
   }
   function choose(i){
     screen('book','무공 편성',formation(-1,i)+head(i+1+'번 칸에 장착','보유 무공 · 높은 등급순'),

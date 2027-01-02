@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {Battle} from './combat.js';
 import {fresh} from './progress.js';
 import {activeDeck} from './codex.js';
+import {artRole} from './masters.js';
 import {laneClear,reviveGate} from './challenge.js';
 import {dungeon} from './economy.js';
 import {battleReport,trackDamage} from './tactics.js';
@@ -56,6 +57,64 @@ test('Only the failed boss phase contributes and both halves of existing combos 
   assert.match(html,/탄지신통/);assert.match(html,/쌍룡연환장/);
   assert.match(html,/기존 0승 → 추천 2승/);
   assert.doesNotMatch(adviceCard(review,{index:-1},null),/data-do="retryArts"/);
+});
+
+test('Show just the missed input from this fight and retain it after the replay returns',()=>{
+  const g=gate(setup());finalWave(g);
+  assert.equal(lose(g).opening,null);
+  g.lane.counterSeen=true;
+  const counter=lose(g);
+  assert.equal(counter.opening.move,'counter');
+  assert.match(adviceCard(counter),/사슬을 1 → 2 → 3/);
+  g.boss.brokenUntil=g.time-1;
+  const finish=lose(g);
+  assert.equal(finish.opening.move,'finish');
+  const html=adviceCard(finish,{count:3,before:0,after:2},retryPlan(g.p,finish,0));
+  assert.match(html,/마무리.*12%/);
+  assert.doesNotMatch(html,/사슬을/);
+  g.lane.usedFinish=true;g.lane.counteredBoss=g.boss;
+  assert.equal(lose(g).opening,null);
+});
+
+test('On the second campaign a trained duel art gets two different slots tested within the existing budget',()=>{
+  const p=setup();
+  p.owned[30]=231; // Lv.21, ahead of the new high-rarity arts.
+  p.autoArts[51]=false;
+  const g=gate(p);finalWave(g);
+  const plan=lose(g);
+  assert.ok(plan.options.length<=7);
+  assert.ok(plan.options.every(row=>!row.includes(51)));
+  const used=plan.options.map(row=>row.indexOf(30)).filter(i=>i>=0);
+  assert.ok(new Set(used).size>=2);
+  for(const i of plan.options.keys())assert.ok(retryPlan(p,plan,i));
+});
+
+test('A slow escort phase can borrow a sweep, then hands the unchanged deck back at the boss',()=>{
+  const p=setup();p.step=79;p.routes.gate=2;
+  p.decks[2]=[17,19,22,20,51,53,48,4];
+  p.owned[45]=66;p.owned[41]=78;
+  const g=gate(p);finalWave(g);
+  const before=structuredClone(p);
+  assert.equal(lose(g).packStart,null);
+  g.phase.at=17;
+  const review=lose(g);
+  assert.ok(review.packStart>0&&review.options.length<=7);
+  const pack=retryPlan(p,review,review.packStart);
+  assert.equal(pack.route,'gate');
+  assert.deepEqual(pack.deck.slice(0,4),p.decks[2].slice(0,4));
+  assert.equal(artRole(pack.changes[0].after),'소탕');
+  const html=adviceCard(review,{count:3,before:0,after:2},pack);
+  assert.match(html,/앞 무리 소탕에 17\.0초/);
+  assert.match(html,/이번 소탕전만/);
+  assert.doesNotMatch(html,/보스전 직접 피해/);
+  const retry=gate(p,pack);
+  assert.deepEqual(activeDeck(retry.loadout),pack.deck);
+  finalWave(retry);
+  assert.deepEqual(activeDeck(retry.loadout),p.decks[2]);
+  assert.deepEqual(p,before);
+  p.routes.boss=1;assert.equal(retryPlan(p,review,review.packStart),null);
+  p.routes.boss=2;p.routes.gate=0;assert.equal(retryPlan(p,review,review.packStart),null);
+  assert.equal(lose(g).packStart,null);
 });
 
 test('One suggested rematch keeps packs, saved decks, links, route settings and the next battle unchanged',()=>{

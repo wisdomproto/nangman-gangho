@@ -5,9 +5,11 @@ const art=id=>id==null?'<i class="emptyArt">＋</i>빈칸':
   '<i class="glyph g'+books[id].icon+'" aria-hidden="true"></i>'+books[id].name;
 
 export function adviceCard(review,result,plan){
-  const {route,note,focus,preset,options}=review;
+  const {note,preset,options}=review;
+  const route=plan?.route??review.route,early=route!==review.route;
+  const focus=early?'무리 소탕':review.focus;
   const heading='<header><strong>무공 진단 <em>편성 '+(preset+1)+'</em></strong><b>'+focus+'</b></header>';
-  let message=note;
+  let message=early?'앞 무리 소탕에 '+review.packTime.toFixed(1)+'초가 걸렸어요. 보스전 편성은 유지해요.':note;
   let body='';
   if(!options.length){
     body='<small>'+(review.protectedIds.length===review.open?'조합을 유지했어요. 무공 강화로 위력을 높여요.':'교체할 무공이 없어요. 현재 무공을 강화해 보세요.')+'</small>';
@@ -16,7 +18,7 @@ export function adviceCard(review,result,plan){
   }else if(!plan){
     body='<small>자동 모의전에서 뚜렷한 차이가 없었어요. 지금 편성을 유지해요.</small>';
   }else{
-    if(plan.changes.every(c=>review.shares?.[c.slot-1]!=null)){
+    if(!early&&plan.changes.every(c=>review.shares?.[c.slot-1]!=null)){
       const share=plan.changes.reduce((v,c)=>v+review.shares[c.slot-1],0);
       const who=plan.changes.length===1?books[plan.changes[0].before].name:
         plan.changes.map(c=>c.slot).join('·')+'번 칸';
@@ -30,7 +32,9 @@ export function adviceCard(review,result,plan){
     body=swaps+'<div class="adviceProof">'+evidence+'</div>'+
       '<button class="go green" data-do="retryArts">추천으로 재도전 <small>이번 '+(route==='boss'?'보스전':'소탕전')+'만</small></button>';
   }
-  return heading+'<p>'+message+'</p>'+body;
+  const cue=review.opening;
+  const reminder=cue?'<div class="adviceCue"><strong>'+cue.title+'</strong> '+cue.hint+'</div>':'';
+  return heading+'<p>'+message+'</p>'+reminder+body;
 }
 
 // Losing is never a blocking operation. A retry, revive or dismissal cancels

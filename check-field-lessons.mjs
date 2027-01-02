@@ -111,6 +111,9 @@ test('settling the lesson also pays a pre-equipped art, once, and still requires
   p.activities.index=7;
   p.activities.journey={cursor:6,event:'arts',goal:3,stones:500,tutorial:true};
   const original=structuredClone(p);
+  const preview=key=>guideCopy(p,mainJob(p),key)[1];
+  for(const action of ['claimDetail','settle','guide'])assert.match(preview(action),/무공 3개 편성.*\n소환석 1,000개/);
+  assert.deepEqual(p,original,'viewing the combined reward must not advance or pay an order');
   const fail=activities({p,save:()=>false,say:()=>{},refresh:()=>assert.fail('unsaved reward')});
   fail.claimMain();
   assert.deepEqual(p,original);
@@ -121,6 +124,8 @@ test('settling the lesson also pays a pre-equipped art, once, and still requires
   assert.equal(mainJob(p).name,'1-3 돌파');
   assert.equal(claimGuidedOrder(p),false);
   original.decks[0][2]=null;
+  assert.match(guideCopy(original,mainJob(original),'claimDetail')[1],/^소환석 500개/);
+  assert.match(guideCopy(original,mainJob(original),'equip:14')[1],/나중에/);
   assert.equal(claimGuidedOrder(original).stones,500);
   assert.equal(mainJob(original).event,'loadout');
 });
@@ -129,12 +134,14 @@ test('auto-learned and already summoned milestones keep their full payouts witho
   const p=fresh();p.level=6;p.step=6;
   p.owned[14]=p.owned[15]=1;
   p.activities.journey={cursor:17,event:'level',goal:6,stones:500,gold:240};
+  assert.match(guideCopy(p,mainJob(p),'claimDetail')[1],/무공 4종 습득.*\n금화 240냥 · 소환석 1,000개/);
   const award=claimGuidedOrder(p);
   assert.deepEqual(award.alsoClaimed,['무공 4종 습득']);
   assert.equal(award.gold,240);
   assert.equal(mainJob(p).event,'loadout');
   p.step=7;p.training[3]=1;p.draws=20;
   p.activities.journey={cursor:21,event:'train',goal:1,slot:3,stones:500};
+  assert.match(guideCopy(p,mainJob(p),'settle')[1],/장비 5회 소환.*\n소환석 1,500개/);
   const reward=claimGuidedOrder(p);
   assert.deepEqual(reward.alsoClaimed,['장비 5회 소환']);
   assert.equal(reward.stones,1500);

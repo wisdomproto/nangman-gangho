@@ -33,7 +33,7 @@ export {grades,gearGrade,gearSeries,variantOffset,gearLine,forgeIndex,slotLevels
 import {tier,bookProgress} from './masters.js';
 export {parts,powerNames,trainingMax,growthCap,forgeMax,forgeNames,forgeState,forgeStep,drawCost,forgeFee,tier};
 
-import {gear,equipment,forgePart,gearBonus,growthRate,growthBonus,stats} from './battle-stats.js';
+import {gear,equipment,forgePart,gearBonus,growthRate,growthBonus,stats,trainingLimit,trainingLimits} from './battle-stats.js';
 export {gear,equipment,forgePart,gearBonus,growthRate,growthBonus,stats};
 export {trainingRate,growthNames,forgeValue,gearPercent,setName,setSkill,sets} from './battle-stats.js';
 
@@ -306,7 +306,7 @@ export function commitCareer(p,next){
   if(!next||!save(next))return false;
   Object.assign(p,next);return true;
 }
-export const trainingAlerts=p=>p.training.map((n,i)=>n<trainingMax[i]&&p.coins>=fee(p,i));
+export const trainingAlerts=p=>trainingLimits(p).map((max,i)=>p.training[i]<max&&p.coins>=fee(p,i));
 export function characterAlerts(p,{guided=false}={}){
   const level=p.xp>=levelXP(p);
   const growth=spare(p)>0||growthState(p).ready;
@@ -331,7 +331,7 @@ function rollOption(level){
 }
 export function train(p,i){
   const cost=fee(p,i);
-  if(!(p.training[i]<trainingMax[i])||p.coins<cost)return false;
+  if(!(p.training[i]<trainingLimit(p,i))||p.coins<cost)return false;
   p.training[i]++;p.coins-=cost;record(p,'train');return true;
 }
 export function selectOptions(p,index){

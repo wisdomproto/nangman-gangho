@@ -1,6 +1,6 @@
 // Shared by combat, equipment comparisons and the final tower lesson.
 import {gearArts,relics,firstRelic} from './gear-arts.js';
-import {gearGrade,gearSeries,gearLine,forgeIndex,combatLevel,assigned,books,isSupport} from './codex.js';
+import {gearGrade,gearSeries,gearLine,forgeIndex,combatLevel,assigned,books,isSupport,trainingMax} from './codex.js';
 import {tier} from './masters.js';
 import {careerBonus} from './career.js';
 import {friendAvailable} from './companions.js';
@@ -52,14 +52,9 @@ export function sets(wear){
   return {pair:sorted[1],full:sorted[3]};
 }
 export const attackRate=s=>s.attack*(1+s.crit*(s.critPower-1))/s.cooldown;
-export function stats(p){
-  // Collection XP is separate. Only an open slot in the current preset
-  // enables a support art, even when its automatic cast is switched off.
-  const points=books.map((_,i)=>{
-    const rank=combatLevel(p,i,tier(p,i));
-    if(!isSupport(i))return rank;
-    return rank&&assigned(p,i)?rank+1:0;
-  });
+// The equipment, set and growth totals must be identical in the shop and battle.
+const caps={3:85,4:75};
+function bonuses(p){
   const plus=p.training.map((n,i)=>n*trainingRate[i]+p.growth[i]*growthRate[i]+(p.options[i]||0)+
     (i<2?p.growthBreaks*growthBonus:0));
   for(const id of p.wear){
@@ -70,6 +65,31 @@ export function stats(p){
     const {stat,value}=setSkill(id,p.wear);
     plus[stat]+=value;
   }
+  plus[3]+=15+(p.friend===6&&friendAvailable(p,6)?4:0)+(p.path===2?10:0);
+  plus[4]+=p.friend===4?8:0;
+  return plus;
+}
+// Equipment can change again. Never lower a paid training rank or discard
+// a fractional last gain when the build is temporarily at the combat cap.
+export function trainingLimit(p,i,plus){
+  if(i!==3&&i!==4)return trainingMax[i];
+  const room=caps[i]-(plus??bonuses(p))[i];
+  const steps=Math.max(0,Math.ceil(room/trainingRate[i]-1e-8));
+  return Math.min(trainingMax[i],p.training[i]+steps);
+}
+export function trainingLimits(p){
+  const plus=bonuses(p);
+  return trainingMax.map((_,i)=>trainingLimit(p,i,plus));
+}
+export function stats(p){
+  // Collection XP is separate. Only an open slot in the current preset
+  // enables a support art, even when its automatic cast is switched off.
+  const points=books.map((_,i)=>{
+    const rank=combatLevel(p,i,tier(p,i));
+    if(!isSupport(i))return rank;
+    return rank&&assigned(p,i)?rank+1:0;
+  });
+  const plus=bonuses(p);
   const boost=careerBonus(p,gearLine(p.wear[0])).total;
   plus[0]+=boost;plus[1]+=boost;
   const [atk,hp,haste,critBonus]=p.wear.map((g,i)=>gearPercent(i,g,p));
@@ -78,8 +98,8 @@ export function stats(p){
   const attack=(1+(p.level-1)*.047)*(1+atk/100)*(1+Math.max(0,p.round-1)*.23)*
     (1+(plus[0]+pair*4+p.rank*4+(p.path===1?12:0)+(p.friend===1?5:spirit?2:0))/100);
   const max=Math.round((246+p.level*6)*(1+hp/100)*(1+(plus[1]+full*8+p.rank*4+(p.friend===3?15:spirit?5:0))/100));
-  const crit=Math.min(.85,(15+plus[3]+(p.friend===6&&friendAvailable(p,6)?4:0)+(p.path===2?10:0))/100),critPower=(163+critBonus+plus[2])/100;
-  const resist=(1-Math.min(75,plus[4]+(p.friend===4?8:0))/100)/(1+.18*points[8]);
+  const crit=Math.min(caps[3],plus[3])/100,critPower=(163+critBonus+plus[2])/100;
+  const resist=(1-Math.min(caps[4],plus[4])/100)/(1+.18*points[8]);
   const speed=227*(1+.16*Math.min(6,points[7])+plus[5]/100);
   const cooldown=1/(1+.115*points[9]+(haste+(p.path===3?20:0)+(p.friend===2?8:0))/100);
   const strength=Math.round(attack*161*(1+crit*(critPower-1))/1.0945+points.reduce((a,b)=>a+b,0)*19+

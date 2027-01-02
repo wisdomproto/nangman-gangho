@@ -1630,7 +1630,7 @@ function lost(){
 function showLoss(report){
   const preset=p.battleLog[0]?.phases.at(-1).preset??p.preset;
   const review=report.kind==='gate'&&bossDiagnosis(battle);
-  const choices=lossChoices({...p,preset},report).filter(([route])=>!review||!route.startsWith('manual:'));
+  const choices=lossChoices({...p,preset},report,p.preset).filter(([route])=>!review||!route.startsWith('manual:'));
   show('defeat',report.heading,defeatBody(report,appearance(p).skin,choices));
   if(review){
     const host=document.createElement('section');
@@ -1778,6 +1778,9 @@ function command(key){
         return;
       }
       if(route.startsWith('manual:'))menus.direct(Number(route.split(':')[1]));
+      else if(route.startsWith('duel:')){menus.home('book');menus.command(route.replace('duel:','place:'))}
+      else if(route.startsWith('drill:'))menus.home('character',route);
+      else if(route.startsWith('temper:')){menus.home('gear');menus.command('forge:'+route.split(':')[1])}
       else if(route==='rank'){menus.home('character');menus.command('char:2')}
       else followGuide(route);
       break;

@@ -6,6 +6,7 @@ import {sharedArt,dungeonArt,trimHuntAssets,releaseOtherMaps} from './field-memo
 import {equipHD,previewHD,releaseHD} from './hd-effects.js';
 import {fresh,restore,resetProgress} from './progress.js';
 import {formSheets} from './forms.js';
+import {terrain,trimTerrain,clearTerrain} from './terrain.js';
 
 test('only the strip behind a menu slows down, without delayed return or catch-up',()=>{
   for(const hz of [60,90,120,144,165]){
@@ -152,4 +153,58 @@ test('old profiles default to idle saving and reset keeps the chosen device opti
   old.batterySaver=false;
   assert.ok(resetProgress(old));
   assert.equal(restore().batterySaver,false);
+});
+
+test('a wide raid paints each terrain tile once, reuses overlaps both ways and returns the buffers',t=>{
+  const prior=globalThis.document,keys=['summit','groundC','courtyard','groundA','objects'];
+  const buffers=[];
+  let builds=0;
+  const noop=()=>{},gradient=()=>({addColorStop:noop});
+  // Only rebuilding a section sets a transform on its own canvas.
+  const context={setTransform:()=>builds++,save:noop,restore:noop,drawImage:noop,fillRect:noop,
+    translate:noop,scale:noop,resetTransform:noop,beginPath:noop,ellipse:noop,fill:noop,
+    createLinearGradient:gradient,createRadialGradient:gradient};
+  globalThis.document={createElement(){
+    const el={getContext:()=>Object.assign({canvas:el},context)};
+    buffers.push(el);
+    return el;
+  }};
+  for(const key of keys)atlas[key]={width:1280,height:1280};
+  t.after(()=>{
+    clearTerrain();releaseArt(keys);
+    if(prior)globalThis.document=prior;
+    else delete globalThis.document;
+  });
+  const c={canvas:{width:780,height:1688},...context};
+  const view=(x,y=220,vw=879.4,vh=1903.2,map=9)=>terrain(c,map,x,y,vw,vh);
+  const live=width=>buffers.filter(el=>el.width===width&&el.height===width).length;
+  // 390×844 at DPR 2, repeat campaign chapter 10. The raid zoom covers
+  // three columns and all five rows. Crossing a boundary exposes one column.
+  for(let i=0;i<30;i++)view(279+i*.2);
+  assert.equal(builds,15);
+  assert.equal(live(482),15);
+  view(761);
+  assert.equal(builds,20);
+  view(279);
+  assert.equal(builds,25);
+  assert.equal(live(482),15);
+  const zoom=()=>view(425,400,633,1368);
+  zoom();
+  const warmed=builds;
+  for(let i=0;i<10;i++){view(279);zoom()}
+  assert.equal(builds,warmed);
+  assert.equal(live(964),12);
+  // Once the 2× viewport no longer requires all twelve tiles, trim spare ones.
+  view(402,488,633,1368);
+  assert.ok(live(482)+4*live(964)<=60);
+  view(480,480,760,940);
+  assert.ok(live(482)<=12);
+  trimTerrain(performance.now()+5001);
+  assert.equal(live(482)+live(964),0);
+  view(279);
+  const old=buffers.filter(el=>el.width===482);
+  view(279,220,530,1147,0);
+  assert.ok(old.every(el=>el.width===1&&el.height===1));
+  clearTerrain();
+  assert.equal(live(482)+live(964),0);
 });

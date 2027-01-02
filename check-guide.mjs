@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {fresh,levelUp,learn,enhance,train,draw,save,restore,reward,trainingMax,forgeMax,spare,advanceGrowth,investGrowth,advanceForge,best,put,openSlots} from './progress.js';
 import {mainJob,claim,record,complete,resetPeriods,listJobs} from './economy.js';
+import {stats as combatStats,trainingLimits} from './battle-stats.js';
 
 const memory=new Map();
 globalThis.localStorage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)};
@@ -106,7 +107,11 @@ for(let n=37;n<=10000;n++){
   if(n%99===0){save(p);assert.deepEqual(mainJob(restore()),mainJob(p))}
 }
 assert.equal(mainJob(p).n,10001);
-assert.deepEqual(p.training,trainingMax);
+// In the endless loop growth and gear can cap mitigation before training +25.
+assert.deepEqual(p.training,trainingLimits(p));
+assert.ok(trainingMax.every((max,i)=>p.training[i]===max||
+  i===3&&combatStats(p).crit===.85||i===4&&combatStats(p).resist<=.25));
+for(const i of trainingMax.keys())assert.equal(train(p,i),false);
 assert.ok(p.forge.every(v=>v===forgeMax));
 assert.equal(slots.size,6);assert.equal(stats.size,6);
 for(const kind of ['train','draw','wear','level','points','loadout','forge','stage','kill','mastery'])assert.ok(events.has(kind),kind);

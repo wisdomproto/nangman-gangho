@@ -1,9 +1,33 @@
-import {activeDeck,books,isSupport,openSlots,presetFor,rankedArts} from './codex.js';
+import {activeDeck,books,combatLevel,isSupport,openSlots,presetFor,rankedArts,techniques} from './codex.js';
 import {activePairs} from './links.js';
-import {artRole} from './masters.js';
+import {artRole,artScale,tier} from './masters.js';
+import {patterns} from './chief-counter.js';
+import {breakSeconds,finishRatio} from './guard-break.js';
 
 const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 const members=p=>activePairs(p).flatMap(q=>[q.id,q.partner]);
+
+// Only a shortlist heuristic. The actual rematch is offered after comparing
+// whole fights, including cooldowns, targeting and the boss's movement.
+function attackPotential(p,id){
+  const {power,hits,cd}=techniques[id];
+  const rank=combatLevel(p,id,tier(p,id));
+  return power*(hits??1)*artScale(id,rank)/cd;
+}
+
+// Show a single manual action the player actually had a chance to use.
+// The automatic rehearsals below cannot demonstrate these inputs.
+function missedOpening({lane,boss,info}){
+  if(!boss)return null;
+  if(boss.brokenUntil>0&&!lane.usedFinish){
+    return {move:'finish',title:'무력화 '+breakSeconds+'초',hint:'보스 아래 ‘마무리’로 최대 체력 '+Math.round(finishRatio*100)+'% 피해'};
+  }
+  if(lane.counterSeen&&lane.counteredBoss!==boss){
+    const {name,hint}=patterns[info.map];
+    return {move:'counter',title:name,hint};
+  }
+  return null;
+}
 
 // Compare a retry to the saved preset, even if the last attempt was itself a trial swap.
 export function bossDiagnosis(g){
@@ -49,13 +73,14 @@ export function bossDiagnosis(g){
   const ranked=pool.filter(id=>artRole(id)===role);
   const preferred=boss?[26,6]:[54,32,15];
   const offense=[...new Set([...preferred,...ranked,...pool.filter(id=>!isSupport(id))])].filter(eligible);
-  const options=[];
-  function offer(ids,slots=free){
+  const options=[],packs=[];
+  function offer(ids,slots=free,phaseRoute=route){
     if(!ids.length||ids.length>slots.length||!ids.every(eligible))return;
     const deck=original.slice();
     ids.forEach((id,i)=>{deck[slots[i].i]=id});
-    if(g.retry?.route===route&&same(g.retry.deck,deck))return;
-    if(!options.some(row=>same(row,deck)))options.push(deck);
+    if(g.retry?.route===phaseRoute&&same(g.retry.deck,deck))return;
+    const list=phaseRoute===route?options:packs;
+    if(!list.some(row=>same(row,deck)))list.push(deck);
   }
   // Only try individual, learned arts. Leave both ends of a combo in place.
   const back=free.slice().sort((a,b)=>Number(a.id!=null)-Number(b.id!=null)||b.i-a.i);
@@ -66,20 +91,52 @@ export function bossDiagnosis(g){
   }
   if(boss&&open>=2){
     offer([26,6],back.slice(0,2).reverse());
-    offer([26],back);
-    offer([6],back);
+    if(p.round>1&&!hurt){
+      // A well-trained early manual can beat a newly learned higher grade.
+      // Try it in both weak slots, not just in the last slot of the deck.
+      const byPower=(a,b)=>attackPotential(p,b)-attackPotential(p,a);
+      const picks=ranked.slice().sort(byPower);
+      const leads=[...new Set([26,...picks].filter(eligible))].slice(0,2);
+      const alternate=free.filter(({id})=>id!==26&&!isSupport(id));
+      for(const id of leads)offer([id]);
+      if(leads.length===2)offer(leads);
+      if(alternate.length>=2&&alternate[0].id!=null){
+        for(const id of leads)offer([id],alternate.slice(1));
+        if(leads.length===2)offer(leads.slice().reverse(),alternate);
+      }
+      // A late arrival can be the bottleneck. If both phases share the
+      // same preset, try reserving its duel arts for the boss. Stay within
+      // the seven existing simulations and never change either saved deck.
+      if(phase.at>=g.lane.span/2&&presetFor(p,'gate')===preset){
+        const slots=free.filter(({id})=>id!=null&&artRole(id)==='두목').sort((a,b)=>a.i-b.i);
+        const sweep=pool.filter(id=>!isSupport(id)&&artRole(id)!=='두목').sort(byPower);
+        const lead=sweep.find(id=>artRole(id)==='소탕');
+        if(lead!=null&&slots.length){
+          offer([lead],slots,'gate');
+          const second=sweep.find(id=>id!==lead);
+          if(second!=null&&slots.length>1)offer([lead,second],slots,'gate');
+        }
+      }
+    }else{
+      offer([26],back);
+      offer([6],back);
+    }
   }
   for(const id of offense.slice(0,3))offer([id]);
   offer(offense.slice(0,2));
   if(offense[0]!=null&&ranked[0]!=null&&offense[0]!==ranked[0])offer([offense[0],ranked[0]]);
+  const main=options.slice(0,7-packs.length);
   return {round:p.round,step:p.step,route,preset,original:original.slice(),focus,note,shares,
-    open,protectedIds,options:options.slice(0,7)};
+    opening:missedOpening(g),open,protectedIds,options:main.concat(packs),
+    packStart:packs.length?main.length:null,packTime:phase.at};
 }
 
 // A worker returns an index, never a loadout to write into the save.
 export function retryPlan(p,review,index){
   if(!review||review.round!==p.round||review.step!==p.step||review.open!==openSlots(p))return null;
-  const {route,preset,original,protectedIds}=review,deck=review.options[index];
+  const {preset,original,protectedIds}=review,deck=review.options[index];
+  const route=review.packStart!=null&&index>=review.packStart?'gate':review.route;
+  if(presetFor(p,review.route)!==preset)return null;
   if(!deck||presetFor(p,route)!==preset||!same(p.decks[preset],original))return null;
   const decks=p.decks.slice();decks[preset]=deck;
   if(!same(members({...p,preset,decks}),protectedIds))return null;

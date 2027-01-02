@@ -671,10 +671,12 @@ export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,w
     return modal==='hunt'?'#takeHunt':modal===home&&!detail?'#levelSource':'';
   }
   if(event==='level'&&requested){
-    if(modal==='jobs')return readyXPQuest(p)?'[data-do^="claimAll:"]':'#close';
+    // "모두 받기" can fund the next level in the middle of an order. The
+    // character tab is still live here. Closing first would drop the guide.
+    if(modal==='jobs')return p.xp>=levelXP(p)?nav(home):readyXPQuest(p)?'[data-do^="claimAll:"]':'#close';
     if(p.xp<levelXP(p)){
       const source=levelSource(p,readyXPQuest(p));
-      if(source&&modal==='character'&&!detail)return '#levelSource';
+      if(modal==='character'&&!detail)return source?'#levelSource':'#close';
       if(!modal&&source==='jobs')return nav('jobs');
       if(source==='tower')return '';
     }
@@ -768,6 +770,17 @@ export function firstStep(p,job,modal='',detail='',branch='0',{requested=false,w
     case 'wear':return command('best');
     default:return '';
   }
+}
+
+// The first chapter can pay two orders together (e.g. learned + equipped).
+// Preview the same settlement the button will make, without collecting it.
+function receiptHint(p,job){
+  const preview=introductory(p)&&job.cursor!=null&&claimable(job)
+    ?claimGuidedOrder({...p,activities:structuredClone(p.activities)}):null;
+  const paid=preview?.n===job.n&&preview?.alsoClaimed?preview:job;
+  const loot=[paid.gold?'금화 '+fmt(paid.gold)+'냥':'',paid.xp?'경험치 '+fmt(paid.xp):'',
+    paid.stones?'소환석 '+fmt(paid.stones)+'개':''].filter(Boolean).join(' · ');
+  return {loot,extra:paid.alsoClaimed?.join(' · ')};
 }
 
 // Describe the control actually lit up, including detours to collect loot.
@@ -929,12 +942,13 @@ export function guideCopy(p,job,key){
         gate+' 돌파 시 한도 Lv.'+level+' · '+remaining+'관문 남음'];
     }
     case 'claimDetail':
-    case 'settle':return [job.name+' 완료!',(job.gold?'금화 '+fmt(job.gold)+'냥과 ':'')+'소환석 '+fmt(job.stones)+'개를 '+
-      (introductory(p)?'받고\n전장으로 돌아가요.':'받아요.')];
-    case 'guide':
-      return event==='kill'
-        ? ['첫 지령 완료!', '여기서 금화와 소환석을 받으면\n다음 지령이 열려요.']
-        : ['지령 완료!', (job.xp?'경험치 '+fmt(job.xp)+'와 ':job.gold?'금화 '+fmt(job.gold)+'냥과 ':'')+'소환석 '+fmt(job.stones)+'개를\n받고 다음 지령을 시작해요.'];
+    case 'settle':
+    case 'guide':{
+      const {loot,extra}=receiptHint(p,job);
+      if(extra)return [job.name+' 완료!',extra+' 보상도 함께 받아요.\n'+loot];
+      if(action==='guide')return [event==='kill'?'첫 지령 완료!':'지령 완료!',loot+'\n여기를 눌러 다음 지령을 열어요.'];
+      return [job.name+' 완료!',loot+(introductory(p)?'\n받고 전장으로 돌아가요.':'')];
+    }
     case 'auto':return ['자동 사냥','자동을 켜면 연우가 직접 적을 찾아\n무공을 써요.'];
     case 'firstChest':return ['첫 전리품이 모였어요!', '사냥 보상은 여기에 쌓여요.\n상자를 열고 ‘모두 받기’를 눌러요.'];
     case 'goldRoute':
@@ -942,7 +956,11 @@ export function guideCopy(p,job,key){
     case 'huntChest':{
       if(event==='level'&&action==='levelSource'){
         const source=levelSource(p,readyXPQuest(p));
-        if(source==='jobs')return ['임무 경험치 받기','임무에서 모두 받기를 눌러\n경험치를 모아요.'];
+        if(source==='jobs'){
+          const need='Lv.'+(p.level+1)+'까지 경험치 '+fmt(levelXP(p)-p.xp);
+          return introductory(p)?[need,'임무에서 ‘모두 받기’를 눌러요.\n경험치를 받으면 레벨업을 이어가요.']:
+            ['임무 경험치 받기',need+' 부족\n임무에서 ‘모두 받기’를 눌러요.'];
+        }
         if(source==='tower')return ['연무탑에서 경험치 얻기','다음 층에 도전하거나\n깬 층을 소탕하고 돌아와요.'];
       }
       if(event==='level')return ['전리품 경험치 +'+fmt(p.huntLoot.xp),'상자에서 경험치를 받고\n캐릭터 화면으로 돌아가요.'];
@@ -978,10 +996,11 @@ export function guideCopy(p,job,key){
       return ['교체할 무공을 골라요', (count?'기존 조합을 살릴 칸을 골랐어요.':'이 칸에 새 조합을 넣어 봐요.')+'\n뺀 무공은 다시 장착할 수 있어요.'];
     }
     case 'pairConfirm':return [pairs[i].name+' 조합 완성','두 칸이 하나의 버튼으로 합쳐져요.\n두 무공을 강화할수록 더 강해져요.'];
-    case 'autoDraw':return ['자동 소환','장비마다 소환석 '+fmt(drawCost)+'개를 써요.\n전장에서 소환 중지를 눌러 멈춰요.'];
+    case 'autoDraw':return ['자동 소환 · 1회당 소환석 '+fmt(drawCost)+'개','지령을 끝내도 계속 소환해요.\n멈추려면 전장에서 ‘소환 중지’를 눌러요.'];
     case 'character':
       if(job.tutorial&&event==='attack')return ['지령 '+job.n+' · 공격력 수련','캐릭터를 열고 금화로\n공격력을 한 번 올려 봐요.'];
-      if(event==='level')return ['레벨을 올릴 시간이에요','적을 잡으면 경험치가 바로 쌓여요.\n캐릭터에서 직접 레벨을 올려요.'];
+      if(event==='level')return ['캐릭터 Lv.'+goal+' 달성하기',p.level===1?'적을 잡으면 경험치가 쌓여요.\n캐릭터에서 직접 레벨을 올려요.':
+        '레벨업에 쓸 경험치가 모였어요.\n캐릭터에서 레벨을 올려요.'];
       if(event==='points')return ['캐릭터 → 성장','아래 캐릭터를 눌러요.\n성장 탭에서 포인트를 써요.'];
       if(event==='career')return ['캐릭터 → 전직','전직 탭에서 사부에게 도전해요.'];
       if(['realm','reroll','protect'].includes(event))return ['캐릭터 → 돌파','돌파 탭에서 경지와 옵션을 확인해요.'];
@@ -999,10 +1018,11 @@ export function guideCopy(p,job,key){
       const reason=job.practice&&goal===30?'Lv.30에 여섯 번째 무공 칸이 열려요.':
         job.practice&&goal===31?'Lv.31부터 탄지신통을 배울 수 있어요.':
         job.practice&&goal===47?'Lv.47부터 태극검법을 배울 수 있어요.':'레벨을 올리면 성장 포인트를 받아요.';
-      return ['레벨업   Lv.'+p.level+' → Lv.'+(p.level+1),reason+'\n경험치 '+fmt(levelXP(p))+' 소모  ·  성장 포인트 +1'];
+      const step=introductory(p)&&goal>p.level+1?'목표 Lv.'+goal+'까지 '+(goal-p.level)+'번 올려요.':reason;
+      return ['레벨업   Lv.'+p.level+' → Lv.'+(p.level+1),step+'\n경험치 '+fmt(levelXP(p))+' 소모  ·  성장 포인트 +1'];
     }
     case 'jobs':return event==='seal'?['임무 → 일일','일일 임무 보상을 받아 강호패를 모아요.']:['임무 보상 받기','완료한 임무에서 레벨업에 필요한\n경험치를 받을 수 있어요.'];
-    case 'claimAll':return ['경험치 받기','완료한 임무의 보상을 모아 받아요.\n경험치는 레벨업에 쓸 수 있어요.'];
+    case 'claimAll':return ['임무 보상 한 번에 받기','일일·주간·반복 보상을 함께 받아요.\n경험치를 모아 Lv.'+goal+'까지 올려요.'];
     case 'char':return event==='level'?['수련 탭','수련 탭에서 모은 경험치로\n레벨을 올릴 수 있어요.']
       :i===1?['성장 탭','여기서 성장 포인트를 써요.\n올릴 능력치를 선택해 보세요.']
       :i===2?['돌파 탭','여기서 경지를 올리고 돌파 옵션을 관리해요.']
@@ -1048,7 +1068,7 @@ export function guideCopy(p,job,key){
       [forgeNames[part]+' 강화','장비에서 '+forgeNames[part]+' 강화 단계를 올려요.']:
       ['무기 강화','관문에서 얻은 강화석으로\n무기의 공격력을 높여 봐요.'];
     case 'best':return ['자동 장착','추천 장비를 한꺼번에 장착해요.\n기존 장비는 가방에 남아요.'];
-    case 'forge':return [forgeNames[part]+' 강화','강화를 누르고 '+forgeNames[part]+' 아이콘을 골라요.'];
+    case 'forge':return [forgeNames[part]+' 강화','강화를 눌러 '+forgeNames[part]+'의 능력치와\n필요한 강화석을 확인해요.'];
     case 'forgeSlot':return [forgeNames[part]+' 선택','같은 종류의 장비로 바꿔도\n강화 단계는 유지돼요.'];
     case 'strike':{
       const cost='강화석 '+forgeFee(p,part)+'개';
@@ -1084,6 +1104,7 @@ export function guideCopy(p,job,key){
     }
     case 'equip':{
       const slot=activeDeck(p).indexOf(null);
+      if(event==='arts'&&count>=goal&&slot>=0)return [books[i].name+' 장착',(slot+1)+'번 빈칸에 넣으면 전투에서 써요.\n장착은 나중에 해도 돼요.'];
       if(job.practice&&i===seekerId&&slot>=0)return ['설영비검 장착',(slot+1)+'번 칸에 추적 무공을 넣어요.\n멀리 남은 적도 비검이 쫓아가요.'];
       if(job.practice&&i===0)return ['태극검법 장착','회전 검기로 주변 적을 함께 베어요.\n'+(slot<0?'바꿀 무공을 직접 골라요.':(slot+1)+'번 빈칸에 넣어 봐요.')];
       return [books[i].name+' 장착',slot<0?'바꿀 무공을 고르면 교체돼요.':
@@ -1104,8 +1125,8 @@ export function guideCopy(p,job,key){
       }
       return [books[i].name+' 강화',cost+' 소모\n무공을 한 단계 강화해요.'];
     }
-    case 'world':return [trial.name+' 도전','강호에서 '+trial.name+'에 도전해요.\n'+trial.goal+' · 보상은 '+trial.reward+'예요.'];
-    case 'dungeons':return [trial.name+' 입장','건물을 눌러 도전할 층과 보상을 확인하세요.\n소탕할 때만 열쇠를 써요.'];
+    case 'world':return [trial.name+' 도전','강호에서 '+trial.name+'에 들어가요.\n'+trial.goal+' · 보상 '+trial.reward];
+    case 'dungeons':return [trial.name+' 입장','건물을 눌러 층과 보상을 확인해요.\n소탕할 때만 열쇠를 써요.'];
     case 'trial':{
       if(arg==='archive')return ['장경각','배운 무공을 골라 전용 비급을 얻어요.'];
       const run=dungeon(arg,p.activities.best[arg]+1);
@@ -1116,15 +1137,16 @@ export function guideCopy(p,job,key){
           '‘곧!’에 준비, ‘지금!’에 한 번!\n놓치면 돌아올 때 눌러요.','완벽 반격 · 2.25초간 피해 +135%'];
       if(arg==='xp'&&run.level===18)return ['연무탑 18층 · 받아치기','‘곧!’에 준비하고 ‘지금!’에 눌러요.\n지나쳤다면 돌아올 때 눌러요.'];
       const prize=arg==='gold'?'금화 '+fmt(run.first)+'냥':trialLoot(run,run.first);
-      const tactic={gold:'중앙 금빛 칸에서 금종을 울려 금고를 회복해요.',xp:'바늘이 중앙 금빛 칸에 올 때 받아쳐요.',
-        chase:'포승줄로 도적 세 명을 붙잡아 쓰러뜨려요.',mine:'낙석을 쳐내고 광맥 네 개를 깨요.'};
-      return [run.name+' '+run.level+'층',tactic[arg]+'\n'+timeLimit+'초 안에 성공하면 '+prize+' 획득!'];
+      const tactic={gold:'금빛 칸에서 금종으로 금고를 지켜요.',xp:'바늘이 금빛 칸에 오면 받아쳐요.',
+        chase:'도적 셋을 포승줄로 묶어 처치해요.',mine:'낙석을 쳐내고 광맥 네 개를 깨요.'};
+      return [run.name+' '+run.level+'층 · '+timeLimit+'초',tactic[arg]+'\n첫 돌파 보상 · '+prize];
     }
     case 'close':case 'back':
       if(action==='close'&&event==='level'&&count<goal){
         if(p.xp>=levelXP(p))return ['레벨업 가능','캐릭터에서 레벨을 올려요.'];
-        const next=levelSource(p,false)==='tower'?'지령을 눌러 연무탑으로 가요.':'전장에서 사냥을 이어가요.';
-        return ['경험치 '+fmt(levelXP(p)-p.xp)+' 부족',next];
+        const next=levelSource(p,false)==='tower'?'지령을 눌러 연무탑으로 가요.':
+          !huntRoom(p)?levelHint(p,false):p.auto?'전장에서 사냥을 이어가요.':'전장에서 자동 사냥을 켜요.';
+        return ['Lv.'+(p.level+1)+'까지 경험치 '+fmt(levelXP(p)-p.xp),'닫고 전장으로 돌아가요.\n'+next];
       }
       if(count<goal){
         if(event==='realm')return ['다음 경지로','결과를 닫고 경지 돌파를 다시 눌러요.\n'+titles[goal]+'까지 '+(goal-count)+'번 남았어요.'];
@@ -1159,6 +1181,7 @@ export function createOnboarding(view,p,state,stopInput){
   const hint=view.querySelector('#taskHint'),route=view.querySelector('#xpRoute'),order=view.querySelector('#guide');
   const dismiss=hand.querySelector('#guideDismiss'),chest=view.querySelector('#huntChest');
   const speech=hand.querySelector('#guideSpeech'),title=speech.querySelector('strong'),copy=speech.querySelector('p');
+  const badge=speech.querySelector('.guidePortrait span'),mentor=badge.textContent;
   const field=view.querySelector('#battle'),cap=view.querySelector('#huntCap'),gate=view.querySelector('#guideGate');
   let pending=false,last='',target=null,walked=0,requested=0,enteredMenu=false,capRequested=false,chestTip=false;
   const stop=()=>{
@@ -1187,6 +1210,14 @@ export function createOnboarding(view,p,state,stopInput){
     const entry=selector&&view.querySelector(selector);
     return !!entry&&!entry.disabled&&!entry.closest('[hidden],[inert]')&&entry.getClientRects().length>0;
   }
+  function dismissTip(){
+    // The optional shortcut can sit between a required lesson and its
+    // receipt. A dismissed tip consumes the click, so resume explicitly.
+    const resume=target.classList.contains('newEquip');
+    target.classList.remove('newEquip');
+    requested=0;stop();
+    if(resume)schedule();
+  }
   // Keep the real button's click handler as the only place that spends,
   // awards or navigates. A tap on the painted glove forwards a single click.
   function guard(e){
@@ -1206,8 +1237,7 @@ export function createOnboarding(view,p,state,stopInput){
       if(e.target.closest('.touchPoint')){
         e.stopImmediatePropagation();e.preventDefault();target.click();return;
       }
-      target.classList.remove('newEquip');
-      requested=0;stop();
+      dismissTip();
       if(speech.contains(e.target)){e.stopImmediatePropagation();e.preventDefault()}
       return;
     }
@@ -1230,7 +1260,7 @@ export function createOnboarding(view,p,state,stopInput){
     if(hand.classList.contains('onRequest')){
       if(e.code==='Escape'){
         e.stopImmediatePropagation();e.preventDefault();
-        target.classList.remove('newEquip');requested=0;stop();
+        dismissTip();
       }
       return;
     }
@@ -1259,6 +1289,13 @@ export function createOnboarding(view,p,state,stopInput){
   function explain(job,frame,scale,x,y,w,h,above,point){
     const key=target.id||target.dataset.menu||target.dataset.pane||target.dataset.do||target.dataset.hall;
     const [heading,message,next]=guideCopy(p,job,chestTip?'firstChest':key);
+    // Inside menus the field order is hidden. Reuse the portrait label so
+    // the objective stays identifiable without adding a new row.
+    const lesson=introductory(p)&&!chestTip&&target!==cap&&target!==trance;
+    const label=target.classList.contains('newEquip')?'선택':
+      lesson&&!heading.startsWith('지령 ')?'지령 '+job.n:mentor;
+    if(badge.textContent!==label)badge.textContent=label;
+    hand.classList.toggle('hasNote',!!next);
     gate.hidden=!next;
     if(next&&gate.textContent!==next)gate.textContent=next;
     if(title.textContent!==heading)title.textContent=heading;
@@ -1283,9 +1320,25 @@ export function createOnboarding(view,p,state,stopInput){
           upper=Math.min(upper,(rect.top-frame.top)/scale-height-26);
       }
     }
-    const lower=y+h+(point?42:above?23:108);
-    const below=upper<top||(!point&&above&&lower+height<=bottom);
+    let lower=y+h+(point?42:above?23:108);
+    // Never put the bubble over the adjacent reward or dismiss button.
+    // The art dialog, for example, offers both "장착" and "보상 받고 닫기".
+    const exit=target.closest('.popupBody')?.parentElement.querySelector('.dialogExit,.popupClose');
+    const close=target.closest('#content')&&panel.querySelector('#close:not([hidden])');
+    if(close){
+      const rect=close.getBoundingClientRect();
+      const clear=(rect.top-frame.top)/scale-height-20;
+      if(clear>=top&&rect.bottom>frame.top+upper*scale&&rect.left<frame.left+(bx+width)*scale)upper=Math.min(upper,clear);
+    }
+    // Keep the growth animation visible above the sheet and the new art
+    // or fused gear visible inside a short results dialog. Don't point the
+    // tail at the intervening red X when using the space below that dialog.
+    const result=target.id==='claimDetail'&&exit;
+    if(result)lower=Math.max(lower,(exit.getBoundingClientRect().bottom-frame.top)/scale+20);
+    const below=upper<top||lower+height<=bottom&&(target.id==='settle'||result||
+      !exit&&!point&&above&&target.id!=='challenge'&&target!==chest);
     speech.classList.toggle('below',below);
+    speech.classList.toggle('detached',below&&!!result);
     speech.style.left=bx-x+'px';
     speech.style.top=Math.max(top,Math.min(bottom-height,below?lower:upper))-y+'px';
     speech.style.setProperty('--tip',Math.max(30,Math.min(width-30,center-bx))+'px');
@@ -1398,7 +1451,6 @@ export function createOnboarding(view,p,state,stopInput){
     const teachingCap=button===cap;
     const optional=teachingCap||chestTip||button===trance||!!requested||button.classList.contains('newEquip');
     hand.classList.toggle('onRequest',optional);
-    hand.classList.toggle('onHunt',teachingCap);
     dismiss.hidden=!optional;
     dismiss.setAttribute('aria-label',teachingCap?'사냥 한도 안내 닫기':chestTip?'전리품 안내 닫기':'지령 안내 닫기');
     if(target!==button){

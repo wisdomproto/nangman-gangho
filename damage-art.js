@@ -1,5 +1,4 @@
 import {limits} from './field-performance.js';
-import {atlas} from './actors.js';
 import {burstArt,frames} from './impact-art.js';
 
 // Only outgoing floating text uses this scale. Totals are added in combat units.
@@ -90,7 +89,8 @@ export function damageSize(f){
 function typeset(f){
   const tint=f.critical?'crit':f.style==='burn'?'burn':'normal';
   const sheet=digits(tint),prev=runs.get(f);
-  if(prev?.sheet===sheet&&prev.txt===f.txt&&prev.mark===f.mark)return prev;
+  if(prev?.sheet===sheet&&prev.txt===f.txt&&prev.mark===f.mark&&
+     prev.recent===f.recent&&prev.finishAt===f.finishAt)return prev;
   const main=(f.mark||'')+damageText(Number(f.txt),f.roll);
   const text=main+(f.suns>1?f.suns+'타':'');
   const chars=[];
@@ -104,7 +104,11 @@ function typeset(f){
     chars.push({index,x:width+advance/2,scale});
     width+=advance;
   }
-  const run={sheet,chars,width,mark:f.mark,txt:f.txt,row:prev?.row,offset:prev?.offset};
+  // A beam adds to the same total several times a second. Let its first
+  // impact open out fully, with a fresh accent on a crit or the final blow.
+  const follow=prev?.sheet===sheet&&f.finishAt==null&&f.recent-prev.beat<.17;
+  const run={sheet,chars,width,mark:f.mark,txt:f.txt,recent:f.recent,finishAt:f.finishAt,
+    beat:follow?prev.beat:f.recent,row:prev?.row,offset:prev?.offset,clearance:prev?.clearance};
   runs.set(f,run);
   return run;
 }
@@ -145,18 +149,22 @@ export function damagePulse(age,critical,packed,reduced){
   const k=unit((age-.052)/.135);
   return peak+(.88-peak)*k*k*(3-2*k)-.14*unit((age-.187)/.32);
 }
-function draw(c,f,run,t,x,y,size,reduced,dense,opacity){
-  const {chars,width,sheet}=run,age=t-f.recent,finish=f.finishAt!=null;
+function draw(c,f,run,t,x,y,size,reduced,dense,opacity,pulse){
+  const {chars,width,sheet}=run,age=t-run.beat,finish=f.finishAt!=null;
   const sparks=f.critical&&!reduced&&age<.36&&!run.simple;
-  const pulse=damagePulse(age,f.critical,run.packed,reduced);
   const scale=size/em*pulse;
   c.save();
   c.globalAlpha=opacity*unit((f.at+f.duration-t)/.24)*(f.critical?1:.97);
   c.transform(scale,-scale*(f.critical?.042:.012),-scale*.055,scale,x,y);
   if(sparks){
-    const phase=age/.36;
-    frames(c,atlas['impact-wisp'],0,phase*5,0,0,width*1.8,190,.92*(1-phase));
-    burstArt(c,'gold',-width*.46,-19,finish?175:114,phase,.98);
+    // Fan the painted fragments outwards at native aspect, clear of the
+    // digits. Stretching one 200px cell across a long total blurred it.
+    const phase=age/.36,edge=width*.5+9+ease(phase)*17;
+    const span=run.packed?104:finish?181:148;
+    burstArt(c,'gold',edge,-14,span,phase);
+    c.transform(-1,0,0,1,0,0);
+    burstArt(c,'gold',edge,0,span,phase);
+    c.transform(-1,0,0,1,0,0);
   }
   const settled=reduced||age>=.12+.009*(chars.length-1);
   if((settled||run.simple||dense&&!f.critical)&&lineImage(run)){
@@ -169,8 +177,9 @@ function draw(c,f,run,t,x,y,size,reduced,dense,opacity){
     c.drawImage(sheet.canvas,glyph.index*cell,0,cell,cell,
       glyph.x-width*.5-s*.5,24-(cell*.5+24)*glyph.scale-lift,s,s);
   }
-  if(sparks){
-    burstArt(c,'gold',width*.45,-36,finish?87:68,(age-.056)/.30,.98);
+  if(sparks&&!run.packed&&age<.21){
+    const sweep=age/.21;
+    frames(c,'impact-wisp',0,0,width*(ease(sweep)-.5),-37,80,80,Math.sin(sweep*Math.PI));
   }
   c.restore();
 }
@@ -180,7 +189,11 @@ const priority=f=>(f.boss?8:0)+(f.critical?4:0)+(f.finishAt!=null?2:0)+(f.style=
 export function drawDamage(c,hits,g,{x,y,vw,vh,band,focus,title},scale){
   const {time:t,hero,reducedMotion:reduced}=g,crowd=g.info.crowd&&!g.preview;
   const dense=hits.length>=8,cap=limits(g.visualLevel);
-  hits.sort((a,b)=>priority(b)-priority(a)||b.recent-a.recent);
+  // Keep equally important contacts in cast order during the initial pop.
+  // Otherwise each target swept by a beam can erase the previous frame.
+  const burstStart=t-.12;
+  hits.sort((a,b)=>priority(b)-priority(a)||
+    (dense&&a.recent>burstStart&&b.recent>burstStart?a.recent-b.recent:b.recent-a.recent));
   const placed=[];
   let accents=0,ordinary=0;
   for(const f of hits){
@@ -189,14 +202,19 @@ export function drawDamage(c,hits,g,{x,y,vw,vh,band,focus,title},scale){
     const run=typeset(f),finish=f.finishAt!=null;
     if(run.hidden)continue;
     run.packed??=dense||focus;
-    run.compact??=focus&&!f.boss?(f.critical?.83:.76):1;
+    run.compact??=run.packed&&!f.boss?(f.critical?.8:.82):1;
     const peak=damagePulse(.052,f.critical,run.packed,reduced);
-    const emSize=Math.min(damageSize(f)*run.compact*scale*(crowd&&!f.boss?.88:1),vw*.48*em/(run.width*peak));
+    const maxWidth=vw*(run.packed&&!f.boss?.31:.48);
+    const emSize=Math.min(damageSize(f)*run.compact*scale*(crowd&&!f.boss?.88:1),maxWidth*em/(run.width*peak));
     const base=t-f.at;
     const rise=reduced?8:ease(base/.35)*38+base*24+(finish?ease((t-f.finishAt)/.35)*15:0);
     const half=(run.width+23)*emSize/em*peak*.5;
     const h=emSize*peak;
-    const anchor=f.y-(crowd?8:0);
+    // Use the target's silhouette at first contact. Leave the boss's HP
+    // bar and attack warning visible without following later jumps/dashes.
+    run.clearance??=f.boss?Math.max(0,(g.boss?.size??119)*.24-13)+40*scale:
+      run.packed?36*scale:crowd?8:0;
+    const anchor=f.y-run.clearance;
     // Route rising hits from below around the hero's face. Lock the side
     // on contact so the label won't follow the player as they run away.
     if(run.offset==null){
@@ -211,28 +229,28 @@ export function drawDamage(c,hits,g,{x,y,vw,vh,band,focus,title},scale){
     const underGrade=band&&Math.abs(cx-x-vw/2)<half+band.span*.22;
     const spacing=Math.max(35*scale,h+4),top=y+(underGrade?band.bottom+h*.64:h*.82);
     let row=run.row??0,cy=Math.max(top,anchor-row*spacing-rise);
-    if(cy-h/2>y+vh||anchor<y-h/2)continue;
+    if(cy-h/2>y+vh||f.y<y-h/2)continue;
     // Pick a lane once per impact. Never jump to another row or reappear
     // mid-flight when the player moves and nearby numbers come and go.
     // Leave gaps for the spell art instead of filling the freed space
     // with more rows of smaller numbers during a large area attack.
-    const padding=run.placed?-h*.24:dense?26*scale:3;
-    while(placed.some(a=>Math.abs(cx-a.x)<a.half+half+padding&&Math.abs(cy-a.y)<(a.h+h)/2+padding)){
+    // Reserve the peak until it has passed, then release space on both axes.
+    const age=t-run.beat,pulse=damagePulse(age,f.critical,run.packed,reduced);
+    const occupied=age<.052?1:pulse/peak;
+    const padding=run.placed?1:dense?26*scale:3;
+    while(placed.some(a=>Math.abs(cx-a.x)<a.half+half*occupied+padding&&Math.abs(cy-a.y)<(a.h+h*occupied)/2+padding)){
       if(run.placed||row>=(dense?1:2)||cy===top){run.hidden=true;break}
       cy=Math.max(top,cy-spacing);row++;
     }
     if(run.hidden)continue;
     // Keep the full spark sequence on bosses and the first four visible
     // criticals. Lock the choice so particles never start mid-flight.
-    if(f.critical&&!reduced&&t-f.recent<.36){
+    if(f.critical&&!reduced&&age<.36){
       run.simple??=!f.boss&&accents>=cap.accents;
       if(!run.simple)accents++;
     }
     run.row=row;run.placed=true;
     if(!f.boss)ordinary++;
-    // Reserve the peak until it has passed, then release space for the next hit.
-    const age=t-f.recent;
-    const occupied=age<.052?1:damagePulse(age,f.critical,run.packed,reduced)/peak;
     placed.push({x:cx,y:cy,half:half*occupied,h:h*occupied});
     // Fade the moving label, never snap its trajectory when the hero runs
     // underneath or the cast title appears between two hits.
@@ -246,6 +264,6 @@ export function drawDamage(c,hits,g,{x,y,vw,vh,band,focus,title},scale){
       const across=unit((half+92-Math.abs(cx-title.x))/21);
       opacity*=1-across*unit((46+h/2-Math.abs(cy-title.y+20))/17);
     }
-    if(opacity>.01)draw(c,f,run,t,cx,cy,emSize,reduced,dense,opacity);
+    if(opacity>.01)draw(c,f,run,t,cx,cy,emSize,reduced,dense,opacity,pulse);
   }
 }

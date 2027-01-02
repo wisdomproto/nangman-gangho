@@ -1,6 +1,9 @@
 import {remaining} from './challenge.js';
-import {books,activeDeck,rankedArts,studyOrder,requirements,nextLesson,forgeIndex,trainingMax} from './codex.js';
-import {characterAlerts,fee,forgeAlerts,growthState,spare,recommended} from './progress.js';
+import {books,activeDeck,rankedArts,studyOrder,requirements,nextLesson,forgeIndex,forgeNames,powerNames,trainingMax} from './codex.js';
+import {characterAlerts,fee,forgeAlerts,forgeOdds,forgeFee,growthState,spare,recommended} from './progress.js';
+import {gearFor} from './gear-plans.js';
+import {towerArt,towerFormation} from './tower-loadout.js';
+import {stats,attackRate,trainingLimit} from './battle-stats.js';
 import {readyXPQuest,mainJob} from './economy.js';
 
 const titles={archive:'장경각 돌파 실패',gold:'방어 실패',xp:'대련 패배',chase:'추격 실패',mine:'채굴 실패',gate:'도전 실패'};
@@ -45,8 +48,44 @@ export function lossReport(g){
   return {heading,kind,map,title,reason,elapsed,meter,record,boss:!!boss,tip};
 }
 
+// Compare one paid step on the actual loadout. A weapon change can leave the
+// equipped family many levels behind, and crit / resistance may already cap.
+function growthChoices(p,hurt,smith,character,gear,level){
+  const wear=gearFor(p,p.preset);
+  const profile=wear===p.wear?p:{...p,wear};
+  const value=hurt?s=>s.max/s.resist:attackRate;
+  const current=value(stats(profile));
+  const gain=(field,i)=>{
+    const next=p[field].slice();next[i]++;
+    return value(stats({...profile,[field]:next}))/current-1;
+  };
+  const canTrain=(character[0]==='char'&&!level)||character[0].startsWith('dungeons:')||character[0]==='questXP';
+  if(canTrain){
+    const drill=(hurt?[1,4]:[0,2,3])
+      .filter(i=>p.training[i]<trainingLimit(p,i)&&p.coins>=fee(p,i))
+      .map(i=>({i,benefit:gain('training',i)/fee(p,i)}))
+      .filter(d=>d.benefit>0).sort((a,b)=>b.benefit-a.benefit)[0];
+    if(drill){
+      const i=drill.i;
+      character=['drill:'+i,powerNames[i]+' 수련 · '+fee(p,i).toLocaleString('ko-KR')+'냥','character'];
+    }
+  }
+  const forge=(hurt?[1]:[forgeIndex(0,wear[0]),2,3])
+    .filter(i=>smith.available[i])
+    .map(i=>({i,expected:gain('forge',i)*forgeOdds(p,i)/100}))
+    .sort((a,b)=>b.expected/forgeFee(p,b.i)-a.expected/forgeFee(p,a.i))[0];
+  if(forge){
+    const i=forge.i;
+    gear=['temper:'+i,forgeNames[i]+' 강화 · 강화석 '+forgeFee(p,i)+'개','gear'];
+  }
+  // A breakthrough costs nothing. Surface a neglected slot before a trip
+  // to a dungeon or a small stat upgrade, without buying anything for them.
+  const first=smith.ready||forge&&canTrain&&(forge.expected>=.01||!character[0].startsWith('drill:'));
+  return first?[gear,character]:[character,gear];
+}
+
 // No global popularity data. Offer three actions using only this save.
-export function lossChoices(p,report){
+export function lossChoices(p,report,selected=p.preset){
   const hurt=report.reason==='체력 소진',slot=Number(hurt);
   const {level,tabs}=characterAlerts(p),smith=forgeAlerts(p);
   const key=forgeIndex(slot,p.wear[slot]);
@@ -75,8 +114,20 @@ export function lossChoices(p,report){
   const prep=(report.kind==='gate'||report.kind==='xp')&&mainJob(p);
   if(report.tower){
     if(prep?.dailyReminder)return [['coach','오늘 강호패 · '+prep.name,'world']];
-    if(prep?.towerFloor!==report.tower)return [character,gear];
-    if(prep.event==='xp'||prep.count>=prep.goal)return [];
+    if(prep?.towerFloor!==report.tower||prep.event==='xp'){
+      const paths=growthChoices(p,hurt,smith,character,gear,level);
+      // Optional only. Never move a saved slot on loss, or open a different
+      // preset from the one the player would be editing.
+      const id=!hurt&&towerArt(p,report.tower);
+      if((id===26||id===30)&&selected===p.preset){
+        const {preset,replace}=towerFormation(p);
+        if(preset===selected&&replace>=0){
+          paths.unshift(['duel:'+id+':'+replace,books[id].name+' · '+(replace+1)+'번 칸 추천',books[id].icon]);
+        }
+      }
+      return paths;
+    }
+    if(prep.count>=prep.goal)return [];
     const icon=prep.towerSwap?'book':prep.event==='towerWeapon'?'gear':'character';
     const goal=prep.event==='train'?' Lv.'+prep.goal:prep.event==='points'?' +'+(prep.goal-prep.count):'';
     return [['coach',report.tower+'층 준비 · '+prep.name+goal,icon]];
@@ -97,6 +148,10 @@ export function lossChoices(p,report){
     const direct=['coach',prep.finalBoss&&prep.event==='train'?prep.name+' Lv.'+prep.goal:'돌파 준비 · '+prep.name,icon];
     if(prep.route==='char'&&!level)return [direct,art,gear];
     return [direct,[character[0],character[1],character[2]??'character'],prep.event==='forge'||prep.event==='bossSet'?art:gear];
+  }
+  if(report.kind==='gate'&&p.round>1){
+    const [first,second]=growthChoices(p,hurt,smith,character,gear,level);
+    return [first,art,second];
   }
   return [character,art,gear];
 }

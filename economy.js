@@ -5,7 +5,7 @@ import {cleared,exams} from './career.js';
 import {pairs,activePairs,unlocked} from './links.js';
 import {fieldLessonOrder,lessonJob,learned} from './field-lessons.js';
 import {chapterOrder,finishTour} from './chapter-unlocks.js';
-import {equipment,growthNames} from './battle-stats.js';
+import {equipment,growthNames,trainingLimit} from './battle-stats.js';
 import {bossPreparation,bossState} from './boss-loadout.js';
 import {gearArts} from './gear-arts.js';
 import {towerArt,towerFormation,towerWeapon,towerWeaponChange} from './tower-loadout.js';
@@ -247,8 +247,9 @@ function nextOrder(p,cursor,previous){
           const start=lap*3+rotation.slice(0,pos%rotation.length).filter(k=>k==='train').length;
           for(let i=0;i<statOrder.length;i++){
             const s=statOrder[(start+i)%statOrder.length];
-            if(p.training[s]>=trainingMax[s])continue;
-            const goal=Math.min(trainingMax[s],p.training[s]+(s<2?2:1));
+            const limit=trainingLimit(p,s);
+            if(p.training[s]>=limit)continue;
+            const goal=Math.min(limit,p.training[s]+(s<2?2:1));
             if(p.round>=2&&!affordable(p,s,goal))continue;
             task={event:kind,slot:s,goal};
             break;
@@ -398,7 +399,8 @@ function combatPractice(p){
 const sweepArt=0; // 태극검법
 function sixthChapterPractice(p,stage){
   if(p.rank<4)return {event:'realm',goal:4};
-  if(p.training[3]<16&&affordable(p,3,16))return {event:'train',slot:3,goal:16};
+  const crit=Math.min(16,trainingLimit(p,3));
+  if(p.training[3]<crit&&affordable(p,3,crit))return {event:'train',slot:3,goal:crit};
   const rank=Math.max(...p.career.levels);
   if(rank<3&&p.level>=exams[rank][0])return {event:'career',goal:rank+1};
   if(stage<51)return;
@@ -506,7 +508,8 @@ function towerPractice(p,tower){
   if(tower<17)return {event:'xp',goal:17};
   const focus=bossPractice(p,{level:133,stage:3,targets:[[3,9]]});
   if(focus)return focus;
-  if(p.training[3]<21&&affordable(p,3,21))return {event:'train',slot:3,goal:21};
+  const crit=Math.min(21,trainingLimit(p,3));
+  if(p.training[3]<crit&&affordable(p,3,crit))return {event:'train',slot:3,goal:crit};
   return {event:'xp',goal:18};
 }
 // Use the first-clear XP from floor 19. Keep the gate playable if the
@@ -663,7 +666,7 @@ function orderJob(p,n,j=p.activities.journey){
     return task;
   }
   if(event==='mastery')return job('무공 강화','book',upgrades(p));
-  if(event==='train')return job(powerNames[slot]+' 수련','char',p.training[slot]);
+  if(event==='train')return trainingOrder(p,slot,goal,job(powerNames[slot]+' 수련','char',p.training[slot]));
   if(event==='level')return job('캐릭터 Lv.'+goal,'char',p.level);
   if(event==='points'&&j.promotion)return job('성장 '+goal+'단계 승급','points',p.growthBreaks+1);
   if(event==='points'&&j.attribute!=null)
@@ -683,6 +686,14 @@ function orderCursor(p,job){
   if(job.event==='draw'&&cleared(p)<5)return 0;
   return Math.min(gate,Math.max(after,opening.findLastIndex(([event,goal])=>event==='stage'&&goal<=cleared(p))+1));
 }
+// A loadout change can cap a stat after an order was assigned. The player
+// should never have to remove gear or pay for a zero-gain rank to settle it.
+function trainingOrder(p,slot,goal,order){
+  const limit=trainingLimit(p,slot);
+  if(limit>=goal)return order;
+  if(p.training[slot]>=limit)return {...order,name:powerNames[slot]+' 상한 달성',count:goal};
+  return {...order,goal:limit};
+}
 // Read the already assigned endless job on devices using the old save format.
 function continuingJob(p,n){
   const {journey,progress,index}=p.activities,{event,goal,slot}=journey;
@@ -691,7 +702,7 @@ function continuingJob(p,n){
     event,goal,slot,n,name,route,stones,gold,xp:journey.xp||0,count:Math.min(goal,count)
   });
   switch(event){
-    case 'train':return job(powerNames[slot]+' 수련','char',500,p.training[slot]);
+    case 'train':return trainingOrder(p,slot,goal,job(powerNames[slot]+' 수련','char',500,p.training[slot]));
     case 'level':return job('캐릭터 Lv.'+goal,'char',700,p.level);
     case 'points':return job('능력치 성장','points',500,invested(p));
     case 'draw':return job('장비 '+goal+'회 소환','shop',500);
@@ -745,7 +756,7 @@ function sealJob(p,job,goal){
     const left=jobs.daily.find(([key])=>key==='kill')[2]-(d.counts.kill||0);
     return step('적 '+left+'명 처치','sealHunt',{left});
   }
-  const slot=p.training.findIndex((n,i)=>n<trainingMax[i]&&p.coins>=trainingCost(n,i));
+  const slot=p.training.findIndex((n,i)=>n<trainingLimit(p,i)&&p.coins>=trainingCost(n,i));
   if(slot>=0&&!d.claimed.train)return step('능력치 수련 1회','char',{slot});
   return step('일일 임무 완료','entry');
 }
@@ -891,7 +902,7 @@ function retryTraining(p,c,hurt){
   const choices=hurt?[[1,5],[4,5]]:[[2,6],[0,3]];
   if(rounds===1)choices.reverse();
   for(const [slot,ranks] of choices){
-    const limit=Math.min(trainingMax[slot],p.training[slot]+ranks);
+    const limit=Math.min(trainingLimit(p,slot),p.training[slot]+ranks);
     let goal=p.training[slot],budget=Math.floor(p.coins*.4);
     while(goal<limit){
       const price=trainingCost(goal,slot);
@@ -1088,7 +1099,7 @@ function trainingFunds(p,n,j){
   if((p.round===1&&p.step<97)||p.won||!['train','attack','health'].includes(j.event))return;
   if(p.round>=2&&!j.funding&&p.coins>=trainingCost(p.training[j.slot],j.slot))return;
   const fund=j.funding;
-  const shortage=trainingCostTo(p,j.slot,j.goal)-p.coins;
+  const shortage=trainingCostTo(p,j.slot,Math.min(trainingLimit(p,j.slot),j.goal))-p.coins;
   const task={n,fundTraining:true,stat:j.slot,rank:j.goal,shortage,stones:500,gold:0,xp:0};
   if(fund?.receipt){
     const {floor,sweep,amount}=fund.receipt;

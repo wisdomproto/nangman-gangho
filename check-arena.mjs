@@ -5,6 +5,7 @@ import {fresh} from './progress.js';
 import {Battle} from './combat.js';
 import {archiveRun,dungeon,complete} from './economy.js';
 import {remaining,laneClear,chapterStats,challengeStats} from './challenge.js';
+import {citadel} from './gate-passes.js';
 import {arenaReady,arenaAction,arenaMeter,flyingBooks,touchBook} from './arena.js';
 import {timingBand,timingKick} from './arena-art.js';
 import {raidPreview} from './foe-preview.js';
@@ -26,16 +27,37 @@ function until(g,predicate){
   }
   assert.fail(`Condition missed at ${g.time}s (${g.state}, ${g.reason})`);
 }
-for(const [step,field,first,invasion,boss,captain] of [
-  [49,1280000,1280000,142000000,130000000,14500000],
-  [59,2860000,2380000,176000000,156000000,17600000],
-  [69,7080000,6230400,202000000,192000000,26000000]
+test('a timed strike only breaks the current formation and never spends passes or keys',()=>{
+  const p=fresh();
+  p.step=20;p.auto=false;
+  const g=new Battle(p);
+  g.begin(true,true,citadel(p));
+  const before=p.activities.seals,keys={...p.activities.keys};
+  assert.equal(g.arena.wave,1);
+  assert.equal(g.arena.counters,0);
+  until(g,()=>arenaMeter(g)?.grade==='perfect');
+  assert.ok(arenaAction(g));
+  assert.ok(g.mobs.every(e=>e.slide?.span>0&&e.stun>g.time));
+  assert.equal(g.arena.broken,g.time+3.5);
+  assert.equal(g.arena.perfect,1);
+  assert.ok(!arenaAction(g));
+  g.mobs.length=0;
+  until(g,()=>g.arena.wave===2);
+  assert.equal(g.arena.broken,0);
+  assert.ok(g.mobs.some(e=>e.x>g.arena.x)&&g.mobs.some(e=>e.x<g.arena.x));
+  assert.equal(p.activities.seals,before);
+  assert.deepEqual(p.activities.keys,keys);
+});
+for(const [step,field,first,invasion,boss,captain,bossPower] of [
+  [49,1280000,1280000,142000000,152000000,14500000,4.5],
+  [59,2860000,2380000,176000000,176000000,17600000,5.1],
+  [69,7080000,6230400,202000000,204000000,26000000,6.7]
 ]){
   test(`${Math.ceil(step/10)}-10 keeps four waves on one clock with gate-only captain and chief HP`,()=>{
     for(const round of [1,2]){
       const base=chapterStats(step,round);
       assert.equal(base.boss,round===1?field:invasion);
-      const expected=round===1?{...base,boss:first}:{...base,boss,captain};
+      const expected=round===1?{...base,boss:first}:{...base,boss,captain,bossPower};
       const g=new Battle({...fresh(),step,round},undefined,undefined,true);
       assert.deepEqual(g.lane.stats,expected);
       assert.equal(g.lane.span,30);
@@ -51,7 +73,8 @@ for(const [step,field,first,invasion,boss,captain] of [
       assert.equal(g.boss.max,expected.boss);
       assert.equal(g.boss.hp,g.boss.max);
       assert.ok(challengeStats(step-10,round).boss<g.boss.max&&g.boss.max<challengeStats(step+10,round).boss);
-      for(const other of [step-5,step-1,step+1])assert.deepEqual(challengeStats(other,round),chapterStats(other,round));
+      for(const other of [step-1,step+1])assert.deepEqual(challengeStats(other,round),chapterStats(other,round));
+      if(round===1)assert.deepEqual(challengeStats(step-5,round),chapterStats(step-5,round));
     }
     assert.deepEqual(challengeStats(step,3),chapterStats(step,3));
   });

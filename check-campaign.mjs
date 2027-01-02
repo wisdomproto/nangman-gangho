@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fresh,reward,restore,save} from './progress.js';
 import {chapterStats,challengeStats} from './challenge.js';
-import {campaignGate,resetPeriods,claim,claimAll,record,complete,rewardTicket,gateXP,listJobs} from './economy.js';
+import {passCost,passInterval,adWait,citadel,formationLevel} from './gate-passes.js';
+import {finishCitadel,campaignGate,resetPeriods,claim,claimAll,record,complete,rewardTicket,gateXP,listJobs} from './economy.js';
 
 const day=86400000,start=Date.parse('2031-01-06T10:00:00+09:00');
 test('the second chapter allows for fewer training detours at the pass and the chief',()=>{
@@ -13,14 +14,13 @@ test('the second chapter allows for fewer training detours at the pass and the c
   assert.equal(chapterStats(19).boss,55000);
 });
 
-test('early gate tuning never buffs the crowd, first chapter, field or second journey',()=>{
+test('early first-journey tuning never buffs the crowd, first chapter or field',()=>{
   for(let step=0;step<30;step++){
     const base=chapterStats(step),gate=challengeStats(step);
-    assert.deepEqual(challengeStats(step,2),chapterStats(step,2));
-    if([14,19,24].includes(step)){
+    if([14,19,24,29].includes(step)){
       assert.ok(gate.boss>base.boss);
       assert.deepEqual(gate,{...base,boss:gate.boss});
-    }else if(step===23){
+    }else if([23,25,27].includes(step)){
       assert.ok(gate.guard>base.guard);
       assert.deepEqual(gate,{...base,guard:gate.guard});
     }else assert.deepEqual(gate,base);
@@ -29,8 +29,18 @@ test('early gate tuning never buffs the crowd, first chapter, field or second jo
 
 test('mid and final bosses grant a 20% premium over the preceding gate',()=>{
   for(let step=15;step<=100;step+=5)assert.equal(gateXP(step),gateXP(step-1)*1.2);
-  assert.equal(gateXP(95),13200000);
+  assert.equal(gateXP(95),6468000);
   assert.ok(gateXP(101)>0&&gateXP(101)<gateXP(100));
+});
+test('chapter three spreads XP between hunts and clears and moves guard pressure to the second half',()=>{
+  assert.equal(gateXP(20),1440);
+  const awards=Array.from({length:10},(_,i)=>gateXP(21+i));
+  assert.ok(awards.every((n,i)=>n>0&&(!i||n>=awards[i-1])));
+  assert.ok(awards[5]>=2*awards[3]);
+  assert.ok(awards.at(-1)<gateXP(31));
+  assert.ok(challengeStats(23).guard<65000);
+  assert.ok(challengeStats(27).guard>challengeStats(25).guard);
+  assert.ok(challengeStats(29).boss>challengeStats(24).boss);
 });
 function missions(p,t){
   record(p,'kill',100,t);
@@ -63,55 +73,127 @@ test('a first clear pays XP regardless of the order, including an upgrade from a
   assert.equal(reward(p).find(d=>d.kind==='xp').qty,gateXP(191));
   assert.ok(!reward(p).some(d=>d.kind==='xp'));
 });
-test('daily credit needs two receipts and a dungeon in either order, without skipping the tower',()=>{
-  for(const ads of [false,true]){
-    const p=fresh();p.step=90;
-    for(let i=0;i<(ads?4:7);i++){
-      const t=start+i*day;
-      resetPeriods(p,t);
-      assert.equal(rewardTicket(p,'seal',t),null);
-      if(i%2)missions(p,t);
-      assert.ok(complete(p,'gold',1,i>0,t));
-      if(!(i%2))missions(p,t);
-      const count=p.activities.seals;
-      assert.ok(complete(p,'gold',1,true,t));
-      assert.equal(p.activities.seals,count);
-      assert.ok(campaignGate(p).today);
-      if(ads&&i<3){
-        const skip=rewardTicket(p,'seal',t);skip.close();assert.ok(!skip.grant(t));
-        const ad=rewardTicket(p,'seal',t);
-        assert.ok(ad.grant(t));assert.ok(!ad.grant(t));
-        assert.equal(rewardTicket(p,'seal',t),null);
-      }
-      assert.equal(p.activities.seals,Math.min(7,(i+1)*(ads?2:1)));
-      assert.ok(campaignGate(p).locked);
-    }
-    const last=start+7*day;
-    for(let n=1;n<=18;n++)assert.ok(complete(p,'xp',n,false,last));
-    assert.ok(!campaignGate(p).locked);
-    assert.equal(rewardTicket(p,'seal',last),null);
+test('the first two chapters are free, then five entries per active day with no backfill',()=>{
+  const p=fresh(),a=p.activities;
+  assert.equal(a.seals,0);
+  const midnight=(a.daily.id+1)*day-9*3600000;
+  p.step=19;
+  missions(p,midnight-1);
+  complete(p,'gold',1,false,midnight-1);
+  assert.equal(a.seals,0);
+  assert.equal(rewardTicket(p,'seal',midnight-1),null);
+  assert.equal(citadel(p),null);
+  p.step=20;
+  resetPeriods(p,midnight-1);
+  assert.equal(a.seals,10);
+  resetPeriods(p,midnight-1);
+  assert.equal(a.seals,10);
+  p.step=80;
+  resetPeriods(p,midnight);
+  assert.equal(a.seals,35);
+  p.round=2;
+  resetPeriods(p,midnight+20000);
+  assert.equal(a.seals,35);
+  assert.equal(a.daily.loginPasses,25);
+  resetPeriods(p,midnight+4*day);
+  assert.equal(a.seals,85);
+  resetPeriods(p,midnight);
+  assert.equal(a.seals,85);
+});
+test('daily training pays five current gate prices, in either order, once per Korean day',()=>{
+  const p=fresh();p.step=90;p.activities.citadel=1;
+  for(let i=0;i<3;i++){
+    const t=start+i*day;
+    resetPeriods(p,t);
+    const before=p.activities.seals;
+    if(i%2)missions(p,t);
+    assert.ok(complete(p,'gold',1,i>0,t));
+    if(!(i%2))missions(p,t);
+    assert.equal(p.activities.seals,before+25);
+    assert.ok(complete(p,'gold',1,true,t));
+    assert.equal(p.activities.seals,before+25);
+    assert.ok(campaignGate(p).today);
+    assert.ok(campaignGate(p).locked);
+  }
+  for(let n=1;n<=18;n++)assert.ok(complete(p,'xp',n,false,start+2*day));
+  assert.ok(!campaignGate(p).locked);
+});
+test('a rewarded pass ad covers five gates every four hours, even across midnight',()=>{
+  for(const [round,step,qty] of [[1,40,15],[1,98,25],[2,0,30],[2,99,50]]){
+    const p=fresh(),t=start+14*3600000-5000;
+    Object.assign(p,{round,step});
+    const before=resetPeriods(p,t).seals;
+    const skip=rewardTicket(p,'seal',t);skip.close();
+    assert.ok(!skip.grant(t));
+    const ad=rewardTicket(p,'seal',t),duplicate=rewardTicket(p,'seal',t),granted=t+12000;
+    assert.ok(ad.grant(granted));
+    assert.ok(!ad.grant(granted));
+    assert.equal(p.activities.daily.loginPasses,qty);
+    assert.equal(p.activities.seals,before+qty*2);
+    assert.equal(adWait(p,granted),14400000);
+    assert.equal(rewardTicket(p,'seal',granted+passInterval-1),null);
+    const next=granted+passInterval;
+    assert.ok(!duplicate.grant(next));
+    assert.ok(rewardTicket(p,'seal',next).grant(next));
+    assert.equal(p.activities.seals,before+qty*3);
+    resetPeriods(p,next+day);
+    assert.equal(p.activities.seals,before+qty*4);
+    assert.equal(adWait(p,next+day),0);
   }
 });
-test('even a perfect first run that clears the tower immediately stops at the daily seal gates',()=>{
-  for(const ads of [false,true]){
-    const p=fresh(),last=[];
-    for(let i=0;i<(ads?4:7);i++){
-      const now=start+day*i;
-      resetPeriods(p,now);
-      // Give the player every fight, including floors above the requirement.
-      if(i===0)for(let floor=1;floor<=20;floor++)assert.ok(complete(p,'xp',floor,false,now));
-      else assert.ok(complete(p,'xp',20,true,now));
-      missions(p,now);
-      if(ads)rewardTicket(p,'seal',now)?.grant(now);
-      if(ads)assert.equal(rewardTicket(p,'seal',now),null);
-      while(p.step<100&&!campaignGate(p).locked)p.step++;
-      last.push(p.step);
-    }
-    assert.deepEqual(last,ads?[50,70,90,100]:[40,50,60,70,80,90,100]);
+test('all 200 gates check funds without consuming on entry and settle each first clear only once',()=>{
+  const p=fresh(),a=p.activities;
+  a.best.xp=18;
+  for(let i=0;i<200;i++){
+    p.round=1+Math.floor(i/100);p.step=i%100;
+    const cost=i<20?0:Math.floor(i/20)+1;
+    resetPeriods(p);
+    assert.equal(passCost(p),cost);
+    a.seals=Math.max(0,cost-1);
+    assert.equal(campaignGate(p).locked,cost>0);
+    a.seals=cost+2;
+    for(let attempt=0;attempt<3;attempt++)assert.ok(!campaignGate(p).locked);
+    assert.equal(a.seals,cost+2);
+    reward(p);assert.equal(a.seals,2);
+    reward(p);assert.equal(a.seals,2);
   }
 });
-test('one day of grinding cannot replace tomorrow, even when claiming all at once',()=>{
-  const p=fresh();p.step=40;p.level=85;
+test('a zero wallet can fight eighteen progressively harder formations, repeat or fall back without keys',()=>{
+  const p=fresh(),a=p.activities;
+  let hp=0;
+  resetPeriods(p,start);
+  for(const k in a.keys)a.keys[k]=0;
+  for(let i=1;i<=18;i++){
+    p.round=i>8?2:1;p.step=(i+1)%10*10;
+    resetPeriods(p,start);
+    a.seals=0;
+    assert.equal(formationLevel(p),i);
+    assert.equal(citadel(p,i+1),null);
+    a.failedFormation=i;
+    assert.equal(citadel(p).level,Math.max(1,i-1));
+    const run=citadel(p,i);
+    assert.ok(run.hp>hp);hp=run.hp;
+    assert.equal(finishCitadel(p,run,start),passCost(p)*4);
+    assert.equal(finishCitadel(p,run,start),0);
+    assert.equal(finishCitadel(p,citadel(p),start),passCost(p)*2);
+    assert.equal(a.seals,6*passCost(p));
+    assert.ok(Object.values(a.keys).every(n=>!n));
+  }
+});
+test('legacy stamps convert exactly once without removing permanent tower progress',()=>{
+  const p=fresh(),a=p.activities;
+  p.step=90;delete a.passVersion;
+  Object.assign(a,{seals:7,practice:{event:'seal'}});
+  a.best.xp=18;resetPeriods(p,start);
+  assert.deepEqual([a.seals,a.best.xp,a.citadel,a.practice],[70,18,7,undefined]);
+  a.seals=0;resetPeriods(p,start);
+  assert.equal(a.seals,0);
+  resetPeriods(p,start+day);
+  assert.equal(a.seals,25);
+});
+test('repeat mission payout cap and daily training are independent of ad refills',()=>{
+  const p=fresh();p.step=40;p.level=85;p.activities.citadel=1;
+  const initial=resetPeriods(p,start).seals;
   record(p,'kill',300*100,start);
   claim(p,'daily',0,start);claim(p,'weekly',0,start);
   const job=listJobs(p,'repeat',start)[0];
@@ -121,9 +203,9 @@ test('one day of grinding cannot replace tomorrow, even when claiming all at onc
   assert.equal(pay.stones,job.stones*100);
   assert.equal(listJobs(p,'repeat',start)[0].xp,0);
   missions(p,start);complete(p,'xp',1,false,start);
-  assert.equal(campaignGate(p).seals,1);
+  assert.equal(campaignGate(p).seals,initial+15);
   assert.ok(campaignGate(p).locked);
-  const ad=rewardTicket(p,'seal',start);
+  const ad=rewardTicket(p,'stones',start);
   assert.ok(!ad.grant(start+day));
   assert.equal(listJobs(p,'repeat',start+day)[0].xp,job.xp);
 });

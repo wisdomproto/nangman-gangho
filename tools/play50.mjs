@@ -9,7 +9,9 @@ import {fresh,save,restore,stats,train,levelUp,levelXP,huntLevel,spare,investGro
   openSlots,activeDeck,learn,put,studyOrder,requirements,combine,best,forgeIndex,enhance,advanceForge,
   gearGrade,compareDraw,createAutoSummon,prepareExam,commitCareer,accrueHunt,canCollect,collectHunt,
   reward,ranks,gear,tier} from '../progress.js';
-import {campaignGate,resetPeriods,rewardTicket,claim,claimAll,mainJob,dungeon,complete} from '../economy.js';
+import {citadel} from '../gate-passes.js';
+import {arenaMeter,arenaAction} from '../arena.js';
+import {finishCitadel,campaignGate,resetPeriods,rewardTicket,claim,claimAll,mainJob,dungeon,complete} from '../economy.js';
 import {books,isSupport} from '../codex.js';
 import {careerWin} from '../career.js';
 const out=process.argv[2],seed=Number(process.env.SEED||81),maxTime=Number(process.env.LIMIT||14400);
@@ -41,7 +43,10 @@ const note=(type,extra={})=>{
     console.log(x.at,x.stage,'Lv'+p.level,'P'+x.strength,x.grades,'+'+x.forge[0],type,x.reason||'',x.boss??'',x.left??'',x.goal);
 };
 const credit=(source,fn)=>{const before=p.xp;const result=fn();income[source]+=p.xp-before;return result};
-function tick(){ticks++;game.tick(1/hz)}
+function tick(){
+  if(game.arena?.citadel&&arenaMeter(game)?.cue==='now')arenaAction(game);
+  ticks++;game.tick(1/hz);
+}
 function settle(){
   accrueHunt(p);
   if(canCollect(p.huntLoot)){
@@ -131,7 +136,8 @@ function battle(trial=null){
     if(!trial){credit('gates',()=>reward(p));if(p.step===99)p.won=true;else p.step++}
     else if(trial.kind==='career'){
       assert.ok(commitCareer(p,careerWin(p,trial)));
-    }else result.prize=credit('tower',()=>complete(p,trial.kind,trial.level));
+    }else if(trial.kind==='citadel')result.prize=finishCitadel(p,trial);
+    else result.prize=credit('tower',()=>complete(p,trial.kind,trial.level));
   }
   if(trial)note('trial',{...result,trial:trial.kind,floor:trial.level??trial.rank,win});
   else note(win?'clear':'fail',result);
@@ -167,7 +173,7 @@ while(p.level<target&&now()<maxTime&&!p.won){
   if(p.level>=target)break;
   const gate=campaignGate(p);
   if(gate.locked){
-    if(!gate.dungeon||gate.tower<gate.goal){
+    if(gate.tower<gate.goal){
       const next=p.activities.best.xp+1;
       const win=battle(dungeon('xp',next));
       if(!win&&next>1&&p.activities.keys.xp){
@@ -182,8 +188,12 @@ while(p.level<target&&now()<maxTime&&!p.won){
     }
     const ready=campaignGate(p);
     if(ready.locked){
-      if(ready.today&&ready.seals<ready.need){
-        note('rest');days++;resetPeriods(p);failures=0;
+      if(ready.seals<ready.need){
+        const run=citadel(p);
+        if(!battle(run)){
+          p.activities.failedFormation=run.level;
+          failures++;
+        }
       }
       if(failures>=18)break;
       continue;

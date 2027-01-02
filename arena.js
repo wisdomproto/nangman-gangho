@@ -13,7 +13,8 @@ export function openArena(g){
   g.camera={x:a.x,y:a.y};
   Object.assign(h,{x:a.x-92,y:a.y+45,angle:-.3,stride:0,guard:l.entry+.45});
   g.cooldown=l.entry+.05;g.cds.fill(0);
-  if(d.kind==='archive'){a.archive=true;startBooks(g)}
+  if(d.kind==='citadel'){a.citadel=true;formation(g)}
+  else if(d.kind==='archive'){a.archive=true;startBooks(g)}
   else if(d.kind==='chase'){
     a.chase=true;
     nextThief(g);
@@ -68,6 +69,33 @@ function raid(g){
     e.arrived=g.time;
   }
   if(a.wave>1)g.sound('dash');
+}
+// Each new rank closes from a different direction. A timed strike breaks
+// the CURRENT formation, so a late hit can't erase the following wave.
+function formation(g){
+  const a=g.arena,d=g.trial,n=d.groups[a.wave++],t=Math.max(g.time,g.lane.entry);
+  g.lane.group=a.wave-1;
+  a.ready=t+.25;a.broken=0;
+  const camp={awake:true};
+  for(let i=0;i<n;i++){
+    const dir=(i+.5)*tau/n+a.wave*.73;
+    const x=a.wave===1?195-52*Math.abs(Math.sin(dir)):a.wave===2?(i%2?185:-185):217*Math.cos(dir);
+    const y=a.wave===1?143*Math.cos(dir):a.wave===2?245*(i/(n-1)-.5):152*Math.sin(dir);
+    const e=g.spawn({x:a.x+x,y:a.y+y},i===0?2:i%3===1?1:0,false);
+    e.region=g.info.map;e.camp=camp;e.arrived=g.time;e.next=t+1.15+i*.07;
+    if(i===0){e.size*=1.22;e.max=e.hp=Math.round(e.hp*1.35);a.leader=e}
+  }
+}
+function shatter(g,perfect){
+  const a=g.arena,t=g.time;
+  a.counters++;a.ring=t;a.broken=t+(perfect?3.5:2);
+  a.impact={x:g.hero.x*.4+a.x*.6,y:g.hero.y*.4+a.y*.6};
+  g.sound('counter');g.shake=perfect?5:2;
+  for(const e of g.mobs){
+    e.cast=null;e.stun=t+(perfect?1.2:.6);e.next=e.stun+.25;
+    g.damage(e,perfect?115:45,-1,{credit:'counter'});
+    e.slide={at:t,span:.26,x:(a.impact.x-e.x)*.83,y:(a.impact.y-e.y)*.83,progress:0};
+  }
 }
 function nextThief(g){
   const a=g.arena,i=a.wave++,dir=i*2.2-.5;
@@ -143,6 +171,10 @@ function rockfall(g){
 }
 export function updateArena(g){
   const a=g.arena;
+  if(a.citadel){
+    if(!g.mobs.length&&a.wave<g.trial.groups.length)formation(g);
+    return;
+  }
   if(a.archive){
     if(!g.mobs.length&&a.wave<g.trial.groups.length)startBooks(g);
     return;
@@ -226,6 +258,7 @@ export function arenaReady(g){
   const a=g.arena;
   if(!a||g.state!=='fight'||g.time<g.lane.entry)return false;
   if(a.archive)return false;
+  if(a.citadel)return g.time>=a.ready&&g.mobs.length>0;
   if(a.chase)return g.time>=a.ready&&a.target.hp>0;
   if(a.mine)return !!a.rock&&!a.rock.done&&g.time>=a.rock.impact-.85&&g.time<a.rock.impact;
   if(a.vault)return a.vault.hp>0&&g.time>=a.ready;
@@ -237,12 +270,13 @@ export function arenaMeter(g){
   const a=g.arena;
   if(!a||a.chase||a.mine||!arenaReady(g))return null;
   const cast=g.boss?.cast;
-  const elapsed=g.time-(a.vault?a.ready:cast.parry);
-  const sweep=a.vault ? .82 : (cast.impact-cast.parry)/2;
+  const repeat=a.vault||a.citadel;
+  const elapsed=g.time-(repeat?a.ready:cast.parry);
+  const sweep=a.citadel?(.88-g.trial.level*.015):a.vault ? .82 : (cast.impact-cast.parry)/2;
   const position=1-Math.abs(elapsed/sweep%2-1);
   const delta=Math.abs(position-.5);
   const grade=delta<=.09?'perfect':delta<=.22?'good':'miss';
-  if(a.vault){
+  if(repeat){
     const toCentre=(.5+Math.floor(elapsed/sweep+.5))*sweep-elapsed;
     return {position,grade,cue:grade==='perfect'?'now':toCentre<=.2?'soon':'ready'};
   }
@@ -260,12 +294,15 @@ export function arenaAction(g){
   if(meter){
     // A bullseye changes the presentation only. It pays the same perfect hit.
     a.verdict={...meter,at:t,center:Math.abs(meter.position-.5)<=.025};
-    if(a.vault)a.ready=t+bellCooldown;
+    if(a.citadel)a.ready=t+3.8;
+    else if(a.vault)a.ready=t+bellCooldown;
     else g.boss.cast.attempted=true;
     if(meter.grade==='miss')return true;
     if(perfect)a.perfect=(a.perfect||0)+1;
   }
-  if(a.chase){
+  if(a.citadel){
+    shatter(g,perfect);
+  }else if(a.chase){
     const e=a.target,fast=e.flight&&t>=e.flight.at;
     a.ready=t+4.5;
     a.counters++;

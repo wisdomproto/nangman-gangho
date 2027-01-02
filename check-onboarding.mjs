@@ -7,7 +7,8 @@ import {prepareExam,activeDeck,advanceForge,trainingMax} from './progress.js';
 import {lossChoices} from './defeat.js';
 import assert from 'node:assert/strict';
 import {activities,firstStep,firstPrompt,guideCopy,resultOrder,orderButton,levelSource,levelHint} from './activities.js';
-import {mainJob,record,claim,claimAll,dungeon,dungeonOrders,complete,coachGate,coachTower,migrateOrders,resetPeriods,campaignGate} from './economy.js';
+import {citadel} from './gate-passes.js';
+import {finishCitadel,mainJob,record,claim,claimAll,dungeon,dungeonOrders,complete,coachGate,coachTower,migrateOrders,resetPeriods,campaignGate} from './economy.js';
 import {applyBossPlan,equipTowerWeapon,equip,stats,fresh,levelXP,levelUp,huntTarget,reward,learn,nextLesson,requirements,save,restore,resetProgress,gain,fee,drawCost,forgeFee,train,investGrowth,advanceGrowth,refundGrowth,spare,put,enhance,createAutoSummon} from './progress.js';
 
 const tip=(p,...args)=>firstStep(p,mainJob(p),...args);
@@ -595,6 +596,7 @@ test('the guided attack drill quotes exactly the price for all missing ranks',()
 function atGate(goal){
   const p=fresh();
   Object.assign(p,{step:goal-1,level:19,insight:35,rank:3,ore:0});
+  resetPeriods(p);
   p.training[0]=38;p.training[2]=16;
   Object.assign(p.activities,{index:97,journey:{event:'stage',goal,cursor:82,stones:1000,gold:480,xp:0}});
   p.owned.fill(1,12,23);
@@ -835,67 +837,72 @@ test('the 4-6 guide recognises an existing thunder pair and warns before replaci
   assert.equal(ready.activities.practice,undefined);
 });
 
-test('a seal order follows one sweep and two separate daily rewards, then restores the gate',()=>{
+test('a shortfall follows two daily rewards and immediately restores the same gate without paying another order',()=>{
   const p=atGate(41),a=p.activities,mode={requested:true},gate={...a.journey};
-  a.seals=1;a.best.xp=6;
+  a.seals=1;a.best.xp=6;a.citadel=1;
   migrateOrders(p);
   const before=mainJob(p),keys=a.keys.xp;
   assert.equal(before.event,'seal');
-  assert.equal(before.goal,2);
-  assert.equal(before.status,'1회');
-  assert.equal(before.kind,'xp');
-  assert.equal(tip(p,'dungeons','','0',mode),'[data-do="sweep:xp"]');
+  assert.equal(before.shortage,2);
+  assert.equal(before.kind,'citadel');
+  assert.equal(tip(p,'dungeons','','0',mode),'[data-do="citadel:2"]');
   assert.equal(a.keys.xp,keys);
   assert.ok(complete(p,'xp',6,true));
   assert.equal(a.keys.xp,keys-1);
   const first=mainJob(p);
   assert.equal(first.status,'0/2');
-  assert.equal(tip(p,'dungeons','','0',mode),'[data-do="claim:daily:5"]');
+  assert.equal(tip(p,'jobs','','0',mode),'[data-do="claim:daily:5"]');
   assert.ok(claim(p,'daily',first.daily));
-  assert.equal(mainJob(p).route,'sealHunt');
+  assert.equal(mainJob(p).route,'citadel');
   record(p,'kill',100);
   assert.equal(mainJob(p).status,'1/2');
   assert.equal(claim(p,'main',0),false);
   assert.ok(claim(p,'daily',mainJob(p).daily));
-  assert.equal(a.seals,2);
+  assert.equal(a.seals,16);
   assert.equal(mainJob(p).n,before.n);
   assert.equal(campaignGate(p).locked,false);
-  assert.equal(claim(p,'main',0).event,'seal');
   assert.deepEqual(a.journey,gate);
   assert.equal(mainJob(p).name,'5-1 돌파');
   assert.equal(claim(p,'main',0),false);
-  assert.equal(a.seals,2);
+  assert.equal(a.seals,16);
 });
-
-test('seal guidance prioritises the required floor, resets at midnight and works without keys',()=>{
+test('the tower is required first, then players can earn passes with no keys, no ads and no wait',()=>{
   const p=atGate(41),a=p.activities;
-  a.seals=1;a.best.xp=5;a.daily.seal=true;
+  a.seals=0;a.best.xp=5;a.daily.seal=true;
   migrateOrders(p);
   assert.equal(mainJob(p).name,'연무탑 6층');
   assert.ok(complete(p,'xp',6));
   assert.ok(claim(p,'main',0));
-  const blocked=mainJob(p);
-  assert.equal(blocked.name,'자정 후 재개');
-  resetPeriods(p,Date.now()+86400000);
-  assert.equal(mainJob(p).n,blocked.n);
-  assert.ok(mainJob(p).sweep);
   for(const k in a.keys)a.keys[k]=0;
-  const free=mainJob(p);
-  assert.equal(free.route,'sealDungeon');
-  assert.equal(free.sweep,false);
-  assert.ok(complete(p,'xp',7));
-  record(p,'kill',100);
-  claimAll(p);
-  assert.equal(mainJob(p).count,2);
-  assert.ok(claim(p,'main',0));
+  const j=mainJob(p);
+  assert.equal(j.route,'citadel');
+  assert.equal(j.shortage,3);
+  assert.equal(j.amount,8);
+  assert.match(guideCopy(p,j,'citadel:1').join(' '),/파진/);
+  assert.equal(finishCitadel(p,citadel(p)),8);
   assert.equal(mainJob(p).name,'5-1 돌파');
+  assert.equal(mainJob(p).n,j.n);
+  assert.equal(a.seals,8);
+});
+test('an away receipt takes the player back to the original order without stealing an earned reward',()=>{
+  const p=atGate(3),a=p.activities;
+  const job=mainJob(p);
+  p.gifts={away:{coins:300,xp:73,stones:8,ore:1}};
+  assert.equal(mainJob(p).route,'away');
+  assert.equal(claim(p,'main',0),false);
+  p.gifts.away=null;
+  assert.deepEqual(mainJob(p),job);
+  p.step=3;p.gifts.away={coins:45};
+  assert.equal(mainJob(p).event,'stage');
+  assert.ok(claim(p,'main',0));
+  assert.ok(a.index);
 });
 
 test('before chapter six the current career advances to rank three only once',()=>{
   for(const path of [1,2,3]){
     const p=atGate(45),a=p.activities;
     Object.assign(p,{level:37,path,coins:200000});
-    a.seals=2;a.best.xp=6;p.career.levels[path-1]=2;
+    a.seals=3;a.best.xp=6;p.career.levels[path-1]=2;
     migrateOrders(p);queueGrowth(p);
     assert.equal(mainJob(p).unlock,'realm4');
     assert.match(tourDetails(p,'realm4'),/절정 고수/);
@@ -1205,9 +1212,7 @@ test('8-10 keeps tower and seal prerequisites and respects previous critical cha
   assert.equal(mainJob(p).name,'연무탑 14층');
   p.activities.best.xp=14;
   assert.ok(claim(p,'main',0));
-  assert.equal(mainJob(p).event,'seal');
-  p.activities.seals=5;
-  assert.ok(claim(p,'main',0));
+  assert.equal(campaignGate(p).need,4);
   assert.equal(mainJob(p).goal,101);
   const partial=beforeEighthBoss();
   partial.level=101;partial.growth=[20,20,20,15,13,10];
@@ -1336,6 +1341,7 @@ function beforeTower18(){
 
 test('17th floor leads through Lv.133, two points of 감각 and critical drills before the 18th counter',()=>{
   const p=beforeTower18(),a=p.activities,mode={requested:true};
+  a.seals=4;
   migrateOrders(p);
   assert.equal(mainJob(p).goal,17);
   assert.equal(resultOrder(p,'xp'),null);
@@ -1392,11 +1398,11 @@ test('existing 18th floor orders get missing lessons once, preserving higher sta
   assert.equal(claim(p,'main',0),false);
 });
 
-test('a daily seal shortcut can finish a legacy order but entering a tower does not create a new detour',()=>{
+test('pass assistance never hijacks a required tower fight or consumes a main reward',()=>{
   for(const gate of [80,91]){
     const p=gate===80?atGate(gate):beforeTower18(),a=resetPeriods(p);
     a.best.xp=gate===80?16:17;
-    a.seals=gate===80?5:6;
+    a.seals=0;a.citadel=1;
     if(gate===80)a.coach={goal:gate,used:['forge']};
     else {
       p.level=133;p.growth[3]=29;p.training[3]=21;
@@ -1414,23 +1420,22 @@ test('a daily seal shortcut can finish a legacy order but entering a tower does 
       assert.equal(a.keys.xp,keys);
       continue;
     }
-    assert.ok(j.dailyReminder&&j.sweep);
-    assert.equal(j.kind,'xp');
-    assert.equal(lossChoices(p,{reason:'시간 초과',kind:gate===80?'gate':'xp'})[0][0],'coach');
+    assert.equal(j.kind,'citadel');
+    assert.equal(j.shortage,4);
     assert.equal(claim(p,'main',0),false);
     assert.equal(p.stones,st);
     assert.equal(a.keys.xp,keys);
     assert.ok(complete(p,'xp',a.best.xp,true));
     record(p,'kill',100);
     claimAll(p);
-    assert.equal(a.seals,j.goal);
+    assert.equal(a.seals,20);
     assert.equal(a.keys.xp,keys-1);
     assert.equal(mainJob(p).event,gate===80?'stage':'xp');
     assert.equal(a.index,n);
     assert.deepEqual(a.journey,before);
     assert.deepEqual(a.practice,original);
     claimAll(p);
-    assert.equal(a.seals,j.goal);
+    assert.equal(a.seals,20);
   }
 });
 
@@ -2274,6 +2279,7 @@ function earlyTower17(){
 }
 test('9-5 presents Lv.125 before the floor 17 counter lesson and pays each order once',()=>{
   const p=earlyTower17(),a=p.activities;
+  a.seals=0;a.citadel=1;
   const gate=structuredClone(a.journey),keys=a.keys.xp,xp=p.xp,manual={requested:true};
   coachGate(p,'체력 소진');
   const start=mainJob(p);
@@ -2313,7 +2319,7 @@ test('9-5 presents Lv.125 before the floor 17 counter lesson and pays each order
   assert.ok(claim(p,'daily',mainJob(p).daily));
   record(p,'kill',100);
   assert.ok(claim(p,'daily',mainJob(p).daily));
-  assert.equal(a.seals,7);
+  assert.equal(a.seals,25);
   assert.equal(mainJob(p).name,'9-5 돌파');
   coachGate(p,'시간 초과');
   assert.notEqual(mainJob(p).event,'xp');

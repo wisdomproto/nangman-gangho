@@ -48,12 +48,23 @@ export function chapterStats(step,round=1){
   const blend=i=>prev[i]+(current[i]-prev[i])*stage/10;
   return {common:blend(0),boss:current[stage===5?1:2],guard:guards[step+1]||0,attack:blend(3)};
 }
-// Three captains and the chief share one 30-second clock on each invasion gate.
-const invasionGates={
-  50:{captain:14500000,boss:130000000},
-  60:{captain:17600000,boss:156000000},
-  70:{captain:26000000,boss:192000000}
-};
+// Round two only. The three escort waves still share the chief's 30 seconds.
+const invasionCaptains={50:14500000,60:17600000,70:26000000};
+// Keeper and chief HP (millions), then their respective attack multipliers.
+// A developed deck outgrows early HP much faster than late HP. Later chapters
+// put pressure on dodging the marked strikes instead of extending the clock.
+const invasionBosses=[
+  [48,  76,1.8,2.9],
+  [58,  94,2.1,3.1],
+  [64, 113,2.4,3.5],
+  [72, 132,2.7,4.6],
+  [82, 152,3.0,4.5],
+  [94, 176,3.3,5.1],
+  [110,204,3.6,6.7],
+  [130,244,3.9,7.5],
+  [156,292,4.2,8.6],
+  [192,360,4.5,9.0]
+];
 export function challengeStats(step,round=1){
   const stats=chapterStats(step,round),gate=step+1;
   // Gate-only tuning leaves the field, duels and curse curve intact.
@@ -61,13 +72,22 @@ export function challengeStats(step,round=1){
     switch(gate){
       case 15:stats.boss=26000;break;
       case 20:stats.boss=80000;break;
-      case 24:stats.guard=65000;break;
+      // The first guard should teach the two pairs, not be stronger than
+      // the chapter boss. The second half now tests them in several waves.
+      case 24:stats.guard=59000;break;
       case 25:stats.boss=203000;break;
+      case 26:stats.guard=51000;break;
+      case 28:stats.guard=53000;break;
+      case 30:stats.boss=298000;break;
       case 60:stats.boss=2380000;break;
       case 70:stats.boss*=.88;break;
     }
-  }else if(round===2&&invasionGates[gate]){
-    Object.assign(stats,invasionGates[gate]);
+  }else if(round===2&&gate%5===0){
+    const [midHP,chiefHP,midPower,chiefPower]=invasionBosses[Math.floor(step/10)];
+    const chief=gate%10===0;
+    stats.boss=(chief?chiefHP:midHP)*1e6;
+    stats.bossPower=chief?chiefPower:midPower;
+    if(invasionCaptains[gate])stats.captain=invasionCaptains[gate];
   }
   return stats;
 }
@@ -245,7 +265,10 @@ function resolve(g){
     }else{
       g.shake=Math.max(g.shake,z.id===4?9:4);g.sound(z.id===0?'cut':'boom');
     }
-    if(damageZone(z,h))g.hurtHero(28*z.power,z.boss);
+    if(damageZone(z,h)){
+      const scale=z.boss===g.boss?(l.stats?.bossPower??1):1;
+      g.hurtHero(28*z.power*scale,z.boss);
+    }
     return true;
   });
   if(l.dodge)resolveDodge(g);

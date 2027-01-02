@@ -89,12 +89,14 @@ test('the gold dungeon only offers to resume an affordable, unfinished training 
   p.step=21;p.coins=75;p.training[0]=35;
   p.activities.journey={event:'train',slot:0,cursor:55,goal:36,stones:500};
   const job=mainJob(p);
-  assert.equal(firstStep(p,job,'character','','0',mode),'#goldRoute');
-  assert.match(guideCopy(p,job,'goldRoute')[0],/2,233냥/);
+  assert.ok(job.assist);
+  assert.equal(firstStep(p,job,'','','0',mode),'#nav [data-pane="world"]');
+  assert.match(guideCopy(p,job,'world')[1],/2,233냥/);
   assert.equal(firstStep(p,job,'dungeons','','0',mode),'[data-do="trial:gold"]');
   assert.equal(resumeTraining(p,'gold'),undefined);
   p.coins+=5320;
-  assert.deepEqual(resumeTraining(p,'gold'),job);
+  assert.equal(mainJob(p).name,job.resume);
+  assert.deepEqual(resumeTraining(p,'gold'),mainJob(p));
   assert.equal(resumeTraining(p,'xp'),undefined);
   p.training[0]++;
   assert.equal(resumeTraining(p,'gold'),undefined);

@@ -981,6 +981,29 @@ video.spot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;p
 .sealSteps>div:first-child span{color:#ffec9b;background:#723b1f;padding:3px 9px;border-radius:12px}
 .sealChecks{margin-top:9px;border-top:1px solid #e5ac69;padding-top:9px}
 .sealChecks .met{color:#087459}
+.gateRequirements .passBalance>b{color:#b12d19}
+.loginPass{padding-top:10px;border-top:1px solid #daaf77;margin-top:10px;color:#0c6c5c;font-size:19px}
+.loginPass small{display:block;color:#7f4927;font-size:16px;margin-top:4px}
+.gateRequirements .go.passReward{background:linear-gradient(#428aca,#28558c);color:#fff;border-color:#1c3b60;text-shadow:0 2px #1c3861;box-shadow:inset 0 2px #a4e6ff,0 3px #162f53}
+.gateRequirements .go.passReward:disabled{filter:grayscale(.7);opacity:.8}
+#view .formationPass{position:absolute;left:50%;top:34%;transform:translateX(-50%);z-index:2;
+  padding:6px 14px;line-height:1.05;color:#fff6d0;font-size:22px;background:linear-gradient(#26766c,#113f46);
+  border:2px solid #ffdf93;border-radius:14px;box-shadow:0 0 0 2px #442721,0 4px #34232a9e;text-shadow:0 2px #082937}
+.formationPass small{display:block;color:#92ffdd;font-size:17px;padding-top:3px}
+.formationPass.notify:after{top:-6px;right:-6px}
+#view .townSheet .chamber-citadel .gate{display:flex;align-items:center;justify-content:space-between;
+  min-height:68px;padding:10px 16px;background:linear-gradient(110deg,#2c353f,#153638);color:#ffdf98}
+#view .chamber-citadel .gate strong{font-size:29px}
+#view .chamber-citadel .gate span{font-size:20px;color:#98ffe0}
+.formationArt{min-height:117px;display:grid;align-items:end;padding:14px;text-align:center;font-size:25px;
+  color:#ffead5;text-shadow:0 2px 2px #210f0c;background:linear-gradient(transparent 10%,#31141fe3),url('/murim/art/expeditions.webp') left 12%/200% auto}
+.chamber-citadel .passTip{padding:16px 25px 6px;text-align:center;font-size:20px;line-height:1.4;word-break:keep-all}
+.chamber-citadel .meterSample{display:block;margin:0 auto 12px;width:80%}
+.chamber-citadel .passTip b{color:#087459}
+.passChoices{display:flex;gap:13px;padding:11px 16px 17px}
+#view .passChoices .go{display:flex;flex-direction:column;gap:5px;flex:1;min-height:76px;font-size:23px}
+.passChoices small{font-size:18px}
+.chamber-citadel>small{display:block;text-align:center;font-size:17px;color:#79462b;margin-bottom:16px}
 .sealSteps>small{display:block;margin-top:10px;color:#854821;font-size:16px}
 .sealDaily{border-top:1px solid #e5ac69;margin-top:10px;padding-top:10px;color:#70301d;font-size:19px}
 .sealTask{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:18px}

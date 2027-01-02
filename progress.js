@@ -9,6 +9,7 @@ import {gearArts,setOwned,relics,isRelic,firstRelic} from './gear-arts.js';
 import {accessible,restoreRoutes,queueGrowth} from './chapter-unlocks.js';
 import {worldAlert} from './village.js';
 import {introductory} from './guidance.js';
+import {passCost} from './gate-passes.js';
 import {readRelay,relayOpen} from './relay.js';
 import {readBounty} from './bounty.js';
 import {readJourney} from './journey.js';
@@ -65,7 +66,7 @@ export function fresh(){
     draws:0,summon:defaultSummon(),kills:0,read:[],won:false,training:empty(6),growth:empty(6),growthBreaks:0,rank:0,path:0,career:emptyCareer(),
     optionTarget:'A',optionPage:0,optionSets:[null,null,null],options:empty(5),optionLevels:Array(5).fill(1),locks:Array(5).fill(false),forge:empty(forgeNames.length),miss:empty(forgeNames.length),forgeBreaks:0,ore:20,
     journey:readJourney(),bounty:readBounty(),relay:readRelay(),endlessBest:null,endlessSeason:seasonFor({}),routes:{},presetGear:[null,null,null],battleLog:[],huntLoot:emptyHunt(),seenPairs:{},legacyAwakened:[],artForms:[{},{},{}],linkedArts:[[],[],[]],preset:0,decks:[initialDeck(),initialDeck(),initialDeck()],friend:0,bonds:empty(partners.length),metFriends:0,
-    cinders:0,talisman:0,temper:[],transcended:[],showHints:true,showMap:false,haptics:false,combatHaptics:false,keepAwake:true,batterySaver:true,challengeTaught:false,huntCapTaught:false,xpCurve:2};
+    cinders:0,talisman:0,temper:[],transcended:[],showHints:true,showMap:false,haptics:false,combatHaptics:false,keepAwake:true,batterySaver:true,challengeTaught:false,huntCapTaught:false,xpCurve:3};
   resetPeriods(player);return player;
 }
 function hydrate(prior){
@@ -117,12 +118,19 @@ function hydrate(prior){
       p.xpRemainder%=100;
       delete h.xpRemainder;
     }
-    if(prior.level&&!(prior.xpCurve>=2)){
-      p.xpCurve=2;
-      p.legacySlots=[1,1,3,6,10,20,30,40].filter(n=>p.level>=n).length;
-      const total=convertLegacyXP(p.level,p.xp+h.xp);
-      p.xp=convertLegacyXP(p.level,p.xp);
+    if(prior.level&&!(prior.xpCurve>=3)){
+      // Price cumulative balances, so a level split between the backpack,
+      // the loot chest and a pending return gift stays a full level.
+      const convert=amount=>convertLegacyXP(p.level,amount,prior.xpCurve);
+      const bank=p.xp+h.xp,total=convert(bank);
+      const away=p.gifts?.away;
+      if(away?.xp)away.xp=convert(bank+away.xp)-total;
+      p.xp=convert(p.xp);
       h.xp=total-p.xp;
+      p.xpCurve=3;
+    }
+    if(prior.level&&!(prior.xpCurve>=2)){
+      p.legacySlots=[1,1,3,6,10,20,30,40].filter(n=>p.level>=n).length;
       const job=p.activities.journey;
       if(job?.event==='level'&&job.goal>p.level&&job.goal>huntLevel(p)){
         if(p.level<huntLevel(p))job.goal=huntLevel(p);
@@ -894,7 +902,8 @@ export function chestXP(p){
   const level=Math.min(p.level,huntLevel(p));
   return Math.max(2+Math.min(10,Math.floor(cleared(p)/10)),Math.floor(levelXP({level})*.015));
 }
-export const canCollect=h=>h.target>0&&h.kills>=h.target&&!!(h.coins||h.xp||h.ore||h.stones);
+import {canCollect} from './economy.js';
+export {canCollect};
 export function collectHunt(p,now=Date.now(),double=false){
   const h=accrueHunt(p,now);
   if(!canCollect(h))return null;
@@ -976,6 +985,11 @@ export function reward(p,drop=rollGateGear(p)){
       if(!p.talisman)p.talisman=relic;
       loot.push({kind:'talisman',id:relic,qty:1});
     }
+  }
+  // Opening gates can award zero XP. Settle each gate once even there.
+  if(!p.won&&step>(p.activities.paidThrough||0)){
+    p.activities.seals=Math.max(0,p.activities.seals-passCost(p));
+    p.activities.paidThrough=step;
   }
   if(xp){
     give('xp',xp);

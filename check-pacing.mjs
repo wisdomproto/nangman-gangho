@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Battle} from './combat.js';
 import {nextHuntRaise} from './codex.js';
-import {claim,complete,mainJob} from './economy.js';
+import {claim,complete,mainJob,record,readyXPQuest,migrateOrders} from './economy.js';
 import {firstStep,guideCopy} from './activities.js';
 import {fresh,gain,huntLevel,nextHuntGate,huntRoom,levelUp,levelXP,huntLimit,huntTarget,nextHuntTarget,canCollect,accrueHunt,collectHunt,
   save,restore,slotLevels,openSlots,deck,assigned,activeDeck,put,stats,reward,requirements,learn} from './progress.js';
@@ -148,7 +148,7 @@ test('old saves keep unlocked positions, banked levels and progress, including t
   p.owned.fill(1);p.decks[2]=[12,13,14,15,16,17,18,5];p.preset=2;
   p.xp=142+72;p.huntLoot.xp=72;
   save(p);const x=restore();
-  assert.equal(x.xpCurve,2);assert.equal(x.level,40);
+  assert.equal(x.xpCurve,3);assert.equal(x.level,40);
   assert.equal(openSlots(x),8);assert.deepEqual(activeDeck(x),p.decks[2]);
   assert.equal(x.xp,levelXP(x)+Math.floor(levelXP({level:41})/2));
   assert.equal(x.xp+x.huntLoot.xp,levelXP(x)+levelXP({level:41}));
@@ -164,6 +164,71 @@ test('old saves keep unlocked positions, banked levels and progress, including t
     assert.equal(order.event,level<9?'level':'stage');
     assert.equal(order.goal,level<9?9:11);
   }
+});
+test('the Lv.16–19 ramp preserves earned levels, partial XP and unclaimed XP exactly once',()=>{
+  const p=fresh();
+  Object.assign(p,{step:23,level:16,xpCurve:2,xp:4200+2450,gifts:{away:{xp:6950+7200+90}}});
+  p.huntLoot.xp=2450;
+  save(p);
+  const x=restore();
+  assert.equal(x.xpCurve,3);
+  assert.equal(x.xp,levelXP(x)+3400);
+  assert.equal(x.huntLoot.xp,3400);
+  assert.equal(x.gifts.away.xp,7850+8300+90);
+  assert.equal(x.legacySlots,undefined);
+  save(x);assert.deepEqual(restore(),x);
+  assert.ok(levelUp(x));assert.ok(!levelUp(x));
+  const y=fresh();
+  Object.assign(y,{level:20,xpCurve:2,xp:12551});
+  save(y);assert.equal(restore().xp,12551);
+});
+test('the third chapter leads up to the first guard one level per gate and never above the hunt cap',()=>{
+  for(const [step,goal] of [[21,17],[22,18],[23,19]]){
+    const p=fresh();
+    Object.assign(p,{step,level:goal-1,xp:levelXP({level:goal-1})});
+    p.activities.journey={event:'stage',goal:step+1,cursor:82,stones:1000,gold:480,xp:0};
+    migrateOrders(p);
+    const order=mainJob(p);
+    assert.equal(order.event,'level');
+    assert.equal(order.goal,goal);
+    assert.equal(order.goal,huntLevel(p));
+    assert.ok(levelUp(p));
+    assert.equal(claim(p,'main',0).event,'level');
+    assert.equal(p.activities.journey.goal,step+1);
+  }
+});
+test('live hunting guidance hands off to missions, loot and a manual level without paying for hints',()=>{
+  const p=fresh();
+  Object.assign(p,{level:18,step:23,xp:5500,auto:false});
+  const a=p.activities;
+  a.journey={event:'level',goal:19,cursor:82,stones:500,gold:0,xp:0};
+  const raw={...a.journey},before=p.stones;
+  const task=mainJob(p);
+  assert.ok(task.fieldStudy);
+  assert.equal(task.count,p.xp);
+  assert.equal(task.goal,levelXP(p));
+  assert.equal(firstStep(p,task,'','','0',{requested:true}),'#auto');
+  assert.equal(claim(p,'main',0),false);
+  record(p,'kill',100);
+  assert.equal(readyXPQuest(p),'daily');
+  assert.equal(mainJob(p).event,'level');
+  assert.ok(claim(p,'daily',0));
+  assert.ok(mainJob(p).fieldStudy);
+  Object.assign(p.huntLoot,{target:450,kills:447,xp:levelXP(p)-p.xp});
+  assert.equal(mainJob(p).count,447);
+  assert.equal(mainJob(p).goal,450);
+  assert.equal(claim(p,'main',0),false);
+  p.huntLoot.kills=450;
+  assert.equal(mainJob(p).event,'level');
+  assert.equal(firstStep(p,mainJob(p),'','','0',{requested:true}),'#huntChest');
+  assert.deepEqual(a.journey,raw);
+  assert.ok(collectHunt(p));
+  assert.equal(p.level,18);
+  assert.ok(levelUp(p));
+  const paid=p.stones;
+  assert.ok(paid>before);
+  assert.equal(claim(p,'main',0).stones,500);
+  assert.equal(p.stones,paid+500);
 });
 test('all presets enforce the same level gates for manual placement',()=>{
   const p=fresh();p.owned.fill(1);

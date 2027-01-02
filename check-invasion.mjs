@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Battle} from './combat.js';
-import {laneClear,resolve,challengeStats} from './challenge.js';
+import {laneClear,resolve,challengeStats,chapterStats} from './challenge.js';
 import {chapterBoss} from './chiefs.js';
 import {castDuel} from './duel.js';
 import {fieldHealth} from './hunt.js';
@@ -107,8 +107,45 @@ test('round two puts pressure on one captain per wave and scales its chief indep
     assert.ok(last.boss<cursed.boss&&last.attack<cursed.attack&&last.common<cursed.common);
     assert.equal(cursed.captain,undefined);
   }
-  assert.equal(challengeStats(99,2).boss,350000000);
+  assert.equal(challengeStats(99,2).boss,360000000);
   assert.equal(challengeStats(99,3).boss,363680000);
+});
+
+test('only the twenty second-journey bosses get tougher, with the same escorts and curse curve',()=>{
+  const oldChief=[44,61,81,108,130,156,192,238,282,350];
+  const captains={49:14500000,59:17600000,69:26000000};
+  for(let step=0;step<100;step++){
+    const base=chapterStats(step,2),gate=challengeStats(step,2);
+    assert.deepEqual(challengeStats(step,3),chapterStats(step,3));
+    if(step%5!==4){
+      assert.deepEqual(gate,base);
+      continue;
+    }
+    const {boss,bossPower,...escort}=gate;
+    const {boss:original,...pack}=base;
+    assert.deepEqual(escort,{...pack,captain:captains[step]??pack.captain});
+    const mid=step%10===4;
+    assert.ok(boss>(mid?original:oldChief[Math.floor(step/10)]*1e6));
+    assert.ok(boss<challengeStats(step,3).boss);
+    assert.ok(bossPower>1);
+    if(mid)assert.ok(bossPower<challengeStats(step+5,2).bossPower);
+    assert.equal(chief(step).boss.max,boss);
+  }
+});
+
+test('round two multiplies the boss hit once, with the original impact time and dodge area',()=>{
+  for(const round of [1,2,3])for(const step of [4,9,54,59,94,99]){
+    const g=chief(step,round),b=g.boss,h=g.hero;
+    const powers=[];
+    g.hurtHero=power=>powers.push(power);
+    const zone={boss:b,at:0,impact:2,duration:.3,x:h.x,ex:h.x,y:h.y,r:35,power:.5};
+    g.lane.hazards=[{...zone},{...zone,boss:{hp:100}},{...zone,y:h.y+200}];
+    g.time=1.99;resolve(g);
+    assert.deepEqual(powers,[]);
+    g.time=2;resolve(g);resolve(g);
+    const multiplier=round===2?challengeStats(step,round).bossPower:1;
+    assert.deepEqual(powers,[14*multiplier,14]);
+  }
 });
 
 test('Drops, first auto equip, subsequent selection, and tempering survive reload without duplicate rewards',()=>{

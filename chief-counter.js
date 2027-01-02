@@ -58,7 +58,10 @@ function win(g,q){
   l.counteredBoss=b;
   q.result='win';q.held=false;q.out=0;q.last=q.age;
   l.hazards=l.hazards.filter(z=>z.duel!==q.cast);
-  b.cast=null;b.moving=false;b.next=g.time+1.2;
+  b.cast=null;b.moving=false;
+  // Interrupting a long invasion combo must not bring the next strike forward.
+  const recovery=g.time+1.2;
+  b.next=!g.trial&&g.p.round===2?Math.max(b.next,recovery):recovery;
   l.bannerUntil=g.time;
   q.stagger=l.poise.value+bonus>=1-1e-8;
   g.sound('counter');

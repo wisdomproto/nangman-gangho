@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {trainingLimits,stats} from './battle-stats.js';
 import {fresh,train,trainingAlerts,fee} from './progress.js';
-import {mainJob,claim} from './economy.js';
+import {mainJob,claim,resetPeriods} from './economy.js';
 import {lossChoices} from './defeat.js';
 import {activePairs} from './links.js';
 
@@ -10,6 +10,7 @@ function veteran(){
   const p=fresh();
   Object.assign(p,{round:2,step:69,rank:6,level:217,growthBreaks:3,coins:90000,ore:500,xp:0,
     growth:[40,40,40,36,30,30],training:[76,66,27,23,7,9],forgeBreaks:3,forge:[4,17,18,19,12,20]});
+  resetPeriods(p);
   p.activities.journey={cursor:500,event:'stage',goal:170,stones:1000};
   return p;
 }

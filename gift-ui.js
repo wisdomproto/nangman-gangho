@@ -202,5 +202,9 @@ export function createGifts({p,show,close,refresh,sound,say,events,view}){
     const counter=view.querySelector('#wantedClock');
     if(counter)counter.textContent=w.end>now?clock(w.end-now)+' 남음':'오늘 의뢰 종료';
   }
-  return {tick,home,welcome,dismiss,command};
+  function away(){
+    queue=[];after=close;
+    detail('away');
+  }
+  return {tick,home,welcome,dismiss,command,away};
 }

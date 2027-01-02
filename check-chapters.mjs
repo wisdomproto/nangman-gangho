@@ -197,6 +197,7 @@ test('A second campaign experience replaces only one future routine review and l
   p.decks[0]=[12,13,24,52,30,26,29,32];
   p.growth=[40,40,40,40,40,31];p.growthBreaks=3;
   a.learned={companion:true,fusion:true,archiveBook:true,pairGear:true,reroll:true,protect:true,bossTest:true};
+  a.seals=8; // One entry at 2회차 6장.
   a.index=695;
   a.journey={event:'level',goal:235,cursor:611,stones:500,gold:0,xp:0};
   const before=mainJob(p);
@@ -315,7 +316,7 @@ test('The Gangho tab follows the last visible badge, including resets and chapte
   const p=fresh();
   const check=expected=>{
     assert.equal(menuAlerts(p).world,expected);
-    assert.equal(/class="(?:placeName|toHunt) notify"/.test(village(p)),expected);
+    assert.equal(/class="(?:placeName|formationPass|toHunt) notify"/.test(village(p)),expected);
   };
   check(false);
   p.step=12;check(true);
@@ -329,7 +330,10 @@ test('The Gangho tab follows the last visible badge, including resets and chapte
   check(true);
   assert.ok(complete(p,'gold',1,true));
   check(false);
-  p.step=49;check(false);
+  p.step=49;resetPeriods(p);check(false);
+  const saved=p.activities.seals;
+  p.activities.seals=0;check(true);
+  p.activities.seals=saved;check(false);
   p.step=50;check(false);
   p.step=60;check(true);
   p.rivalWins=1;check(false);

@@ -33,6 +33,7 @@ export function unlockedSheets(p){
 }
 export const sharedArt=key=>!backdrops.has(key)&&!growthSheets.includes(key);
 export function dungeonArt(kind){
+  if(kind==='citadel')return ['expeditions'];
   if(kind==='archive')return [foeSheet(1),foeArt(1)];
   return [...raidFiles(kind),kind==='chase'||kind==='mine'?'expeditions':'arenas'];
 }

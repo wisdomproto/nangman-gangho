@@ -577,7 +577,9 @@ function meterHud(g){
   if(rail.dataset.state!==result)rail.dataset.state=result;
   const pos=m?.position??(hold?hit.position:0);
   rail.style.setProperty('--needle',(pos*100)+'%');
-  const msg=!m&&a.healAt!=null&&g.time-a.healAt<.8?'반격 실패 · 고수 회복 +5%':hold?(result==='miss'?'빗나감':result==='good'?(a.vault?'성공 · 밀치기 · 피해 +95%':'성공 · 피해 +65%'):
+  const msg=a.citadel?(hold?(result==='miss'?'빗나감':result==='perfect'?'완벽! 진법 붕괴 · 3.5초':'진법 붕괴 · 2초'):
+    cue==='now'?'지금 파진!':m?'금빛 중앙에 맞춰 누르세요':a.broken>g.time?'모인 적에게 무공을 쏟아부으세요':'파진 충전 중'):
+    !m&&a.healAt!=null&&g.time-a.healAt<.8?'반격 실패 · 고수 회복 +5%':hold?(result==='miss'?'빗나감':result==='good'?(a.vault?'성공 · 밀치기 · 피해 +95%':'성공 · 피해 +65%'):
     (a.vault?'완벽! 금고 회복 · 피해 +140%':'완벽! 피해 +135%')):
     cue==='now'?(a.vault?'지금 금종 울리기!':'지금 받아치기!'):cue==='soon'?'곧 중앙에 닿아요':cue==='return'?'돌아올 때 금빛을 노리세요':
     cue==='late'?(m.grade==='good'?'초록도 반격 가능':'금빛 구간을 지났어요'):
@@ -590,6 +592,13 @@ function arenaHud(g,intro){
   b.dataset.trial=g.trial.kind;
   b.disabled=!can;
   b.classList.toggle('bell',gold);
+  if(a.citadel){
+    b.classList.remove('timed');
+    write(b.querySelector('span'),'파진');
+    if(!can)write(b.querySelector('small'),intro?'준비':Math.max(.1,a.ready-t).toFixed(1)+'초');
+    bar.hidden=true;
+    return;
+  }
   if(a.chase||a.mine){
     const fast=a.target?.flight?.at<=t,bound=a.target?.bound>t;
     const danger=a.rock&&!a.rock.done;
@@ -751,7 +760,7 @@ function roadHud(g){
     const title=g.relay?g.trial.level+'전 · '+g.name:g.endless?g.trial.name:g.bounty?'잔당 추적 · '+g.trial.name:g.travel?'강호행 · '+journeyLeg(g.trial.step):exam?exam.name:g.trial?g.trial.name+' · '+g.trial.level+'층':g.info.act.name+'  ·  '+g.info.stage+'관';
     write($('missionTitle'),(!g.trial&&p.round>=2?invasionTitle+' · '+(g.info.map+1)+'-'+g.info.stage:title)+(p.routes[g.route]!=null?' · 편성 '+(g.loadout.preset+1):''));
     write($('missionGoal'),!g.trial&&p.round>=3&&g.info.stage===10?'마기 · '+cursesFor(p,g.info.map).join(' · '):g.endless?(g.endless.rule.name||'사방에서 몰려오는 적을 쓸어버리세요!'):g.bounty?'45초 · '+remnants[g.bounty.id].cue:g.travel?g.trial.name+' · '+(g.elite?'일대일 대결':'적 '+g.total+'명 처치'):g.arena?(g.arena.archive?'떠다니는 비급을 1번부터 순서대로 누르세요':g.arena.chase?'도적 셋 추격 · 질주할 때 포박':g.arena.mine?'광맥 4개 채굴 · 낙석 쳐내기':
-      g.arena.vault?'중앙에 맞춰 금종 울리기':g.trial.kind==='xp'&&g.trial.level>=17?'곧! 준비 → 지금! 받아치기':'중앙에 맞춰 받아치기'):
+      g.arena.citadel?'세 겹의 진 · 금빛에 맞춰 파진':g.arena.vault?'중앙에 맞춰 금종 울리기':g.trial.kind==='xp'&&g.trial.level>=17?'곧! 준비 → 지금! 받아치기':'중앙에 맞춰 받아치기'):
       l.span+'초 안에 '+(exam?exam.target+' 격파':g.elite?'부하 '+(g.total-1)+'명과 '+g.name+' 격파':
         (l.stats?.guard?'정예 포함 ':'')+'적 '+g.total+'명 처치'));
     if(g.relay){
@@ -900,15 +909,16 @@ function hud(){
       if(source)write(help,xpLabel);
     }
   }
-  const status=ready?'완료':job.unlock?'시작 ›':job.event==='stage'?'도전 ›':job.event==='seal'?(job.status||'›'):job.count+'/'+job.goal;
-  const heading=job.growth?'성장 지령':job.unlock?'체험 지령':
+  const status=ready?'완료':job.unlock?'시작 ›':job.event==='stage'?'도전 ›':job.assist?job.status||(job.event==='away'?'받기 ›':'이동 ›'):job.count+'/'+job.goal;
+  const heading=job.fieldStudy?'Lv.'+(p.level+1)+' 준비':job.event==='away'?'복귀 지령':job.dailyReminder?'오늘의 강호패':job.route==='citadel'?'강호패 '+job.shortage+'개 부족':
+    job.assist&&job.event==='gold'?'수련비 '+job.shortage.toLocaleString('ko-KR')+'냥 부족':job.growth?'성장 지령':job.unlock?'체험 지령':
     job.event==='xp'&&job.retry&&!ready?'지난 대련 · '+job.retry.left+'% 남음':
     job.finalBoss?(job.coach?'10-10 재도전':'10-10 준비'):
     job.earlyTower&&job.event==='level'&&job.goal<160?'10-'+(p.step%10+1)+' 재도전':
     job.towerFloor?job.towerFloor+'층 준비':
     job.fundTraining?'수련비 마련':
     job.retryGate?job.retryGate+' 재도전':
-    job.event==='seal'?'강호패 '+job.count+'/'+job.goal:job.coach?'돌파 준비':'지령 '+job.n;
+    job.coach?'돌파 준비':'지령 '+job.n;
   if(job.n!==shownJob||job.count!==shownCount||$('taskName').textContent!==job.name||
       $('taskCount').textContent!==status||$('orderNumber').textContent!==heading){
     shownJob=job.n;shownCount=job.count;
@@ -916,30 +926,32 @@ function hud(){
     write($('taskName'),job.name);
     write($('taskCount'),status);
     $('taskPay').hidden=!ready;
-    $('taskFill').parentElement.hidden=!!job.unlock||job.event==='stage';
+    $('taskFill').parentElement.hidden=(!!job.assist&&!job.fieldStudy)||!!job.unlock||job.event==='stage';
     $('taskFill').style.width=Math.min(100,job.count/job.goal*100)+'%';
-    $('taskGold').hidden=!job.gold;
-    write($('taskGold').lastElementChild,(job.gold||0).toLocaleString('ko-KR'));
+    const gold=job.assist&&job.event==='gold'?job.amount:job.gold;
+    $('taskGold').hidden=!gold;
+    write($('taskGold').lastElementChild,(gold||0).toLocaleString('ko-KR'));
     $('taskXP').hidden=!job.xp;
     write($('taskXP').lastElementChild,(job.xp||0).toLocaleString('ko-KR'));
-    $('taskStones').parentElement.hidden=!!job.dailyReminder;
-    $('taskSeal').hidden=!job.dailyReminder;
+    $('taskStones').parentElement.hidden=!job.stones;
+    $('taskSeal').hidden=job.event!=='seal';
+    if(job.event==='seal')write($('taskSeal'),job.dailyReminder?'수련 완료 시 +'+job.amount+'개':'강호패 +'+job.amount+'개');
     write($('taskStones'),job.stones.toLocaleString('ko-KR'));
     $('guide').classList.toggle('pay',ready);
     $('guide').setAttribute('aria-label',heading+' · '+job.name+' '+status+
-      (job.gold?' 금화 '+job.gold:'')+(job.xp?' 경험치 '+job.xp:'')+(job.dailyReminder?' 오늘 강호패 1개':' 소환석 '+job.stones)+(ready?' 보상 받기':''));
+      (gold?' 금화 '+gold:'')+(job.xp?' 경험치 '+job.xp:'')+(job.event==='seal'?' 강호패 '+job.amount+'개':job.stones?' 소환석 '+job.stones:'')+(ready?' 보상 받기':''));
   }
   const lane=g.lane,stageNum=(map+1)+'-'+stage;
   const danger=!!boss&&(boss.hp>0||!!lane?.finishing);
   roadHud(g);
   const entry=campaignGate(p);
   const wallet=$('sealWallet');
-  setHidden(wallet,p.round!==1||p.step<9||p.won||$('challenge').hidden);
+  setHidden(wallet,!entry.need||$('challenge').hidden);
   if(!wallet.hidden){
-    write(wallet.firstElementChild,entry.seals+'/7');
+    write(wallet.firstElementChild,entry.seals+'개');
     wallet.classList.toggle('shortfall',entry.seals<entry.need);
   }
-  write($('targetStage'),entry.locked?(entry.tower<entry.goal?'연무탑 '+entry.goal+'층 필요':'강호패 '+entry.need+'개 필요'):stageNum+'  ·  '+timeLimit+'초');
+  write($('targetStage'),entry.tower<entry.goal?'연무탑 '+entry.goal+'층 필요':entry.locked?'강호패 '+(entry.need-entry.seals)+'개 부족':entry.need?stageNum+' · 강호패 '+entry.need+'개':stageNum+' · '+timeLimit+'초');
   $('chapter').classList.toggle('danger',danger);
   $('chapter').classList.toggle('hasFury',!!(danger&&boss.chief&&(!g.trial||g.relay)&&!boss.fury));
   $('chapter').classList.toggle('inFury',!!(danger&&boss.fury));
@@ -950,7 +962,7 @@ function hud(){
     const tag=lane?(danger?(boss.fury?'폭주':boss.invaded?'마기 잠식':'두목전'):(lane.group+1)+'/'+lane.groups.length+' 무리'):stage===5?'중간 보스':stage===10?'두목':p.round===1&&hasGuard(p.step)?'정예':'';
     const exam=['career','rival'].includes(g.trial?.kind)?g.trial:null;
     const arena=g.arena,vault=arena?.vault;
-    const task=arena?.archive?(arena.open?'수호령 처치':arena.wrong>g.time?'순서가 틀렸어요':(arena.step+1)+'번 비급을 누르세요'):arena?.mine?'광맥 수호령':arena?.chase?arena.target.raider.name:'';
+    const task=arena?.citadel?(arena.broken>g.time?'진법 붕괴!':'철패진 수호대'):arena?.archive?(arena.open?'수호령 처치':arena.wrong>g.time?'순서가 틀렸어요':(arena.step+1)+'번 비급을 누르세요'):arena?.mine?'광맥 수호령':arena?.chase?arena.target.raider.name:'';
     const score=arena?.mine?'격파':arena?.chase?'포박':'반격';
     // Teach the two manual moves during the approach. Neither one can
     // replace the player's order or delay the next gate.
@@ -958,7 +970,7 @@ function hud(){
     const optional=nearBoss&&(stage===5&&!p.activities.experienced?.finish?'무력화 때 마무리':
       stage===10&&!p.activities.experienced?.counter?'두목 필살기 파훼':'');
     write($('stage'),g.relay?'연전 '+g.trial.level+'/'+relayCount+'  ·  완벽 '+perfects(g.trial.run.marks):g.bounty?'잔당 추적 · 파훼 '+g.bounty.breaks+'회':g.travel?'강호행 · '+journeyLeg(g.trial.step)+(g.elite?'':' · '+(lane.group+1)+'무리'):exam?'대련 · '+exam.target:
-      arena?g.trial.name+' '+g.trial.level+'층 · '+(vault||arena.archive?'공세 '+arena.wave+'/'+lane.groups.length:score+' '+arena.counters+'회'):
+      arena?g.trial.name+' '+g.trial.level+'층 · '+(vault||arena.archive||arena.citadel?'공세 '+arena.wave+'/'+lane.groups.length:score+' '+arena.counters+'회'):
       optional?stageNum+' · 선택 · '+optional:
       p.round+'회차  ·  '+stageNum+(tag?'  ·  '+tag:'')+(!lane&&p.routes.hunt!=null?' · 편성 '+(g.loadout.preset+1):''));
     write($('location'),boss?.fury?furies[boss.chief.map][0]:arena?(vault?'금고 방어':task||g.name):g.trial?g.trial.name:danger?g.name:act.name);
@@ -1552,7 +1564,9 @@ function next(){
   }
   const {map,act,stage}=battle.info;
   const cut=battle.lane.defeat;
+  const price=campaignGate(p).need;
   const loot=reward(p,cut?.drop),time=(battle.lane.span-remaining(battle)).toFixed(1);
+  const spent=price?' · 강호패 −'+price+'개':'';
   const clearedNow=map*10+stage;
   const ally=p.round===1?friends.findIndex(([, ,gate])=>gate===clearedNow):-1;
   const firstFinish=battle.lane.usedFinish&&!p.activities.experienced?.finish;
@@ -1564,12 +1578,14 @@ function next(){
     p.showHints&&firstCounter&&'첫 파훼 성공 · 무력화 게이지가 올랐어요',
     p.showHints&&firstFinish&&'첫 마무리 성공 · 두목 체력 최대 '+Math.round(finishRatio*100)+'% 피해',
     unlockMessage(p.round,clearedNow,p),
+    p.round===1&&clearedNow===20&&'강호패 +10개 · 3장부터 승리할 때 2개씩 써요. 매일 접속하거나 강호 → 철패진에서 모으세요.',
     p.round===1&&ranks[p.rank+1]===clearedNow&&'캐릭터 → 돌파 · '+titles[p.rank+1]+' 개방',
     p.round===1&&exam?.[1]===clearedNow&&'캐릭터 → 전직 · '+(rank===1?'첫 전직':rank+'단 승급')+
       (p.level>=exam[0]?' 시험 개방':' 시험은 Lv.'+exam[0]+'부터')
   ].filter(Boolean).join('<br>');
   battle.state='settled';
   if(p.step===99)p.won=true;else p.step++;
+  resetPeriods(p);
   queueUnlock(p,clearedNow);
   save(p);
   debuts.acquired(loot);
@@ -1589,7 +1605,7 @@ function next(){
       stage===5?'검은 불씨 하나가 보랏빛 각성석으로 굳었다. Lv.5에 각성한 무공을 각성석 3개로 진각성할 수 있어요.':
         act.boss+'의 '+invasions[map][0]+'이 무너지고 '+act.name+'을 뒤덮었던 마기가 걷혔다.';
     scene((map+1)+'-'+stage+' · '+battle.name+(cut?.perfect?' 완벽 격파':' 격파'),p.round>=2?'연우':who,p.round>=2?clearedText:stage===5?act.clue:act.end,
-      p.won?'마지막 이야기':'계속하기',proceed,time+'초 · 획득 보상'+(unlocks?'<br>'+unlocks:''),loot,p.continuous&&!p.won);
+      p.won?'마지막 이야기':'계속하기',proceed,time+'초'+spent+' · 획득 보상'+(unlocks?'<br>'+unlocks:''),loot,p.continuous&&!p.won);
   }else if(p.continuous){
     proceed();
   }
@@ -1599,7 +1615,7 @@ function next(){
         <canvas aria-hidden="true"></canvas>
         <div class="gateStats"><span>${act.name}</span>
           <div class="finishTime">${time}<small>초</small></div>
-          <b>${battle.kills}명 처치</b></div>
+          <b>${battle.kills}명 처치${spent}</b></div>
       </div><div class="lootTitle">획득 보상</div>`+rewardCards(loot)+(unlocks?hint(unlocks):'')+
       (order&&p.showHints?'<div class="foot otherGate">'+action('challenge','다음 관 도전 ›')+'</div>':
         foot(action('field','기본 전장')+action('challenge','다음 관 도전',order?'':'green'))),false);
@@ -1629,6 +1645,7 @@ function lost(){
   if(battle.bounty)return bountyResult(false);
   if(battle.travel)return journeyResult(false);
   const {trial,boss,reason}=battle;
+  if(trial?.kind==='citadel')p.activities.failedFormation=trial.level;
   // The defeat sheet offers optional routes. A loss never changes the order.
   save(p);
   if(trial?.kind==='rival'){
@@ -1912,7 +1929,7 @@ function command(key){
       events.command(key);break;
     case 'sealTrain':menus.home('character');break;
     case 'sealHunt':close();break;
-    case 'sealClaim':case 'entry':case 'jobs':case 'supply':case 'claim':case 'claimAll':case 'trial':case 'sweep':
+    case 'citadel':case 'sealClaim':case 'entry':case 'jobs':case 'supply':case 'claim':case 'claimAll':case 'trial':case 'sweep':
     case 'archive':case 'archiveFight':case 'archiveSweep':
     case 'offer':case 'extraKey':case 'watch':case 'adMute':case 'skip':case 'climb':case 'trialInfo':events.command(key);break;
     case 'map':openMap();break;
@@ -2068,7 +2085,7 @@ function tourCommand(op,key){
 }
 function followGuide(route){
   const job=mainJob(p),mission=!route;
-  if(route==='questXP'||(mission&&job.event==='level'&&p.xp<levelXP(p))){
+  if(route==='questXP'||(mission&&(job.event==='level'||job.fieldStudy)&&p.xp<levelXP(p))){
     if(mission&&levelSource(p,false)==='hunt')return openChest(true);
     const tab=readyXPQuest(p);
     if(tab)return events.jobs(tab);
@@ -2082,8 +2099,8 @@ function followGuide(route){
   }
   route??=job.route;
   if(route==='entry')return events.command('entry');
-  if(route==='sealDungeon')return events.dungeons('',job.kind);
-  if(route==='sealHunt')return say((p.auto?'자동 사냥 중':'왼쪽 아래 자동을 켜 보세요')+' · '+job.left+'명 더 처치하면 일일 임무 완료',2);
+  if(route==='citadel')return events.dungeons('','citadel');
+  if(route==='away')return presents.away();
   if(route==='dungeons')return events.dungeons('',job.event);
   if(route?.startsWith('dungeons:'))return events.command(route);
   if(route==='daily')return events.jobs('daily');
@@ -2296,6 +2313,7 @@ function loop(now){
     }
     menus.tickSummon(dt,!modal&&!battle.lane&&!onboarding.busy&&!debuts.treasure);
     if(modal==='trialClear')events.tickClear(dt);
+    if(modal==='entry'||modal==='supply')events.tickPass(dt);
     if(modal==='gifts')presents.tick();
     if(modal==='hunt'&&now-hudAt>200){updateChest();hudAt=now}
     tidyField(now);

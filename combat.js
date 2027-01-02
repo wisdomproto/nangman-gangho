@@ -390,6 +390,7 @@ export class Battle{
     }
     if(this.bounty&&e.boss)power*=vulnerability(this,dot);
     if(this.arena?.vault&&this.arena.surge>this.time)power*=this.arena.boost;
+    if(this.arena?.citadel)power*=this.arena.broken>this.time?1.55:.55;
     if(e.boss&&this.arena?.broken>this.time){
       // On the training floors a parry opens the bonus window for the
       // follow-up arts. Don't amplify the opening strike itself as well.
@@ -834,7 +835,7 @@ export class Battle{
     const h=this.hero,d=dist(e,h),kind=enemies[e.kind],t=this.time;
     if(e.frozen>t||displace(this,e))return;
     if(e.guest&&moveGuest(this,e,dt))return;
-    if(this.arena&&!this.arena.archive){arenaFoe(this,e,dt);return}
+    if(this.arena&&!this.arena.archive&&!this.arena.citadel){arenaFoe(this,e,dt);return}
     if(e.home&&patrol(this,e,dt,d))return;
     if(e.chief&&d<412&&this.lane.sighted==null){
       this.lane.sighted=t;

@@ -6,6 +6,7 @@ import {recoilPose} from './reactions.js';
 import {lamps} from './lighting.js';
 import {fresh,draw,stats,levelXP,levelUp,gain,spare,combine,reward,restore,save,resetProgress,train,learn,cleared,equip,enhance,deck,put,requirements,roll,forgeOdds,optionFee,saveKey,selectOptions,gear as catalog,gearGrade,gearOrder,gearLine,gearPercent,sets,best,canFuse,studyOrder,advanceForge,forgeDisplay,forgeState,forgeValue} from './progress.js';
 import {remaining,damageZone} from './challenge.js';
+import {resetPeriods} from './economy.js';
 import {grow,trials} from './tools/route.mjs';
 import {growthState,investGrowth,advanceGrowth,refundGrowth,fusionPlan,growthBonus} from './progress.js';
 import {optionLevel,optionGrade,optionTables,fee,trainingMax,setName,setSkill} from './progress.js';
@@ -130,6 +131,10 @@ console.log('Growth caps, manual promotions, old allocations, reset and fusion p
 {
   const player=fresh(),settings={sound:false,music:true,effects:false,damageNumbers:false,screenShake:false,keepAwake:false};
   Object.assign(player,settings,{level:117,step:60,skin:2,ride:0,kills:1251,coins:71,stones:20,legacy:true});
+  // Establish the chapter 7 daily grant before checking that a failed reset
+  // preserves the save and a reload does not pay the same passes twice.
+  resetPeriods(player);
+  assert.equal(player.activities.seals,20);
   player.owned[3]=4;player.bag[0][6]=5;player.activities.keys.gold=1;
   const before=structuredClone(player);
   memory.set('other-game','keep');save(player);
@@ -493,6 +498,8 @@ console.log('Sword retargeting, manual cast, four enemy impacts and evasion OK')
   assert.ok(!learn(x,4));x.level=8;assert.ok(!learn(x,4));x.bag[1][3]=1;
   x.level=175;x.step=93;assert.ok(!learn(x,4));x.step=94;assert.ok(!learn(x,4));x.owned[47]=1;
   x.level=174;assert.ok(!learn(x,4));x.level=175;
+  resetPeriods(x);
+  assert.equal(x.activities.seals,25);
   const {item}=requirements(x,4);
   x.bag[1][item]=1;
   assert.ok(!learn(x,4,'materials'));x.pages[4]=1;
@@ -760,6 +767,7 @@ console.log('New loadout, six blink contacts, manual override, live tracking, re
 {
   const p=fresh(),now=1714070000000;
   p.step=40; // Enough hunting capacity for the whole twelve-hour timer test.
+  resetPeriods(p);
   assert.equal(collectHunt(p,now),null);
   for(let i=0;i<30;i++){
     const before=p.xp,drop=gain(p,false,true,now);

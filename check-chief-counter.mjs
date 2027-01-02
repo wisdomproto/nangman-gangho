@@ -50,6 +50,7 @@ test('the ten chapter counters cancel only the signature, then award poise exact
     const g=gate(i,round),l=g.lane,q=l.parry,b=g.boss;
     assert.equal(q.move,move);assert.equal(threat(g),undefined);
     const before=[b.hp,g.hero.hp,g.time,remaining(g),g.cds[dashId]];
+    const nextStrike=b.next;
     const other={boss:b,duel:{},impact:g.time+9};
     l.hazards.push(other);
     g.request(dashId);assert.ok(!g.hero.dash);
@@ -63,7 +64,7 @@ test('the ten chapter counters cancel only the signature, then award poise exact
     assert.deepEqual([b.hp,g.hero.hp,g.time,remaining(g),g.cds[dashId]],before);
     assert.equal(l.poise.value,bonus);
     assert.ok(!canFinish(g));
-    assert.ok(b.next>g.time);
+    assert.equal(b.next,round===2?Math.max(nextStrike,g.time+1.2):g.time+1.2);
     advance(g,3);
     assert.ok(!l.parry);
   }

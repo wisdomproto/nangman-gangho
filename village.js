@@ -30,7 +30,8 @@ export function dungeonNotice(p,kind){
 const dungeonKeys=[...Object.keys(trials),'archive'];
 // The navigation badge is the union of the notices visible inside Gangho.
 function villageNotices(p){
-  const notices={};
+  const gate=campaignGate(p);
+  const notices={citadel:gate.seals<gate.need};
   for(const key of dungeonKeys)if(showDungeon(p,key))notices[key]=dungeonNotice(p,key);
   if(rivalsOpen(p)&&p.rivalWins===0)notices.rivals='첫 비무';
   if(nextFortune(p))notices.fortunes='기연 도착';
@@ -57,7 +58,6 @@ function preview(next){
 }
 
 export function village(p,detail){
-  const gate=p.round===1&&p.step>=9&&!p.won?campaignGate(p):null;
   const notices=villageNotices(p);
   const job=mainJob(p),focus=job.count<job.goal?(job.kind??job.event):'';
   const places=dungeonKeys.filter(key=>showDungeon(p,key)).map(key=>
@@ -72,8 +72,9 @@ export function village(p,detail){
     <div class="villageMap" ${detail?'inert':''}>
       <div class="townBar${relay?' lateTown':''}"><button data-do="world">전장 지도</button>
         ${endless?`<button class="toEndless${notices.endless?' notify':''}" data-do="endless">무한 연무대</button>`:''}
-        ${bountyOpen(p)?`<button class="toHunt${notices.hunt?' notify':''}" data-do="bounty:next">잔당 추적전</button>`:gate?`<button data-do="entry">강호패 ${gate.seals}/7</button>`:''}
+        ${bountyOpen(p)?`<button class="toHunt${notices.hunt?' notify':''}" data-do="bounty:next">잔당 추적전</button>`:''}
         ${relay?'<button class="toRelay" data-do="relay:home">십대고수 연전</button>':''}</div>
+      ${campaignGate(p).need?`<button data-do="dungeons:citadel" class="formationPass${notices.citadel?' notify':''}">철패진 <small>강호패</small></button>`:''}
       <div class="places">${places}${preview(nextDungeon(p))}</div>
       ${tours.length?'<button class="tourIndex" data-do="tour:list">체험 지령'+(available?' · '+available:'')+' ›</button>':''}
       <canvas class="wayfarer" width="200" height="200" aria-hidden="true"></canvas>

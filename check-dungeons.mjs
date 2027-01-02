@@ -118,22 +118,25 @@ test('Only a victory can start a streak and returning to the list cancels its co
   assert.deepEqual(p.activities.keys,{gold:2,xp:2,chase:2,mine:2,archive:2});
 });
 
-test('a blocked chapter links to both requirements and shows the optional ad after training',()=>{
+test('a blocked chapter links to the tower, repeatable formation and optional ad independently of training',()=>{
   const {p,ui,screen}=board();
   p.step=40;
   ui.command('entry');
   assert.match(screen.html,/연무탑 6층/);
   assert.match(screen.html,/data-do="sealTrain"/);
   assert.match(screen.html,/data-do="dungeons:xp"/);
-  assert.doesNotMatch(screen.html,/offer:seal/);
+  assert.match(screen.html,/data-do="offer:seal"[\s\S]*광고로 \+15개/);
+  assert.match(screen.html,/data-do="dungeons:citadel"/);
+  assert.match(screen.html,/4시간/);
   p.activities.daily.claimed={kill:1,draw:1};
+  p.activities.citadel=1;
   complete(p,'xp',1);
   ui.command('entry');
-  assert.match(screen.html,/강호패 1 \/ 2/);
+  assert.match(screen.html,/보유 30개/);
   assert.match(screen.html,/data-do="offer:seal"/);
   ui.command('entry:wallet');
-  assert.match(screen.html,/강호패 1 \/ 7/);
-  assert.match(screen.html,/이번 관문 · 강호패 2개 · 연무탑 6층/);
+  assert.match(screen.html,/보유 30개/);
+  assert.match(screen.html,/5-1 · 강호패 3개/);
   assert.match(screen.html,/data-do="offer:seal"/);
   assert.doesNotMatch(screen.html,/data-do="challenge"/);
   ui.command('offer:seal');
@@ -151,7 +154,8 @@ test('The 4-10 prompt opens the next playable tower floor without spending a key
   assert.match(screen.html,/연무탑 4층을 먼저 돌파하세요/);
   assert.match(screen.html,/2층까지 돌파/);
   assert.match(screen.html,/연무탑 가기.*다음 3층/);
-  assert.doesNotMatch(screen.html,/offer:seal|jobs:daily|임무 수령/);
+  assert.ok(screen.html.indexOf('dungeons:xp')<screen.html.indexOf('offer:seal'));
+  assert.match(screen.html,/오늘 접속 · 강호패 \+10개/);
   ui.command('dungeons:xp');
   assert.match(screen.html,/연무탑 · 3층/);
   assert.equal(runs.length,0);
@@ -167,15 +171,17 @@ test('The 4-10 prompt opens the next playable tower floor without spending a key
 test('Gate prompt prioritizes missing seals only once the tower goal is met',()=>{
   const {p,ui,screen}=board();
   p.step=90;
-  p.activities.seals=6;
+  ui.command('entry');
+  p.activities.citadel=1;
+  p.activities.seals=4;
   p.activities.best.xp=18;
   p.activities.daily.counts.dungeon=1;
   ui.command('entry');
   assert.equal(screen.title,'10-1 도전 조건');
-  assert.match(screen.html,/강호패 1개가 더 필요/);
-  assert.match(screen.html,/강호패 6 \/ 7/);
+  assert.match(screen.html,/1개 부족/);
+  assert.match(screen.html,/보유 4개/);
   assert.match(screen.html,/일일 임무 보상/);
-  assert.doesNotMatch(screen.html,/연무탑 가기|던전 가기|offer:seal/);
+  assert.doesNotMatch(screen.html,/연무탑 가기|던전 가기/);
   p.activities.daily={...p.activities.daily,counts:{},claimed:{kill:1,train:1}};
   ui.command('entry');
   assert.match(screen.html,/던전 가기/);
@@ -190,7 +196,7 @@ test('Daily rewards are claimed in the gate without consuming a third job or wee
   const before=[globalThis.document,globalThis.matchMedia];
   globalThis.document=doc;globalThis.matchMedia=()=>({matches:true});
   t.after(()=>{[globalThis.document,globalThis.matchMedia]=before});
-  p.step=39;p.activities.best.xp=4;
+  p.step=40;p.activities.best.xp=6;p.activities.citadel=1;ui.command('entry');p.activities.seals=0;
   Object.assign(p.activities.daily.counts,{dungeon:1,kill:102,train:1,draw:3});
   p.activities.weekly.counts.stage=10;
   ui.command('entry');
@@ -201,12 +207,12 @@ test('Daily rewards are claimed in the gate without consuming a third job or wee
   assert.match(screen.html,/일일 임무 보상 1개/);
   assert.doesNotMatch(screen.html,/적 처치 보상 받기/);
   ui.command('sealClaim:1');
-  assert.match(screen.html,/4-10 도전하기/);
+  assert.match(screen.html,/5-1 도전하기/);
   assert.doesNotMatch(screen.html,/sealClaim:|jobs:daily/);
-  assert.match(layer.innerHTML,/강호패 \+1/);
+  assert.match(layer.innerHTML,/강호패 \+15/);
   const w=structuredClone(p);
   ui.command('sealClaim:2');
-  assert.deepEqual(p,w);assert.equal(p.activities.seals,1);
+  assert.deepEqual(p,w);assert.equal(p.activities.seals,15);
   assert.equal(p.activities.daily.claimed.draw,undefined);
   assert.equal(p.activities.weekly.claimed.stage,undefined);
 });

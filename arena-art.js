@@ -14,8 +14,8 @@ export function arenaView(g,w,h,shake){
 export function court(c,g,x,y,vw,vh){
   const a=g.arena,dx=a.x-x,dy=a.y-y;
   if(a.archive)return archiveCourt(c,dx,dy,vw,vh);
-  const pic=a.chase||a.mine?atlas.expeditions:atlas.arenas,half=pic.width/2;
-  const left=a.vault||a.chase;
+  const pic=a.chase||a.mine||a.citadel?atlas.expeditions:atlas.arenas,half=pic.width/2;
+  const left=a.vault||a.chase||a.citadel;
   const w=vw*(vw>vh?1.08:1)+20,h=g.showcase?vh*2.43:Math.max(2*dy,2*(vh-dy),Math.min(w*2,1000))+12;
   c.drawImage(pic,(left?0:half)+3,1,half-6,pic.height-2,g.showcase?(vw-w)*.5:dx-w/2,dy-h/2,w,h);
   const shade=c.createLinearGradient(0,0,0,vh);
@@ -138,7 +138,7 @@ export function arenaFlare(c,g,decal,line,lettering){
   if(a.archive)return;
   c.save();
   if(a.verdict?.grade==='perfect'&&!g.reducedMotion){
-    const hit=a.verdict,age=t-hit.at,focus=v||g.boss;
+    const hit=a.verdict,age=t-hit.at,focus=a.citadel?a.impact:v||g.boss;
     if(age<.62&&focus){
       c.save();c.translate(focus.x,focus.y-38);
       const width=hit.center?335:247;
@@ -154,7 +154,19 @@ export function arenaFlare(c,g,decal,line,lettering){
       c.restore();
     }
   }
-  if(a.chase)ropeFx(c,g);
+  if(a.citadel){
+    const elapsed=t-a.ring;
+    if(a.leader?.hp>0&&!(a.broken>t))
+      guardWave(c,a.leader.x,a.leader.y-35,120,t,1,g.reducedMotion);
+    if(elapsed>=0&&elapsed<.65){
+      const u=elapsed/.65;
+      c.translate(a.impact.x,a.impact.y-16);c.scale(1,.73);
+      for(let i=0;i<3;i++){
+        c.rotate(tau/3);
+        frames(c,'edge-flow',0,Math.min(5,u*6),-145*(1-u)**3,0,280,120,Math.min(1,(1-u)*3));
+      }
+    }
+  }else if(a.chase)ropeFx(c,g);
   else if(a.mine){
     mineFx(c,g);
     for(const e of g.mobs)if(e.hp>0&&e.hp<e.max)line(c,e.x,e.y-e.size-4,62,5,e.hp/e.max,'#6eeeff');

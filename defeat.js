@@ -15,10 +15,11 @@ export function lossReport(g){
   const {map,stage,act}=info,kind=trial?.manual!=null?'archive':trial?.kind??'gate';
   const heading=trial?trial.name+' · '+trial.level+'층':(map+1)+'-'+stage+' · '+act.name;
   const elapsed=(lane.span-remaining(g)).toFixed(1);
-  const title=!trial&&g.elite?(stage===5?'중간 보스전 실패':'보스전 실패'):titles[kind];
+  const title=kind==='citadel'?'철패진 돌파 실패':!trial&&g.elite?(stage===5?'중간 보스전 실패':'보스전 실패'):titles[kind];
   const label=kind==='mine'?'광맥 채굴':kind==='gold'||kind==='chase'?'도적 처치':'적 처치';
   let record;
   switch(kind){
+    case 'citadel':record=arena.wave+'진 · 파진 '+arena.counters+'회';break;
     case 'gold':record='금고 내구도 '+percent(arena.vault)+'%';break;
     case 'archive':record='봉인 해제 '+arena.counters+' / '+trial.groups.length+'회';break;
     case 'xp':record='받아치기 '+arena.counters+'회 · 완벽 '+(arena.perfect||0)+'회';break;
@@ -45,7 +46,9 @@ export function lossReport(g){
   const tip=kind==='xp'&&trial.level>=18
     ?'‘곧!’에 준비하고 ‘지금!’에 한 번 눌러요. 금빛 반격은 2.25초간 피해 +135%! 놓치면 고수가 체력 5%를 회복해요.'
     :trial?.help;
-  return {heading,kind,map,title,reason,elapsed,meter,record,boss:!!boss,tip};
+  return {heading,kind,map,title,reason,elapsed,meter,record,boss:!!boss,tip,
+    ...(kind==='citadel'?{formation:trial.level}:{}),
+    ...(kind==='gate'&&g.p?.round===1&&g.p.step<20?{intro:true}:{})};
 }
 
 // Compare one paid step on the actual loadout. A weapon change can leave the
@@ -158,7 +161,7 @@ export function lossChoices(p,report,selected=p.preset){
 
 export function defeatBody(report,skin,choices){
   const {kind,title,reason,elapsed,record,meter,boss,tip}=report;
-  const gate=kind==='gate',back=gate?'field':'dungeons:'+kind,retry=gate?'challenge':'trial:'+kind;
+  const gate=kind==='gate',back=gate?'field':'dungeons:'+kind,retry=gate?'challenge':report.formation?'citadel:'+report.formation:'trial:'+kind;
   const petals=Array.from({length:12},(_,i)=>'<i style="--i:'+i+';left:'+((i*37+4)%98)+'%;top:'+((i*53+2)%87)+'%"></i>').join('');
   const links=choices.map(([route,label,icon],i)=>{
     const img=typeof icon==='number'?'glyph g'+icon:'navIcon lossIcon-'+(icon??(i?'gear':'character'));
@@ -173,13 +176,13 @@ export function defeatBody(report,skin,choices){
   <div class="lossReport">
     <div><span>${meter.label}</span><b>${meter.value}</b></div>
     <div class="lossBar${boss?' hp':''}"><i style="width:${meter.fill}%"></i></div>
-    <div class="lossRecord">${record}${gate?'':'<span>열쇠 소모 없음</span>'}</div>
+    <div class="lossRecord">${record}<span>${report.intro?'바로 재도전 가능':gate||kind==='citadel'?'강호패 소모 없음':'열쇠 소모 없음'}</span></div>
   </div>
   ${report.tower?`<div class="lossHelp towerAdvice"><strong>${tip}</strong>${report.advice}</div>`:
     tip?`<p class="lossHelp">${tip}</p>`:''}
   ${links?`<div class="lossChoices" aria-label="다음 도전 준비">${links}</div>`:''}
   <div class="foot lossActions">
     <button class="go secondary" data-do="${back}">${gate?'기본 전장':'던전으로'}</button>
-    <button class="go green" data-do="${retry}">${report.tower?report.tower+'층 재도전':gate?'다시 도전':'도전'}</button>
+    <button class="go green" data-do="${retry}">${report.formation?report.formation+'층 재도전':report.tower?report.tower+'층 재도전':gate?'다시 도전':'도전'}</button>
   </div>`;
 }

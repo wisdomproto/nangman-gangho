@@ -1,7 +1,8 @@
 // Stress the guide state machine independently of combat difficulty and item drop rates.
 import assert from 'node:assert/strict';
 import {fresh,levelUp,learn,enhance,train,draw,save,restore,reward,trainingMax,forgeMax,spare,advanceGrowth,investGrowth,advanceForge,best,put,openSlots} from './progress.js';
-import {mainJob,claim,record,complete,resetPeriods,listJobs} from './economy.js';
+import {citadel} from './gate-passes.js';
+import {finishCitadel,mainJob,claim,record,complete,resetPeriods,listJobs} from './economy.js';
 import {stats as combatStats,trainingLimits} from './battle-stats.js';
 
 const memory=new Map();
@@ -33,6 +34,15 @@ const events=new Set(),slots=new Set(),stats=new Set();
 let p=x,lastStage=36;
 for(let n=37;n<=10000;n++){
   advanceForge(p);
+  while(mainJob(p).event==='seal'){
+    const help=mainJob(p);
+    assert.equal(help.n,n);
+    if(help.route==='daily')assert.ok(claim(p,'daily',help.daily));
+    else {
+      assert.equal(help.route,'citadel');
+      assert.ok(finishCitadel(p,citadel(p)));
+    }
+  }
   const job=mainJob(p),{event,goal,count,slot}=job;
   assert.equal(job.n,n);assert.ok(goal>count,job.name);
   assert.deepEqual(listJobs(p,'main'),[job]);

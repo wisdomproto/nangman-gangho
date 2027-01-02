@@ -787,7 +787,8 @@ export class Battle{
     const d=dist(h,old);
     h.moving=d>.02;h.stride+=d/72;
     if(this.time>this.until)this.pending=-1;
-    if(h.dash||this.cooldown>this.time||(!closest&&!roaming))return;
+    // Don't spend another art during the short wait for an armed counter.
+    if(h.dash||this.lane?.dodge||this.cooldown>this.time||(!closest&&!roaming))return;
     if(replayArt(this))return;
     // Let a wide rank get into the portrait frame before the first ranged
     // auto-cast. Never delay manual input, a boss or a chase after a straggler.

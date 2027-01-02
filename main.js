@@ -29,7 +29,7 @@ import {parryControls} from './counter-hud.js';
 import {patterns,bonus} from './chief-counter.js';
 import {skipDefeat} from './boss-defeat.js';
 import {canFinish,perfectOpening,relaySlow,relayWindow,breakSeconds,perfectBonus,finishRatio,finishers} from './guard-break.js';
-import {threat,onBeat,windowSeconds,counters,opening,exposure,counterRatio} from './riposte.js';
+import {dodgeSignal,onBeat,windowSeconds,counters,opening,exposure,counterRatio} from './riposte.js';
 import {opportunity,reversals} from './reversal.js';
 import {skins,steeds,books,techniques,dashId,acts,artGrade} from './codex.js';
 import {friends,ranks,save,saveData,restore,resetProgress,stageOf,levelXP,deck,requirements,nextLesson,rankedArts,reward,menuAlerts,fee} from './progress.js';
@@ -683,7 +683,7 @@ function dodgeHud(g){
   }
   const boss=g.boss,now=g.time;
   const open=(!g.trial||g.relay)&&g.state==='fight'&&boss?.hp>0&&boss.openUntil>now&&!(boss.seal>now);
-  const zone=threat(g),armed=g.lane?.dodge;
+  const zone=dodgeSignal(g),armed=g.lane?.dodge;
   if(!zone&&!open&&!armed){
     if(!dodgeCue.hidden){
       dodgeCue.hidden=true;delete dashButton.dataset.timing;
@@ -700,7 +700,7 @@ function dodgeHud(g){
     dashButton.dataset.timing=cue;
     dodgeCue.hidden=false;
     write(dodgeTitle,open?(rule?'환경 반격 · '+rule.name:'완벽 회피 · '+counters[g.p.path||0].name):
-      armed?rule?.hint||'경공!':cue==='now'?'지금 경공!':rule?'금빛에 경공 · '+rule.hint:'금빛에 경공 누르기');
+      armed?rule?.hint||'회피!':cue==='now'?'지금 경공!':rule?'금빛에 경공 · '+rule.hint:'금빛에 경공 누르기');
   }
   const delay=zone?zone.impact-now:0;
   const span=zone?Math.max(windowSeconds,zone.impact-zone.at):1;
@@ -711,6 +711,7 @@ function dodgeHud(g){
   }else if(zone){
     dodgeCue.style.setProperty('--gold',100*(1-windowSeconds/span)+'%');
     dodgeCue.style.setProperty('--position',100*clamp(1-delay/span,0,1)+'%');
+    if(cue==='now')dashButton.style.setProperty('--gold-left',360*clamp(delay/windowSeconds,0,1)+'deg');
   }
 }
 function roadHud(g){

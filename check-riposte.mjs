@@ -2,9 +2,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Battle} from './combat.js';
 import {fresh} from './progress.js';
-import {dashId} from './codex.js';
+import {activeDeck,dashId} from './codex.js';
 import {laneClear} from './challenge.js';
-import {threat,onBeat,counterSpeed,windowSeconds,opening} from './riposte.js';
+import {damageZone,dodgeSignal,threat,onBeat,counterSpeed,windowSeconds,opening} from './riposte.js';
 import {sourceName} from './damage-source.js';
 
 const tick=g=>g.tick(1/120);
@@ -38,20 +38,24 @@ test('auto battle still takes the normal hit, and an early dodge only gives ordi
   advance(auto,.5);
   assert.ok(auto.hero.hp<100000);
   assert.equal(auto.boss.hp,100000);
-  const g=warning(0,9,.2);
+  const g=warning(0,9,windowSeconds+.06);
   assert.ok(!onBeat(g,threat(g)));
+  g.input.x=-1;
   g.request(dashId);
   assert.ok(!g.lane.dodge);
+  assert.ok(g.hero.guard>g.time);
   advance(g,.55);
   assert.equal(g.hero.hp,100000);
   assert.equal(g.boss.hp,100000);
   assert.ok(!g.boss.openUntil);
 });
 
-test('the last 150ms count, only in the incoming area with a ready dash',()=>{
+test('the gold window lasts 450ms, only before impact with a ready dash',()=>{
   const g=warning(),z=threat(g);
+  assert.equal(windowSeconds,.45);
   assert.ok(onBeat(g,{impact:g.time+windowSeconds}));
   assert.ok(!onBeat(g,{impact:g.time+windowSeconds+.0001}));
+  assert.ok(!onBeat(g,{impact:g.time}));
   const x=g.hero.x;
   g.hero.x-=550;
   assert.equal(threat(g),undefined);
@@ -69,6 +73,81 @@ test('the last 150ms count, only in the incoming area with a ready dash',()=>{
   advance(g,.6);
   assert.ok(!g.lane.dodge&&!g.lane.riposte&&!g.boss.openUntil);
   assert.equal(g.boss.hp,100000);
+});
+
+test('30 fps: a tap nine frames after the signal counters each keeper and chapter chief',()=>{
+  for(const round of [1,2])for(let step=4;step<100;step+=5){
+    const g=warning(step%4,step,.6,round);
+    const frame=()=>{for(let i=0;i<4;i++)tick(g)};
+    for(let i=0;i<30&&!g.lane.goldZone;i++)frame();
+    const z=dodgeSignal(g);
+    assert.ok(z&&onBeat(g,z),'missing signal at '+step);
+    for(let i=0;i<9;i++)frame();
+    assert.equal(dodgeSignal(g),z);
+    g.request(dashId,false);
+    assert.equal(g.lane.dodge?.zone,z);
+    advance(g,.75);
+    assert.equal(g.hero.hp,100000);
+    assert.equal(g.boss.hp,95000);
+  }
+});
+
+test('the first gold frame protects the impact and does not spend a queued art before the counter',()=>{
+  const g=warning(1,34,windowSeconds),z=dodgeSignal(g);
+  assert.ok(z&&z.impact-g.time>.44);
+  g.request(dashId,false);
+  g.cooldown=0;
+  const [id]=activeDeck(g.loadout);
+  g.request(id);
+  assert.equal(g.pending,id);
+  advance(g,.31);
+  assert.equal(g.cds[id],0);
+  assert.equal(g.boss.hp,100000);
+  advance(g,.18);
+  assert.equal(g.hero.hp,100000);
+  assert.ok(g.lane.riposte);
+});
+
+test('a last-instant cooldown never flashes an unreadable cue or grants a late counter',()=>{
+  const g=warning(0,34,.6),z=threat(g);
+  g.cds[dashId]=z.impact-.09;
+  advance(g,.54);
+  assert.equal(threat(g),z);
+  assert.equal(dodgeSignal(g),undefined);
+  advance(g,.1);
+  g.request(dashId,false);
+  assert.ok(!g.lane.dodge);
+});
+
+test('an overlapping, earlier blast cannot steal an advertised beat in the 4-5 flurry',()=>{
+  const g=warning(1,34,windowSeconds),z=dodgeSignal(g);
+  const earlier={...z,impact:g.time+.18};
+  g.lane.hazards.unshift(earlier);
+  tick(g);
+  assert.equal(dodgeSignal(g),z);
+  advance(g,.3);
+  assert.ok(earlier.hit);
+  assert.equal(dodgeSignal(g),z);
+  g.request(dashId,false);
+  assert.equal(g.lane.dodge.zone,z);
+  advance(g,.7);
+  assert.equal(g.boss.hp,95000);
+});
+
+test('only auto movement gets leeway on a live, already lit zone, without enlarging the damage area',()=>{
+  const g=warning(1,34,windowSeconds),z=dodgeSignal(g);
+  g.hero.y=z.y+z.r+g.hero.r*.32+12;
+  assert.ok(!damageZone(z,g.hero));
+  assert.equal(dodgeSignal(g),z);
+  g.input.y=1;
+  assert.equal(threat(g),undefined);
+  g.input.y=0;g.p.auto=false;
+  assert.equal(threat(g),undefined);
+  g.p.auto=true;
+  g.lane.hazards=g.lane.hazards.filter(h=>h!==z);
+  assert.equal(threat(g),undefined);
+  g.request(dashId,false);
+  assert.ok(!g.lane.dodge);
 });
 
 test('all four paths share a fixed damage budget and strike count even at 100% crit',()=>{

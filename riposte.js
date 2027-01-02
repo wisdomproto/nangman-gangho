@@ -3,7 +3,9 @@ import {chargeBreak} from './guard-break.js';
 import {dashId} from './codex.js';
 import {reverseStage,advanceReversal} from './reversal.js';
 
-export const windowSeconds=.15;
+// Keep the gold interval on the same clock as the contact. This gives a
+// player reacting to the cue 13–14 frames at 30 fps without slowing combat.
+export const windowSeconds=.45;
 export const counterRatio=.05;
 export const opening=1.2;
 export const exposure=1.35;
@@ -16,24 +18,41 @@ export const counters=[
 const smooth=t=>{const u=clamp(t,0,1);return u*u*(3-2*u)};
 const point=p=>({x:p.x,y:p.y});
 
-export function damageZone(z,h){
+export function damageZone(z,h,margin=0){
   const nearest=clamp(h.x,Math.min(z.x,z.ex),Math.max(z.x,z.ex));
-  return Math.hypot(h.x-nearest,h.y-z.y)<=z.r+h.r*.32;
+  return Math.hypot(h.x-nearest,h.y-z.y)<=z.r+h.r*.32+margin;
 }
 
-// Only a real contact threatening the player's feet can light the button.
-// The enemy may have several disjoint circles or a second, later stroke.
+const autoMoving=g=>g.p.auto&&!g.input.x&&!g.input.y;
+// A real threat to the feet must start the cue. Once gold, allow one
+// auto-run step out of this exact zone while the player reaches for dash.
+// Steering manually, a different hit or a cancelled cast has no grace.
 export function threat(g){
   if(!g.lane||g.lane.parry||(g.trial&&!g.relay)||g.state!=='fight'||!g.boss||g.boss.hp<=0||g.hero.hp<=0||
     g.boss.seal>g.time||g.boss.brokenUntil>g.time||g.cds[dashId]>g.time||g.lane.dodge||g.boss.openUntil>g.time)return;
   let first;
   for(const z of g.lane.hazards){
-    if(z.boss!==g.boss||z.hit||z.at>g.time||z.impact<=g.time||first&&first.impact<=z.impact)continue;
-    if(damageZone(z,g.hero))first=z;
+    if(z.boss!==g.boss||z.hit||z.at>g.time||z.impact<=g.time)continue;
+    // Crossing an earlier blast in a flurry must not replace the beat
+    // already shown to the player with a different, nearly expired one.
+    if(z===g.lane.goldZone&&damageZone(z,g.hero,autoMoving(g)?g.status.speed*windowSeconds:0))return z;
+    if((!first||z.impact<first.impact)&&damageZone(z,g.hero))first=z;
   }
   return first;
 }
-export const onBeat=(g,z)=>z.impact-g.time<=windowSeconds+1e-8;
+export const onBeat=(g,z)=>z.impact>g.time&&z.impact-g.time<=windowSeconds+1e-8;
+
+// Don't flash "지금 경공!" for a few frames when a cooldown ends or a
+// moving hero clips the edge at the last instant. A manual read still
+// works until impact, whether or not there was time for a visible cue.
+export function dodgeSignal(g){
+  const z=threat(g);
+  if(z&&(z===g.lane.goldZone||z.impact-g.time>=.30))return z;
+}
+export function trackGold(g){
+  const z=dodgeSignal(g);
+  g.lane.goldZone=z&&onBeat(g,z)?z:null;
+}
 
 // Record before the dash moves the player. Recheck the exact attack at
 // impact, so killing or sealing a boss during the wind-up voids the riposte.
@@ -41,6 +60,9 @@ export function armDodge(g){
   const zone=threat(g);
   if(!zone||!onBeat(g,zone))return false;
   g.lane.dodge={zone,origin:point(g.hero),path:g.p.path||0};
+  // The earliest input can land exactly one normal dodge before impact.
+  // Cover the simulation tick which crosses that contact as well.
+  g.hero.guard=Math.max(g.hero.guard,zone.impact+1/120);
   return true;
 }
 function destination(g,boss,side,distance){

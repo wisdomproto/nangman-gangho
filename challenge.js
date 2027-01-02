@@ -8,7 +8,7 @@ import {castKeeper,advanceKeeper} from './keepers.js';
 import {bountyCast} from './bounty-combat.js';
 import {chapterBoss} from './chiefs.js';
 import {offerCounter} from './chief-counter.js';
-import {damageZone,resolveDodge} from './riposte.js';
+import {damageZone,resolveDodge,trackGold} from './riposte.js';
 import {breakStage} from './breakage.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -249,6 +249,7 @@ function resolve(g){
     return true;
   });
   if(l.dodge)resolveDodge(g);
+  if(l.poise&&(l.hazards.length||l.goldZone))trackGold(g);
 }
 export function reviveGate(g){
   if(!g.lane||g.trial||g.state!=='lost'||g.lane.revived)return false;
